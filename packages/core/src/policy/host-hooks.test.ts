@@ -94,6 +94,20 @@ describe("hostHooks policy (#2752)", () => {
     expect(readFileSync(join(root, ".agents/hooks.json"), "utf8")).toBe(foreign);
   });
 
+  it("warns that live agy sessions may cache the removed hook module (#7508)", () => {
+    const root = project();
+    writeProjectDefinition(root, { hostHooks: { agy: true } });
+    const result = disableHostHooks(root, { host: "agy", confirm: true, actor: "test" });
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("live agy sessions may cache the removed hook module");
+    expect(result.stdout).toContain("respawn");
+
+    const other = project();
+    writeProjectDefinition(other, { hostHooks: { claude: true } });
+    const claude = disableHostHooks(other, { host: "claude", confirm: true, actor: "test" });
+    expect(claude.stdout).not.toContain("may cache");
+  });
+
   it("loads typed policy from PROJECT-DEFINITION", () => {
     const root = project();
     writeProjectDefinition(root, { hostHooks: { claude: false } });

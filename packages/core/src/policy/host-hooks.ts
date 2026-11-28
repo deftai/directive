@@ -291,6 +291,11 @@ export function disableHostHooks(
       lines.push(
         `  Hooks bind to the launch checkout; run this verb (or \`directive install --repair\`) there — a new session alone is not enough.`,
       );
+      if (options.host === "agy") {
+        lines.push(
+          "  Warning: live agy sessions may cache the removed hook module; quit and respawn them.",
+        );
+      }
     }
     return {
       exitCode: stripError !== null ? 2 : 0,
