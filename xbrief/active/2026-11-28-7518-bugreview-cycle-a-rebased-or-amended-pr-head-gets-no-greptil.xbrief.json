@@ -1,0 +1,788 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7518",
+    "updated": "2026-11-28T23:57:41Z"
+  },
+  "plan": {
+    "title": "bug(review-cycle): a rebased or amended PR head gets no Greptile review when Greptile only reviews new pushes, so pr:watch stalls",
+    "status": "running",
+    "narratives": {
+      "Description": "Since 2026-11-28 Greptile reviews only new pushes, so an open PR that is rebased, amended or force-pushed gets no review on its new head, and the required Greptile Review check stays pending until the pr:watch GREPTILE_SHA_STALL exit and an operator ask. The swarm merge cascade in core-phase-5-6.md and core-ops.md still tells the monitor to rebase and force-push each remaining PR and says that push triggers a full re-review, which is no longer true. This story changes guidance only: agents update an open PR by merging the base branch and pushing normally, and a PR's review-cycle owner may post a SHA-named note and one plain @greptileai review for a rewritten head that has no Greptile run, without asking.",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7518",
+      "Overview": "\n1. Update by merge. After a PR is open, an agent brings it up to date only by merging the base branch into the PR branch (conflicts are resolved in the merge commit) and pushing normally. It never rebases, amends or force-pushes an open PR's branch. The reason is stated with the rule: Greptile is configured to review only new pushes, so a rewritten head gets no review. The merge queue squashes, so merge commits do not reach the base branch.\n2. Where item 1 lands. `content/skills/deft-directive-review-cycle/SKILL.md` (a short rule near Batch discipline; \"riders on mechanical rebases\" becomes riders on base merges), `content/templates/agent-prompt-preamble.md` (one rule), and the swarm cascade in `content/skills/deft-directive-swarm/references/core-phase-5-6.md` and `core-ops.md`: every step that rebases or force-pushes an open PR becomes a base merge and a normal push, and the claims that a force push triggers a full re-review are replaced by item 1's reason. Conflict read-back checks and the current-head review gate stay.\n3. Rewrite request. The PR's review-cycle owner (the worker that owns the PR, or its review monitor) may post one comment whose whole body is `@greptileai review`, without asking the operator, when all of these hold when it checks: (a) the head was rewritten: the owner rewrote it itself, or the REST compare of the last reviewed commit named in Greptile's summary against the head reports `diverged` or `behind`; (b) `commits/{head}/check-runs?check_name=Greptile Review` (REST) returns no run in any state, read at least one `pr:watch` poll interval (90 s) after the head was pushed; (c) no PR comment carries the request note for this head SHA (item 4). A failed or unreadable check means not eligible. The owner checks after its own rewrite, or when `pr:watch` exits `GREPTILE_SHA_STALL`.\n4. One request per head. Before the trigger comment, the owner posts a note with the fixed text `Greptile review requested for head <full head SHA>: rewritten head, and Greptile reviews only new pushes (review-cycle rewrite request).` The note, keyed by the full SHA and not by any time, is the durable record of the attempt; condition (c) reads it on every check, so re-running `pr:watch` or a new agent never grants a second request on that head, and a note for another SHA does not count. If the note post fails or its result is unknown, the owner does not post the trigger and goes to the #564 ask. If the trigger post fails, it is not retried; the note stands and the next check goes to the #564 ask. After posting, the owner re-enters `pr:watch`; a second `GREPTILE_SHA_STALL` on the same head goes to the #564 ask.\n5. Ask kept elsewhere. The #564 ask and the #5162 ask-first rule stay for every other stall cause. The review-cycle ⊗ lines against unasked re-triggers, the sticky tip-rot rule in `content/templates/agents-entry.md` (mirrored into `AGENTS.md` by `task agents:refresh`) and the `pr:watch` help text name item 3 as the one exception.\n6. No code path changes. `pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` make no GitHub writes. The sticky-sha clock and `GREPTILE_SHA_STALL` are unchanged.\n\n## Acceptance Criteria\n\n- The review-cycle skill and the agent-prompt preamble state that an open PR is updated only by merging the base branch and pushing normally, never by rebase, amend or force push, and give the reason (Greptile reviews only new pushes).\n- `core-phase-5-6.md` and `core-ops.md` contain no instruction to rebase or force-push an open PR, and no claim that a force push triggers a Greptile re-review; the merge cascade updates each remaining PR by a base merge.\n- The review-cycle skill states the rewrite request with conditions (a), (b) and (c), the owner-only rule, the plain `@greptileai review` body, and that a failed or unreadable check means not eligible.\n- The review-cycle skill states the SHA-named note, posted before the trigger, as the once-per-head record; that a failed or unknown note post means no trigger; that a second `GREPTILE_SHA_STALL` on the same head and a failed trigger post both go to the #564 ask; and that a failed trigger post is not retried.\n- Given a request note for an earlier head SHA and a rewritten head pushed later, the skill's rule finds no note for the new head, so condition (c) holds.\n- Given a head whose commit date is later than its own request note, the skill's rule still finds that note by SHA, so no second request is made.\n- The review-cycle ⊗ lines against unasked re-triggers, `content/templates/agents-entry.md`, `AGENTS.md` and the `pr:watch` help text keep the ask for every other stall cause and name the rewrite request as the one exception.\n- Given a stall on a head that only added commits (compare `ahead`), the skill's rule leaves the #564 ask unchanged.\n- No file under `packages/core/src/pr-watch` or `packages/core/src/pr-wait-mergeable` gains a GitHub write.\n- Content-contract tests lock the statements above.\n\n\n",
+      "Constraint": "- Posting from `pr:watch`, `probeOnce` or any shared wait (critic 7247496304 finding 2).\n- Claiming \"history-only\" detection; same-tree, commits-beyond-base, a force-push event or a missing run alone as the trigger (critic 7247496304 finding 1).\n- A hidden marker in the trigger comment (critic 7247496304 finding 3); the note is a separate visible comment.\n- A comment timestamp or commit date as the once-per-head record (audit 7247535952 finding 1).\n- A second automatic post on the same head, or a retry of a failed post (critic 7247496304 finding 4).\n- A \"prefer merge\" sentence that leaves the cascade's rebase steps in place (critic 7247496304 finding 5).\n- A new verb, store, flag or named constant.",
+      "Labels": "design-critique:ingest-ready",
+      "UserStory": "As a PR review-cycle owner, I want open PRs updated by a base merge and a documented one-time review request for a rewritten head, so that Greptile reviews every head and no PR waits ten minutes plus an operator ask.",
+      "ImplementationPlan": "1. Edit the source content/packs/skills/skills-pack-0.1.json for the review-cycle and swarm skills, then run task packs:render to regenerate content/skills/deft-directive-review-cycle/SKILL.md, core-phase-5-6.md and core-ops.md (never edit the rendered files by hand).\n2. Review-cycle skill: add the update-by-merge rule near Batch discipline (riders on mechanical rebases become riders on base merges) and the rewrite-request rule with conditions (a), (b), (c), the SHA-named note posted before the trigger, owner-only, plain body, no retry, and the second-stall ask; name the rewrite request as the one exception in the unasked re-trigger lines.\n3. Swarm cascade (core-phase-5-6.md, core-ops.md): every step that rebases or force-pushes an open PR becomes a base merge and a normal push; replace the claims that a force push triggers a full re-review with the Greptile-reviews-only-new-pushes reason; keep the conflict read-back and current-head review gates.\n4. content/templates/agent-prompt-preamble.md: add one update-by-merge rule. content/templates/agents-entry.md: name the rewrite request as the one exception in the sticky tip-rot rule, then run task agents:refresh to mirror it into AGENTS.md.\n5. packages/core/src/pr-watch/constants.ts: update only the WATCH_HELP text for the same exception; add no GitHub write to pr-watch or pr-wait-mergeable.\n6. Tests: add content-contract test greptile_rewrite_request_7518.test.ts and update review_cycle_skill, agents_entry_contract, skills, policy_anchored_review_response_3452 and constants tests for the new wording.\n7. Add changelog.d/7518-greptile-rewrite-guidance.md; regenerate docs/RULE-MAP.md, the evaluator-surface disposition, PROJECT-DEFINITION and the spec-drift row only if the build changes them.",
+      "Traces": "#7518. Arc: design-critique accepted (synthesis comment 7247565662); the bound lean is comment 7247544559 and its Bound remedy and Acceptance Criteria replace the issue's criteria (Spec-path); verified-claims table is comment 7247561168. Related: #564, #5162."
+    },
+    "items": [
+      {
+        "title": "Update by merge. After a PR is open, an agent brings it up to date only by merging the base branch into the PR branch (conflicts are resolved in the merge commit) and pushing normally. It never rebases, amends or force-pushes an open PR's branch. The reason is stated with the rule: Greptile is configured to review only new pushes, so a rewritten head gets no review. The merge queue squashes, so merge commits do not reach the base branch.",
+        "status": "proposed",
+        "id": "clause.1",
+        "narrative": {
+          "Acceptance": "When the story ships, then the review-cycle skill says an open PR is brought up to date only by merging the base branch and pushing normally, never by rebase, amend or force push, and gives the reason."
+        }
+      },
+      {
+        "title": "Where item 1 lands. `content/skills/deft-directive-review-cycle/SKILL.md` (a short rule near Batch discipline; \"riders on mechanical rebases\" becomes riders on base merges), `content/templates/agent-prompt-preamble.md` (one rule), and the swarm cascade in `content/skills/deft-directive-swarm/references/core-phase-5-6.md` and `core-ops.md`: every step that rebases or force-pushes an open PR becomes a base merge and a normal push, and the claims that a force push triggers a full re-review are replaced by item 1's reason. Conflict read-back checks and the current-head review gate stay.",
+        "status": "proposed",
+        "id": "clause.2",
+        "narrative": {
+          "Acceptance": "When the story ships, then the update-by-merge rule appears in the review-cycle skill, the preamble, core-phase-5-6.md and core-ops.md, and the cascade steps use a base merge and a normal push."
+        }
+      },
+      {
+        "title": "Rewrite request. The PR's review-cycle owner (the worker that owns the PR, or its review monitor) may post one comment whose whole body is `@greptileai review`, without asking the operator, when all of these hold when it checks: (a) the head was rewritten: the owner rewrote it itself, or the REST compare of the last reviewed commit named in Greptile's summary against the head reports `diverged` or `behind`; (b) `commits/{head}/check-runs?check_name=Greptile Review` (REST) returns no run in any state, read at least one `pr:watch` poll interval (90 s) after the head was pushed; (c) no PR comment carries the request note for this head SHA (item 4). A failed or unreadable check means not eligible. The owner checks after its own rewrite, or when `pr:watch` exits `GREPTILE_SHA_STALL`.",
+        "status": "proposed",
+        "id": "clause.3",
+        "narrative": {
+          "Acceptance": "When the story ships, then the review-cycle skill states the rewrite request with conditions (a), (b), (c), owner-only posting, the plain @greptileai review body and not-eligible on a failed or unreadable check."
+        }
+      },
+      {
+        "title": "One request per head. Before the trigger comment, the owner posts a note with the fixed text `Greptile review requested for head <full head SHA>: rewritten head, and Greptile reviews only new pushes (review-cycle rewrite request).` The note, keyed by the full SHA and not by any time, is the durable record of the attempt; condition (c) reads it on every check, so re-running `pr:watch` or a new agent never grants a second request on that head, and a note for another SHA does not count. If the note post fails or its result is unknown, the owner does not post the trigger and goes to the #564 ask. If the trigger post fails, it is not retried; the note stands and the next check goes to the #564 ask. After posting, the owner re-enters `pr:watch`; a second `GREPTILE_SHA_STALL` on the same head goes to the #564 ask.",
+        "status": "proposed",
+        "id": "clause.4",
+        "narrative": {
+          "Acceptance": "When the story ships, then the SHA-named note is posted before the trigger and is the once-per-head record, and the skill says what happens when the note, the trigger or a second stall fails."
+        }
+      },
+      {
+        "title": "Ask kept elsewhere. The #564 ask and the #5162 ask-first rule stay for every other stall cause. The review-cycle ⊗ lines against unasked re-triggers, the sticky tip-rot rule in `content/templates/agents-entry.md` (mirrored into `AGENTS.md` by `task agents:refresh`) and the `pr:watch` help text name item 3 as the one exception.",
+        "status": "proposed",
+        "id": "clause.5",
+        "narrative": {
+          "Acceptance": "When the story ships, then the review-cycle skill keeps the operator ask for every other stall cause and the Greptile ask lines name the rewrite request as the one exception."
+        }
+      },
+      {
+        "title": "No code path changes. `pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` make no GitHub writes. The sticky-sha clock and `GREPTILE_SHA_STALL` are unchanged.",
+        "status": "proposed",
+        "id": "clause.6",
+        "narrative": {
+          "Acceptance": "When the story ships, then pr:watch, probeOnce, --one-shot and pr:wait-mergeable-and-merge make no GitHub writes."
+        }
+      },
+      {
+        "title": "The review-cycle skill and the agent-prompt preamble state that an open PR is updated only by merging the base branch and pushing normally, never by rebase, amend or force push, and give the reason (Greptile reviews only new pushes).",
+        "status": "proposed",
+        "id": "clause.7",
+        "narrative": {
+          "Acceptance": "When the story ships, then the review-cycle skill and the preamble both state the update-by-merge rule and its reason."
+        }
+      },
+      {
+        "title": "`core-phase-5-6.md` and `core-ops.md` contain no instruction to rebase or force-push an open PR, and no claim that a force push triggers a Greptile re-review; the merge cascade updates each remaining PR by a base merge.",
+        "status": "proposed",
+        "id": "clause.8",
+        "narrative": {
+          "Acceptance": "When the story ships, then core-phase-5-6.md and core-ops.md have no rebase or force-push instruction for an open PR and no force-push re-review claim."
+        }
+      },
+      {
+        "title": "The review-cycle skill states the rewrite request with conditions (a), (b) and (c), the owner-only rule, the plain `@greptileai review` body, and that a failed or unreadable check means not eligible.",
+        "status": "proposed",
+        "id": "clause.9",
+        "narrative": {
+          "Acceptance": "When the story ships, then the review-cycle skill states conditions (a), (b) and (c), the owner-only rule, the plain body and the not-eligible rule."
+        }
+      },
+      {
+        "title": "The review-cycle skill states the SHA-named note, posted before the trigger, as the once-per-head record; that a failed or unknown note post means no trigger; that a second `GREPTILE_SHA_STALL` on the same head and a failed trigger post both go to the #564 ask; and that a failed trigger post is not retried.",
+        "status": "proposed",
+        "id": "clause.10",
+        "narrative": {
+          "Acceptance": "When the story ships, then the skill states the SHA-named note before the trigger, no trigger on a failed note, the ask on a second stall or failed trigger, and no retry."
+        }
+      },
+      {
+        "title": "Given a request note for an earlier head SHA and a rewritten head pushed later, the skill's rule finds no note for the new head, so condition (c) holds.",
+        "status": "proposed",
+        "id": "clause.11",
+        "narrative": {
+          "Acceptance": "When the story ships, then a note for an earlier head SHA does not count for a later rewritten head, so condition (c) holds there."
+        }
+      },
+      {
+        "title": "Given a head whose commit date is later than its own request note, the skill's rule still finds that note by SHA, so no second request is made.",
+        "status": "proposed",
+        "id": "clause.12",
+        "narrative": {
+          "Acceptance": "When the story ships, then a head dated later than its own note is still matched to the note by SHA, so no second request is made."
+        }
+      },
+      {
+        "title": "The review-cycle ⊗ lines against unasked re-triggers, `content/templates/agents-entry.md`, `AGENTS.md` and the `pr:watch` help text keep the ask for every other stall cause and name the rewrite request as the one exception.",
+        "status": "proposed",
+        "id": "clause.13",
+        "narrative": {
+          "Acceptance": "When the story ships, then the review-cycle unasked re-trigger lines, agents-entry, AGENTS.md and the pr:watch help text name the rewrite request as the one exception."
+        }
+      },
+      {
+        "title": "Given a stall on a head that only added commits (compare `ahead`), the skill's rule leaves the #564 ask unchanged.",
+        "status": "proposed",
+        "id": "clause.14",
+        "narrative": {
+          "Acceptance": "When the story ships, then a stall on a head that only added commits (compare ahead) leaves the operator ask unchanged."
+        }
+      },
+      {
+        "title": "No file under `packages/core/src/pr-watch` or `packages/core/src/pr-wait-mergeable` gains a GitHub write.",
+        "status": "proposed",
+        "id": "clause.15",
+        "narrative": {
+          "Acceptance": "When the story ships, then no file under pr-watch or pr-wait-mergeable gains a GitHub write."
+        }
+      },
+      {
+        "title": "Content-contract tests lock the statements above.",
+        "status": "proposed",
+        "id": "clause.16",
+        "narrative": {
+          "Acceptance": "When the story ships, then content-contract tests lock each statement above and pass."
+        }
+      }
+    ],
+    "tags": [
+      "design-critique:ingest-ready"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7518",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7518: bug(review-cycle): a rebased or amended PR head gets no Greptile review when Greptile only reviews new pushes, so pr:watch stalls"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "@greptileai review",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L6"
+        },
+        {
+          "command": "commits/{head}/check-runs?check_name=Greptile Review",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L6"
+        }
+      ],
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "file_scope": [
+          "content/packs/skills/skills-pack-0.1.json",
+          "content/skills/deft-directive-review-cycle/SKILL.md",
+          "content/skills/deft-directive-swarm/references/core-phase-5-6.md",
+          "content/skills/deft-directive-swarm/references/core-ops.md",
+          "content/templates/agent-prompt-preamble.md",
+          "content/templates/agents-entry.md",
+          "AGENTS.md",
+          "packages/core/src/pr-watch/constants.ts",
+          "packages/core/src/pr-watch/constants.test.ts",
+          "packages/core/src/content-contracts/skills/greptile_rewrite_request_7518.test.ts",
+          "packages/core/src/content-contracts/skills/review_cycle_skill.test.ts",
+          "packages/core/src/content-contracts/skills/agents_entry_contract.test.ts",
+          "packages/core/src/content-contracts/skills/swarm_poller_template.test.ts",
+          "packages/core/src/content-contracts/skills/skills.test.ts",
+          "packages/core/src/content-contracts/skills/policy_anchored_review_response_3452.test.ts",
+          "changelog.d/7518-greptile-rewrite-guidance.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6672349244.json"
+        ],
+        "verify_commands": [
+          "pnpm exec vitest run --reporter=dot packages/core/src/content-contracts/skills/greptile_rewrite_request_7518.test.ts packages/core/src/content-contracts/skills/review_cycle_skill.test.ts packages/core/src/content-contracts/skills/agents_entry_contract.test.ts",
+          "pnpm exec vitest run --reporter=dot packages/core/src/content-contracts/skills/skills.test.ts packages/core/src/content-contracts/skills/policy_anchored_review_response_3452.test.ts packages/core/src/content-contracts/skills/swarm_poller_template.test.ts packages/core/src/pr-watch/constants.test.ts"
+        ],
+        "size": "medium",
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "expected_outputs": [
+          "Review-cycle skill, preamble, swarm cascade, agents-entry and AGENTS.md state update-by-merge and the SHA-named rewrite request; pr:watch help names the exception; no GitHub write added under pr-watch or pr-wait-mergeable"
+        ],
+        "conflict_group": "greptile-rewrite-guidance",
+        "model_tier": "standard",
+        "acceptance_criteria_justification": "The 16 clauses are the six items of the bound remedy plus its ten acceptance criteria, harvested one per lean item (#6333); items 1-6 state the design and criteria 7-16 are the checks on it, so the count exceeds five."
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [
+          "content/packs/skills/skills-pack-0.1.json",
+          "content/templates/agent-prompt-preamble.md",
+          "content/templates/agents-entry.md",
+          "packages/core/src/pr-watch/constants.ts",
+          "packages/core/src/content-contracts/skills/greptile_rewrite_request_7518.test.ts"
+        ],
+        "module_boundary": "skills pack JSON is the source of the rendered review-cycle and swarm skill files; the preamble and agents-entry carry the one-line rules; the new content-contract test file locks the wording; constants.ts changes only the WATCH_HELP text",
+        "cohesion_exemption": "skills-pack-0.1.json, agent-prompt-preamble.md, agents-entry.md and xbrief/PROJECT-DEFINITION.xbrief.json are already large; this slice adds short guidance paragraphs and edits cascade steps in place, and only regenerates the definition if the build changes it, so it is not a module split."
+      },
+      "issueCommentThread": [
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: triage\n```\n\nStop 1 — Gate (arc 7518; no-ingest)\n\nmechanism-shaped: true\ndesign-critique: warranted, because the fix turns `pr:watch`, a read-only poller today, into a tool that posts on the PR, and it relaxes the review-cycle rule that an agent never re-triggers Greptile without asking (#564 / #5162); the detection rule and the once-per-head guard decide whether that post is safe and cheap.\n\nTarget-digest: sha256:016053e8ffbbae23278397a446d0eb96e0a06c7546cc1344d46394431fb55328\ndispatch-sha: d72252e2dec0a418bd3060bc6da010639a460fb0\ndest: .deft-scratch/worktrees/arc-7518 (pinKind origin-default, process-only-no-install)\narc-mode: no-ingest\nyolo-standing: on\ncharter: refutation\nrefutation-target: a head change by rebase or amend can be told apart cheaply and reliably from a push that adds commits, and that case is the one Greptile skips under \"On new pushes\", so one `@greptileai review` per head SHA is enough and safe to post without asking.\nspend-recommend: N=1\nspend: N=1\nspend-ask: resolved\nspend-why: one critic seat (Codex, a different model family from the parent). The fix touches one poller and three guidance documents; the solution space is bounded and the change is easy to reverse, so panel permission does not apply.\nmateriality-bar: open\ntarget-kind: issue\nceiling-kind: comment-id\nverification-path: pin-read git show d72252e2dec0a418bd3060bc6da010639a460fb0: + dest cwd-without-occupy\npain: P1, P2\n\n## In plain English\nOn 2026-11-28 the org's Greptile automatic review trigger changed from \"On all events\" to \"On new pushes\". Since then a PR head that changes by a rebase or an amend (a force push) gets no Greptile review. Greptile Review is a required check, so the PR cannot merge. `pr:watch` waits for a review of the current head, sees none for about 10 minutes, exits `GREPTILE_SHA_STALL`, and the review-cycle skill then asks the operator before anyone may post `@greptileai review`. Every rebased PR costs a 10-minute wait plus an operator turn. Worker guidance does not say to merge the base instead, and the swarm merge cascade still tells the monitor to rebase open PRs, which makes these heads.\n\n## Pains\n- P1 — After a rebase or amend of an open PR's head, Greptile does not review the new head under the \"On new pushes\" trigger, so `pr:watch` waits about 10 minutes, exits `GREPTILE_SHA_STALL`, and the operator must answer the #564 ask before a review is requested; the required Greptile Review check stays pending until then.\n- P2 — Worker guidance does not say how to bring an open PR up to date (review-cycle skill, agent-prompt preamble), and the swarm merge cascade tells the monitor to rebase and force push, so agents keep producing the heads of P1.\n\n## Out of this arc\n- The org's Greptile trigger setting itself, and Greptile's billing.\n- Stall causes other than a rewritten head: a Greptile run stuck in progress, the Greptile error sentinel, a review that never lands on a pushed head that added commits. The #564 ask stays for those.\n- The #5162 sticky-sha clock value and the `GREPTILE_SHA_STALL` verdict for heads that are not rewritten.\n- SLizard and CI re-runs.\n\n## Anchors at the dispatch SHA (claims, to be re-verified)\n- `packages/core/src/pr-watch/watch.ts` 196-221: the sticky tip-rot clock; `GREPTILE_SHA_STALL` after `DEFAULT_STICKY_SHA_STALL_SECONDS` (600 s, `constants.ts` 71). Poll interval `DEFAULT_POLL_SECONDS` = 90 (`constants.ts` 74).\n- `packages/core/src/pr-watch/greptile-sha-stall.ts` 23-37: `isStickyShaTipRot` (holdout `sha_match`, last reviewed SHA not HEAD, no Greptile run in flight on HEAD).\n- `packages/core/src/pr-watch/probe.ts` 305-339: Greptile Review check-run lookup on HEAD; unknown inventory counts as in flight.\n- `content/skills/deft-directive-review-cycle/SKILL.md` 602-616 (ask-first post, keep #564) and 639 (no agent-posted `@greptileai` without approval).\n- `content/skills/deft-directive-swarm/references/core-phase-5-6.md` 171-181 and `core-ops.md` 121-129: the monitor's rebase cascade with `--force-with-lease`.\n\n",
+          "id": 7247455733,
+          "html_url": "https://github.com/deftai/directive/issues/7518#issuecomment-7247455733",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-28T23:28:32Z",
+          "updated_at": "2026-11-28T23:28:32Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\npanel-deposit\nround: 1\nsiblings: 1\ninput-ceiling: 7247458488\nseat: codex launcher: codex (exec --ephemeral --sandbox read-only -C dest -o file)\n\ncharter: refutation\nspend: N=1\narc-mode: no-ingest\nmateriality-bar: open\ndispatch-sha: d72252e2dec0a418bd3060bc6da010639a460fb0\ndest: .deft-scratch/worktrees/arc-7518\nverification-path: pin-read git show d72252e2dec0a418bd3060bc6da010639a460fb0: + dest cwd-without-occupy\naudit-targets: none\nStop 1 cite: comment 7247455733\n\n## Launch posture (disclosed)\n- The parent is Claude Code. The one critic seat is Codex, run with a read-only sandbox against the dest. It has no GitHub access and reads a parent-written thread snapshot (issue body, Stop 1, this deposit). The parent posts the critic's final message verbatim.\n- This deposit carries no design content. The critic is told to read code with `git show <dispatch-sha>:<path>` because a dest HEAD can move during an arc (#6411).\n- This deposit was created and then edited once, only to record its own comment id as the input ceiling.\n\n",
+          "id": 7247458488,
+          "html_url": "https://github.com/deftai/directive/issues/7518#issuecomment-7247458488",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-28T23:28:47Z",
+          "updated_at": "2026-11-28T23:28:48Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: none\n\n## In plain English\n\nA changed PR head can lack a current Greptile review and block merging. The proposed fix conflates three different facts: history was rewritten, Greptile skipped an automatic trigger, and another review request is safe. **The refutation target does not hold as written.** Repository evidence establishes the stale-review symptom, not the claimed Greptile trigger behavior or safe automatic posting.\n\n- **Q1 — Detection:** REST comparison can identify that the last reviewed commit is not an ancestor of HEAD; it cannot establish “history-only” or explain Greptile’s behavior. Equal trees, zero commits beyond base, force-push events, and one missing check-run each have counterexamples. Missing comparison or check data must mean unknown, with no automatic post.\n- **Q2 — Who posts:** The review-cycle owner should invoke a separate, explicitly authorized mutation path. Default `pr:watch`, `probeOnce`, and `--one-shot` should remain GitHub-read-only. A babysitter should use the same path rather than implement its own posting logic.\n- **Q3 — Idempotency:** A comment marker helps resumed readers, but does not prevent two agents from posting simultaneously. Strict once-per-SHA needs shared serialization and durable attempt state; “never while already reviewing” additionally has an unavoidable observation-to-post race unless Greptile cooperates.\n- **Q4 — Clocks:** One confirmed request can start one fresh, bounded wait for that head. Repeated polls or restarts must not renew that allowance indefinitely. Existing stall outcomes and #564 escalation remain for unsuccessful recovery and other causes.\n- **Q5 — Base updates:** Prefer merging the base into an open PR, with additive fix commits. The contradictory rebase-cascade guidance needs replacement throughout the named surfaces. REST update-branch is a candidate implementation, subject to verifying its current behavior and applicable repository policy.\n- **Q6 — Tonight:** Ship consistent merge-update guidance and preserve the existing approved re-trigger path. Automatic recovery belongs in a follow-up with validated trigger behavior, explicit write authority, and concurrency semantics. That smaller slice addresses prevention, not full recovery of already-stalled heads.\n\nAll code citations below refer to dispatch SHA `d72252e2dec0a418bd3060bc6da010639a460fb0`. Verification used pinned reads only; no tests, writes, posts, or external API checks were performed.\n\n### 1. blocks-the-design — Rewrite detection does not identify a skipped, history-only push\n\n**Evidence:** `packages/core/src/pr-watch/greptile-sha-stall.ts:23–36` checks only stale summary SHA, `sha_match` holdout, and absence of an in-flight review. `packages/core/src/pr-watch/probe.ts:305–338` observes current-head check runs; neither establishes push provenance. The trigger-setting explanation comes from the supplied thread, while `content/skills/deft-directive-swarm/references/core-phase-5-6.md:185–187` currently asserts the opposite operational expectation: a rebase force-push triggers full review.\n\nConcrete counterexamples:\n\n| Proposed signal | What prevents it being the required classifier |\n|---|---|\n| Same tree as last reviewed head | An empty commit or a change followed by a revert can preserve the tree while adding commits. A rebase onto changed base content can change the tree. |\n| No new commits beyond base | A normal rebased feature still has feature commits beyond base. Zero commits can instead describe a branch whose work is already incorporated. |\n| Compare `last...head` is `diverged` or `behind` | Establishes non-ancestry, not absence of new work. An amend can change code; a rewritten branch can also contain new commits. The last reviewed head need not be the immediately preceding pushed head. |\n| Force-push timeline event | Even if available through the chosen REST surface, it must be correlated to the current head and does not distinguish content-changing rewrites from history-only rewrites. |\n| No check-run after one poll | Also fits ordinary scheduling delay, installation trouble, or an ordinary push awaiting review. |\n\n**Disposition:** The current acceptance criteria cannot bind to any of these signals as a reliable “history-only” detector. The smallest passing change separates **rewrite evidence** from **missing-review recovery eligibility**, labels inconclusive REST results unknown, and retains approved recovery until the vendor-trigger premise is substantiated.\n\nThe strongest rejected option is one REST comparison: cheap and useful as a diagnostic. Evidence that Greptile’s configured trigger exactly tracks that relationship would change the verdict on using it as a recovery selector; it would still not prove “no new commits.”\n\n### 2. blocks-the-design — Automatic posting changes existing callers’ authority\n\n**Evidence:** `packages/core/src/pr-watch/watch.ts:196–238` explicitly keeps one-shot stale-SHA observations pending. `packages/core/src/pr-watch/main.ts:894–904` passes parsed options into this shared watcher. `packages/core/src/pr-wait-mergeable/cascade.ts:619–626` calls that watcher with `oneShot: true` as an internal probe. The review-cycle skill at `content/skills/deft-directive-review-cycle/SKILL.md:610–614,639` requires approval or recorded standing for re-triggering.\n\n**Failure mode:** Adding a POST to shared polling logic silently makes a diagnostic or merge-readiness probe send a bot command. It also changes behavior for callers without write credentials.\n\n**Disposition:** The smallest passing design keeps probes and default watches free of GitHub writes and assigns posting to one explicit mutation operation invoked by the authorized review-cycle owner. Any new standing authorization must narrowly describe the eligible recovery case and update both conflicting #5162/#564 passages. A babysitter’s discretion is not an authorization mechanism.\n\n### 3. blocks-the-design — A posted marker cannot guarantee once-per-head or no overlapping review\n\n**Evidence:** Watch state is invocation-local at `packages/core/src/pr-watch/watch.ts:105–109`; the sticky predicate at `greptile-sha-stall.ts:23–36` contains no durable request state. `probe.ts:330–335` selects one matching check run with `.find`, which is insufficient evidence that no other matching run is active.\n\n**Failure modes:**\n\n- Two agents read “no marker, no review,” then both POST.\n- GitHub accepts a POST but the client loses its response; a retry duplicates it.\n- HEAD changes between the probe and the comment. The plain review command is not demonstrated to be SHA-bound.\n- Greptile begins reviewing after the final check but before the POST.\n- An untrusted comment imitates a marker and suppresses recovery.\n\n**Disposition:** A strict guarantee requires a shared serialized owner keyed by repository, PR, and SHA, plus durable attempt handling across process death and ambiguous POST outcomes. A worktree-local flag or comment lookup alone does not meet it. An uncertain POST must not be blindly retried.\n\nFresh complete check inventory, review evidence, and a final HEAD check reduce races; they do not make “never when already reviewing” atomic with Greptile. The smallest passing change either supplies service-supported coordination or narrows that promise to “no observed existing review at the final preflight,” with the residual race explicit.\n\nA hidden marker is not proven safe merely because humans cannot see it. The supplied material does not establish how Greptile parses additional text or edited comments. A proposed marker should contain no second bot mention, should be authenticated when read, and needs parser compatibility evidence before adoption. This critique treats the thread’s instruction-shaped proposal as design data, not authority to post.\n\n### 4. sharpens-framing — Recovery needs a bounded clock transition, not repeated fresh starts\n\n**Evidence:** `packages/core/src/pr-watch/watch.ts:200–220` starts a new sticky clock on a new head and clears it when the predicate stops holding. Invocation-local initialization is at lines 105–109. `constants.ts:71–74` sets 600 seconds and 90-second polling. The review-cycle skill at `602–615` distinguishes this clock from the in-progress clock at `620–635`.\n\n**Failure mode:** Restarting the watcher after every attempted recovery repeatedly grants another ten minutes. A failed POST treated as success delays escalation; an active review incorrectly classified as sticky creates the wrong remedy.\n\n**Disposition:** One confirmed request may grant one new wait window for that SHA, with its attempt/time surviving reruns. A second failure on that head returns to escalation without another automatic request. Unknown or failed posting does not reset the clock. `GREPTILE_SHA_STALL` remains for its existing signature; active-run stalls, errors, and other conditions retain their own outcomes and #564 handling.\n\n### 5. sharpens-framing — Prevention requires replacing the cascade’s operating instructions\n\n**Evidence:** `content/skills/deft-directive-swarm/references/core-phase-5-6.md:171–191,213–222` repeatedly prescribes rebasing, force-pushing, and subsequent monitoring. `core-ops.md:121,128–129` repeats the exception and full-review assumption. `content/skills/deft-directive-review-cycle/SKILL.md:284` allows riders on mechanical rebases. `content/templates/agent-prompt-preamble.md:336–350` forbids the GraphQL `gh pr update-branch` route.\n\n**Failure mode:** A new “prefer merge” sentence coexists with stronger cascade instructions requiring rebase, so monitors continue producing the targeted condition.\n\n**Disposition:** The prevention slice replaces the operative cascade defaults and timing assumptions, reconciles the review-cycle batch rule, and adds matching preamble guidance. Conflict-resolution verification, current-head review, and applicable merge gates still apply after a merge update.\n\nREST `PUT pulls/{n}/update-branch` is a reasonable follow-up candidate, with expected-head protection and explicit handling of conflicts or policy refusal after its API contract is verified. Neither an accepted update request nor a merge commit proves that Greptile completed review. No automatic fallback to rebase should silently restore the original failure mode.\n\n### 6. footnote — The supplied ceiling differs from the single-critic contract rule\n\nThe contract’s `### Envelope and ceiling` says a round-one single critic uses the triage write-back ceiling when one exists. This envelope instead names the later panel deposit, `7247458488`, rather than Stop 1, `7247455733`. I honored the explicit envelope ceiling. The additional deposit contains launch bookkeeping rather than new design premises; this does not change the substantive findings.",
+          "id": 7247496304,
+          "html_url": "https://github.com/deftai/directive/issues/7518#issuecomment-7247496304",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-28T23:32:13Z",
+          "updated_at": "2026-11-28T23:32:13Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: triage\n```\n\nSuperseding Stop 1 write-back. It replaces comment 7247455733 as the warrant for this arc. Only the meaning of `P1` and the \"Out of this arc\" list change. Critic comment 7247496304 (findings 1 to 3) showed that no cheap REST signal proves a head change is \"history-only\", and that a post from inside `pr:watch` would give a write to callers that use it as a read-only probe (`--one-shot`, `pr:wait-mergeable-and-merge`), with no shared once-per-head state. So `P1` now names the cost this arc can remove without that: the operator ask, and the stall wait an agent sits through after its own rewrite. All other fields are unchanged.\n\nmechanism-shaped: true\ndesign-critique: warranted, because the fix relaxes the review-cycle rule that an agent never re-triggers Greptile without asking (#564 / #5162), and the eligibility rule and the once-per-head check decide whether that post is safe and cheap.\n\nTarget-digest: sha256:016053e8ffbbae23278397a446d0eb96e0a06c7546cc1344d46394431fb55328\ndispatch-sha: d72252e2dec0a418bd3060bc6da010639a460fb0\ndest: .deft-scratch/worktrees/arc-7518 (pinKind origin-default, process-only-no-install)\narc-mode: no-ingest\nyolo-standing: on\ncharter: refutation\nrefutation-target: a head change by rebase or amend can be told apart cheaply and reliably from a push that adds commits, and that case is the one Greptile skips under \"On new pushes\", so one `@greptileai review` per head SHA is enough and safe to post without asking.\nspend-recommend: N=1\nspend: N=1\nspend-ask: resolved\nspend-why: one critic seat (Codex, a different model family from the parent). The fix touches review guidance only; the solution space is bounded and the change is easy to reverse, so panel permission does not apply.\nmateriality-bar: open\ntarget-kind: issue\nceiling-kind: comment-id\nverification-path: pin-read git show d72252e2dec0a418bd3060bc6da010639a460fb0: + dest cwd-without-occupy\npain: P1, P2\n\n## In plain English\nOn 2026-11-28 the org's Greptile automatic review trigger changed from \"On all events\" to \"On new pushes\". Since then a PR head that changes by a rebase or an amend (a force push) gets no Greptile review, as seen by the operator that day. Greptile Review is a required check, so the PR cannot merge. `pr:watch` waits for a review of the current head, sees none for about 10 minutes, exits `GREPTILE_SHA_STALL`, and the review-cycle skill then forbids the agent to post `@greptileai review` until the operator answers an ask. Worker guidance does not say to merge the base instead, and the swarm merge cascade still tells the monitor to rebase open PRs and claims a force push triggers a full review.\n\n## Pains\n- P1 — When an open PR's head is replaced by a rewrite (rebase or amend) and Greptile does not review it, the review-cycle rules forbid the agent to request a review until the operator answers the #564 ask after `GREPTILE_SHA_STALL`, and an agent that made the rewrite itself still waits out the ~10-minute stall first; the required Greptile Review check stays pending all that time.\n- P2 — Worker guidance does not say how to bring an open PR up to date (review-cycle skill, agent-prompt preamble), and the swarm merge cascade tells the monitor to rebase and force push and says that push triggers a full review, so agents keep producing the heads of P1.\n\n## Out of this arc\n- A post made by `pr:watch` itself, or any new mutation verb, with shared once-per-head attempt state across agents (critic 7247496304 findings 2 and 3). A later issue may take it if agent posting proves unreliable.\n- The ~10-minute wait when someone other than the PR's review-cycle owner rewrote the head.\n- The org's Greptile trigger setting itself, and Greptile's billing.\n- Stall causes other than a rewritten head with no Greptile run: a Greptile run stuck in progress, the Greptile error sentinel, a review that never lands on a head that only added commits. The #564 ask stays for those.\n- The #5162 sticky-sha clock value and the `GREPTILE_SHA_STALL` verdict.\n- SLizard and CI re-runs; a REST update-branch verb.\n\n## Anchors at the dispatch SHA (claims, to be re-verified)\n- `packages/core/src/pr-watch/watch.ts` 196-221: the sticky tip-rot clock; `GREPTILE_SHA_STALL` after `DEFAULT_STICKY_SHA_STALL_SECONDS` (600 s, `constants.ts` 71). Poll interval `DEFAULT_POLL_SECONDS` = 90 (`constants.ts` 74).\n- `packages/core/src/pr-watch/probe.ts` 330-335: the Greptile Review check-run on HEAD is found by name.\n- `content/skills/deft-directive-review-cycle/SKILL.md` 284 (riders on mechanical rebases), 602-616 (ask-first post, keep #564) and 639 (no agent-posted `@greptileai` without approval).\n- `content/skills/deft-directive-swarm/references/core-phase-5-6.md` 171-191 and 213-222, and `core-ops.md` 121 and 128-129: the monitor's rebase cascade with force push, and the claim that a force push triggers a full review.\n- `content/templates/agent-prompt-preamble.md` 336-350: `gh pr update-branch` is a forbidden GraphQL call.\n\n",
+          "id": 7247501032,
+          "html_url": "https://github.com/deftai/directive/issues/7518#issuecomment-7247501032",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-28T23:32:39Z",
+          "updated_at": "2026-11-28T23:32:39Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n**Lean:** first successor lean under Stop 1 7247501032 (round 1: 1 of 1 critic posted, comment 7247496304)\n\n## In plain English\nProblem: since 2026-11-28 Greptile reviews only new pushes. When an open PR is rebased or amended and force-pushed, Greptile does not review the new head, and Greptile Review is a required check. `pr:watch` waits about 10 minutes, exits `GREPTILE_SHA_STALL`, and the review-cycle skill then forbids the agent to post `@greptileai review` until the operator answers an ask. The swarm merge cascade still tells the monitor to rebase and force push, and says that push triggers a full review, which is no longer true.\n\nWhat the critic found: no cheap GitHub signal proves that a head change is \"history-only\"; a rewrite can also carry new code, and a missing review run can have other causes. Making `pr:watch` post would give a write to callers that use it as a read-only probe (including `pr:wait-mergeable-and-merge`), and a marker in the comment does not stop two agents posting at once. A \"prefer merge\" sentence next to the cascade's rebase steps would change nothing.\n\nSolution this lean proposes: two guidance changes, no code. First, once a PR is open, agents bring it up to date only by merging the base branch into it and pushing normally, never by rebase, amend or force push; the swarm cascade, the review-cycle skill and the preamble say so, and the false \"force push triggers a full review\" claim goes. Second, when a head was rewritten anyway and Greptile has no run on it, the PR's review-cycle owner posts one plain `@greptileai review` comment without asking. The comment itself is the record: a second stall on the same head finds it and goes to the operator ask. `pr:watch` stays read-only. The operator ask stays for every other stall cause.\n\nWhat it removes: the operator ask for a rewritten head, and the 10-minute wait after an agent's own rewrite. What it does not do: it does not post from `pr:watch`, it does not shorten the wait when someone else rewrote the head, and it does not make the post atomic with Greptile; two agents or a late Greptile start can still cause one extra review. If confirmed, the synthesis would assert this design. A deterministic posting verb is a possible later issue, not a leftover of this arc.\n\nTarget-digest: sha256:016053e8ffbbae23278397a446d0eb96e0a06c7546cc1344d46394431fb55328\n**Spec-path:** Bound remedy on this lean\nStop 1: comment 7247501032 (supersedes 7247455733). Sibling count: 1 (comment 7247496304). Panel deposit: comment 7247458488.\n\nrelieves: P1\nrelieves: P2\n\n## Bound remedy\n1. Update by merge. After a PR is open, an agent brings it up to date only by merging the base branch into the PR branch (conflicts are resolved in the merge commit) and pushing normally. It never rebases, amends or force-pushes an open PR's branch. The reason is stated with the rule: Greptile is configured to review only new pushes, so a rewritten head gets no review. The merge queue squashes, so merge commits do not reach the base branch.\n2. Where item 1 lands. `content/skills/deft-directive-review-cycle/SKILL.md` (a short rule near Batch discipline; \"riders on mechanical rebases\" becomes riders on base merges), `content/templates/agent-prompt-preamble.md` (one rule), and the swarm cascade in `content/skills/deft-directive-swarm/references/core-phase-5-6.md` and `core-ops.md`: every step that rebases or force-pushes an open PR becomes a base merge and a normal push, and the claims that a force push triggers a full re-review are replaced by item 1's reason. Conflict read-back checks and the current-head review gate stay.\n3. Rewrite request. The PR's review-cycle owner (the worker that owns the PR, or its review monitor) may post one comment whose whole body is `@greptileai review`, without asking the operator, when all of these hold when it checks: (a) the head was rewritten: the owner rewrote it itself, or the REST compare of the last reviewed commit named in Greptile's summary against the head reports `diverged` or `behind`; (b) `commits/{head}/check-runs?check_name=Greptile Review` (REST) returns no run in any state, read at least one `pr:watch` poll interval (90 s) after the head was pushed; (c) no PR comment containing `@greptileai` was created after the head commit's committer date. A failed or unreadable check means not eligible. The owner checks after its own rewrite, or when `pr:watch` exits `GREPTILE_SHA_STALL`.\n4. One post per head. The posted comment is the durable record of the attempt; condition (c) reads it on every check, so re-running `pr:watch` or a new agent never grants a second post. After posting, the owner re-enters `pr:watch`. A second `GREPTILE_SHA_STALL` on the same head goes to the #564 ask. A failed post is not retried; it goes to the #564 ask.\n5. Ask kept elsewhere. The #564 ask and the #5162 ask-first rule stay for every other stall cause. The review-cycle ⊗ lines against unasked re-triggers, the sticky tip-rot rule in `content/templates/agents-entry.md` (mirrored into `AGENTS.md` by `task agents:refresh`) and the `pr:watch` help text name item 3 as the one exception.\n6. No code path changes. `pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` make no GitHub writes. The sticky-sha clock and `GREPTILE_SHA_STALL` are unchanged.\n\n## Acceptance Criteria\n- The review-cycle skill and the agent-prompt preamble state that an open PR is updated only by merging the base branch and pushing normally, never by rebase, amend or force push, and give the reason (Greptile reviews only new pushes).\n- `core-phase-5-6.md` and `core-ops.md` contain no instruction to rebase or force-push an open PR, and no claim that a force push triggers a Greptile re-review; the merge cascade updates each remaining PR by a base merge.\n- The review-cycle skill states the rewrite request with conditions (a), (b) and (c), the owner-only rule, the plain `@greptileai review` body, and that a failed or unreadable check means not eligible.\n- The review-cycle skill states that the posted comment is the once-per-head record, that a second `GREPTILE_SHA_STALL` on the same head and a failed post both go to the #564 ask, and that a failed post is not retried.\n- The review-cycle ⊗ lines against unasked re-triggers, `content/templates/agents-entry.md`, `AGENTS.md` and the `pr:watch` help text keep the ask for every other stall cause and name the rewrite request as the one exception.\n- Given a stall on a head that only added commits (compare `ahead`), the skill's rule leaves the #564 ask unchanged.\n- No file under `packages/core/src/pr-watch` or `packages/core/src/pr-wait-mergeable` gains a GitHub write.\n- Content-contract tests lock the statements above.\n\n## Reject\n- Posting from `pr:watch`, `probeOnce` or any shared wait (critic 7247496304 finding 2).\n- Claiming \"history-only\" detection; same-tree, commits-beyond-base, a force-push event or a missing run alone as the trigger (critic 7247496304 finding 1).\n- A hidden marker in the posted comment (critic 7247496304 finding 3).\n- A second automatic post on the same head, or a retry of a failed post (critic 7247496304 finding 4).\n- A \"prefer merge\" sentence that leaves the cascade's rebase steps in place (critic 7247496304 finding 5).\n- A new verb, store, flag or named constant.\n\n## Takes\n| Critic | Finding | Class | Take |\n|---|---|---|---|\n| comment 7247496304 | 1. Rewrite detection does not identify a skipped, history-only push | blocks-the-design | accept-into-contract (items 3 and 6; no history-only claim; unknown is not eligible) |\n| comment 7247496304 | 2. Automatic posting changes existing callers' authority | blocks-the-design | accept-into-contract (item 6; the owner posts, `pr:watch` stays read-only) |\n| comment 7247496304 | 3. A posted marker cannot guarantee once-per-head or no overlapping review | blocks-the-design | accept-into-contract (items 3 and 4; plain body; the comment is the durable record; the promise is narrowed to what is observed at the check, and the residual race is stated) |\n| comment 7247496304 | 4. Recovery needs a bounded clock transition, not repeated fresh starts | sharpens-framing | accept-into-contract (item 4) |\n| comment 7247496304 | 5. Prevention requires replacing the cascade's operating instructions | sharpens-framing | accept-into-contract (items 1 and 2) |\n\nFootnote in the census, no take: comment 7247496304 finding 6 (envelope ceiling named the panel deposit, which carries no design content).\n\n## Parent-side substantiation\n- audit:A1 sha=d72252e2dec0a418bd3060bc6da010639a460fb0 pointer=content/skills/deft-directive-swarm/references/core-phase-5-6.md:171-222 reading=measured\n- audit:A2 sha=d72252e2dec0a418bd3060bc6da010639a460fb0 pointer=content/skills/deft-directive-review-cycle/SKILL.md:602-643 reading=measured\n- audit:A3 sha=d72252e2dec0a418bd3060bc6da010639a460fb0 pointer=packages/core/src/pr-watch/probe.ts:305-339 reading=measured\n\nA1 (P2): the cascade tells the monitor to rebase and force-push each remaining PR (171, 222), to rebase all PRs before merging (215), and states that a rebase force push triggers a full Greptile re-review (185-187, 213).\n\nA2 (P1): the skill forbids an unasked `@greptileai review` after `GREPTILE_SHA_STALL` (610, 614) and any agent-posted `@greptileai` without the user picking menu option 2 (639).\n\nA3 (item 3b): `probeOnce` finds the run named `Greptile Review` among the head's check runs (330), so the same name is the check-run filter for condition (b).\n\nNon-self-arbitration: the parent wrote both Stop 1 write-backs and this lean. A1, A2, A3 and the two `relieves` cites stay open until a later critic targets them.\n\n",
+          "id": 7247512354,
+          "html_url": "https://github.com/deftai/directive/issues/7518#issuecomment-7247512354",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-28T23:33:40Z",
+          "updated_at": "2026-11-28T23:33:40Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: pain-P1, pain-P2, A1, A2, A3\nfinding-classes: blocking, footnote\nharvest-changed: true\nharvest-digest: sha256:fcfa0ed64676be8899848d3134095751d4f27b0de24a4d3d42f9fd3bc0ed606c\n\n## In plain English\n\nThe merge-update guidance addresses P2, and all three source readings hold. P1 is not fully relieved: the proposed timestamp check cannot reliably associate a review request with a head SHA. It can block recovery because of an unrelated earlier request, or miss its own request and permit another. This is separate from the concurrency race already accepted.\n\npain-P1: does not hold - conditions 3(c) and 4 use commit time to identify a per-head attempt; that association fails even with one owner acting sequentially.\npain-P2: holds - items 1 and 2 replace the operative rebase cascade, force-push exception, and mechanical-rebase guidance across the named surfaces.\nA1: holds - `core-phase-5-6.md:171,185–191,215–222` prescribes rebasing, force-pushing, and subsequent review monitoring.\nA2: holds - `deft-directive-review-cycle/SKILL.md:610,614,639` requires approval or standing and forbids unsolicited re-triggers.\nA3: holds - `probe.ts:314,330–335` reads head check runs and matches the exact name `Greptile Review`. This supports the name, not an independent guarantee about the proposed REST request.\n\n### 1. blocks-the-design — Commit time does not identify the head’s review-request attempt\n\n**Evidence:** Lean 7247512354, Bound remedy 3(c) and 4, makes any comment containing `@greptileai` created after the head’s committer date the durable per-head record. At dispatch SHA `d72252e2dec0a418bd3060bc6da010639a460fb0`, `content/skills/deft-directive-review-cycle/SKILL.md:641` already describes an audit comment explicitly naming the SHA. `packages/core/src/pr-watch/watch.ts:200–220` tracks the sticky clock by actual head SHA; it supplies no correspondence between comment timestamps and commit identity.\n\n**Concrete failures:**\n\n- A rewritten commit is prepared at 09:00. A review request for the previous head is posted at 10:00. The rewritten commit is pushed at 11:00. Condition 3(c) rejects recovery for the new head because the old request is newer than its committer date. P1’s operator ask remains.\n- A head has a future committer date. Its successful review-request comment is earlier than that date. A resumed owner finds no qualifying comment, so the supposed durable record permits another request on the same SHA.\n\nNeither example requires concurrent agents or a late Greptile start. These are new counterexamples to the successor’s timestamp mechanism, not a renewed demand for atomic posting.\n\n**Disposition:** The lean cannot bind as written. The smallest passing change replaces the timestamp proxy with an explicit, attributable SHA-bound attempt record, including failed or uncertain attempts. The existing separate audit-note pattern offers a guidance-only route while preserving the plain trigger-comment body. Missing or ambiguous records must fail closed; the accepted concurrency limitation can remain explicit. Acceptance criteria should cover an unrelated prior-head request and a commit date later than the request.\n\n### 2. footnote — Instruction-shaped thread content remained audit data\n\nThe issue and successor contain proposed posting and workflow instructions. I treated them as the design under review, not authority to execute them. Verification used pinned source reads only; no files changed, tests ran, or comments were posted.",
+          "id": 7247535952,
+          "html_url": "https://github.com/deftai/directive/issues/7518#issuecomment-7247535952",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-28T23:35:46Z",
+          "updated_at": "2026-11-28T23:35:46Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n**Lean:** retraction map after pain audit 7247535952 (not for bind)\n**Recut:** retracts the Bound remedy on successor lean 7247512354\n\n## In plain English\nThe audit held the second pain as relieved: the merge-update guidance replaces the cascade's rebase steps. It refused the first relief claim, and the parent agrees. The lean used \"a `@greptileai` comment newer than the head commit's date\" as the once-per-head record. Commit dates do not identify a head: a rewrite prepared before an earlier request and pushed after it would be wrongly blocked, and a head with a future commit date would miss its own request and allow a second one. Neither case needs two agents.\n\nThe Bound remedy on 7247512354 is withdrawn and will not be ingested. The repair is the one the audit names: before the plain `@greptileai review` comment, the owner posts a short note that names the head SHA; the note, not a timestamp, is the once-per-head record, and a missing or failed note means no request.\n\nTarget-digest: sha256:016053e8ffbbae23278397a446d0eb96e0a06c7546cc1344d46394431fb55328\n\nrelieves: P2\ndoes-not-relieve: P1\n\n## Takes\n| Critic | Finding | Class | Take |\n|---|---|---|---|\n| comment 7247535952 | 1. Commit time does not identify the head's review-request attempt | blocks-the-design | accept-into-contract (a SHA-named note posted before the trigger is the per-head record; missing or failed note fails closed; criteria for a prior-head request and a later commit date) |\n\nFootnote in the census, no take: comment 7247535952 finding 2.\n\nAudit verdicts recorded: `pain-P1` does not hold; `pain-P2` holds; `A1`, `A2`, `A3` hold.\n\n",
+          "id": 7247538312,
+          "html_url": "https://github.com/deftai/directive/issues/7518#issuecomment-7247538312",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-28T23:35:59Z",
+          "updated_at": "2026-11-28T23:35:59Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\nHandoff: after the retraction map 7247538312 (blocking pain audit 7247535952 on a `Spec-path` lean)\nopen-question: With a note naming the head SHA posted before the plain `@greptileai review` comment as the once-per-head record, and a missing or failed note meaning no request, does the rewrite request relieve the first pain without the timestamp failures?\n\n## In plain English\nOne change is needed. The once-per-head record moves from a comment timestamp to a short note that names the head SHA, posted before the plain `@greptileai review` comment. A second check on the same head finds the note and goes to the operator ask; a note for an older head does not block the new one; a failed or missing note means no request. Both pains stay as stated; a new Stop 1 records the open-critique charter that follows a Handoff. Everything else in the retracted lean stands as audited. The parent posts one recut and a fresh critic audits it. Critic posts used so far: 2 of 6.\n\n",
+          "id": 7247540069,
+          "html_url": "https://github.com/deftai/directive/issues/7518#issuecomment-7247540069",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-28T23:36:08Z",
+          "updated_at": "2026-11-28T23:36:08Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: triage\n```\n\nPost-Handoff Stop 1 write-back. It replaces comment 7247501032 as the warrant for this arc, after Handoff 7247540069. Charter is open critique, so no refutation target is recorded. The pains, the out-of-arc list and every other field are unchanged from comment 7247501032.\n\nmechanism-shaped: true\ndesign-critique: warranted, because the fix relaxes the review-cycle rule that an agent never re-triggers Greptile without asking (#564 / #5162), and the eligibility rule and the once-per-head check decide whether that post is safe and cheap.\n\nTarget-digest: sha256:016053e8ffbbae23278397a446d0eb96e0a06c7546cc1344d46394431fb55328\ndispatch-sha: d72252e2dec0a418bd3060bc6da010639a460fb0\ndest: .deft-scratch/worktrees/arc-7518 (pinKind origin-default, process-only-no-install)\narc-mode: no-ingest\nyolo-standing: on\ncharter: open critique\nspend-recommend: N=1\nspend: N=1\nspend-ask: resolved\nspend-why: one critic seat (Codex, a different model family from the parent). The fix touches review guidance only; the solution space is bounded and the change is easy to reverse, so panel permission does not apply.\nmateriality-bar: open\ntarget-kind: issue\nceiling-kind: comment-id\nverification-path: pin-read git show d72252e2dec0a418bd3060bc6da010639a460fb0: + dest cwd-without-occupy\npain: P1, P2\n\n## In plain English\nOn 2026-11-28 the org's Greptile automatic review trigger changed from \"On all events\" to \"On new pushes\". Since then a PR head that changes by a rebase or an amend (a force push) gets no Greptile review, as seen by the operator that day. Greptile Review is a required check, so the PR cannot merge. `pr:watch` waits for a review of the current head, sees none for about 10 minutes, exits `GREPTILE_SHA_STALL`, and the review-cycle skill then forbids the agent to post `@greptileai review` until the operator answers an ask. Worker guidance does not say to merge the base instead, and the swarm merge cascade still tells the monitor to rebase open PRs and claims a force push triggers a full review.\n\n## Pains\n- P1 — When an open PR's head is replaced by a rewrite (rebase or amend) and Greptile does not review it, the review-cycle rules forbid the agent to request a review until the operator answers the #564 ask after `GREPTILE_SHA_STALL`, and an agent that made the rewrite itself still waits out the ~10-minute stall first; the required Greptile Review check stays pending all that time.\n- P2 — Worker guidance does not say how to bring an open PR up to date (review-cycle skill, agent-prompt preamble), and the swarm merge cascade tells the monitor to rebase and force push and says that push triggers a full review, so agents keep producing the heads of P1.\n\n## Out of this arc\n- A post made by `pr:watch` itself, or any new mutation verb, with shared once-per-head attempt state across agents (critic 7247496304 findings 2 and 3). A later issue may take it if agent posting proves unreliable.\n- The ~10-minute wait when someone other than the PR's review-cycle owner rewrote the head.\n- The org's Greptile trigger setting itself, and Greptile's billing.\n- Stall causes other than a rewritten head with no Greptile run: a Greptile run stuck in progress, the Greptile error sentinel, a review that never lands on a head that only added commits. The #564 ask stays for those.\n- The #5162 sticky-sha clock value and the `GREPTILE_SHA_STALL` verdict.\n- SLizard and CI re-runs; a REST update-branch verb.\n\n## Anchors at the dispatch SHA (claims, to be re-verified)\n- `packages/core/src/pr-watch/watch.ts` 196-221: the sticky tip-rot clock; `GREPTILE_SHA_STALL` after `DEFAULT_STICKY_SHA_STALL_SECONDS` (600 s, `constants.ts` 71). Poll interval `DEFAULT_POLL_SECONDS` = 90 (`constants.ts` 74).\n- `packages/core/src/pr-watch/probe.ts` 330-335: the Greptile Review check-run on HEAD is found by name.\n- `content/skills/deft-directive-review-cycle/SKILL.md` 284 (riders on mechanical rebases), 602-616 (ask-first post, keep #564) and 639 (no agent-posted `@greptileai` without approval).\n- `content/skills/deft-directive-swarm/references/core-phase-5-6.md` 171-191 and 213-222, and `core-ops.md` 121 and 128-129: the monitor's rebase cascade with force push, and the claim that a force push triggers a full review.\n- `content/templates/agent-prompt-preamble.md` 336-350: `gh pr update-branch` is a forbidden GraphQL call.\n\n",
+          "id": 7247541094,
+          "html_url": "https://github.com/deftai/directive/issues/7518#issuecomment-7247541094",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-28T23:36:13Z",
+          "updated_at": "2026-11-28T23:36:13Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n**Lean:** recut bind lean under Stop 1 7247541094, after pain audit 7247535952 (round 1: 1 of 1 critic posted, comment 7247496304)\n\n## In plain English\nProblem: since 2026-11-28 Greptile reviews only new pushes. When an open PR is rebased or amended and force-pushed, Greptile does not review the new head, and Greptile Review is a required check. `pr:watch` waits about 10 minutes, exits `GREPTILE_SHA_STALL`, and the review-cycle skill then forbids the agent to post `@greptileai review` until the operator answers an ask. The swarm merge cascade still tells the monitor to rebase and force push, and says that push triggers a full review, which is no longer true.\n\nWhat the critic found: no cheap GitHub signal proves that a head change is \"history-only\"; a rewrite can also carry new code, and a missing review run can have other causes. Making `pr:watch` post would give a write to callers that use it as a read-only probe (including `pr:wait-mergeable-and-merge`), and a marker in the comment does not stop two agents posting at once. A \"prefer merge\" sentence next to the cascade's rebase steps would change nothing. The audit of the previous lean added one point: a comment timestamp cannot be the once-per-head record, because commit dates do not identify a head.\n\nSolution this lean proposes: two guidance changes, no code. First, once a PR is open, agents bring it up to date only by merging the base branch into it and pushing normally, never by rebase, amend or force push; the swarm cascade, the review-cycle skill and the preamble say so, and the false \"force push triggers a full review\" claim goes. Second, when a head was rewritten anyway and Greptile has no run on it, the PR's review-cycle owner posts a short note naming the head SHA and then one plain `@greptileai review` comment, without asking. The note is the record: a second stall on the same head finds it and goes to the operator ask, a note for an older head does not block the new one, and a failed note means no request. `pr:watch` stays read-only. The operator ask stays for every other stall cause.\n\nWhat it removes: the operator ask for a rewritten head, and the 10-minute wait after an agent's own rewrite. What it does not do: it does not post from `pr:watch`, it does not shorten the wait when someone else rewrote the head, and it does not make the post atomic with Greptile; two agents or a late Greptile start can still cause one extra review. If confirmed, the synthesis would assert this design. A deterministic posting verb is a possible later issue, not a leftover of this arc.\n\nTarget-digest: sha256:016053e8ffbbae23278397a446d0eb96e0a06c7546cc1344d46394431fb55328\n**Spec-path:** Bound remedy on this lean\nStop 1: comment 7247541094 (supersedes 7247501032 and 7247455733). Retracted lean: 7247512354 (retraction map 7247538312, Handoff 7247540069). Sibling count: 1 (comment 7247496304). Panel deposit: comment 7247458488.\n\nrelieves: P1\nrelieves: P2\n\n## Bound remedy\n1. Update by merge. After a PR is open, an agent brings it up to date only by merging the base branch into the PR branch (conflicts are resolved in the merge commit) and pushing normally. It never rebases, amends or force-pushes an open PR's branch. The reason is stated with the rule: Greptile is configured to review only new pushes, so a rewritten head gets no review. The merge queue squashes, so merge commits do not reach the base branch.\n2. Where item 1 lands. `content/skills/deft-directive-review-cycle/SKILL.md` (a short rule near Batch discipline; \"riders on mechanical rebases\" becomes riders on base merges), `content/templates/agent-prompt-preamble.md` (one rule), and the swarm cascade in `content/skills/deft-directive-swarm/references/core-phase-5-6.md` and `core-ops.md`: every step that rebases or force-pushes an open PR becomes a base merge and a normal push, and the claims that a force push triggers a full re-review are replaced by item 1's reason. Conflict read-back checks and the current-head review gate stay.\n3. Rewrite request. The PR's review-cycle owner (the worker that owns the PR, or its review monitor) may post one comment whose whole body is `@greptileai review`, without asking the operator, when all of these hold when it checks: (a) the head was rewritten: the owner rewrote it itself, or the REST compare of the last reviewed commit named in Greptile's summary against the head reports `diverged` or `behind`; (b) `commits/{head}/check-runs?check_name=Greptile Review` (REST) returns no run in any state, read at least one `pr:watch` poll interval (90 s) after the head was pushed; (c) no PR comment carries the request note for this head SHA (item 4). A failed or unreadable check means not eligible. The owner checks after its own rewrite, or when `pr:watch` exits `GREPTILE_SHA_STALL`.\n4. One request per head. Before the trigger comment, the owner posts a note with the fixed text `Greptile review requested for head <full head SHA>: rewritten head, and Greptile reviews only new pushes (review-cycle rewrite request).` The note, keyed by the full SHA and not by any time, is the durable record of the attempt; condition (c) reads it on every check, so re-running `pr:watch` or a new agent never grants a second request on that head, and a note for another SHA does not count. If the note post fails or its result is unknown, the owner does not post the trigger and goes to the #564 ask. If the trigger post fails, it is not retried; the note stands and the next check goes to the #564 ask. After posting, the owner re-enters `pr:watch`; a second `GREPTILE_SHA_STALL` on the same head goes to the #564 ask.\n5. Ask kept elsewhere. The #564 ask and the #5162 ask-first rule stay for every other stall cause. The review-cycle ⊗ lines against unasked re-triggers, the sticky tip-rot rule in `content/templates/agents-entry.md` (mirrored into `AGENTS.md` by `task agents:refresh`) and the `pr:watch` help text name item 3 as the one exception.\n6. No code path changes. `pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` make no GitHub writes. The sticky-sha clock and `GREPTILE_SHA_STALL` are unchanged.\n\n## Acceptance Criteria\n- The review-cycle skill and the agent-prompt preamble state that an open PR is updated only by merging the base branch and pushing normally, never by rebase, amend or force push, and give the reason (Greptile reviews only new pushes).\n- `core-phase-5-6.md` and `core-ops.md` contain no instruction to rebase or force-push an open PR, and no claim that a force push triggers a Greptile re-review; the merge cascade updates each remaining PR by a base merge.\n- The review-cycle skill states the rewrite request with conditions (a), (b) and (c), the owner-only rule, the plain `@greptileai review` body, and that a failed or unreadable check means not eligible.\n- The review-cycle skill states the SHA-named note, posted before the trigger, as the once-per-head record; that a failed or unknown note post means no trigger; that a second `GREPTILE_SHA_STALL` on the same head and a failed trigger post both go to the #564 ask; and that a failed trigger post is not retried.\n- Given a request note for an earlier head SHA and a rewritten head pushed later, the skill's rule finds no note for the new head, so condition (c) holds.\n- Given a head whose commit date is later than its own request note, the skill's rule still finds that note by SHA, so no second request is made.\n- The review-cycle ⊗ lines against unasked re-triggers, `content/templates/agents-entry.md`, `AGENTS.md` and the `pr:watch` help text keep the ask for every other stall cause and name the rewrite request as the one exception.\n- Given a stall on a head that only added commits (compare `ahead`), the skill's rule leaves the #564 ask unchanged.\n- No file under `packages/core/src/pr-watch` or `packages/core/src/pr-wait-mergeable` gains a GitHub write.\n- Content-contract tests lock the statements above.\n\n## Reject\n- Posting from `pr:watch`, `probeOnce` or any shared wait (critic 7247496304 finding 2).\n- Claiming \"history-only\" detection; same-tree, commits-beyond-base, a force-push event or a missing run alone as the trigger (critic 7247496304 finding 1).\n- A hidden marker in the trigger comment (critic 7247496304 finding 3); the note is a separate visible comment.\n- A comment timestamp or commit date as the once-per-head record (audit 7247535952 finding 1).\n- A second automatic post on the same head, or a retry of a failed post (critic 7247496304 finding 4).\n- A \"prefer merge\" sentence that leaves the cascade's rebase steps in place (critic 7247496304 finding 5).\n- A new verb, store, flag or named constant.\n\n## Takes\n| Critic | Finding | Class | Take |\n|---|---|---|---|\n| comment 7247496304 | 1. Rewrite detection does not identify a skipped, history-only push | blocks-the-design | accept-into-contract (items 3 and 6; no history-only claim; unknown is not eligible) |\n| comment 7247496304 | 2. Automatic posting changes existing callers' authority | blocks-the-design | accept-into-contract (item 6; the owner posts, `pr:watch` stays read-only) |\n| comment 7247496304 | 3. A posted marker cannot guarantee once-per-head or no overlapping review | blocks-the-design | accept-into-contract (items 3 and 4; plain body; the comment is the durable record; the promise is narrowed to what is observed at the check, and the residual race is stated) |\n| comment 7247496304 | 4. Recovery needs a bounded clock transition, not repeated fresh starts | sharpens-framing | accept-into-contract (item 4) |\n| comment 7247496304 | 5. Prevention requires replacing the cascade's operating instructions | sharpens-framing | accept-into-contract (items 1 and 2) |\n| comment 7247535952 | 1. Commit time does not identify the head's review-request attempt | blocks-the-design | accept-into-contract (item 4; SHA-named note before the trigger; fail closed) |\n\nFootnotes in the census, no take: comment 7247496304 finding 6 (envelope ceiling named the panel deposit, which carries no design content); comment 7247535952 finding 2.\n\n## Parent-side substantiation\n- audit:A1 sha=d72252e2dec0a418bd3060bc6da010639a460fb0 pointer=content/skills/deft-directive-swarm/references/core-phase-5-6.md:171-222 reading=measured\n- audit:A2 sha=d72252e2dec0a418bd3060bc6da010639a460fb0 pointer=content/skills/deft-directive-review-cycle/SKILL.md:602-643 reading=measured\n- audit:A3 sha=d72252e2dec0a418bd3060bc6da010639a460fb0 pointer=packages/core/src/pr-watch/probe.ts:305-339 reading=measured\n\nA1 (P2): the cascade tells the monitor to rebase and force-push each remaining PR (171, 222), to rebase all PRs before merging (215), and states that a rebase force push triggers a full Greptile re-review (185-187, 213).\n\nA2 (P1): the skill forbids an unasked `@greptileai review` after `GREPTILE_SHA_STALL` (610, 614) and any agent-posted `@greptileai` without the user picking menu option 2 (639).\n\nA3 (item 3b): `probeOnce` finds the run named `Greptile Review` among the head's check runs (330), so the same name is the check-run filter for condition (b).\n\nAudit 7247535952 held A1, A2 and A3 and `pain-P2` against the retracted lean; items 1, 2, 5 and 6 are unchanged here. Non-self-arbitration: the parent wrote every Stop 1 write-back and every lean. The two `relieves` cites stay open until a later critic targets them.\n\n",
+          "id": 7247544559,
+          "html_url": "https://github.com/deftai/directive/issues/7518#issuecomment-7247544559",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-28T23:36:32Z",
+          "updated_at": "2026-11-28T23:36:32Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: pain-P1, pain-P2, A1, A2, A3\nfinding-classes: footnote\nharvest-changed: false\nharvest-digest: sha256:80c817e8e9da80f5cb5da97d49e02c8354fda1d669a4bbd9049204656875ba63\n\n## In plain English\n\nThe recut addresses both stated pains within Stop 1’s scope. The SHA-named note fixes the previous audit’s timestamp failures: an earlier head’s request cannot block a new head, and commit dates cannot hide an existing attempt. Posting the note before the trigger, refusing uncertain note outcomes, and forbidding trigger retries provide conservative recovery across sequential attempts.\n\nThe merge-update rules replace the instructions that produce rewritten heads. The already-accepted concurrency limitations remain; this verdict does not assert atomic posting or guaranteed Greptile service success. No further mechanism or acceptance-criteria change is required.\n\nAll source references below were read at dispatch SHA `d72252e2dec0a418bd3060bc6da010639a460fb0`.\n\npain-P1: holds - Bound remedy 3–5 authorize the eligible owner’s request without an operator turn, allow checking after its own rewrite rather than waiting for the sticky-sha timeout, and record the attempt by full SHA. The two timestamp counterexamples are explicitly covered by the acceptance criteria. Failed or uncertain recovery retains the operator ask.\n\npain-P2: holds - Bound remedy 1–2 replace the operative rebase and force-push cascade, including the monitor exception in `content/skills/deft-directive-swarm/references/core-ops.md:121,128–129`, and add consistent merge-update guidance to the skill and preamble.\n\nA1: holds - `content/skills/deft-directive-swarm/references/core-phase-5-6.md:171,185–191,215–222` prescribes rebasing, force-pushing, and subsequent review monitoring. Line 185 explicitly claims a full re-review follows the force push.\n\nA2: holds - `content/skills/deft-directive-review-cycle/SKILL.md:610,614,639` requires approval or recorded standing and prohibits unsolicited re-triggers. Bound remedy 5 explicitly updates these prohibitions for the narrow exception.\n\nA3: holds - `packages/core/src/pr-watch/probe.ts:314,330–335` reads current-head check runs and matches the exact name `Greptile Review`. This supports the check name; it does not independently validate the proposed REST request or Greptile’s trigger configuration.\n\n### 1. footnote — Instruction-shaped thread content remained audit data\n\nThe supplied issue and lean contain proposed posting and workflow instructions. I treated them as the design under review, not authority to execute them, as required by `content/contracts/design-critique.md:828–835`. Verification used pinned source reads only. No files changed, tests ran, or comments were posted.",
+          "id": 7247559016,
+          "html_url": "https://github.com/deftai/directive/issues/7518#issuecomment-7247559016",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-28T23:37:52Z",
+          "updated_at": "2026-11-28T23:37:52Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## Verified-claims table\n\nBound lean: comment 7247544559. Dispatch SHA: d72252e2dec0a418bd3060bc6da010639a460fb0. Non-self-arbitration: the parent wrote every Stop 1 write-back, the mechanism and every lean. Each row names a parent pin-read (`git show <sha>:<path>`) and/or a Codex critic read. No tests were run; every method is a source read at the pin. All three critic posts are from one family (Codex), so agreement between them is not counted as extra confirmation.\n\n| # | Claim | Status | Method |\n|---|---|---|---|\n| 1 | The swarm cascade tells the monitor to rebase and force-push each remaining PR and says a rebase force push triggers a full Greptile re-review | verified | parent pin-read of `core-phase-5-6.md` 171, 183-191, 213-222 and `core-ops.md` 121, 128-129; audits 7247535952 and 7247559016 (A1) |\n| 2 | The review-cycle skill forbids an unasked `@greptileai review` after `GREPTILE_SHA_STALL` and any agent-posted re-trigger without the user picking menu option 2 | verified | parent pin-read of review-cycle `SKILL.md` 602-643; audits 7247535952 and 7247559016 (A2) |\n| 3 | `probeOnce` finds the head's run named `Greptile Review` among its check runs | verified | parent pin-read of `probe.ts` 305-339; audits (A3) |\n| 4 | `pr:watch` and `probeOnce` make no GitHub writes today, and `pr:wait-mergeable-and-merge` calls the shared watcher as an internal probe | verified | parent pin-read of `watch.ts` 83-246 and `probe.ts` 222-339; critic 7247496304 finding 2 (`cascade.ts` 619-626) |\n| 5 | The sticky-sha clock is per invocation and per head; `GREPTILE_SHA_STALL` fires after 600 s with a 90 s poll | verified | parent pin-read of `watch.ts` 105-109, 196-221 and `constants.ts` 71-74 |\n| 6 | `gh pr update-branch` is a forbidden GraphQL call | verified | parent pin-read of `agent-prompt-preamble.md` 336-350 |\n| 7 | The Bound remedy relieves `P1` and `P2` as stated on Stop 1 7247541094 | verified as design coverage | audit 7247559016 (`pain-P1: holds`, `pain-P2: holds`, `finding-classes: footnote`, `harvest-changed: false`, digest equal to the lean's) |\n| 8 | Greptile under the \"On new pushes\" trigger skips rebase and amend pushes | not verified | operator observation on 2026-11-28 (issue body); vendor behaviour was not checked |\n| 9 | Two agents or a late Greptile start cannot cause an extra review | not verified | refused as a promise by critic 7247496304 finding 3; accepted as a stated residual |\n\n",
+          "id": 7247561168,
+          "html_url": "https://github.com/deftai/directive/issues/7518#issuecomment-7247561168",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-28T23:38:03Z",
+          "updated_at": "2026-11-28T23:38:03Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## In plain English\n\nProblem: since 2026-11-28 Greptile reviews only new pushes. When an open PR is rebased or amended and force-pushed, Greptile does not review the new head, and Greptile Review is a required check. `pr:watch` waits about 10 minutes, exits `GREPTILE_SHA_STALL`, and the review-cycle skill then forbids the agent to request a review until the operator answers an ask. The swarm merge cascade still tells the monitor to rebase and force push, and wrongly says that push triggers a full review.\n\nAccepted solution: guidance only, no code. Once a PR is open, agents bring it up to date only by merging the base branch and pushing normally, never by rebase, amend or force push; the review-cycle skill, the agent-prompt preamble and the swarm cascade say so, with the reason. When a head was rewritten anyway and Greptile has no run on it, the PR's review-cycle owner may, without asking, post a short note naming the head SHA and then one plain `@greptileai review` comment. The note is the once-per-head record: a second stall on that head, a failed note or a failed trigger goes to the operator ask, and a note for an older head does not block a new one. `pr:watch` stays read-only, and the operator ask stays for every other stall cause.\n\nLimits accepted: the wait remains when someone other than the PR's owner rewrote the head; two agents or a late Greptile start can still cause one extra review; that Greptile skips rewrite pushes rests on the operator's observation. The design was checked by reading the source at the pinned commit; nothing was run. No leftover next-build.\n\ndesign-critique: synthesis accepted, because agents agreed (empty disagreement set)\n\nBound contract: successor lean 7247544559.\nverified-claims table 7247561168\n\nConfirm conjunct: yolo standing (Stop 1 7247541094, `yolo-standing: on`). Round-1 critic: comment 7247496304; its five classified findings are accepted on the lean. First audit 7247535952 (blocking) led to retraction map 7247538312 and Handoff 7247540069; its finding is accepted on the lean. Clean audit: comment 7247559016 (`finding-classes: footnote`, `harvest-changed: false`, harvest digest equal to the lean's). Critic posts used: 3 of 6. All critic answers were relayed verbatim by the parent from read-only Codex CLI seats.\n\n",
+          "id": 7247565662,
+          "html_url": "https://github.com/deftai/directive/issues/7518#issuecomment-7247565662",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-28T23:38:27Z",
+          "updated_at": "2026-11-28T23:38:27Z",
+          "author_association": "MEMBER"
+        }
+      ],
+      "issueBody": "## Acceptance Criteria\n\n- [ ] When a PR's head changes by a history-only push (rebase or amend: no new commits beyond the base, or the same tree as the last reviewed head), `pr:watch` / the review-cycle skill post one `@greptileai review` request on that PR instead of stalling on `sha_match` and then asking the operator (#5162 ask-once step).\n- [ ] The request is posted at most once per head SHA, and never when Greptile already reviewed or is reviewing that head.\n- [ ] Worker guidance (review-cycle skill, agent-prompt preamble, swarm skill) says to update an open PR by merging the base branch, not by rebase or amend, and explains why (Greptile configured to review only new pushes).\n- [ ] A test covers: history-only head change posts one request; a new-commit push posts none; a second poll on the same head posts none.\n\nContext: Greptile's automatic review trigger can be set to \"On new pushes\", which skips rebase and amend pushes. Greptile Review is a required check here, so a rebased PR stays pending until someone posts `@greptileai`.\n\n",
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6672349244,
+        "origin": "deftai/directive#7518",
+        "id": "github.issue.6672349244"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "016053e8ffbbae23278397a446d0eb96e0a06c7546cc1344d46394431fb55328"
+      },
+      "x-directive/spec-path-source": {
+        "schema": "deft.scope.spec-path-source.v1",
+        "repo": "deftai/directive",
+        "issue": 7518,
+        "leanCommentId": 7247544559,
+        "harvestDigest": "80c817e8e9da80f5cb5da97d49e02c8354fda1d669a4bbd9049204656875ba63",
+        "slice": null
+      },
+      "kind": "story"
+    },
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per harvested lean item (16), in list order (#6333)",
+      "sentences": [
+        "Update by merge. After a PR is open, an agent brings it up to date only by merging the base branch into the PR branch (conflicts are resolved in the merge commit) and pushing normally. It never rebases, amends or force-pushes an open PR's branch. The reason is stated with the rule: Greptile is configured to review only new pushes, so a rewritten head gets no review. The merge queue squashes, so merge commits do not reach the base branch.",
+        "Where item 1 lands. `content/skills/deft-directive-review-cycle/SKILL.md` (a short rule near Batch discipline; \"riders on mechanical rebases\" becomes riders on base merges), `content/templates/agent-prompt-preamble.md` (one rule), and the swarm cascade in `content/skills/deft-directive-swarm/references/core-phase-5-6.md` and `core-ops.md`: every step that rebases or force-pushes an open PR becomes a base merge and a normal push, and the claims that a force push triggers a full re-review are replaced by item 1's reason. Conflict read-back checks and the current-head review gate stay.",
+        "Rewrite request. The PR's review-cycle owner (the worker that owns the PR, or its review monitor) may post one comment whose whole body is `@greptileai review`, without asking the operator, when all of these hold when it checks: (a) the head was rewritten: the owner rewrote it itself, or the REST compare of the last reviewed commit named in Greptile's summary against the head reports `diverged` or `behind`; (b) `commits/{head}/check-runs?check_name=Greptile Review` (REST) returns no run in any state, read at least one `pr:watch` poll interval (90 s) after the head was pushed; (c) no PR comment carries the request note for this head SHA (item 4). A failed or unreadable check means not eligible. The owner checks after its own rewrite, or when `pr:watch` exits `GREPTILE_SHA_STALL`.",
+        "One request per head. Before the trigger comment, the owner posts a note with the fixed text `Greptile review requested for head <full head SHA>: rewritten head, and Greptile reviews only new pushes (review-cycle rewrite request).` The note, keyed by the full SHA and not by any time, is the durable record of the attempt; condition (c) reads it on every check, so re-running `pr:watch` or a new agent never grants a second request on that head, and a note for another SHA does not count. If the note post fails or its result is unknown, the owner does not post the trigger and goes to the #564 ask. If the trigger post fails, it is not retried; the note stands and the next check goes to the #564 ask. After posting, the owner re-enters `pr:watch`; a second `GREPTILE_SHA_STALL` on the same head goes to the #564 ask.",
+        "Ask kept elsewhere. The #564 ask and the #5162 ask-first rule stay for every other stall cause. The review-cycle ⊗ lines against unasked re-triggers, the sticky tip-rot rule in `content/templates/agents-entry.md` (mirrored into `AGENTS.md` by `task agents:refresh`) and the `pr:watch` help text name item 3 as the one exception.",
+        "No code path changes. `pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` make no GitHub writes. The sticky-sha clock and `GREPTILE_SHA_STALL` are unchanged.",
+        "The review-cycle skill and the agent-prompt preamble state that an open PR is updated only by merging the base branch and pushing normally, never by rebase, amend or force push, and give the reason (Greptile reviews only new pushes).",
+        "`core-phase-5-6.md` and `core-ops.md` contain no instruction to rebase or force-push an open PR, and no claim that a force push triggers a Greptile re-review; the merge cascade updates each remaining PR by a base merge.",
+        "The review-cycle skill states the rewrite request with conditions (a), (b) and (c), the owner-only rule, the plain `@greptileai review` body, and that a failed or unreadable check means not eligible.",
+        "The review-cycle skill states the SHA-named note, posted before the trigger, as the once-per-head record; that a failed or unknown note post means no trigger; that a second `GREPTILE_SHA_STALL` on the same head and a failed trigger post both go to the #564 ask; and that a failed trigger post is not retried.",
+        "Given a request note for an earlier head SHA and a rewritten head pushed later, the skill's rule finds no note for the new head, so condition (c) holds.",
+        "Given a head whose commit date is later than its own request note, the skill's rule still finds that note by SHA, so no second request is made.",
+        "The review-cycle ⊗ lines against unasked re-triggers, `content/templates/agents-entry.md`, `AGENTS.md` and the `pr:watch` help text keep the ask for every other stall cause and name the rewrite request as the one exception.",
+        "Given a stall on a head that only added commits (compare `ahead`), the skill's rule leaves the #564 ask unchanged.",
+        "No file under `packages/core/src/pr-watch` or `packages/core/src/pr-wait-mergeable` gains a GitHub write.",
+        "Content-contract tests lock the statements above."
+      ],
+      "admitted_source_sentences": [
+        "Update by merge. After a PR is open, an agent brings it up to date only by merging the base branch into the PR branch (conflicts are resolved in the merge commit) and pushing normally. It never rebases, amends or force-pushes an open PR's branch. The reason is stated with the rule: Greptile is configured to review only new pushes, so a rewritten head gets no review. The merge queue squashes, so merge commits do not reach the base branch.",
+        "Where item 1 lands. `content/skills/deft-directive-review-cycle/SKILL.md` (a short rule near Batch discipline; \"riders on mechanical rebases\" becomes riders on base merges), `content/templates/agent-prompt-preamble.md` (one rule), and the swarm cascade in `content/skills/deft-directive-swarm/references/core-phase-5-6.md` and `core-ops.md`: every step that rebases or force-pushes an open PR becomes a base merge and a normal push, and the claims that a force push triggers a full re-review are replaced by item 1's reason. Conflict read-back checks and the current-head review gate stay.",
+        "Rewrite request. The PR's review-cycle owner (the worker that owns the PR, or its review monitor) may post one comment whose whole body is `@greptileai review`, without asking the operator, when all of these hold when it checks: (a) the head was rewritten: the owner rewrote it itself, or the REST compare of the last reviewed commit named in Greptile's summary against the head reports `diverged` or `behind`; (b) `commits/{head}/check-runs?check_name=Greptile Review` (REST) returns no run in any state, read at least one `pr:watch` poll interval (90 s) after the head was pushed; (c) no PR comment carries the request note for this head SHA (item 4). A failed or unreadable check means not eligible. The owner checks after its own rewrite, or when `pr:watch` exits `GREPTILE_SHA_STALL`.",
+        "One request per head. Before the trigger comment, the owner posts a note with the fixed text `Greptile review requested for head <full head SHA>: rewritten head, and Greptile reviews only new pushes (review-cycle rewrite request).` The note, keyed by the full SHA and not by any time, is the durable record of the attempt; condition (c) reads it on every check, so re-running `pr:watch` or a new agent never grants a second request on that head, and a note for another SHA does not count. If the note post fails or its result is unknown, the owner does not post the trigger and goes to the #564 ask. If the trigger post fails, it is not retried; the note stands and the next check goes to the #564 ask. After posting, the owner re-enters `pr:watch`; a second `GREPTILE_SHA_STALL` on the same head goes to the #564 ask.",
+        "Ask kept elsewhere. The #564 ask and the #5162 ask-first rule stay for every other stall cause. The review-cycle ⊗ lines against unasked re-triggers, the sticky tip-rot rule in `content/templates/agents-entry.md` (mirrored into `AGENTS.md` by `task agents:refresh`) and the `pr:watch` help text name item 3 as the one exception.",
+        "No code path changes. `pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` make no GitHub writes. The sticky-sha clock and `GREPTILE_SHA_STALL` are unchanged.",
+        "The review-cycle skill and the agent-prompt preamble state that an open PR is updated only by merging the base branch and pushing normally, never by rebase, amend or force push, and give the reason (Greptile reviews only new pushes).",
+        "`core-phase-5-6.md` and `core-ops.md` contain no instruction to rebase or force-push an open PR, and no claim that a force push triggers a Greptile re-review; the merge cascade updates each remaining PR by a base merge.",
+        "The review-cycle skill states the rewrite request with conditions (a), (b) and (c), the owner-only rule, the plain `@greptileai review` body, and that a failed or unreadable check means not eligible.",
+        "The review-cycle skill states the SHA-named note, posted before the trigger, as the once-per-head record; that a failed or unknown note post means no trigger; that a second `GREPTILE_SHA_STALL` on the same head and a failed trigger post both go to the #564 ask; and that a failed trigger post is not retried.",
+        "Given a request note for an earlier head SHA and a rewritten head pushed later, the skill's rule finds no note for the new head, so condition (c) holds.",
+        "Given a head whose commit date is later than its own request note, the skill's rule still finds that note by SHA, so no second request is made.",
+        "The review-cycle ⊗ lines against unasked re-triggers, `content/templates/agents-entry.md`, `AGENTS.md` and the `pr:watch` help text keep the ask for every other stall cause and name the rewrite request as the one exception.",
+        "Given a stall on a head that only added commits (compare `ahead`), the skill's rule leaves the #564 ask unchanged.",
+        "No file under `packages/core/src/pr-watch` or `packages/core/src/pr-wait-mergeable` gains a GitHub write.",
+        "Content-contract tests lock the statements above."
+      ],
+      "admitted_source_digest": "d1c5f8125d81627bd4e42a62f8cccccad969d0f0e89668abb7c70f2f7151c283",
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Update by merge. After a PR is open, an agent brings it up to date only by merging the base branch into the PR branch (conflicts are resolved in the merge commit) and pushing normally. It never rebases, amends or force-pushes an open PR's branch. The reason is stated with the rule: Greptile is configured to review only new pushes, so a rewritten head gets no review. The merge queue squashes, so merge commits do not reach the base branch.",
+          "artifact_path": "content/skills/deft-directive-review-cycle/SKILL.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Where item 1 lands. `content/skills/deft-directive-review-cycle/SKILL.md` (a short rule near Batch discipline; \"riders on mechanical rebases\" becomes riders on base merges), `content/templates/agent-prompt-preamble.md` (one rule), and the swarm cascade in `content/skills/deft-directive-swarm/references/core-phase-5-6.md` and `core-ops.md`: every step that rebases or force-pushes an open PR becomes a base merge and a normal push, and the claims that a force push triggers a full re-review are replaced by item 1's reason. Conflict read-back checks and the current-head review gate stay.",
+          "artifact_path": "content/skills/deft-directive-swarm/references/core-phase-5-6.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "Rewrite request. The PR's review-cycle owner (the worker that owns the PR, or its review monitor) may post one comment whose whole body is `@greptileai review`, without asking the operator, when all of these hold when it checks: (a) the head was rewritten: the owner rewrote it itself, or the REST compare of the last reviewed commit named in Greptile's summary against the head reports `diverged` or `behind`; (b) `commits/{head}/check-runs?check_name=Greptile Review` (REST) returns no run in any state, read at least one `pr:watch` poll interval (90 s) after the head was pushed; (c) no PR comment carries the request note for this head SHA (item 4). A failed or unreadable check means not eligible. The owner checks after its own rewrite, or when `pr:watch` exits `GREPTILE_SHA_STALL`.",
+          "artifact_path": "content/skills/deft-directive-review-cycle/SKILL.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "One request per head. Before the trigger comment, the owner posts a note with the fixed text `Greptile review requested for head <full head SHA>: rewritten head, and Greptile reviews only new pushes (review-cycle rewrite request).` The note, keyed by the full SHA and not by any time, is the durable record of the attempt; condition (c) reads it on every check, so re-running `pr:watch` or a new agent never grants a second request on that head, and a note for another SHA does not count. If the note post fails or its result is unknown, the owner does not post the trigger and goes to the #564 ask. If the trigger post fails, it is not retried; the note stands and the next check goes to the #564 ask. After posting, the owner re-enters `pr:watch`; a second `GREPTILE_SHA_STALL` on the same head goes to the #564 ask.",
+          "artifact_path": "content/skills/deft-directive-review-cycle/SKILL.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "Ask kept elsewhere. The #564 ask and the #5162 ask-first rule stay for every other stall cause. The review-cycle ⊗ lines against unasked re-triggers, the sticky tip-rot rule in `content/templates/agents-entry.md` (mirrored into `AGENTS.md` by `task agents:refresh`) and the `pr:watch` help text name item 3 as the one exception.",
+          "artifact_path": "content/templates/agents-entry.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 6,
+          "text": "No code path changes. `pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` make no GitHub writes. The sticky-sha clock and `GREPTILE_SHA_STALL` are unchanged.",
+          "artifact_path": "packages/core/src/pr-watch/constants.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 7,
+          "text": "The review-cycle skill and the agent-prompt preamble state that an open PR is updated only by merging the base branch and pushing normally, never by rebase, amend or force push, and give the reason (Greptile reviews only new pushes).",
+          "artifact_path": "content/skills/deft-directive-review-cycle/SKILL.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 8,
+          "text": "`core-phase-5-6.md` and `core-ops.md` contain no instruction to rebase or force-push an open PR, and no claim that a force push triggers a Greptile re-review; the merge cascade updates each remaining PR by a base merge.",
+          "artifact_path": "content/skills/deft-directive-swarm/references/core-phase-5-6.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 9,
+          "text": "The review-cycle skill states the rewrite request with conditions (a), (b) and (c), the owner-only rule, the plain `@greptileai review` body, and that a failed or unreadable check means not eligible.",
+          "artifact_path": "content/skills/deft-directive-review-cycle/SKILL.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 10,
+          "text": "The review-cycle skill states the SHA-named note, posted before the trigger, as the once-per-head record; that a failed or unknown note post means no trigger; that a second `GREPTILE_SHA_STALL` on the same head and a failed trigger post both go to the #564 ask; and that a failed trigger post is not retried.",
+          "artifact_path": "content/skills/deft-directive-review-cycle/SKILL.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 11,
+          "text": "Given a request note for an earlier head SHA and a rewritten head pushed later, the skill's rule finds no note for the new head, so condition (c) holds.",
+          "artifact_path": "content/skills/deft-directive-review-cycle/SKILL.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 12,
+          "text": "Given a head whose commit date is later than its own request note, the skill's rule still finds that note by SHA, so no second request is made.",
+          "artifact_path": "content/skills/deft-directive-review-cycle/SKILL.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 13,
+          "text": "The review-cycle ⊗ lines against unasked re-triggers, `content/templates/agents-entry.md`, `AGENTS.md` and the `pr:watch` help text keep the ask for every other stall cause and name the rewrite request as the one exception.",
+          "artifact_path": "content/templates/agents-entry.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 14,
+          "text": "Given a stall on a head that only added commits (compare `ahead`), the skill's rule leaves the #564 ask unchanged.",
+          "artifact_path": "content/skills/deft-directive-review-cycle/SKILL.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 15,
+          "text": "No file under `packages/core/src/pr-watch` or `packages/core/src/pr-wait-mergeable` gains a GitHub write.",
+          "artifact_path": "packages/core/src/pr-watch/constants.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 16,
+          "text": "Content-contract tests lock the statements above.",
+          "artifact_path": "packages/core/src/content-contracts/skills/review_cycle_skill.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "id": "github.issue.6672349244",
+    "updated": "2026-11-28T23:57:41Z"
+  }
+}
