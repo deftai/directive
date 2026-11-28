@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7502",
+  "decision": "design-critique: not warranted for #7502, because the fix is narrow: admit agy invoke_subagent only when args.TypeName is exactly 'research', routed as spawn-explore-ready through the existing routing conjunct; every other TypeName/Workspace stays denied; each agy child runs its own PreToolUse hooks under its own conversationId, so gates still apply to child writes",
+  "governingRule": {
+    "description": "Before issue:ingest: arc or design-critique: not warranted, because ...",
+    "path": "AGENTS.md",
+    "rfc2119": "MUST"
+  },
+  "alternativesConsidered": [
+    {
+      "option": "Run a design-critique arc"
+    },
+    {
+      "option": "Admit Workspace branch|share children now"
+    }
+  ],
+  "whyWinner": "Scott approved building with no arc (2026-11-28); one narrow dispatcher admit plus a TypeName forward, covered by unit tests",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-11-28T23:13:36Z",
+  "revisitTrigger": "If Workspace branch|share children are to be admitted, run an agy observation run and an arc",
+  "tags": [
+    "process"
+  ],
+  "relatedIssues": [
+    7502
+  ]
+}

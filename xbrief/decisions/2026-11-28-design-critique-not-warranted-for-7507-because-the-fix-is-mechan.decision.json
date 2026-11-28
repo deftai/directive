@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7507-because-the-fix-is-mechan",
+  "decision": "design-critique: not warranted for #7507, because the fix is mechanical: derive the disable-host-hooks usage host list from the real host list and add agy to the doc",
+  "governingRule": {
+    "description": "Before issue:ingest record arc or design-critique: not warranted, because ...",
+    "path": "AGENTS.md",
+    "rfc2119": "MUST"
+  },
+  "alternativesConsidered": [
+    {
+      "option": "run a design-critique arc on #7507"
+    }
+  ],
+  "whyWinner": "The usage text hard-codes a stale host list; deriving it from the canonical host list and adding agy to one doc leaves no design fork for an arc to resolve",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-11-28T23:07:03Z",
+  "revisitTrigger": "If the fix needs a new host-registry contract or a change to plan.policy.hostHooks semantics",
+  "tags": [
+    "process",
+    "docs"
+  ]
+}

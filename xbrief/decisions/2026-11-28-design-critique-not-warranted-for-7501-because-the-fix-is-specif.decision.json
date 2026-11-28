@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7501-because-the-fix-is-specif",
+  "decision": "design-critique: not warranted for #7501, because the fix is specified: probe the hook the host actually runs (wired .agents/deft-hook-<hash>.mjs or the pinned node_modules/@deftai/directive-runtime/dist/hook-bin.js), name a shadowing PATH binary, and print the resolved path plus an output excerpt on failure",
+  "governingRule": {
+    "description": "Before issue:ingest: arc or design-critique: not warranted, because ...",
+    "path": "AGENTS.md",
+    "rfc2119": "MUST"
+  },
+  "alternativesConsidered": [
+    {
+      "option": "Run a design-critique arc"
+    },
+    {
+      "option": "Only improve the failure message"
+    }
+  ],
+  "whyWinner": "Scott accepted the build with no arc (2026-11-28); the issue states the expected behavior and the change is confined to agent-hooks-live-probe.ts",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-11-28T23:07:06Z",
+  "revisitTrigger": "If the fix needs installer, doctor or hook-deposit changes beyond the live probe, run an arc",
+  "tags": [
+    "process"
+  ],
+  "relatedIssues": [
+    7501
+  ]
+}
