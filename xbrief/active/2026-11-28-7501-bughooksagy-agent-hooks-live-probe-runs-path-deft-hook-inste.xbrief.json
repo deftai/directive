@@ -1,0 +1,146 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7501",
+    "updated": "2026-11-28T23:17:00Z"
+  },
+  "plan": {
+    "title": "bug(hooks,agy): agent-hooks live probe runs PATH deft-hook instead of pinned runtime and hides probed path/stdout on failure",
+    "status": "running",
+    "narratives": {
+      "Description": "The agent-hooks live probe resolves deft-hook from PATH instead of running the hook the host actually executes. A stale PATH binary then fails the probe and blocks Edit and Write. Probe the wired host outer or the pinned hook-bin.js, and report the resolved path and an output excerpt when a probe fails.",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7501",
+      "Overview": "## Summary\n\nIn an OVPR consumer repo pinned to `@deftai/directive-runtime@0.132.1`, Antigravity (`agy`) hook execution runs `.agents/deft-hook-<hash>.mjs` -> `node_modules/@deftai/directive-runtime/dist/hook-bin.js`. However, `probeAgentHooksLive` (`vendor/directive-core/dist/verify-env/agent-hooks-live-probe.js`) resolves `deft-hook` from `PATH` instead of probing the repo's actual installed host outer / pinned `hook-bin.js`.\n\nWhen a stale/legacy `deft-hook` exists earlier on `PATH` (for example `~/.grok/bin/deft-hook` ahead of nvm's `deft-hook`), the `agy/allow` live probe fails with:\n\n```text\nsession ritual gated step 'agent_hooks' failed: ❌ deft agent hook readiness: deft agent hooks live probe FAILED: agy/allow: missing-allow (expected agy decision allow). Recovery: npm i -g @deftai/directive, then directive install --repair.\n```\n\nThis blocks all `Edit`/`Write` calls in Antigravity even though:\n1. `@deftai/directive@0.132.1` is installed globally in nvm and `@deftai/directive-runtime@0.132.1` is installed in the project.\n2. Running the repo's actual hook outer (`node .agents/deft-hook-aee61ba9.mjs --host agy --event tool.before`) returns `{\"decision\":\"allow\"}`.\n3. Running the real nvm `deft-hook` returns `{\"decision\":\"allow\"}`.\n\n## Why it was hard to diagnose\n\n- The error message does **not** report the resolved `command` path (`commandIdentity.path`, e.g. `/Users/<user>/.grok/bin/deft-hook`) or the actual stdout snippet (`{\"permission\":\"allow\",\"code\":\"write-ready\"}`) that failed validation.\n- The printed recovery (`npm i -g @deftai/directive, then directive install --repair`) cannot fix a shadowed `PATH` binary earlier in `$PATH`.\n\n## Expected behavior\n\n1. In OVPR repos, `probeAgentHooksLive` should probe the repo's wired host outer / pinned `node_modules/@deftai/directive-runtime/dist/hook-bin.js` (the code path hosts actually execute), or detect `PATH` shadowing against the global `@deftai/directive` install.\n2. On any live-probe failure (`missing-allow`, `missing-deny`, `unparseable-json`, etc.), include the resolved binary path and a truncated stdout/stderr excerpt so operators can immediately spot `PATH` shadowing.\n\n## Environment\n\n- Host: Antigravity (`agy`), macOS\n- Consumer repo: `deftai/evolution` (`status_sphere_deft_agent` linked worktree at `721b9de4`, v5.2.0)\n- `@deftai/directive` / `@deftai/directive-runtime`: `0.132.1`\n## Acceptance Criteria\n\n- [ ] probeAgentHooksLive probes the hook the host actually runs (the wired .agents/deft-hook-<hash>.mjs or the pinned node_modules/@deftai/directive-runtime/dist/hook-bin.js) instead of a PATH deft-hook, and names a shadowing PATH deft-hook binary when one differs.\n- [ ] On any live-probe failure the message includes the resolved command path and a truncated stdout/stderr excerpt.\n- [ ] The recovery text does not recommend reinstalling when the failing command is a shadowing PATH binary.\n\n",
+      "Labels": "bug, agent-experience, harness, urgent, area:cli, dogfood, framework-gap, core-capabilities, promise:lifecycle"
+    },
+    "items": [
+      {
+        "title": "probeAgentHooksLive probes the hook the host actually runs (the wired .agents/deft-hook-<hash>.mjs or the pinned node_modules/@deftai/directive-runtime/dist/hook-bin.js) instead of a PATH deft-hook, and names a shadowing PATH deft-hook binary when one differs.",
+        "status": "proposed",
+        "id": "clause.1"
+      },
+      {
+        "title": "On any live-probe failure the message includes the resolved command path and a truncated stdout/stderr excerpt.",
+        "status": "proposed",
+        "id": "clause.2"
+      },
+      {
+        "title": "The recovery text does not recommend reinstalling when the failing command is a shadowing PATH binary.",
+        "status": "proposed",
+        "id": "clause.3"
+      }
+    ],
+    "tags": [
+      "bug",
+      "agent-experience",
+      "harness",
+      "urgent",
+      "area:cli",
+      "dogfood",
+      "framework-gap",
+      "core-capabilities",
+      "promise:lifecycle"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7501",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7501: bug(hooks,agy): agent-hooks live probe runs PATH deft-hook instead of pinned runtime and hides probed path/stdout on failure"
+      }
+    ],
+    "metadata": {
+      "kind": "story",
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "deft-hook",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L5"
+        }
+      ],
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "agent-hook-readiness",
+        "size": "S",
+        "file_scope": [
+          "packages/core/src/verify-env/agent-hooks-live-probe.ts",
+          "packages/core/src/verify-env/agent-hooks-live-probe.test.ts",
+          "packages/core/src/verify-env/agent-hook-readiness.ts",
+          "packages/core/src/verify-env/agent-hook-readiness.test.ts",
+          "packages/core/src/doctor/agent-hooks.test.ts",
+          "changelog.d/7501-agent-hooks-probe-wired-hook.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6657538499.json"
+        ],
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "verify_commands": [
+          "pnpm exec vitest run --reporter=dot packages/core/src/verify-env/agent-hooks-live-probe.test.ts packages/core/src/verify-env/agent-hook-readiness.test.ts packages/core/src/doctor/agent-hooks.test.ts"
+        ],
+        "expected_outputs": [
+          "live probe runs the wired or pinned hook; failure messages name the command path and an output excerpt; shadowed PATH binary gets PATH-specific recovery"
+        ],
+        "model_tier": "standard"
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6657538499,
+        "origin": "deftai/directive#7501",
+        "id": "github.issue.6657538499"
+      }
+    },
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (3), in order (#6333)",
+      "sentences": [
+        "probeAgentHooksLive probes the hook the host actually runs (the wired .agents/deft-hook-<hash>.mjs or the pinned node_modules/@deftai/directive-runtime/dist/hook-bin.js) instead of a PATH deft-hook, and names a shadowing PATH deft-hook binary when one differs.",
+        "On any live-probe failure the message includes the resolved command path and a truncated stdout/stderr excerpt.",
+        "The recovery text does not recommend reinstalling when the failing command is a shadowing PATH binary."
+      ],
+      "admitted_source_sentences": [
+        "probeAgentHooksLive probes the hook the host actually runs (the wired .agents/deft-hook-<hash>.mjs or the pinned node_modules/@deftai/directive-runtime/dist/hook-bin.js) instead of a PATH deft-hook, and names a shadowing PATH deft-hook binary when one differs.",
+        "On any live-probe failure the message includes the resolved command path and a truncated stdout/stderr excerpt.",
+        "The recovery text does not recommend reinstalling when the failing command is a shadowing PATH binary."
+      ],
+      "admitted_source_digest": "0805e35bfdb1beffec934694b5da684ab061482cea5db7fea9ef327335e9b0ad",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "probeAgentHooksLive probes the hook the host actually runs (the wired .agents/deft-hook-<hash>.mjs or the pinned node_modules/@deftai/directive-runtime/dist/hook-bin.js) instead of a PATH deft-hook, and names a shadowing PATH deft-hook binary when one differs.",
+          "artifact_path": "packages/core/src/verify-env/agent-hooks-live-probe.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "On any live-probe failure the message includes the resolved command path and a truncated stdout/stderr excerpt.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "The recovery text does not recommend reinstalling when the failing command is a shadowing PATH binary.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "id": "github.issue.6657538499",
+    "updated": "2026-11-28T23:17:00Z"
+  }
+}
