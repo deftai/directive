@@ -8,7 +8,7 @@
     "title": "bug(hooks): worktree rebase across directive-runtime pin bump deadlocks pre-commit with AC9.7",
     "status": "running",
     "narratives": {
-      "Description": "bug(hooks): worktree rebase across directive-runtime pin bump deadlocks pre-commit with AC9.7",
+      "Description": "An agent that rebases a linked worktree across a runtime pin bump gets a fail-closed pin-mismatch message that says a person must run the install, and a managed AGENTS line that forbids installing anything itself. Reword both so an agent may run the exact lockfile install at the project root when the installed runtime is not the pin. Text only: no new gate, no new hook, no global-launcher fallback.",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7504",
       "Overview": "## Problem\n\nWhen an agent works in a linked git worktree created before `origin/main` bumped `@deftai/directive-runtime` (e.g. `0.131.0` → `0.132.1`) and rebases the worktree branch onto `origin/main`:\n\n1. `package.json` in the worktree now pins `@deftai/directive-runtime@0.132.1`.\n2. The worktree's existing `node_modules/@deftai/directive-runtime` still holds `0.131.0`.\n3. Every `deft` / `directive` invocation and `.githooks/pre-commit` fails closed with:\n   `Directive can't run: the installed @deftai/directive-runtime 0.131.0 is not the pinned 0.132.1. Run npm install in a terminal in this project.`\n4. Simultaneously, `AGENTS.md` AC9.7 / #3785 instructs agents: `⊗ Install anything yourself (a person runs the AC9.7 fix)`, while git hooks cannot be bypassed.\n\nThis creates a hard deadlock for autonomous agents rebasing long-lived or pre-existing worktrees whenever `main` upgrades `@deftai/directive-runtime`.\n\n## Expected Behavior\n\nEither:\n- `.githooks/_directive-run.sh` / `directive` should gracefully handle worktree pin skew when the global launcher matches the repo pin (here global launcher was already `0.132.1` matching `package.json` `0.132.1`, only local `node_modules` was `0.131.0`), OR\n- Provide a sanctioned non-destructive sync path (e.g., `npm ci` / worktree post-rebase hook / fallback to main repo `node_modules` when identical lockfile pin is already installed there) so rebasing onto `main` doesn't brick `git commit` mid-session.\n\n## Environment\n- Repo: `deftai/evolution` (linked worktree `redesign_agent_desk_widgets`)\n- Global launcher: `0.132.1`\n- Worktree `package.json` pin after rebase onto `main` (`v5.2.5`): `0.132.1`\n- Worktree `node_modules/@deftai/directive-runtime`: `0.131.0`\n\n## Acceptance Criteria\n\n- [ ] `.githooks/pre-commit` and `directive` no longer brick a worktree rebase when only the worktree's local `node_modules` runtime lags the pin: the pin-mismatch message says an agent may run the exact lockfile install (`pnpm install --frozen-lockfile` / `npm ci` / `npm install`) at the project root, and the managed #3785 AGENTS line no longer reads as forbidding it\n- [ ] The #3785 \"install anything yourself\" ban applies only when the hook cannot run at all (hook errors instead of deciding, or `node --version` fails), not on a runtime/pin mismatch\n- [ ] No new gate, no new hook, and no fallback to the global launcher's version or to the primary checkout's `node_modules` (requirement: the project pin is the only version)\n\n",
       "Labels": "bug, swarm, agent-experience, harness, urgent, area:installer, dogfood, framework-gap, core-capabilities, promise:lifecycle, promise:swarm",
@@ -105,10 +105,7 @@
           "packages/core/src/install-health/constants.ts",
           "packages/core/src/install-health/in-sync.test.ts",
           "packages/core/src/install-health/cheap.test.ts",
-          "packages/core/src/init-deposit/host-hook-outer.ts",
-          "packages/core/src/init-deposit/host-hook-outer.test.ts",
           "packages/runtime/src/bin-identity.test.ts",
-          "packages/runtime/src/hook-dispatch.test.ts",
           "packages/runtime/src/doctor-remedy-inventory.test.ts",
           "content/docs/hook-runtime-unavailable.md",
           "changelog.d/7504-pin-mismatch-agent-install.md",
@@ -130,7 +127,8 @@
       "intended_placement": {
         "schema": "deft.scope.intended_placement.v1",
         "files": [],
-        "module_boundary": ""
+        "module_boundary": "",
+        "cohesion_exemption": "Wording-only change: agents_entry_contract.test.ts is already over the review trigger and this slice only edits one marker list entry, not a module split."
       },
       "issueCommentThread": [
         {
