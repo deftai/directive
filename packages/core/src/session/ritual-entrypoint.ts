@@ -238,7 +238,7 @@ function runAgentHooksStep(
       {
         status,
         ok,
-        identity,
+        identity: probe?.hostCommandIdentities?.[host as HookHost] ?? identity,
         registrationDigest: registrationDigest(host, readiness.registrations),
         ...(warning === undefined ? {} : { warning }),
       },

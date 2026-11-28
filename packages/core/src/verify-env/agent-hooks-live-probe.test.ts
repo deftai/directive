@@ -455,6 +455,37 @@ describe("probeAgentHooksLive", () => {
       expect(detail).not.toContain("x".repeat(201));
     });
 
+    it("reports a per-host command identity", () => {
+      const result = probeAgentHooksLive("/project", {
+        hosts: ["cursor", "codex"],
+        resolveCommand: () => "/usr/bin/deft-hook",
+        resolveWiredHook: (_root, host) => (host === "codex" ? wired : null),
+        statCommand: (path) => ({ size: path.length, mtimeMs: 1 }),
+        spawnHook: () => ({ status: 0, stdout: "", stderr: "" }),
+      });
+      expect(result.hostCommandIdentities?.codex?.path).toBe(wired.script);
+      expect(result.hostCommandIdentities?.cursor?.path).toBe("/usr/bin/deft-hook");
+    });
+
+    it("keeps timeout recovery for a timed-out PATH hook beside a wired host", () => {
+      const result = probeAgentHooksLive("/project", {
+        hosts: ["cursor", "codex"],
+        resolveCommand: () => "/stale/bin/deft-hook",
+        resolveWiredHook: (_root, host) => (host === "codex" ? wired : null),
+        spawnHook: (input) =>
+          input.command === process.execPath
+            ? {
+                status: 0,
+                stdout: input.stdin.includes("Task")
+                  ? '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"r"}}'
+                  : "",
+                stderr: "",
+              }
+            : { status: 1, stdout: "", stderr: "", timedOut: true },
+      });
+      expect(result.message).toContain(LIVE_PROBE_TIMEOUT_RECOVERY);
+    });
+
     it("gives PATH-specific recovery, not reinstall, when a failing PATH hook sits beside a wired host", () => {
       const result = probeAgentHooksLive("/project", {
         hosts: ["cursor", "codex"],

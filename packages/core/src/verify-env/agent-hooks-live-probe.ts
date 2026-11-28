@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { HOOK_HOSTS, type HookEvent, type HookHost } from "../hooks/dispatcher.js";
 import { READ_ONLY_HOOK_ENV } from "../hooks/tools.js";
@@ -7,6 +7,7 @@ import { DEFT_HOOK_COMMAND_MARKER } from "../init-deposit/agent-hooks.js";
 import {
   HOST_HOOK_OUTER_PIN_HOOK_BIN_REL,
   hostHookOuterDepositDir,
+  hostHookRegistrationRelPath,
 } from "../init-deposit/host-hook-outer.js";
 import { DEFT_DOCTOR_HOOK_DIAGNOSTIC } from "../install-health/constants.js";
 import { SUBPROCESS_MAX_BUFFER } from "../subprocess/max-buffer.js";
@@ -91,6 +92,8 @@ export interface AgentHookLiveProbeResult {
   readonly durationMs: number;
   /** Resolved hook command identity; null when the command was not resolved or not readable. */
   readonly commandIdentity?: AgentHookCommandIdentity | null;
+  /** Identity of the command each probed host ran; a host's own entry wins over `commandIdentity` (#7501). */
+  readonly hostCommandIdentities?: Partial<Record<HookHost, AgentHookCommandIdentity | null>>;
 }
 
 export interface AgentHookLiveProbeSeams {
@@ -155,14 +158,26 @@ interface ResolvedProbeHook {
   readonly source: AgentHookSource;
 }
 
+/** Outer file names the host registration file names; empty when it is unreadable (#7501). */
+function registeredOuterNames(projectRoot: string, host: HookHost): Set<string> {
+  try {
+    const text = readFileSync(join(projectRoot, hostHookRegistrationRelPath(host)), "utf8");
+    return new Set(text.match(/deft-hook-[a-f0-9]{8}\.mjs/g) ?? []);
+  } catch {
+    return new Set();
+  }
+}
+
 function defaultResolveWiredHook(
   projectRoot: string,
   host: HookHost,
 ): { script: string; source: "wired-outer" | "pinned-hook-bin" } | null {
   try {
     const dir = join(projectRoot, hostHookOuterDepositDir(host));
+    const registered = registeredOuterNames(projectRoot, host);
     const outers = readdirSync(dir)
       .filter((name) => /^deft-hook-[0-9a-f]+\.mjs$/.test(name))
+      .filter((name) => registered.size === 0 || registered.has(name))
       .map((name) => ({ path: join(dir, name), mtimeMs: statSync(join(dir, name)).mtimeMs }))
       .sort((a, b) => b.mtimeMs - a.mtimeMs);
     if (outers[0] !== undefined) return { script: outers[0].path, source: "wired-outer" };
@@ -415,6 +430,9 @@ function liveProbeRecovery(
   cases: readonly AgentHookLiveProbeCase[],
   hooks: ReadonlyMap<HookHost, ResolvedProbeHook> = new Map(),
 ): string {
+  if (cases.length > 0 && cases.every((entry) => entry.issue === "timed-out")) {
+    return LIVE_PROBE_TIMEOUT_RECOVERY;
+  }
   // A failing bare PATH file next to a wired or pinned hook is a shadow, not a broken install (#7501).
   const anyWired = [...hooks.values()].some((hook) => hook.source !== "path");
   if (
@@ -423,9 +441,6 @@ function liveProbeRecovery(
     cases.every((entry) => hooks.get(entry.host)?.source === "path")
   ) {
     return LIVE_PROBE_PATH_SHADOW_RECOVERY;
-  }
-  if (cases.length > 0 && cases.every((entry) => entry.issue === "timed-out")) {
-    return LIVE_PROBE_TIMEOUT_RECOVERY;
   }
   return LIVE_PROBE_BROKEN_RECOVERY;
 }
@@ -586,6 +601,10 @@ export function probeAgentHooksLive(
   };
   const firstHook = resolved.values().next().value as ResolvedProbeHook;
   const commandIdentity = readCommandIdentity(firstHook.display, seams);
+  const hostCommandIdentities: Partial<Record<HookHost, AgentHookCommandIdentity | null>> = {};
+  for (const [host, hook] of resolved) {
+    hostCommandIdentities[host] = readCommandIdentity(hook.display, seams);
+  }
   // A PATH deft-hook that differs from the hook the host runs is named, never probed (#7501).
   const shadowing = [...resolved.values()].some((hook) => hook.source !== "path")
     ? pathHook()
@@ -639,6 +658,7 @@ export function probeAgentHooksLive(
       hosts: hostResults,
       durationMs: elapsedMs(started),
       commandIdentity,
+      hostCommandIdentities,
     };
   }
   const summary = failures
@@ -651,5 +671,6 @@ export function probeAgentHooksLive(
     hosts: hostResults,
     durationMs: elapsedMs(started),
     commandIdentity,
+    hostCommandIdentities,
   };
 }
