@@ -1,0 +1,131 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7507",
+    "updated": "2026-11-28T23:22:29Z"
+  },
+  "plan": {
+    "title": "docs(cli): disable-host-hooks usage text and hook-runtime-unavailable.md omit agy",
+    "status": "running",
+    "narratives": {
+      "Description": "docs(cli): disable-host-hooks usage text and hook-runtime-unavailable.md omit agy",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7507",
+      "Overview": "Split from #7503 (item 3).\n\n## Problem\n\n`deft policy:disable-host-hooks` with no arguments prints:\n\n```text\npolicy: disable-host-hooks requires --host claude|cursor|grok|codex\n```\n\n`agy` is supported in 0.132.1 (it is in `plan.policy.hostHooks`, and `--host agy` works), but the usage text and `docs/hook-runtime-unavailable.md` omit it.\n\n## Acceptance Criteria\n\n- [ ] Usage text lists `claude|cursor|grok|codex|agy`, ideally generated from the host list so it cannot drift again.\n- [ ] `docs/hook-runtime-unavailable.md` includes `agy`.\n\n",
+      "Labels": "bug, documentation, harness, area:cli, dogfood, status:child, core-capabilities, promise:lifecycle"
+    },
+    "items": [
+      {
+        "title": "Usage text lists `claude|cursor|grok|codex|agy`, ideally generated from the host list so it cannot drift again.",
+        "status": "proposed",
+        "id": "clause.1"
+      },
+      {
+        "title": "`docs/hook-runtime-unavailable.md` includes `agy`.",
+        "status": "proposed",
+        "id": "clause.2"
+      }
+    ],
+    "tags": [
+      "bug",
+      "documentation",
+      "harness",
+      "area:cli",
+      "dogfood",
+      "status:child",
+      "core-capabilities",
+      "promise:lifecycle"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7507",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7507: docs(cli): disable-host-hooks usage text and hook-runtime-unavailable.md omit agy"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "policy: disable-host-hooks requires --host claude|cursor|grok|codex",
+          "reason": "shell metacharacter \"|\" is not allowed in literal AC commands",
+          "sourceSpan": "fence@L9:text"
+        }
+      ],
+      "kind": "story",
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "disable-host-hooks-usage",
+        "size": "S",
+        "file_scope": [
+          "packages/core/src/policy/host-hooks.ts",
+          "packages/core/src/policy/host-hooks.test.ts",
+          "packages/runtime/src/policy.ts",
+          "packages/runtime/src/policy.test.ts",
+          "content/docs/hook-runtime-unavailable.md",
+          "changelog.d/7507-disable-host-hooks-agy.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6672139073.json"
+        ],
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "verify_commands": [
+          "pnpm exec vitest run --reporter=dot packages/core/src/policy/host-hooks.test.ts packages/runtime/src/policy.test.ts"
+        ],
+        "expected_outputs": [
+          "disable-host-hooks usage and --host errors list every HOOK_HOSTS entry including agy; hook-runtime-unavailable.md names agy"
+        ],
+        "model_tier": "standard"
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6672139073,
+        "origin": "deftai/directive#7507",
+        "id": "github.issue.6672139073"
+      }
+    },
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (2), in order (#6333)",
+      "sentences": [
+        "Usage text lists `claude|cursor|grok|codex|agy`, ideally generated from the host list so it cannot drift again.",
+        "`docs/hook-runtime-unavailable.md` includes `agy`."
+      ],
+      "admitted_source_sentences": [
+        "Usage text lists `claude|cursor|grok|codex|agy`, ideally generated from the host list so it cannot drift again.",
+        "`docs/hook-runtime-unavailable.md` includes `agy`."
+      ],
+      "admitted_source_digest": "e86e51d0153d22965407037779801a6f712e6b29ec077ca29271d45b67806ce9",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Usage text lists `claude|cursor|grok|codex|agy`, ideally generated from the host list so it cannot drift again.",
+          "artifact_path": "packages/runtime/src/policy.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "`docs/hook-runtime-unavailable.md` includes `agy`.",
+          "artifact_path": "content/docs/hook-runtime-unavailable.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "id": "github.issue.6672139073",
+    "updated": "2026-11-28T23:22:29Z"
+  }
+}
