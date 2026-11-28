@@ -54,6 +54,7 @@ directive policy:disable-host-hooks --host cursor --confirm
 directive policy:disable-host-hooks --host grok --confirm
 directive policy:disable-host-hooks --host claude --confirm
 directive policy:disable-host-hooks --host codex --confirm
+directive policy:disable-host-hooks --host agy --confirm
 directive install --repair   # or directive upgrade — refresh owned hook wiring
 ```
 

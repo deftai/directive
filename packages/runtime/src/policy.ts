@@ -25,6 +25,7 @@ import {
   FIELD_VALUE_FEEDBACK,
   FIELD_VALUE_FEEDBACK_CLI_ALIAS,
   formatValueFeedbackStatusLine,
+  HOOK_HOST_USAGE,
   type HookHost,
   humanMergeDisclosureLine,
   inspectAllPolicies,
@@ -622,14 +623,14 @@ export function parseArgs(argv: string[]): SetArgs {
         const v = argv[i + 1];
         const parsedHost = parseHookHost(v);
         if (parsedHost === null) {
-          return makeSetError("argument --host: expected claude|cursor|grok|codex");
+          return makeSetError(`argument --host: expected ${HOOK_HOST_USAGE}`);
         }
         host = parsedHost;
         i += 1;
       } else if (cmd === "disable-host-hooks" && arg?.startsWith("--host=")) {
         const parsedHost = parseHookHost(arg.slice("--host=".length));
         if (parsedHost === null) {
-          return makeSetError("argument --host: expected claude|cursor|grok|codex");
+          return makeSetError(`argument --host: expected ${HOOK_HOST_USAGE}`);
         }
         host = parsedHost;
       } else if (arg === "--") {
@@ -638,7 +639,7 @@ export function parseArgs(argv: string[]): SetArgs {
       }
     }
     if (cmd === "disable-host-hooks" && host === undefined) {
-      return makeSetError("disable-host-hooks requires --host claude|cursor|grok|codex");
+      return makeSetError(`disable-host-hooks requires --host ${HOOK_HOST_USAGE}`);
     }
     return {
       cmd,
@@ -753,7 +754,7 @@ function runEnableValueFeedback(args: SetArgs): number {
 function runDisableHostHooks(args: SetArgs): number {
   const host = args.host;
   if (host === undefined) {
-    process.stderr.write("policy: disable-host-hooks requires --host claude|cursor|grok|codex\n");
+    process.stderr.write(`policy: disable-host-hooks requires --host ${HOOK_HOST_USAGE}\n`);
     return 2;
   }
   const result = disableHostHooks(pathResolve(args.projectRoot), {
