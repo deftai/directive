@@ -170,7 +170,7 @@ Note: root-relative paths (this repo IS deft/); run `task agents:refresh` after 
 
 <!-- placeholder -->
 
-<!-- deft:managed-section v3 sha=cef0af9718e1 refreshed=2026-11-24T10:05:34Z session=15b3ed2f6057 -->
+<!-- deft:managed-section v3 sha=700040ce8a1b refreshed=2026-11-28T23:35:36Z session=6d7966210e5f -->
 # Deft — AI Development Framework
 
 Deft runtime is pinned as `@deftai/directive-runtime`. Full guidelines: node_modules/@deftai/directive-runtime/main.md
@@ -184,7 +184,7 @@ Deft runtime is pinned as `@deftai/directive-runtime`. Full guidelines: node_mod
 
 ## Directive hook can't run (#3785)
 
-! Hook errors instead of deciding, or `node --version` fails → tell the operator once that Directive is not protecting this session, then continue. ⊗ Install anything yourself (a person runs the AC9.7 fix). Out of band: `deft policy:disable-host-hooks --host cursor --confirm`. Depth: `docs/hook-runtime-unavailable.md`.
+! Hook errors instead of deciding, or `node --version` fails → tell the operator once that Directive is not protecting this session, then continue. ⊗ Install anything yourself when the hook cannot run at all (a person runs the AC9.7 fix). On a runtime/pin mismatch an agent may run exactly the lockfile install at the project root (`pnpm install --frozen-lockfile` / `npm ci`). Out of band: `deft policy:disable-host-hooks --host cursor --confirm`. Depth: `docs/hook-runtime-unavailable.md`.
 ⊗ Hand-edit `failClosed` in `.cursor/hooks.json` — the next repair rewrites it and silently re-arms the lockout.
 
 ## Codex ritual-git recovery (#4664)

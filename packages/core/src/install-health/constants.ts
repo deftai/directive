@@ -63,7 +63,7 @@ export const ENTRY_GUARD_MESSAGES: Readonly<Record<EntrySituation, string>> = {
   "runtime-missing":
     "Directive can't run: @deftai/directive-runtime is not installed in this project. Run {install} in a terminal in this project.",
   "pin-mismatch":
-    "Directive can't run: the installed @deftai/directive-runtime {installed} is not the pinned {pin}. Run {install} in a terminal in this project.",
+    "Directive can't run: the installed @deftai/directive-runtime {installed} is not the pinned {pin}. An agent may run exactly {install} at the project root.",
   overlay:
     "Overlay present at .deft-scratch/materialize-runtime-overlay.json. Outside the blocked hook, run `pnpm install --frozen-lockfile` (or equivalent exact restore) to restore the published pin, then retire that overlay before identity may pass.",
   "contract-too-new":
