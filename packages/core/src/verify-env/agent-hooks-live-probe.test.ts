@@ -5,6 +5,7 @@ import {
   LIVE_PROBE_CASE_TIMEOUT_MS,
   LIVE_PROBE_HOST_TOOL_BEFORE_LIMIT_MS,
   LIVE_PROBE_KNOWN_HOST_WORST_CASE_MS,
+  LIVE_PROBE_PATH_SHADOW_RECOVERY,
   LIVE_PROBE_TIMEOUT_RECOVERY,
   LIVE_PROBE_TOOL_BEFORE_SAFETY_MARGIN_MS,
   LIVE_PROBE_UNKNOWN_HOST_DEADLINE_MS,
@@ -395,6 +396,84 @@ describe("probeAgentHooksLive", () => {
       spawnHook: () => ({ status: 0, stdout: "", stderr: "" }),
     });
     expect(result.message).toContain(LIVE_PROBE_BROKEN_RECOVERY);
+  });
+
+  describe("wired hook preferred over PATH (#7501)", () => {
+    const wired = {
+      script: "/project/.agents/deft-hook-abcd1234.mjs",
+      source: "wired-outer",
+    } as const;
+    const allowDeny = ({ stdin }: { stdin: string }) => ({
+      status: 0,
+      stdout: stdin.includes("Read") ? '{"permission":"allow"}' : '{"permission":"deny"}',
+      stderr: "",
+    });
+
+    it("does not fail on a stale shadowing PATH hook when the wired hook allows", () => {
+      const commands: string[] = [];
+      const result = probeAgentHooksLive("/project", {
+        hosts: ["cursor"],
+        resolveCommand: () => "/stale/bin/deft-hook",
+        resolveWiredHook: () => wired,
+        spawnHook: (input) => {
+          commands.push(input.command, ...input.args);
+          return input.command === process.execPath
+            ? allowDeny(input)
+            : { status: 1, stdout: "", stderr: "stale hook" };
+        },
+      });
+      expect(result.code).toBe(0);
+      expect(commands).toContain(wired.script);
+      expect(commands).not.toContain("/stale/bin/deft-hook");
+      expect(result.message).toContain("/stale/bin/deft-hook");
+    });
+
+    it("probes the pinned hook-bin when no outer is wired", () => {
+      const result = probeAgentHooksLive("/project", {
+        hosts: ["cursor"],
+        resolveCommand: () => null,
+        resolveWiredHook: () => ({
+          script: "/project/node_modules/@deftai/directive-runtime/dist/hook-bin.js",
+          source: "pinned-hook-bin",
+        }),
+        spawnHook: allowDeny,
+      });
+      expect(result.code).toBe(0);
+    });
+
+    it("names the command path and a truncated output excerpt on failure", () => {
+      const long = "x".repeat(500);
+      const result = probeAgentHooksLive("/project", {
+        hosts: ["cursor"],
+        resolveCommand: () => "/usr/bin/deft-hook",
+        spawnHook: () => ({ status: 3, stdout: "", stderr: long }),
+      });
+      expect(result.code).toBe(1);
+      const detail = result.cases[0]?.detail ?? "";
+      expect(detail).toContain("/usr/bin/deft-hook");
+      expect(detail).toContain("x".repeat(200));
+      expect(detail).not.toContain("x".repeat(201));
+    });
+
+    it("gives PATH-specific recovery, not reinstall, when a failing PATH hook sits beside a wired host", () => {
+      const result = probeAgentHooksLive("/project", {
+        hosts: ["cursor", "codex"],
+        resolveCommand: () => "/stale/bin/deft-hook",
+        resolveWiredHook: (_root, host) => (host === "codex" ? wired : null),
+        spawnHook: (input) =>
+          input.command === process.execPath
+            ? {
+                status: 0,
+                stdout: input.stdin.includes("Task")
+                  ? '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"r"}}'
+                  : "",
+                stderr: "",
+              }
+            : { status: 1, stdout: "", stderr: "stale" },
+      });
+      expect(result.message).toContain(LIVE_PROBE_PATH_SHADOW_RECOVERY);
+      expect(result.message).not.toContain(LIVE_PROBE_BROKEN_RECOVERY);
+    });
   });
 
   describe("write budget (#7416)", () => {
