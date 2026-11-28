@@ -228,7 +228,7 @@ describe("checkFullInSync pin≠installed fail-closed (AC2.6)", () => {
     expect(result.recoveryGuidance).toContain(
       "the installed @deftai/directive-runtime 0.9.0 is not the pinned",
     );
-    expect(result.recoveryGuidance).toMatch(/Run `(npm|pnpm) install/);
+    expect(result.recoveryGuidance).toMatch(/run exactly `(npm|pnpm) install/);
     expect(result.recoveryGuidance).not.toContain("npm i -g @deftai/directive, then");
   });
 });
