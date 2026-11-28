@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7508-because-tonight-s-slice-i",
+  "decision": "design-critique: not warranted for #7508, because tonight's slice is warn-only: opt-out and repair output tell the operator to quit and respawn live agy sessions before/after the hook module is removed; no change to what is deleted or deposited",
+  "governingRule": {
+    "description": "Before issue:ingest record arc or design-critique: not warranted, because ...",
+    "path": "AGENTS.md",
+    "rfc2119": "MUST"
+  },
+  "alternativesConsidered": [
+    {
+      "option": "run a design-critique arc on #7508"
+    }
+  ],
+  "whyWinner": "Output-only warning; deletion order, deposit and locator are unchanged, so an arc would have no design fork to resolve",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-11-28T23:13:25Z",
+  "revisitTrigger": "If the issue needs a no-op allow shim, a locator change or a change to deletion order",
+  "tags": [
+    "process"
+  ],
+  "relatedIssues": [
+    7508
+  ]
+}

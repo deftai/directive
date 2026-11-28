@@ -1,0 +1,147 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7502",
+    "updated": "2026-11-28T23:16:51Z"
+  },
+  "plan": {
+    "title": "bug(hooks,agy): invoke_subagent unconditionally denied on Antigravity with unactionable agy CLI recovery",
+    "status": "running",
+    "narratives": {
+      "Description": "Antigravity's native invoke_subagent tool is denied unconditionally by the PreToolUse hook, and the denial tells the agent to start an agy process that is often not on PATH. This story admits invoke_subagent only when TypeName is exactly research, routes it through the explore routing conjunct, rewords the remaining denial, and adds an agy host row to the swarm skill.",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7502",
+      "Overview": "## Summary\n\nIn `@deftai/directive-runtime@0.132.1`, calling Antigravity's native `invoke_subagent` tool is unconditionally denied by the `PreToolUse` hook with:\n\n```text\nDirective denied agy invoke_subagent: native Antigravity spawn tools are not gated in v1 (no child checkout and no process-only class can be read from their arguments). Start the worker as its own `agy` process in the worktree allocated for it, as the swarm skill describes.\n```\n\n## Problems with this behavior and guidance\n\n1. **No `agy` CLI on PATH**: On standard Antigravity IDE installations (macOS), `which agy` returns `agy not found`, so starting a worker \"as its own `agy` process\" is impossible from the agent shell.\n2. **Swarm skill has no `agy` host adapter**: `deft-directive-swarm/SKILL.md` lists `warp`, `cursor`, `claude-code`, `openclaw`, `grok-bot`, `grok-build`, and `generic-terminal`, with no `agy` adapter or instructions for launching an `agy` worker.\n3. **Structured arguments DO exist on `invoke_subagent`**: Antigravity's `invoke_subagent` tool schema includes:\n   - `Workspace`: `\"inherit\" | \"branch\" | \"share\"` (explicit worktree/isolation mode)\n   - `TypeName`: `\"research\"` (read-only research subagent) vs `\"self\"` / `\"browser\"` / `\"image-generator\"`\n   - `Role`, `Model`, `Prompt`\n   So both checkout isolation (`Workspace`) and read-only/process-only class (`TypeName: \"research\"`) can be inspected from `toolCall.args`.\n\n## Expected behavior\n\n1. Gate `agy` `invoke_subagent` based on its actual `toolCall.args` (`TypeName`, `Workspace`, `Model`) — or at minimum admit `TypeName: \"research\"` (read-only) and isolated `Workspace: \"branch\" | \"share\"` (or solo linked-worktree `inherit` when the current checkout is already a linked feature worktree).\n2. Add an `agy` entry/adapter in `deft-directive-swarm/SKILL.md` so the denial message does not reference nonexistent guidance or an unavailable `agy` CLI binary.\n\n## Environment\n\n- Host: Antigravity (`agy`), macOS\n- Consumer repo: `deftai/evolution` (`status_sphere_deft_agent` linked worktree at `721b9de4`, v5.2.0)\n- `@deftai/directive` / `@deftai/directive-runtime`: `0.132.1`\n## Acceptance Criteria\n\n- [ ] Gate `agy` `invoke_subagent` based on its actual `toolCall.args` (`TypeName`, `Workspace`, `Model`) — or at minimum admit `TypeName: \"research\"` (read-only).\n- [ ] Add an `agy` entry/adapter in `deft-directive-swarm/SKILL.md` so the denial message does not reference nonexistent guidance or an unavailable `agy` CLI binary.\n\n",
+      "ImplementationPlan": "Tonight's narrow fix: in dispatcher.ts, admit agy `invoke_subagent` only when `args.TypeName` is exactly the string `research`, as `spawn-explore-ready` through `applyRoutingConjunct(..., \"explore\")`; make `normalizeAgyHookPayload` (agy-wire.ts) forward the string `TypeName`; add `invoke_subagent` to spawn tool-name classification in tools.ts only if needed; reword the remaining denial so it no longer points at an `agy` CLI that may not exist; add a swarm SKILL host row for agy. Every other TypeName and every Workspace value (inherit, branch, share) stays denied. Each agy child runs its own PreToolUse hooks under its own conversationId, so gates still apply to child writes. Tests: host-session-identity.test.ts (research admitted, other TypeName denied, Workspace branch/share denied, reworded message) and a dispatcher test. OUT OF SCOPE: admitting `Workspace: branch|share` children (needs an agy observation run and an arc), and gating on `Model`.",
+      "Labels": "bug, swarm, agent-experience, harness, area:skills, dogfood, framework-gap, core-capabilities, promise:swarm",
+      "UserStory": "As a developer running Directive under Antigravity, I want a read-only research invoke_subagent call to be admitted by the PreToolUse hook, so that I can delegate research without a denial that points at an agy CLI that may not exist.",
+      "Traces": "#7502"
+    },
+    "items": [
+      {
+        "title": "Gate `agy` `invoke_subagent` based on its actual `toolCall.args` (`TypeName`, `Workspace`, `Model`) — or at minimum admit `TypeName: \"research\"` (read-only).",
+        "status": "proposed",
+        "id": "clause.1",
+        "narrative": {
+          "Acceptance": "Given an agy invoke_subagent call, when args.TypeName is exactly research, then the hook admits it as a read-only explore spawn, and when TypeName is any other value or Workspace is inherit, branch or share, then it stays denied."
+        }
+      },
+      {
+        "title": "Add an `agy` entry/adapter in `deft-directive-swarm/SKILL.md` so the denial message does not reference nonexistent guidance or an unavailable `agy` CLI binary.",
+        "status": "proposed",
+        "id": "clause.2",
+        "narrative": {
+          "Acceptance": "Given content/skills/deft-directive-swarm/SKILL.md, when the host adapters are read, then an agy row exists and the remaining denial message no longer points at an unavailable agy CLI."
+        }
+      }
+    ],
+    "tags": [
+      "bug",
+      "swarm",
+      "agent-experience",
+      "harness",
+      "area:skills",
+      "dogfood",
+      "framework-gap",
+      "core-capabilities",
+      "promise:swarm"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7502",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7502: bug(hooks,agy): invoke_subagent unconditionally denied on Antigravity with unactionable agy CLI recovery"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "Directive denied agy invoke_subagent: native Antigravity spawn tools are not gated in v1 (no child checkout and no process-only class can be read from their arguments). Start the worker as its own `agy` process in the worktree allocated for it, as the swarm skill describes",
+          "reason": "shell metacharacter \"(\" is not allowed in literal AC commands",
+          "sourceSpan": "fence@L7:text"
+        }
+      ],
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "agy-hooks",
+        "size": "small",
+        "file_scope": [
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/hooks/classify/agy-wire.ts",
+          "packages/core/src/hooks/classify/host-session-identity.test.ts",
+          "packages/core/src/hooks/tools.ts",
+          "packages/core/src/hooks/dispatcher.test.ts",
+          "content/skills/deft-directive-swarm/SKILL.md",
+          "changelog.d/7502-agy-invoke-subagent-research.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6657539965.json"
+        ],
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "verify_commands": [
+          "pnpm exec vitest run --reporter=dot packages/core/src/hooks/classify/host-session-identity.test.ts packages/core/src/hooks/dispatcher.test.ts"
+        ],
+        "model_tier": "standard",
+        "expected_outputs": [
+          "agy invoke_subagent with TypeName exactly research is admitted as an explore spawn through the routing conjunct.",
+          "Every other TypeName, and every Workspace value (inherit, branch, share), stays denied.",
+          "The remaining denial text no longer points at an agy CLI that may not exist.",
+          "content/skills/deft-directive-swarm/SKILL.md has an agy host row.",
+          "one changelog fragment changelog.d/7502-agy-invoke-subagent-research.md"
+        ]
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": "packages/core/src/hooks (one dispatcher allow path for agy invoke_subagent, its wire normalizer and tests) plus one agy row in the swarm skill.",
+        "cohesion_exemption": "One dispatcher allow path with its tests and one skill row: the 11 listed paths are the code, its tests, the skill row, a changelog fragment and the generated disclosure files the build refreshes (#6915); splitting would separate a rule from its tests."
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6657539965,
+        "origin": "deftai/directive#7502",
+        "id": "github.issue.6657539965"
+      },
+      "kind": "story"
+    },
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (2), in order (#6333)",
+      "sentences": [
+        "Gate `agy` `invoke_subagent` based on its actual `toolCall.args` (`TypeName`, `Workspace`, `Model`) — or at minimum admit `TypeName: \"research\"` (read-only).",
+        "Add an `agy` entry/adapter in `deft-directive-swarm/SKILL.md` so the denial message does not reference nonexistent guidance or an unavailable `agy` CLI binary."
+      ],
+      "admitted_source_sentences": [
+        "Gate `agy` `invoke_subagent` based on its actual `toolCall.args` (`TypeName`, `Workspace`, `Model`) — or at minimum admit `TypeName: \"research\"` (read-only).",
+        "Add an `agy` entry/adapter in `deft-directive-swarm/SKILL.md` so the denial message does not reference nonexistent guidance or an unavailable `agy` CLI binary."
+      ],
+      "admitted_source_digest": "cb055626b2c8f19d2f37a6c0503be81da42a6292ce4f623ca32c315fdb2ef3ec",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Gate `agy` `invoke_subagent` based on its actual `toolCall.args` (`TypeName`, `Workspace`, `Model`) — or at minimum admit `TypeName: \"research\"` (read-only).",
+          "artifact_path": "packages/core/src/hooks/dispatcher.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Add an `agy` entry/adapter in `deft-directive-swarm/SKILL.md` so the denial message does not reference nonexistent guidance or an unavailable `agy` CLI binary.",
+          "artifact_path": "content/skills/deft-directive-swarm/SKILL.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "id": "github.issue.6657539965",
+    "updated": "2026-11-28T23:16:51Z"
+  }
+}

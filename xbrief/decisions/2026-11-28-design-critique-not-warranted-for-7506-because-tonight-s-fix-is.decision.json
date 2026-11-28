@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7506-because-tonight-s-fix-is-",
+  "decision": "design-critique: not warranted for #7506, because tonight's fix is message-only: the #4007 multiple-active denial names the authoring route that already works (Write xbrief/proposed/*, exempt before the scope check, then scope:promote / scope:activate and swarm:pre-dispatch binding) and the stale-brief relief (scope:cancel / scope:complete for stale actives; WIP-cap relief); the guard's behaviour is unchanged",
+  "governingRule": {
+    "description": "Two-pass triage: design critique is gated on mechanism-shaped recommendations; this fix changes copy only (#7506)",
+    "path": null,
+    "rfc2119": null
+  },
+  "alternativesConsidered": [
+    {
+      "option": "Run a design-critique arc"
+    },
+    {
+      "option": "Relax the #4007 guard now"
+    }
+  ],
+  "whyWinner": "A copy-only change carries no mechanism risk; guard relaxation stays out of scope",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-11-28T23:13:07Z",
+  "revisitTrigger": "Guard relaxation or a batch cancel verb is proposed"
+}
