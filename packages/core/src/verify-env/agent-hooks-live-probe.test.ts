@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   LIVE_PROBE_BROKEN_RECOVERY,
@@ -484,6 +487,30 @@ describe("probeAgentHooksLive", () => {
             : { status: 1, stdout: "", stderr: "", timedOut: true },
       });
       expect(result.message).toContain(LIVE_PROBE_TIMEOUT_RECOVERY);
+    });
+
+    it("probes the registered outer even when it is missing, never the pinned runtime", () => {
+      const root = mkdtempSync(join(tmpdir(), "deft-7501-"));
+      mkdirSync(join(root, ".cursor", "hooks"), { recursive: true });
+      writeFileSync(
+        join(root, ".cursor", "hooks.json"),
+        '{"command":"node .cursor/hooks/deft-hook-aaaaaaaa.mjs"}',
+      );
+      writeFileSync(join(root, ".cursor", "hooks", "deft-hook-bbbbbbbb.mjs"), "");
+      mkdirSync(join(root, "node_modules/@deftai/directive-runtime/dist"), { recursive: true });
+      writeFileSync(join(root, "node_modules/@deftai/directive-runtime/dist/hook-bin.js"), "");
+      const scripts: string[] = [];
+      const result = probeAgentHooksLive(root, {
+        hosts: ["cursor"],
+        resolveCommand: () => null,
+        spawnHook: (input) => {
+          scripts.push(input.args[0] as string);
+          return { status: 1, stdout: "", stderr: "Cannot find module" };
+        },
+      });
+      expect(scripts[0]).toMatch(/deft-hook-aaaaaaaa\.mjs$/);
+      expect(result.code).toBe(1);
+      expect(result.message).toContain("Cannot find module");
     });
 
     it("gives PATH-specific recovery, not reinstall, when a failing PATH hook sits beside a wired host", () => {

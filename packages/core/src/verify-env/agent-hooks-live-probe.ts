@@ -175,9 +175,14 @@ function defaultResolveWiredHook(
   try {
     const dir = join(projectRoot, hostHookOuterDepositDir(host));
     const registered = registeredOuterNames(projectRoot, host);
+    if (registered.size > 0) {
+      // The host runs the registered outer; a missing file must fail the probe, not fall back (#7501).
+      const names = [...registered].sort();
+      const present = names.find((name) => existsSync(join(dir, name)));
+      return { script: join(dir, present ?? (names[0] as string)), source: "wired-outer" };
+    }
     const outers = readdirSync(dir)
       .filter((name) => /^deft-hook-[0-9a-f]+\.mjs$/.test(name))
-      .filter((name) => registered.size === 0 || registered.has(name))
       .map((name) => ({ path: join(dir, name), mtimeMs: statSync(join(dir, name)).mtimeMs }))
       .sort((a, b) => b.mtimeMs - a.mtimeMs);
     if (outers[0] !== undefined) return { script: outers[0].path, source: "wired-outer" };
