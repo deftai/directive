@@ -153,6 +153,7 @@ import {
 import type { ReadWorkerAuthAssignmentResult } from "../swarm/worker-auth-assignment.js";
 import {
   agyUnsupportedSpawnDenialMessage,
+  isAgyResearchSubagent,
   isAgyUnsupportedSpawnTool,
   normalizeAgyHookPayload,
   renderAgyHostDecision,
@@ -4895,6 +4896,26 @@ function routeHookDecision(
     // #7346: native agy spawn tools carry no child checkout or process-only class; deny.
     // After the kill-switch stand-down above, so a disabled project is not blocked.
     const agyTool = hookToolName(input.payload, input.host);
+    // #7502: one exception, a read-only research child (TypeName "research", no
+    // Workspace). It takes the explore allow and the explore routing conjunct; the
+    // child runs its own PreToolUse hooks, so its tool calls stay gated.
+    if (agyTool !== null && isAgyResearchSubagent(agyTool, input.payload)) {
+      return applyRoutingConjunct(
+        input,
+        agyTool,
+        {
+          verdict: "allow",
+          code: "spawn-explore-ready",
+          event: input.event,
+          host: input.host,
+          toolName: agyTool,
+          projectRoot,
+          message: `Directive allowed agy research ${agyTool} spawn without implementation gates.`,
+          scopePath: null,
+        },
+        "explore",
+      );
+    }
     if (agyTool !== null && isAgyUnsupportedSpawnTool(agyTool)) {
       return deny(input, "spawn-not-ready", agyTool, agyUnsupportedSpawnDenialMessage(agyTool));
     }
