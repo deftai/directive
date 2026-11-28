@@ -8,7 +8,10 @@
     "title": "docs(cli): disable-host-hooks usage text and hook-runtime-unavailable.md omit agy",
     "status": "running",
     "narratives": {
-      "Description": "docs(cli): disable-host-hooks usage text and hook-runtime-unavailable.md omit agy",
+      "Description": "The deft policy:disable-host-hooks usage and --host error text hard-code claude|cursor|grok|codex, so agy, which the verb accepts, is missing from the message. content/docs/hook-runtime-unavailable.md also lists only four hosts in its out-of-band escape commands. This story builds the host list in the messages from the canonical HOOK_HOSTS list and adds agy to the doc.",
+      "UserStory": "As an operator locked out by a failing host hook, I want the disable-host-hooks usage and the escape doc to name every supported host including agy, so that I can disable the right host without guessing.",
+      "ImplementationPlan": "1. Export a HOOK_HOST_USAGE string joined with | from HOOK_HOSTS in packages/core/src/policy/host-hooks.ts.\n2. Use it in the four policy.ts messages (two --host parse errors, the missing --host error, and the stderr usage line).\n3. Add agy to the command block and prose in content/docs/hook-runtime-unavailable.md.\n4. Add tests in host-hooks.test.ts and policy.test.ts that the messages contain every HOOK_HOSTS entry.\n5. Add changelog.d/7507-disable-host-hooks-agy.md; regenerate RULE-MAP, PROJECT-DEFINITION, evaluator-surface disposition and the spec-drift row only if the build changes them.",
+      "Traces": "#7507 (split from #7503 item 3). Arc: design-critique not warranted, because the fix is mechanical (decision record merged in #7510).",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7507",
       "Overview": "Split from #7503 (item 3).\n\n## Problem\n\n`deft policy:disable-host-hooks` with no arguments prints:\n\n```text\npolicy: disable-host-hooks requires --host claude|cursor|grok|codex\n```\n\n`agy` is supported in 0.132.1 (it is in `plan.policy.hostHooks`, and `--host agy` works), but the usage text and `docs/hook-runtime-unavailable.md` omit it.\n\n## Acceptance Criteria\n\n- [ ] Usage text lists `claude|cursor|grok|codex|agy`, ideally generated from the host list so it cannot drift again.\n- [ ] `docs/hook-runtime-unavailable.md` includes `agy`.\n\n",
       "Labels": "bug, documentation, harness, area:cli, dogfood, status:child, core-capabilities, promise:lifecycle"
@@ -17,11 +20,17 @@
       {
         "title": "Usage text lists `claude|cursor|grok|codex|agy`, ideally generated from the host list so it cannot drift again.",
         "status": "proposed",
+        "narrative": {
+          "Acceptance": "When the story ships, then the disable-host-hooks usage and --host error text list every HOOK_HOSTS entry including agy, built from the host list."
+        },
         "id": "clause.1"
       },
       {
         "title": "`docs/hook-runtime-unavailable.md` includes `agy`.",
         "status": "proposed",
+        "narrative": {
+          "Acceptance": "When the story ships, then content/docs/hook-runtime-unavailable.md names agy in its disable-host-hooks escape commands."
+        },
         "id": "clause.2"
       }
     ],
@@ -81,8 +90,12 @@
       },
       "intended_placement": {
         "schema": "deft.scope.intended_placement.v1",
-        "files": [],
-        "module_boundary": ""
+        "files": [
+          "packages/core/src/policy/host-hooks.ts",
+          "packages/runtime/src/policy.ts"
+        ],
+        "module_boundary": "policy host-hooks module owns the host list and usage string; policy.ts only consumes it",
+        "cohesion_exemption": "packages/runtime/src/policy.ts and xbrief/PROJECT-DEFINITION.xbrief.json already exceed the review trigger; this slice swaps four string literals and only regenerates the definition if the build changes it, so it is not a module split."
       },
       "x-directive/plan-id": {
         "version": 1,
