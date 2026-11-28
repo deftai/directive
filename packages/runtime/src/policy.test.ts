@@ -10,8 +10,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
 import { HOOK_HOSTS } from "@deftai/directive-core/hooks";
+import { afterEach, describe, expect, it } from "vitest";
 import { initGitRepo, runDeftTs } from "./gates-cli/_helpers.js";
 import { parseArgs, parseShowArgs, run } from "./policy.js";
 import { diffCase, normalizeOutput, PARITY_CASES, renderReport } from "./policy-fixtures.js";

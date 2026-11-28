@@ -2,13 +2,13 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { HOOK_HOSTS } from "../hooks/hook-hosts.js";
 import {
   hostHookOuterGlobRel,
   hostHookRegistrationRelPath,
   hostHookRepairDisclosurePaths,
   hostHookRepairOptOutDisclosureBullet,
 } from "../init-deposit/host-hook-outer.js";
-import { HOOK_HOSTS } from "../hooks/hook-hosts.js";
 import { HOOK_ROOT_MISMATCH_RECOVERY_GUIDANCE } from "../install-health/constants.js";
 import {
   DEFAULT_HOST_HOOKS_POLICY,
