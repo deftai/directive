@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7547",
-    "updated": "2026-11-29T02:45:54Z"
+    "updated": "2026-11-29T03:40:57Z"
   },
   "plan": {
     "title": "[framework-gap] Antigravity (agy) pr:watch hits Tier-1 bounded-pr-watch-deny and review-monitor:register lacks an agy primitive",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "An Antigravity session is detected as Tier 1 (spawn_subagent) from the environment or an unbound stamp, so the bounded pr:watch deny fires, yet the agy research-only child cannot run a babysitter and review-monitor:register has no agy primitive. This story makes an Antigravity-only session probe as Tier 3 with descriptor antigravity, makes review-monitor:register fail closed on that session before any lease or stamp write, and updates the review-cycle and swarm skill text to the Approach 3 wait path with a person's yes. Sessions that declare another host alongside Antigravity, and every non-Antigravity session, behave exactly as today. Hooks, deny text, agy-wire.ts and the PLATFORM_PRIMITIVES constants are untouched.",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7547",
@@ -20,122 +20,227 @@
     "items": [
       {
         "title": "Probe. (a) Every session where `detectDeclaredIdentityHosts(raw)` (`session/host-session-owner.ts`) does not return exactly `[\"agy\"]`, including one that declares Antigravity and another host, runs today's `probeMonitoringTier` code path unchanged: stamp merge, then override with the Tier-3 refusal, then the natural probe. (b) Antigravity-only branch, when that call returns exactly `[\"agy\"]`: build the effective environment from the raw environment with the Directive Tier-1 flag keys removed (the `DEFT_PROBE_*` and `DEFT_HAS_*` keys that `probeNaturalTier` maps to a Tier-1 primitive), then merge a stamp only if it is bound to this reader's session id and accepted by `readHostCapabilityStamp`; an unbound stamp is not merged. On that effective environment run today's override-then-natural logic unchanged (`probeOverride`, the Tier-3 refusal against the natural probe, then `probeNaturalTier`), so `DEFT_MONITOR_TIER` keys from the raw environment or from a bound stamp (including a `cursor-task` stamp) behave exactly as today. If that logic returns Tier 1, Tier 2 or an override result, return it. If it returns the natural Tier 3 `generic-terminal`, return Tier 3 with descriptor `antigravity` and no primitive.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.1",
         "narrative": {
           "Acceptance": "When the story ships, then probeMonitoringTier keeps today's path for every session whose declared hosts are not exactly [\"agy\"], and on an Antigravity-only session builds the effective environment without Tier-1 flag keys and with only a bound stamp."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8910f0c965a89a62a451d20da02e57002b1ab657",
+          "recorded_at": "2026-11-29T03:37:17Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Register. On a session whose probe descriptor is `antigravity`, `review-monitor:register` with any Tier-1 Approach-1 primitive fails closed before it writes the GitHub lease or the stamp. The one-line refusal names Approach 3 and `review-monitor:release -- --pr <N>` for a lease this session wrote earlier.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.2",
         "narrative": {
           "Acceptance": "When the story ships, then review-monitor:register on an antigravity-descriptor session with a Tier-1 primitive fails closed before any lease or stamp write and names Approach 3 and review-monitor:release."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8910f0c965a89a62a451d20da02e57002b1ab657",
+          "recorded_at": "2026-11-29T03:37:17Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Wait path. On `antigravity`, the lawful pre-CLEAN wait is the existing Approach 3: the shepherd warns the person that the pane will lock and gets an explicit yes, and only then runs `verify:review-monitor --approach3 --approach3-warned` and blocking `pr:watch` in its own session. Post-CLEAN stays `pr:wait-mergeable-and-merge`. An unattended Antigravity shepherd has no person to say yes: it stops at PR-open under the existing `stop-at: pr-open` rule with a named merge-path owner on another host, or reports `BLOCKED`. It never sets `--approach3-warned` without that yes.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.3",
         "narrative": {
           "Acceptance": "When the story ships, then the review-cycle and swarm skills state that an Antigravity shepherd waits with Approach 3 only after the person's explicit yes, and an unattended one stops at PR-open with a named owner or reports BLOCKED."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8910f0c965a89a62a451d20da02e57002b1ab657",
+          "recorded_at": "2026-11-29T03:37:17Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Leases from other sessions. A live Tier-1 sticky lease written by another session still elevates `verify:review-monitor` as today: that session owns the wait, and the Antigravity shepherd attaches to that owner or stops (existing register-conflict rule). A leftover lease the Antigravity session wrote is released with `review-monitor:release`; any other leftover lease expires on its existing timer.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.4",
         "narrative": {
           "Acceptance": "When the story ships, then a live Tier-1 lease from another session still elevates verify:review-monitor, and the skill text names review-monitor:release for a lease the Antigravity session wrote."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8910f0c965a89a62a451d20da02e57002b1ab657",
+          "recorded_at": "2026-11-29T03:37:17Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "No Antigravity primitive. The research child is not an Approach-1 primitive; `PLATFORM_PRIMITIVES` and `APPROACH1_BOUND_PLATFORM_PRIMITIVES` do not change.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.5",
         "narrative": {
           "Acceptance": "When the story ships, then PLATFORM_PRIMITIVES and APPROACH1_BOUND_PLATFORM_PRIMITIVES are unchanged and no research-child primitive exists."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8910f0c965a89a62a451d20da02e57002b1ab657",
+          "recorded_at": "2026-11-29T03:37:17Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Text. The review-cycle monitoring-tier list and the swarm agy host row say an Antigravity session babysits with Approach 3 after a person's yes, or hands the wait to a merge-path owner on another host, and name `review-monitor:release` for a lease it wrote. The review-cycle sentence that says foreign-session stamps are ignored is corrected to what the code does: a stamp bound to another session is ignored; an unbound stamp is read by other sessions for 8 hours, except on an Antigravity-only session.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.6",
         "narrative": {
           "Acceptance": "When the story ships, then the review-cycle tier list and swarm agy row give the Approach 3 or hand-off path and the foreign-session stamp sentence matches the code."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8910f0c965a89a62a451d20da02e57002b1ab657",
+          "recorded_at": "2026-11-29T03:37:17Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Surfaces. `packages/core/src/review-monitor/tier-detection.ts`, `packages/core/src/review-monitor/record.ts`, the review-cycle and swarm skill entries in `content/packs/skills/skills-pack-0.1.json` and their rendered `SKILL.md`, with unit tests. No change to the hooks, the hook deny text, `agy-wire.ts`, `bounded-pr-watch-deny.ts`, `verify.ts` logic or `pr-watch/main.ts` logic.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.7",
         "narrative": {
           "Acceptance": "When the story ships, then the diff touches only the named surfaces with unit tests and none of the hook, deny-text, agy-wire, verify.ts, bounded deny or pr-watch/main.ts logic."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8910f0c965a89a62a451d20da02e57002b1ab657",
+          "recorded_at": "2026-11-29T03:37:17Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "With only `ANTIGRAVITY_CONVERSATION_ID` declared, `probeMonitoringTier` returns Tier 3 with descriptor `antigravity`, also when a fresh unbound `spawn_subagent` or `cursor-task` stamp exists and when `DEFT_HAS_SPAWN_SUBAGENT=1` or `DEFT_PROBE_GROK_BUILD=1` is set.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.8",
         "narrative": {
           "Acceptance": "When the story ships, then with only `ANTIGRAVITY_CONVERSATION_ID` declared, `probeMonitoringTier` returns Tier 3 with descriptor `antigravity`, also when a fresh unbound `spawn_subagent` or `cursor-task` stamp exists and when `DEFT_HAS_SPAWN_SUBAGENT=1` or `DEFT_PROBE_GROK_BUILD=1` is set."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8910f0c965a89a62a451d20da02e57002b1ab657",
+          "recorded_at": "2026-11-29T03:37:17Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "With `ANTIGRAVITY_CONVERSATION_ID` and a second declared host (for example `GROK_SESSION_ID`), the probe result equals today's result for the same environment and stamp.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.9",
         "narrative": {
           "Acceptance": "When the story ships, then with `ANTIGRAVITY_CONVERSATION_ID` and a second declared host (for example `GROK_SESSION_ID`), the probe result equals today's result for the same environment and stamp."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8910f0c965a89a62a451d20da02e57002b1ab657",
+          "recorded_at": "2026-11-29T03:37:17Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "On an Antigravity-only session, a host-native Tier-1 marker (for example `GROK_BUILD=1`), `DEFT_AGENT_RUNTIME=claude-code`, a fresh stamp bound to the reader's session id for `spawn_subagent` and for `cursor-task`, a Tier-2 signal, and a raw `DEFT_MONITOR_TIER=1` each give the same result as today.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.10",
         "narrative": {
           "Acceptance": "When the story ships, then on an Antigravity-only session, a host-native Tier-1 marker (for example `GROK_BUILD=1`), `DEFT_AGENT_RUNTIME=claude-code`, a fresh stamp bound to the reader's session id for `spawn_subagent` and for `cursor-task`, a Tier-2 signal, and a raw `DEFT_MONITOR_TIER=1` each give the same result as today."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8910f0c965a89a62a451d20da02e57002b1ab657",
+          "recorded_at": "2026-11-29T03:37:17Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "On a session that does not declare Antigravity, with raw `DEFT_MONITOR_TIER=3`, no raw Tier-1 marker and a fresh `spawn_subagent` stamp, the probe still returns Tier 1 as today.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.11",
         "narrative": {
           "Acceptance": "When the story ships, then on a session that does not declare Antigravity, with raw `DEFT_MONITOR_TIER=3`, no raw Tier-1 marker and a fresh `spawn_subagent` stamp, the probe still returns Tier 1 as today."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8910f0c965a89a62a451d20da02e57002b1ab657",
+          "recorded_at": "2026-11-29T03:37:17Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "On a session whose probe descriptor is `antigravity`, `review-monitor:register` with a Tier-1 primitive exits non-zero, writes no lease comment and no stamp, and its message names Approach 3 and `review-monitor:release`.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.12",
         "narrative": {
           "Acceptance": "When the story ships, then on a session whose probe descriptor is `antigravity`, `review-monitor:register` with a Tier-1 primitive exits non-zero, writes no lease comment and no stamp, and its message names Approach 3 and `review-monitor:release`."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8910f0c965a89a62a451d20da02e57002b1ab657",
+          "recorded_at": "2026-11-29T03:37:17Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "On an Antigravity-only session with no Tier-1 lease on the PR, bare `pr:watch` passes the bounded deny and `verify:review-monitor --approach3 --approach3-warned` returns ready; with a live Tier-1 lease from another session, verify still elevates as today.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.13",
         "narrative": {
           "Acceptance": "When the story ships, then on an Antigravity-only session with no Tier-1 lease on the PR, bare `pr:watch` passes the bounded deny and `verify:review-monitor --approach3 --approach3-warned` returns ready; with a live Tier-1 lease from another session, verify still elevates as today."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8910f0c965a89a62a451d20da02e57002b1ab657",
+          "recorded_at": "2026-11-29T03:37:17Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The review-cycle and swarm skill text (pack source and rendered) state the Antigravity wait path, the person's yes before `--approach3-warned`, the unattended hand-off, the release recovery, and the corrected stamp sentence; the rendered skills match `task packs:render`.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.14",
         "narrative": {
           "Acceptance": "When the story ships, then the review-cycle and swarm skill text (pack source and rendered) state the Antigravity wait path, the person's yes before `--approach3-warned`, the unattended hand-off, the release recovery, and the corrected stamp sentence; the rendered skills match `task packs:render`."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8910f0c965a89a62a451d20da02e57002b1ab657",
+          "recorded_at": "2026-11-29T03:37:17Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "`PLATFORM_PRIMITIVES`, `APPROACH1_BOUND_PLATFORM_PRIMITIVES`, `agy-wire.ts` and the hook deny text are unchanged.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.15",
         "narrative": {
           "Acceptance": "When the story ships, then `PLATFORM_PRIMITIVES`, `APPROACH1_BOUND_PLATFORM_PRIMITIVES`, `agy-wire.ts` and the hook deny text are unchanged."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8910f0c965a89a62a451d20da02e57002b1ab657",
+          "recorded_at": "2026-11-29T03:37:17Z",
+          "recorded_by": "scope:complete"
         }
       }
     ],
@@ -615,7 +720,36 @@
         "slice": null
       },
       "kind": "story",
-      "cohesion_exemption": "skills-pack-0.1.json and xbrief/PROJECT-DEFINITION.xbrief.json are already large; this slice adds one probe branch, one guard and short skill-text edits in place, and regenerates the definition only if the build changes it, so it is not a module split."
+      "cohesion_exemption": "skills-pack-0.1.json and xbrief/PROJECT-DEFINITION.xbrief.json are already large; this slice adds one probe branch, one guard and short skill-text edits in place, and regenerates the definition only if the build changes it, so it is not a module split.",
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "57e630749891005521bb25c1fc023d1b55cd45e4",
+        "prNumber": 7557,
+        "prBase": "master",
+        "mergeCommit": "8910f0c965a89a62a451d20da02e57002b1ab657",
+        "deliveryBranch": "master",
+        "deliveryCommit": "8910f0c965a89a62a451d20da02e57002b1ab657",
+        "verifiedAt": "2026-11-29T03:40:57Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7552
+        ]
+      },
+      "completedAt": "2026-11-29T03:40:57Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-29T03:40:57Z"
+      }
     },
     "acceptance": {
       "commands": [],
@@ -767,6 +901,6 @@
       "ambiguity_attestation": "none_found"
     },
     "id": "github.issue.6673811772",
-    "updated": "2026-11-29T02:45:54Z"
+    "updated": "2026-11-29T03:40:57Z"
   }
 }
