@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7501",
-    "updated": "2026-11-28T23:17:00Z"
+    "updated": "2026-11-29T01:39:57Z"
   },
   "plan": {
     "title": "bug(hooks,agy): agent-hooks live probe runs PATH deft-hook instead of pinned runtime and hides probed path/stdout on failure",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "The agent-hooks live probe resolves deft-hook from PATH instead of running the hook the host actually executes. A stale PATH binary then fails the probe and blocks Edit and Write. Probe the wired host outer or the pinned hook-bin.js, and report the resolved path and an output excerpt when a probe fails.",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7501",
@@ -16,18 +16,39 @@
     "items": [
       {
         "title": "probeAgentHooksLive probes the hook the host actually runs (the wired .agents/deft-hook-<hash>.mjs or the pinned node_modules/@deftai/directive-runtime/dist/hook-bin.js) instead of a PATH deft-hook, and names a shadowing PATH deft-hook binary when one differs.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "6f06fb828a57a0e2a1829d8f589cc4ba66be4048",
+          "recorded_at": "2026-11-29T01:39:57Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "On any live-probe failure the message includes the resolved command path and a truncated stdout/stderr excerpt.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "6f06fb828a57a0e2a1829d8f589cc4ba66be4048",
+          "recorded_at": "2026-11-29T01:39:57Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "The recovery text does not recommend reinstalling when the failing command is a shadowing PATH binary.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "6f06fb828a57a0e2a1829d8f589cc4ba66be4048",
+          "recorded_at": "2026-11-29T01:39:57Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -96,6 +117,36 @@
         "github_issue_id": 6657538499,
         "origin": "deftai/directive#7501",
         "id": "github.issue.6657538499"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "0f9e8fccf10005eaa2ddf923ef0d7e4b43411b57",
+        "prNumber": 7525,
+        "prBase": "master",
+        "mergeCommit": "6f06fb828a57a0e2a1829d8f589cc4ba66be4048",
+        "deliveryBranch": "master",
+        "deliveryCommit": "2f5176fd1cfb90071dc7f9bc86b81641ff70a4a1",
+        "verifiedAt": "2026-11-29T01:39:57Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7517,
+          7534
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-29T01:39:57Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-29T01:39:57Z"
       }
     },
     "acceptance": {
@@ -141,6 +192,6 @@
       "ambiguity_attestation": "none_found"
     },
     "id": "github.issue.6657538499",
-    "updated": "2026-11-28T23:17:00Z"
+    "updated": "2026-11-29T01:39:57Z"
   }
 }
