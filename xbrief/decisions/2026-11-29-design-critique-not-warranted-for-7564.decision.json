@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7564",
+  "decision": "design-critique: not warranted, because the fix passes the existing host argument to an existing normalizer at two call sites in one file, with tests; no new mechanism, constant or design choice. Refs #7564.",
+  "governingRule": {
+    "description": "Two-pass triage then design critique (#3434)",
+    "path": null,
+    "rfc2119": null
+  },
+  "alternativesConsidered": [
+    {
+      "option": "Arc the issue"
+    }
+  ],
+  "whyWinner": "Pass an existing argument at existing call sites; no design fork",
+  "confidence": "high",
+  "activeScopeRefs": [
+    "packages/runtime/src/hook-dispatch.ts"
+  ],
+  "timestamp": "2026-11-29T14:14:40Z",
+  "revisitTrigger": "A non-agy host recovery admit changes behavior"
+}
