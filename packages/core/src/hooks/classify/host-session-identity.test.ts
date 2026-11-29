@@ -983,11 +983,12 @@ describe("agy wire adapter (#7346)", () => {
     expect(isAgyUnsupportedSpawnTool("define_subagent")).toBe(false);
     expect(isAgyUnsupportedSpawnTool(null)).toBe(false);
     expect(agyUnsupportedSpawnDenialMessage("invoke_subagent")).toBe(
-      "Directive denied agy invoke_subagent: Directive admits only invoke_subagent with " +
-        'TypeName "research" and no Workspace (a read-only research child). Other native ' +
-        "Antigravity spawns are not gated (no child checkout and no process-only class can be " +
-        "read from their arguments). Do the work in this session, or have a person open a new " +
-        "Antigravity window on the worktree allocated for it (swarm skill, agy row).",
+      "Directive denied agy invoke_subagent: a person opens a new Antigravity window on the " +
+        "worktree allocated for the work (swarm skill, agy row), or you do the work in this " +
+        "session. Directive admits only invoke_subagent with " +
+        'TypeName "research" and Workspace absent or "inherit" (a read-only research child). ' +
+        "Other native Antigravity spawns are not gated (no child checkout and no process-only " +
+        "class can be read from their arguments).",
     );
     // #7502: the recovery must not send the agent to an `agy` CLI that may not be on PATH.
     expect(agyUnsupportedSpawnDenialMessage("invoke_subagent")).not.toContain("`agy` process");
@@ -1009,7 +1010,13 @@ describe("agy wire adapter (#7346)", () => {
     expect(isAgyResearchSubagent("invoke_subagent", research({ TypeName: ["research"] }))).toBe(
       false,
     );
-    for (const workspace of ["inherit", "branch", "share", null]) {
+    expect(
+      isAgyResearchSubagent(
+        "invoke_subagent",
+        research({ TypeName: "research", Workspace: "inherit" }),
+      ),
+    ).toBe(true);
+    for (const workspace of ["Inherit", "", "branch", "share", null]) {
       expect(
         isAgyResearchSubagent(
           "invoke_subagent",
@@ -1267,6 +1274,14 @@ describe("agy through decideHook and renderHostDecision (#7346)", () => {
     expect(JSON.parse(renderHostDecision("agy", decision))).toEqual({ decision: "allow" });
   });
 
+  it("admits a research invoke_subagent with Workspace inherit (#7563)", () => {
+    const decision = decide(
+      agyPayload("invoke_subagent", { TypeName: "research", Workspace: "inherit", Prompt: "x" }),
+    );
+    expect(decision).toMatchObject({ verdict: "allow", code: "spawn-explore-ready" });
+    expect(decision.updatedInput).toBeUndefined();
+  });
+
   it("denies every other invoke_subagent class and every Workspace mode (#7502)", () => {
     const denied: Record<string, unknown>[] = [
       { TypeName: "self", Prompt: "x" },
@@ -1275,7 +1290,9 @@ describe("agy through decideHook and renderHostDecision (#7346)", () => {
       { Prompt: "x" },
       { TypeName: "research", Workspace: "branch", Prompt: "x" },
       { TypeName: "research", Workspace: "share", Prompt: "x" },
-      { TypeName: "research", Workspace: "inherit", Prompt: "x" },
+      { TypeName: "research", Workspace: "Inherit", Prompt: "x" },
+      { TypeName: "research", Workspace: "", Prompt: "x" },
+      { TypeName: "research", Workspace: null, Prompt: "x" },
     ];
     for (const args of denied) {
       const decision = decide(agyPayload("invoke_subagent", args));

@@ -7,8 +7,8 @@
  * rewrite is delivered as `overwrite: { CommandLine }`, and SessionStart context
  * is injected through `injectSteps`.
  *
- * Nothing here deposits a hook. `DEFAULT_HOST_HOOKS_POLICY.agy` stays false until
- * the deposit-doctor slice passes the admission verdict in `agy-observation.ts`.
+ * Nothing here deposits a hook. `DEFAULT_HOST_HOOKS_POLICY.agy` is true (#7347); a
+ * deposit still needs the activation gate (`agyActivationAdmitted`).
  */
 
 import { record } from "./payload.js";
@@ -43,7 +43,7 @@ export const AGY_TOOL_DISPOSITIONS: Readonly<Record<string, AgyToolDisposition>>
   invoke_subagent: {
     intent: "spawn",
     mutates: true,
-    note: 'native spawn; only TypeName "research" with no Workspace is admitted (#7502)',
+    note: 'native spawn; only TypeName "research" with Workspace absent or "inherit" is admitted (#7563)',
   },
   run_workflow: { intent: "spawn", mutates: true, note: "native spawn; denied fail-closed in v1" },
   swarm: { intent: "spawn", mutates: true, note: "native spawn; denied fail-closed in v1" },
@@ -79,16 +79,17 @@ export function isAgyUnsupportedSpawnTool(toolName: string | null): boolean {
 export const AGY_RESEARCH_SUBAGENT_TYPE = "research";
 
 /**
- * True only for `invoke_subagent` with `TypeName` exactly `"research"` and no
- * `Workspace` key, read from a payload already passed through
- * `normalizeAgyHookPayload`. Any `Workspace` value (inherit, branch, share)
- * asks for a child checkout mode Directive cannot read, so it stays denied.
+ * True only for `invoke_subagent` with `TypeName` exactly `"research"` and
+ * `Workspace` absent or exactly `"inherit"` (case-sensitive), read from a payload
+ * already passed through `normalizeAgyHookPayload`. `inherit` shares the parent
+ * checkout read-only, so it adds no write path. Any other `Workspace` value
+ * (branch, share, "", null, "Inherit") stays denied (#7563).
  */
 export function isAgyResearchSubagent(toolName: string | null, payload: unknown): boolean {
   if (toolName !== "invoke_subagent") return false;
   const toolInput = record(record(payload)?.tool_input);
   if (toolInput === null) return false;
-  if (Object.hasOwn(toolInput, "Workspace")) return false;
+  if (Object.hasOwn(toolInput, "Workspace") && toolInput.Workspace !== "inherit") return false;
   return toolInput.TypeName === AGY_RESEARCH_SUBAGENT_TYPE;
 }
 
@@ -100,11 +101,12 @@ export function isAgyResearchSubagent(toolName: string | null, payload: unknown)
  */
 export function agyUnsupportedSpawnDenialMessage(toolName: string): string {
   return (
-    `Directive denied agy ${toolName}: Directive admits only invoke_subagent with ` +
-    'TypeName "research" and no Workspace (a read-only research child). Other native ' +
-    "Antigravity spawns are not gated (no child checkout and no process-only class can be " +
-    "read from their arguments). Do the work in this session, or have a person open a new " +
-    "Antigravity window on the worktree allocated for it (swarm skill, agy row)."
+    `Directive denied agy ${toolName}: a person opens a new Antigravity window on the ` +
+    "worktree allocated for the work (swarm skill, agy row), or you do the work in this " +
+    "session. Directive admits only invoke_subagent with " +
+    'TypeName "research" and Workspace absent or "inherit" (a read-only research child). ' +
+    "Other native Antigravity spawns are not gated (no child checkout and no process-only " +
+    "class can be read from their arguments)."
   );
 }
 
