@@ -83,7 +83,9 @@ describe("greptile_rewrite_request_7518", () => {
     expect(s).toMatch(/Before the trigger comment, the owner posts a note/);
     expect(s).toMatch(/keyed by the full SHA and not by any time or commit date/);
     expect(s).toMatch(/a note for another SHA does not count/);
-    expect(s).toMatch(/note post fails or its result is unknown, the owner does not post the trigger/);
+    expect(s).toMatch(
+      /note post fails or its result is unknown, the owner does not post the trigger/,
+    );
     expect(s).toMatch(/trigger post fails, it is not retried/);
     expect(s).toMatch(/second `GREPTILE_SHA_STALL` on the same head goes to the #564 ask/);
   });
@@ -98,7 +100,9 @@ describe("greptile_rewrite_request_7518", () => {
   });
 
   it("ahead_compare_keeps_the_564_ask", () => {
-    expect(rewriteSection()).toMatch(/only added commits \(compare `ahead`\) is not a rewrite: the #564 ask stays/);
+    expect(rewriteSection()).toMatch(
+      /only added commits \(compare `ahead`\) is not a rewrite: the #564 ask stays/,
+    );
   });
 
   it("ask_lines_name_the_rewrite_request_as_the_one_exception", () => {
