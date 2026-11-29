@@ -1431,6 +1431,10 @@ describe("markdown-wrapped possessives are not quote openers (#7546)", () => {
     expect(spans("Includes `x` and *'re-entry'*").map((span) => span.token)).toEqual(["re-entry"]);
   });
 
+  it("yields no span for possessives that close emphasis around a code span", () => {
+    expect(spans("_`foo`'s_ notes and _`bar`'s_ batch")).toEqual([]);
+  });
+
   it("pairs a literal after a double-backtick opener", () => {
     expect(spans("Includes ``'required'``").map((span) => span.token)).toEqual(["required"]);
   });

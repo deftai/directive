@@ -172,7 +172,7 @@ export function isApostropheQuoteOpener(text: string, i: number): boolean {
   // After markdown (`code`'s, **bold**'s, _em_'s, (paren)'s) an apostrophe that
   // starts a possessive or contraction suffix is no opener (#7546). A literal
   // such as `'required'` is longer, so it still opens.
-  if (/[`*_)]/.test(prev) && /^(?:s|t|d|m|re|ve|ll)(?![A-Za-z0-9'_-])/.test(text.slice(i + 1))) {
+  if (/[`*_)]/.test(prev) && /^(?:s|t|d|m|re|ve|ll)(?![A-Za-z0-9'-])/.test(text.slice(i + 1))) {
     return false;
   }
   return true;
