@@ -169,8 +169,22 @@ export function isApostropheQuoteOpener(text: string, i: number): boolean {
   if (/[A-Za-z0-9]/.test(prev)) {
     return false;
   }
+  if (!/[A-Za-z0-9]/.test(text[i + 1] ?? "")) {
+    return true;
+  }
   // A possessive after markdown: `code`'s, **bold**'s, _em_'s, (paren)'s (#7546).
-  return !(/[`*_)]/.test(prev) && /[A-Za-z0-9]/.test(text[i + 1] ?? ""));
+  if (prev === ")") {
+    return false;
+  }
+  if (/[`*_]/.test(prev)) {
+    // Only a CLOSING marker (text before the marker run); `*'req'*` opens a literal.
+    let j = i - 1;
+    while (j >= 0 && text[j] === prev) {
+      j -= 1;
+    }
+    return j < 0 || /\s/.test(text[j] ?? "");
+  }
+  return true;
 }
 
 /**
