@@ -16,6 +16,14 @@
 - **#6740** -- security(kill-switch): honor the kill switch only when a human mints it -- `[running]`
 - **#7127** -- feat(scope): operator-authorized correction of a clause's required axis after activation that keeps its test evidence -- `[running]`
 - **#7420** -- feat(authz): TOTP-armed operator delegation so the orchestrator can run terminal-only steps from a phone-only operator -- `[running]`
+- **#7501** -- bug(hooks,agy): agent-hooks live probe runs PATH deft-hook instead of pinned runtime and hides probed path/stdout on failure -- `[running]`
+- **#7502** -- bug(hooks,agy): invoke_subagent unconditionally denied on Antigravity with unactionable agy CLI recovery -- `[running]`
+- **#7504** -- bug(hooks): worktree rebase across directive-runtime pin bump deadlocks pre-commit with AC9.7 -- `[running]`
+- **#7505** -- bug(hooks,agy): shell session:start mints a UUID lease that conflicts with agy's host:agy:v1 session ID -- `[running]`
+- **#7506** -- bug(scope): #4007 multi-active guard blocks writing the new active briefs needed to bind workers -- `[running]`
+- **#7507** -- docs(cli): disable-host-hooks usage text and hook-runtime-unavailable.md omit agy -- `[running]`
+- **#7508** -- bug(hooks,agy): opt-out deletes .agents/deft-hook-*.mjs while live agy sessions still call it (MODULE_NOT_FOUND) -- `[running]`
+- **#7518** -- bug(review-cycle): a rebased or amended PR head gets no Greptile review when Greptile only reviews new pushes, so pr:watch stalls -- `[running]`
 
 ## Proposed
 
