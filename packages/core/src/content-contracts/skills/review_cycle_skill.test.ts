@@ -42,6 +42,16 @@ function step6Section(): string {
 }
 
 describe("test_review_cycle_skill", () => {
+  it("greptile_feedback_step_3c_sits_between_step_3b_and_step_4_7545", () => {
+    const text = readReviewCycleSkill();
+    const step3b = text.indexOf("### Step 3b: Proactive test coverage scan");
+    const step3c = text.indexOf("### Step 3c: Feedback to Greptile (#7545)");
+    const step4 = text.indexOf("### Step 4: Push and wait");
+    expect(step3b).not.toBe(-1);
+    expect(step3b).toBeLessThan(step3c);
+    expect(step3c).toBeLessThan(step4);
+  });
+
   it("lifecycle_only_prs_keep_review_6280", () => {
     const text = readReviewCycleSkill();
     const start = text.indexOf("## Lifecycle-only PRs keep review (#6280)");
