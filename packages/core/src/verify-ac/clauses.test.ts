@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, parse } from "node:path";
 import { describe, expect, it } from "vitest";
+import type { GitRunner } from "../session/git.js";
 import {
   bindClausesToDeclaredScope,
   classifyQuotedTokenPolarity,
@@ -2394,6 +2395,176 @@ describe("negated quoted literals are set aside (#7170)", () => {
     });
     expect(classifyQuotedTokenPolarity(clause('Does not remove "apikey:"')).kind).toBe(
       "unresolved",
+    );
+  });
+});
+
+describe("walkAcceptanceClauses reads the delivered merge commit (#7432)", () => {
+  const COMMIT = "abc1234def5678abc1234def5678abc1234def56";
+
+  interface FakeEntry {
+    readonly mode: string;
+    readonly type?: string;
+    readonly body?: string;
+  }
+
+  /** A fake git whose only content is the given merge-commit tree. */
+  function fakeGit(
+    tree: Record<string, FakeEntry>,
+    opts: { readonly missingCommit?: boolean } = {},
+  ) {
+    const calls: string[][] = [];
+    const runGit: GitRunner = (_cwd, args) => {
+      calls.push([...args]);
+      if (opts.missingCommit === true) {
+        return { code: 128, stdout: "", stderr: "fatal: bad object" };
+      }
+      const rest = args.filter((arg) => !arg.startsWith("--no-") && arg !== "-z");
+      if (rest[0] === "ls-tree") {
+        const path = rest[rest.length - 1] as string;
+        const entry = tree[path];
+        return entry === undefined
+          ? { code: 0, stdout: "", stderr: "" }
+          : {
+              code: 0,
+              stdout: `${entry.mode} ${entry.type ?? "blob"} 1111111\t${path}\0`,
+              stderr: "",
+            };
+      }
+      if (rest[0] === "show") {
+        const path = (rest[1] as string).slice(COMMIT.length + 1);
+        const entry = tree[path];
+        return entry?.body === undefined
+          ? { code: 128, stdout: "", stderr: "fatal: no path" }
+          : { code: 0, stdout: entry.body, stderr: "" };
+      }
+      return { code: 1, stdout: "", stderr: "unexpected git call" };
+    };
+    return { runGit, calls };
+  }
+
+  function checkout(files: Record<string, string>): string {
+    const root = mkdtempSync(join(tmpdir(), "clause-walk-merge-"));
+    for (const [rel, body] of Object.entries(files)) {
+      mkdirSync(dirname(join(root, rel)), { recursive: true });
+      writeFileSync(join(root, rel), body, "utf8");
+    }
+    return root;
+  }
+
+  const clauseFor = (path: string, text = `${path} contains "alpha"`) => ({
+    id: 1,
+    text,
+    artifact_path: path,
+    ambiguous: false,
+  });
+
+  function walk(root: string, path: string, git: ReturnType<typeof fakeGit> | null) {
+    return walkAcceptanceClauses([clauseFor(path)], root, {
+      declaredScope: [path],
+      mergeTree: git === null ? undefined : { commit: COMMIT, runGit: git.runGit },
+    });
+  }
+
+  it("passes when the merge commit holds the token and a later commit moved it away", () => {
+    const root = checkout({ "shipped.ts": "export const moved = 1;\n" });
+    const git = fakeGit({ "shipped.ts": { mode: "100644", body: 'const a = "alpha";\n' } });
+    const report = walk(root, "shipped.ts", git);
+    expect(report.ok).toBe(true);
+    expect(report.verified[0]?.tree).toBe("merge abc1234def56");
+  });
+
+  it("fails when the merge commit lacks the token even though the checkout has it", () => {
+    const root = checkout({ "shipped.ts": 'const a = "alpha";\n' });
+    const git = fakeGit({ "shipped.ts": { mode: "100644", body: "const b = 1;\n" } });
+    const report = walk(root, "shipped.ts", git);
+    expect(report.ok).toBe(false);
+    expect(report.failed[0]?.detail).toContain("alpha");
+  });
+
+  it("reads a file the checkout no longer has at the merge commit", () => {
+    const root = checkout({});
+    const git = fakeGit({ "shipped.ts": { mode: "100755", body: 'const a = "alpha";\n' } });
+    const report = walk(root, "shipped.ts", git);
+    expect(report.ok).toBe(true);
+    expect(JSON.stringify(report.clauses)).not.toContain("artifact missing");
+  });
+
+  it("reports a path absent at the merge commit as missing even when the checkout has it", () => {
+    const root = checkout({ "shipped.ts": 'const a = "alpha";\n' });
+    const report = walk(root, "shipped.ts", fakeGit({}));
+    expect(report.failed[0]?.detail).toContain("artifact missing at stated path shipped.ts");
+  });
+
+  it.each([
+    ["symlink", { mode: "120000", type: "blob", body: "target" }],
+    ["gitlink", { mode: "160000", type: "commit" }],
+    ["directory", { mode: "040000", type: "tree" }],
+  ])("fails a %s entry as not a shipped file", (_name, entry) => {
+    const root = checkout({ "shipped.ts": 'const a = "alpha";\n' });
+    const report = walk(root, "shipped.ts", fakeGit({ "shipped.ts": entry }));
+    expect(report.ok).toBe(false);
+    expect(report.failed[0]?.detail).toContain("not a shipped file");
+  });
+
+  it("fails closed with a fetch remedy and never reads the checkout when the commit is unreadable", () => {
+    const root = checkout({ "shipped.ts": 'const a = "alpha";\n' });
+    const report = walk(root, "shipped.ts", fakeGit({}, { missingCommit: true }));
+    expect(report.ok).toBe(false);
+    expect(report.failed[0]?.detail).toContain("git fetch origin");
+    expect(report.verified).toHaveLength(0);
+  });
+
+  it("fails closed when the object cannot be shown after the probe found it", () => {
+    const root = checkout({ "shipped.ts": 'const a = "alpha";\n' });
+    const report = walk(root, "shipped.ts", fakeGit({ "shipped.ts": { mode: "100644" } }));
+    expect(report.failed[0]?.detail).toContain("git fetch origin");
+  });
+
+  it("passes --no-replace-objects on every tree read", () => {
+    const root = checkout({});
+    const git = fakeGit({ "shipped.ts": { mode: "100644", body: 'const a = "alpha";\n' } });
+    walk(root, "shipped.ts", git);
+    expect(git.calls.length).toBeGreaterThanOrEqual(2);
+    for (const args of git.calls) {
+      expect(args).toContain("--no-replace-objects");
+    }
+  });
+
+  it("refuses an absolute or parent-relative path before any tree read", () => {
+    const root = checkout({});
+    const git = fakeGit({});
+    const report = walkAcceptanceClauses([clauseFor("../outside.ts")], root, {
+      declaredScope: ["../outside.ts"],
+      mergeTree: { commit: COMMIT, runGit: git.runGit },
+    });
+    expect(report.verified).toHaveLength(0);
+    expect(git.calls).toHaveLength(0);
+  });
+
+  it("refuses a merge commit value that is not a commit id without running git", () => {
+    const root = checkout({});
+    const git = fakeGit({});
+    const report = walkAcceptanceClauses([clauseFor("shipped.ts")], root, {
+      declaredScope: ["shipped.ts"],
+      mergeTree: { commit: "--upload-pack=x", runGit: git.runGit },
+    });
+    expect(report.ok).toBe(false);
+    expect(git.calls).toHaveLength(0);
+  });
+
+  it("reads the checkout and names it when no merge commit is given", () => {
+    const root = checkout({ "shipped.ts": 'const a = "alpha";\n' });
+    const report = walk(root, "shipped.ts", null);
+    expect(report.ok).toBe(true);
+    expect(report.verified[0]?.tree).toBe("working tree");
+  });
+
+  it("names the tree each formatted row was read from", () => {
+    const root = checkout({});
+    const git = fakeGit({ "shipped.ts": { mode: "100644", body: 'const a = "alpha";\n' } });
+    expect(formatClauseWalkMessage(walk(root, "shipped.ts", git))).toContain(
+      "[read from merge abc1234def56]",
     );
   });
 });

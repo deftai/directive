@@ -74,6 +74,7 @@ import {
   countUnverifiedAdjudicableClauses,
   evaluateStatementSentenceCoverage,
   formatClauseWalkMessage,
+  type MergeTreeSource,
   readDeclaredArtifactScope,
   UNMAPPED_STATEMENT_SENTENCE_CAUSE,
   walkAcceptanceClauses,
@@ -281,6 +282,12 @@ export interface EvaluateVerifyAcOptions extends EvaluateLiteralAcceptanceOption
    * commit so the walk measures the delivered diff. Tests inject depth / bound.
    */
   readonly smallChangeLane?: SmallChangeLaneGateOverrides;
+  /**
+   * The merge commit a successful delivery gate joined to the story's PR
+   * (#7432). When set, the clause walk reads bound files from this commit's
+   * tree; unset, from the checkout. Never a lane or raw caller value.
+   */
+  readonly clauseWalkMergeTree?: MergeTreeSource;
   /** Internal: stamped by evaluateVerifyAcFromPlan after the #3920 re-hash. */
   readonly requirementSourcesTelemetry?: {
     readonly sourcesRechecked: number;
@@ -1506,7 +1513,7 @@ function applyClauseWalk(
   const report = walkAcceptanceClauses(
     clauses.filter((clause) => !grantedIds.has(clause.id)),
     projectRoot,
-    { declaredScope: readDeclaredArtifactScope(plan) },
+    { declaredScope: readDeclaredArtifactScope(plan), mergeTree: options.clauseWalkMergeTree },
   );
   // #6374 item 4: context note on verified rows whose file is unchanged since the
   // commit before this brief entered its folder. Display only: outcomes, counts,

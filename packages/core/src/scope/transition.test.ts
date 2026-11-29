@@ -41,6 +41,33 @@ import {
 import { formatBriefJson } from "./vbrief-json.js";
 
 /**
+ * #7432: with a delivered merge commit the clause walk reads bound files through
+ * `ls-tree` and `show`. These fixtures fake a merge commit that is not in the
+ * repo, so answer those two reads from the checkout (the shipped tree equals
+ * the checkout in these tests) and leave every other git call to `inner`.
+ */
+function withCheckoutMergeTree(inner: GitRunner, commit: string): GitRunner {
+  return (cwd, args) => {
+    const rest = args.filter((arg) => !arg.startsWith("--no-") && arg !== "-z");
+    if (rest[0] === "ls-tree" && rest[1] === commit) {
+      const path = rest[rest.length - 1] as string;
+      return existsSync(join(cwd, path))
+        ? { code: 0, stdout: `100644 blob 0000000\t${path}\0`, stderr: "" }
+        : { code: 0, stdout: "", stderr: "" };
+    }
+    if (rest[0] === "show" && (rest[1] ?? "").startsWith(`${commit}:`)) {
+      const path = (rest[1] as string).slice((rest[1] as string).indexOf(":") + 1);
+      try {
+        return { code: 0, stdout: readFileSync(join(cwd, path), "utf8"), stderr: "" };
+      } catch {
+        return { code: 128, stdout: "", stderr: "no path" };
+      }
+    }
+    return inner(cwd, args);
+  };
+}
+
+/**
  * Offline merge-time forge (#5710): no edit history, no link events, the given
  * merged-PR listing, and product-code files for every PR unless overridden.
  */
@@ -2009,7 +2036,7 @@ describe("runTransition complete persist-path merge stamp (#5120)", () => {
 
   function deliveryOpts() {
     return {
-      runGit: gitOk(),
+      runGit: withCheckoutMergeTree(gitOk(), "abcdef1"),
       ...deliveryIdentity(),
       deliveryEvidence: {
         repository: "deftai/directive",
@@ -2021,6 +2048,112 @@ describe("runTransition complete persist-path merge stamp (#5120)", () => {
       },
     } as const;
   }
+
+  /** #7432: a token clause bound to src/product.txt, walked at the merge commit. */
+  function completeAtMergeTree(opts: {
+    readonly checkoutBody: string;
+    readonly mergeBody: string | null;
+    readonly lane?: string;
+  }) {
+    root = makeRepo();
+    writeProjectDefinition(root);
+    const path = join(root, "xbrief", "active", "merge-tree.xbrief.json");
+    mkdirSync(join(root, "src"), { recursive: true });
+    writeFileSync(join(root, "src", "product.txt"), opts.checkoutBody, "utf8");
+    writeFile(path, {
+      xBRIEFInfo: { version: "0.8" },
+      plan: {
+        title: "merge-tree",
+        status: "running",
+        references: [
+          { uri: "https://github.com/deftai/directive/issues/5120", type: "x-xbrief/github-issue" },
+        ],
+        items: [mergeItem()],
+        acceptance: {
+          commands: [],
+          none_stated: true,
+          source_rung: "derived",
+          ambiguity_attestation: "none_found",
+          clauses: [
+            {
+              id: 1,
+              text: 'src/product.txt contains "alpha"',
+              artifact_path: "src/product.txt",
+              ambiguous: false,
+            },
+          ],
+        },
+        metadata: {
+          swarm: { file_scope: ["src/product.txt"], verify_commands: ["task check"] },
+        },
+      },
+    });
+    const treeReads: string[] = [];
+    const inner = gitOk();
+    const runGit: GitRunner = (cwd, args) => {
+      const rest = args.filter((arg) => !arg.startsWith("--no-") && arg !== "-z");
+      if (rest[0] === "ls-tree" || rest[0] === "show") {
+        const rev = rest[0] === "ls-tree" ? (rest[1] ?? "") : (rest[1] ?? "").split(":")[0];
+        treeReads.push(String(rev));
+        if (rev !== "abcdef1") {
+          return { code: 128, stdout: "", stderr: "fatal: bad object" };
+        }
+        if (opts.mergeBody === null) {
+          return { code: 128, stdout: "", stderr: "fatal: bad object" };
+        }
+        return rest[0] === "ls-tree"
+          ? { code: 0, stdout: "100644 blob 1111111\tsrc/product.txt\0", stderr: "" }
+          : { code: 0, stdout: opts.mergeBody, stderr: "" };
+      }
+      return inner(cwd, args);
+    };
+    const result = runTransition("complete", path, new Date("2026-09-30T12:00:00.000Z"), {
+      ...deliveryOpts(),
+      runGit,
+      assumeEvidenceValidated: true,
+      acceptanceRunner: () => ({ exitCode: 0, stdout: "ok", stderr: "" }),
+      ...(opts.lane === undefined ? {} : { smallChangeLane: { deliveredCommit: opts.lane } }),
+    });
+    return { result, treeReads };
+  }
+
+  it("passes a token clause from the merge commit when the checkout moved the token (#7432)", () => {
+    const { result, treeReads } = completeAtMergeTree({
+      checkoutBody: "moved elsewhere\n",
+      mergeBody: 'const a = "alpha";\n',
+    });
+    expect(result.ok, result.message).toBe(true);
+    expect(treeReads.length).toBeGreaterThan(0);
+  });
+
+  it("refuses a token clause the merge commit lacks even when the checkout has it (#7432)", () => {
+    const { result } = completeAtMergeTree({
+      checkoutBody: 'const a = "alpha";\n',
+      mergeBody: "nothing here\n",
+    });
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain("alpha");
+    expect(result.message).toContain("[read from merge abcdef1]");
+  });
+
+  it("fails closed with a fetch remedy when the merge commit is unreadable (#7432)", () => {
+    const { result } = completeAtMergeTree({
+      checkoutBody: 'const a = "alpha";\n',
+      mergeBody: null,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain("git fetch origin");
+  });
+
+  it("never selects the tree from smallChangeLane.deliveredCommit (#7432)", () => {
+    const { result, treeReads } = completeAtMergeTree({
+      checkoutBody: "moved elsewhere\n",
+      mergeBody: 'const a = "alpha";\n',
+      lane: "deadbee",
+    });
+    expect(result.ok, result.message).toBe(true);
+    expect(new Set(treeReads)).toEqual(new Set(["abcdef1"]));
+  });
 
   it("writes merge evidence onto the completed destination brief", () => {
     root = makeRepo();
@@ -2181,7 +2314,7 @@ describe("runTransition complete persist-path merge stamp (#5120)", () => {
     };
     const now = new Date("2026-09-30T12:00:00.000Z");
     const result = runTransition("complete", path, now, {
-      runGit,
+      runGit: withCheckoutMergeTree(runGit, "abcdef1"),
       ...deliveryIdentity(),
       deliveryEvidence: {
         repository: "deftai/directive",
@@ -3523,7 +3656,7 @@ describe("scope:complete applies operator acceptance-disposition grants (#6318)"
   function complete(path: string, opts: { finalize?: boolean } = {}) {
     const body = `deft-story: ${ISSUE}`;
     return runTransition("complete", path, NOW, {
-      runGit: deliveryGit,
+      runGit: withCheckoutMergeTree(deliveryGit, SHA),
       fetchPrPayload: (n: number, repo: string) =>
         n === PR && repo === REPO
           ? {
@@ -3745,7 +3878,7 @@ describe("scope:complete restamp replays acceptance-disposition grants (#6343 re
       if (!minted.ok) throw new Error(minted.reason);
       const complete = (path: string) =>
         runTransition("complete", path, new Date("2026-11-15T12:00:00.000Z"), {
-          runGit: (_cwd, args) => {
+          runGit: withCheckoutMergeTree((_cwd, args) => {
             const joined = args.join(" ");
             if (args[0] === "show") return { code: 128, stdout: "", stderr: "no path" };
             if (joined.includes("rev-parse") && joined.includes("origin/")) {
@@ -3755,7 +3888,7 @@ describe("scope:complete restamp replays acceptance-disposition grants (#6343 re
               return { code: 0, stdout: "origin/master", stderr: "" };
             }
             return { code: 0, stdout: "", stderr: "" };
-          },
+          }, sha),
           fetchPrPayload: (n: number) =>
             n === 6340
               ? {

@@ -3,6 +3,7 @@
  * at intake; walk every clause against the shipped artifact at done (#3323).
  */
 
+import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, isAbsolute, relative, resolve } from "node:path";
 import {
@@ -13,6 +14,7 @@ import {
 } from "../intake/markdown-scanners.js";
 import { hasGlobMagic, matchAny } from "../orchestration/pathspec.js";
 import { isClauseKeyedTitleFollowsIdPlaceholder } from "../scope/acceptance-evidence.js";
+import type { GitRunner, GitRunResult } from "../session/git.js";
 
 export type ClauseOutcome = "verified" | "unverifiable" | "failed";
 
@@ -52,10 +54,30 @@ export interface ClauseWalkResult {
    * carries no weight either way (#3835 / #4240).
    */
   readonly adjudicable: boolean;
+  /**
+   * The tree the row's bound file was read from: `merge <short sha>` or
+   * `working tree` (#7432). Absent on rows that read nothing.
+   */
+  readonly tree?: string;
+}
+
+/**
+ * The delivered merge commit the clause walk reads bound files from (#7432).
+ * `commit` is the merge commit a successful delivery gate joined to the
+ * story's PR; callers never pass a raw or lane-supplied value here.
+ */
+export interface MergeTreeSource {
+  readonly commit: string;
+  readonly runGit?: GitRunner;
 }
 
 /** Read-scope for the walk. Empty means nothing is read (#3835). */
 export interface ClauseWalkOptions {
+  /**
+   * When set, existence, file type and content of each bound file are read
+   * from this commit's tree, never the checkout (#7432). Unset: the checkout.
+   */
+  readonly mergeTree?: MergeTreeSource;
   /**
    * The brief's declared artifact surface: `plan.metadata.swarm.file_scope`,
    * which carries the #3145 approved-scope digest and `humanApproval` gate.
@@ -1563,10 +1585,138 @@ export function classifyQuotedTokenPolarity(clause: AcceptanceClause): QuotedTok
   return unresolved(unresolvedReason(masked, objects));
 }
 
+/** One bound file as seen from one tree (#7432). */
+type BoundFileView =
+  | { readonly state: "absent" }
+  | { readonly state: "not-file" }
+  | { readonly state: "unreadable"; readonly detail: string }
+  | {
+      readonly state: "file";
+      readonly read: () =>
+        | { readonly ok: true; readonly body: string }
+        | {
+            readonly ok: false;
+            readonly detail: string;
+          };
+    };
+
+const MERGE_COMMIT_SHAPE = /^[0-9a-f]{7,64}$/i;
+const REGULAR_BLOB_MODES = new Set(["100644", "100755"]);
+const MERGE_TREE_MAX_BUFFER = 64 * 1024 * 1024;
+
+function defaultMergeTreeGit(cwd: string, args: readonly string[]): GitRunResult {
+  const out = spawnSync("git", [...args], {
+    cwd,
+    encoding: "utf8",
+    maxBuffer: MERGE_TREE_MAX_BUFFER,
+  });
+  return {
+    code: typeof out.status === "number" ? out.status : 1,
+    stdout: typeof out.stdout === "string" ? out.stdout : "",
+    stderr: typeof out.stderr === "string" ? out.stderr : "",
+  };
+}
+
+function viewWorkingTreeFile(abs: string, artifactPath: string): BoundFileView {
+  if (!existsSync(abs)) {
+    return { state: "absent" };
+  }
+  try {
+    if (!statSync(abs).isFile()) {
+      return { state: "not-file" };
+    }
+  } catch {
+    return { state: "unreadable", detail: `artifact unreadable at stated path ${artifactPath}` };
+  }
+  return {
+    state: "file",
+    read: () => {
+      try {
+        return { ok: true, body: readFileSync(abs, "utf8") };
+      } catch {
+        return { ok: false, detail: `artifact unreadable at stated path ${artifactPath}` };
+      }
+    },
+  };
+}
+
+/**
+ * Read one bound file from the delivered merge commit (#7432). One reader for
+ * existence, type and content: `git --no-replace-objects` (`ls-tree` probe,
+ * then `show <oid>:<path>` with the merge commit as the oid, the pattern in
+ * `freshness/generation-gate.ts`), through an injected `runGit`.
+ * Only regular blobs (100644 / 100755) count as a shipped file. An unreadable
+ * commit or object is `unreadable` with a fetch remedy; it is never read from
+ * the checkout.
+ */
+function viewMergeTreeFile(
+  projectRoot: string,
+  source: MergeTreeSource,
+  artifactPath: string,
+): BoundFileView {
+  const runGit = source.runGit ?? defaultMergeTreeGit;
+  const commit = source.commit.trim();
+  const fetchRemedy =
+    `the delivered merge commit ${commit} is not readable here; run ` +
+    `\`git fetch origin ${commit}\` (or \`git fetch origin\`) and retry — the checkout is not used as a fallback`;
+  if (!MERGE_COMMIT_SHAPE.test(commit)) {
+    return { state: "unreadable", detail: `delivered merge commit is not a commit id: ${commit}` };
+  }
+  const path = artifactPath.replace(/\\/g, "/");
+  const listed = runGit(projectRoot, [
+    "--no-optional-locks",
+    "--no-replace-objects",
+    "ls-tree",
+    "-z",
+    commit,
+    "--",
+    path,
+  ]);
+  if (listed.code !== 0) {
+    return { state: "unreadable", detail: fetchRemedy };
+  }
+  const entry = listed.stdout
+    .split("\0")
+    .filter((line) => line.length > 0)
+    .map((line) => {
+      const tab = line.indexOf("\t");
+      return tab < 0 ? null : { meta: line.slice(0, tab).split(" "), name: line.slice(tab + 1) };
+    })
+    .find((row) => row !== null && row.name === path);
+  if (entry === undefined || entry === null) {
+    return { state: "absent" };
+  }
+  const [mode = "", type = ""] = entry.meta;
+  if (type !== "blob" || !REGULAR_BLOB_MODES.has(mode)) {
+    return { state: "not-file" };
+  }
+  return {
+    state: "file",
+    read: () => {
+      const shown = runGit(projectRoot, [
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "show",
+        `${commit}:${path}`,
+      ]);
+      return shown.code === 0
+        ? { ok: true, body: shown.stdout }
+        : { ok: false, detail: `${artifactPath}: ${fetchRemedy}` };
+    },
+  };
+}
+
+/** Lexical containment for a tree path: no absolute path, no `..` segment (#7432). */
+function isContainedTreePath(artifactPath: string): boolean {
+  const path = artifactPath.replace(/\\/g, "/");
+  return !isAbsolute(path) && !path.startsWith("/") && !path.split("/").includes("..");
+}
+
 function walkOne(
   clause: AcceptanceClause,
   projectRoot: string,
   declaredScope: readonly string[],
+  mergeTree?: MergeTreeSource,
 ): ClauseWalkResult {
   const artifactPath = clause.artifact_path;
   if (artifactPath === null || artifactPath.trim().length === 0) {
@@ -1599,6 +1749,9 @@ function walkOne(
   }
   // Past the declared-scope gate the walk has an oracle, so every outcome below
   // counts toward the `ok` predicate.
+  // #7432: every row below names the tree its file was read from.
+  const tree =
+    mergeTree === undefined ? "working tree" : `merge ${mergeTree.commit.trim().slice(0, 12)}`;
   const bound = (outcome: ClauseOutcome, detail: string): ClauseWalkResult => ({
     id: clause.id,
     text: clause.text,
@@ -1606,15 +1759,28 @@ function walkOne(
     outcome,
     detail,
     adjudicable: true,
+    tree,
   });
   if (isScratchArtifactPath(artifactPath)) {
     return bound("failed", "artifact path is a buffer/scratch copy, not the shipped path");
   }
-  const abs = resolve(projectRoot, artifactPath);
-  if (!isContained(projectRoot, abs)) {
-    return bound("failed", "artifact path escaped the project root");
+  let file: BoundFileView;
+  if (mergeTree === undefined) {
+    const abs = resolve(projectRoot, artifactPath);
+    if (!isContained(projectRoot, abs)) {
+      return bound("failed", "artifact path escaped the project root");
+    }
+    file = viewWorkingTreeFile(abs, artifactPath);
+  } else {
+    if (!isContainedTreePath(artifactPath)) {
+      return bound("failed", "artifact path escaped the project root");
+    }
+    file = viewMergeTreeFile(projectRoot, mergeTree, artifactPath);
   }
-  if (!existsSync(abs)) {
+  if (file.state === "unreadable") {
+    return bound("failed", file.detail);
+  }
+  if (file.state === "absent") {
     // #5393: defect-description rows are not an existence oracle either — missing
     // and present both stay non-adjudicable unverifiable (Greptile P1 parity).
     if (resolveClauseSourceKind(clause) === "defect-description") {
@@ -1627,6 +1793,7 @@ function walkOne(
           `defect-description missing-artifact check is not an acceptance oracle for ` +
           `${artifactPath} (#5393)`,
         adjudicable: false,
+        tree,
       };
     }
     if (NEGATED_EXISTENCE.test(clause.text)) {
@@ -1642,12 +1809,8 @@ function walkOne(
     }
     return bound("failed", `artifact missing at stated path ${artifactPath}`);
   }
-  try {
-    if (!statSync(abs).isFile()) {
-      return bound("failed", `stated path is not a shipped file: ${artifactPath}`);
-    }
-  } catch {
-    return bound("failed", `artifact unreadable at stated path ${artifactPath}`);
+  if (file.state === "not-file") {
+    return bound("failed", `stated path is not a shipped file: ${artifactPath}`);
   }
   // #6269: token absence is classified before the path-absence branch, so a
   // removal clause is never read as "the bound file must not exist". The guards
@@ -1671,6 +1834,7 @@ function walkOne(
           `defect-description quoted-token check is not an acceptance oracle for ` +
           `${artifactPath} (#5393)`,
         adjudicable: false,
+        tree,
       };
     }
     if (polarity.kind === "unresolved") {
@@ -1681,12 +1845,11 @@ function walkOne(
           `${SUPPORTED_TOKEN_ABSENCE_FORMS} (#6269)`,
       );
     }
-    let body = "";
-    try {
-      body = readFileSync(abs, "utf8");
-    } catch {
-      return bound("failed", `artifact unreadable at stated path ${artifactPath}`);
+    const read = file.read();
+    if (!read.ok) {
+      return bound("failed", read.detail);
     }
+    const body = read.body;
     // Exact literal match: case, inner whitespace and inner quotes are significant.
     const absent = polarity.kind === "absence" ? polarity.absent : [];
     const stillPresent = absent.filter((token) => body.includes(token));
@@ -1747,6 +1910,7 @@ function walkOne(
       `cannot evaluate behavioral claim against shipped artifact ${artifactPath}` +
       describeSetAside(setAside),
     adjudicable: false,
+    tree,
   };
 }
 
@@ -2047,7 +2211,9 @@ export function walkAcceptanceClauses(
   projectRoot: string,
   options: ClauseWalkOptions,
 ): ClauseWalkReport {
-  const walked = clauses.map((clause) => walkOne(clause, projectRoot, options.declaredScope));
+  const walked = clauses.map((clause) =>
+    walkOne(clause, projectRoot, options.declaredScope, options.mergeTree),
+  );
   const failed = walked.filter((row) => row.outcome === "failed");
   const unverifiable = walked.filter((row) => row.outcome === "unverifiable");
   const verified = walked.filter((row) => row.outcome === "verified");
@@ -2071,7 +2237,8 @@ export function walkAcceptanceClauses(
 
 function formatOne(row: ClauseWalkResult): string {
   const path = row.artifact_path ?? "(no path)";
-  return `  [${row.outcome}] clause ${row.id} @ ${path}: ${row.text} — ${row.detail}`;
+  const tree = row.tree === undefined ? "" : ` [read from ${row.tree}]`;
+  return `  [${row.outcome}] clause ${row.id} @ ${path}: ${row.text} — ${row.detail}${tree}`;
 }
 
 /** Done reports lead with failed/unverifiable; unverifiable is never dropped. */
