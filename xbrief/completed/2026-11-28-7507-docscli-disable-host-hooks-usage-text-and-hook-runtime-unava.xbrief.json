@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7507",
-    "updated": "2026-11-28T23:22:29Z"
+    "updated": "2026-11-29T01:39:58Z"
   },
   "plan": {
     "title": "docs(cli): disable-host-hooks usage text and hook-runtime-unavailable.md omit agy",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "The deft policy:disable-host-hooks usage and --host error text hard-code claude|cursor|grok|codex, so agy, which the verb accepts, is missing from the message. content/docs/hook-runtime-unavailable.md also lists only four hosts in its out-of-band escape commands. This story builds the host list in the messages from the canonical HOOK_HOSTS list and adds agy to the doc.",
       "UserStory": "As an operator locked out by a failing host hook, I want the disable-host-hooks usage and the escape doc to name every supported host including agy, so that I can disable the right host without guessing.",
@@ -19,19 +19,33 @@
     "items": [
       {
         "title": "Usage text lists `claude|cursor|grok|codex|agy`, ideally generated from the host list so it cannot drift again.",
-        "status": "proposed",
+        "status": "completed",
         "narrative": {
           "Acceptance": "When the story ships, then the disable-host-hooks usage and --host error text list every HOOK_HOSTS entry including agy, built from the host list."
         },
-        "id": "clause.1"
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "2c2726edc94b55760221bde0cbffb317c3553376",
+          "recorded_at": "2026-11-29T01:39:58Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "`docs/hook-runtime-unavailable.md` includes `agy`.",
-        "status": "proposed",
+        "status": "completed",
         "narrative": {
           "Acceptance": "When the story ships, then content/docs/hook-runtime-unavailable.md names agy in its disable-host-hooks escape commands."
         },
-        "id": "clause.2"
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "2c2726edc94b55760221bde0cbffb317c3553376",
+          "recorded_at": "2026-11-29T01:39:58Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -103,6 +117,35 @@
         "github_issue_id": 6672139073,
         "origin": "deftai/directive#7507",
         "id": "github.issue.6672139073"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "1fd874ba0ce2f80cf6ad56cfbb0e892301a4f8ab",
+        "prNumber": 7529,
+        "prBase": "master",
+        "mergeCommit": "2c2726edc94b55760221bde0cbffb317c3553376",
+        "deliveryBranch": "master",
+        "deliveryCommit": "2f5176fd1cfb90071dc7f9bc86b81641ff70a4a1",
+        "verifiedAt": "2026-11-29T01:39:58Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7519
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-29T01:39:58Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-29T01:39:58Z"
       }
     },
     "acceptance": {
@@ -139,6 +182,6 @@
       "ambiguity_attestation": "none_found"
     },
     "id": "github.issue.6672139073",
-    "updated": "2026-11-28T23:22:29Z"
+    "updated": "2026-11-29T01:39:58Z"
   }
 }
