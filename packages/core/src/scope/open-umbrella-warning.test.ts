@@ -523,4 +523,36 @@ describe("scope complete open umbrella warning", () => {
       slowPathCompleteGateSeam.evaluate = previousGate;
     }
   });
+
+  it("completes with exit 0 and prints the finalize-cohort advice (#7571)", () => {
+    root = makeRepo();
+    const child = writeScope(root, "active", "child.xbrief.json", {
+      title: "Completed child",
+      status: "running",
+      references: [
+        { type: "x-vbrief/github-issue", uri: `https://github.com/${REPO}/issues/2322` },
+      ],
+    });
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    const previousGate = slowPathCompleteGateSeam.evaluate;
+    const advice = "slow-path advice: deft swarm:finalize-cohort -- --pr 12 --cohort 1002";
+    slowPathCompleteGateSeam.evaluate = () => ({ refuse: false, advice });
+    try {
+      expect(
+        lifecycleMain([
+          "complete",
+          child,
+          "--project-root",
+          root,
+          "--non-delivery",
+          "accepted_not_delivered",
+        ]),
+      ).toBe(0);
+      const out = stdout.mock.calls.map(([chunk]) => String(chunk)).join("");
+      expect(out).toContain(advice);
+    } finally {
+      slowPathCompleteGateSeam.evaluate = previousGate;
+    }
+  });
 });
