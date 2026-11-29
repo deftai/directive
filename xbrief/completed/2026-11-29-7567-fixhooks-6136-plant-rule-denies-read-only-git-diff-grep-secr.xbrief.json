@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7567",
-    "updated": "2026-11-29T14:52:59Z"
+    "updated": "2026-11-29T16:00:20Z"
   },
   "plan": {
     "title": "fix(hooks): #6136 plant rule denies read-only git diff | grep secret scan (#7561 part 4)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "fix(hooks): #6136 plant rule denies read-only git diff | grep secret scan (#7561 part 4)",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7567",
@@ -19,34 +19,62 @@
     "items": [
       {
         "title": "The command above is not classified as a kill-switch / opt-out plant on any host.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.1",
         "narrative": {
           "Acceptance": "hasKillSwitchShellWrite returns false for the reported command"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "566ed59cb074d7c1a8cfdd80b0119956f0b98ec9",
+          "recorded_at": "2026-11-29T16:00:20Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "A read-only pipeline (`git diff`, `grep`, `head`, `|| true`) with no redirect or write to a flag file is not classified as a plant.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.2",
         "narrative": {
           "Acceptance": "hasKillSwitchShellWrite returns false for read-only pipelines with quoted regex and no write"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "566ed59cb074d7c1a8cfdd80b0119956f0b98ec9",
+          "recorded_at": "2026-11-29T16:00:20Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Commands that do write or create a flag file (redirect, `touch`, `cp`, `mv`, `tee`, `echo >`) are still denied as plants.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.3",
         "narrative": {
           "Acceptance": "hasKillSwitchShellWrite still returns true for redirect, touch, cp, mv, tee and echo-redirect writes"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "566ed59cb074d7c1a8cfdd80b0119956f0b98ec9",
+          "recorded_at": "2026-11-29T16:00:20Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "A regression test pins the reported command.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.4",
         "narrative": {
           "Acceptance": "classify.test.ts has a test using the exact reported command"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "566ed59cb074d7c1a8cfdd80b0119956f0b98ec9",
+          "recorded_at": "2026-11-29T16:00:20Z",
+          "recorded_by": "scope:complete"
         }
       }
     ],
@@ -110,6 +138,35 @@
         "github_issue_id": 6679993215,
         "origin": "deftai/directive#7567",
         "id": "github.issue.6679993215"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "cb6b50ef83765d1bd9d583cff9c600e29b7bc9be",
+        "prNumber": 7573,
+        "prBase": "master",
+        "mergeCommit": "566ed59cb074d7c1a8cfdd80b0119956f0b98ec9",
+        "deliveryBranch": "master",
+        "deliveryCommit": "4b98729bf0116f7efe874d6caa7794b183a6daa8",
+        "verifiedAt": "2026-11-29T16:00:20Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7570
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-29T16:00:20Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-29T16:00:20Z"
       }
     },
     "acceptance": {
@@ -164,6 +221,6 @@
       "ambiguity_attestation": "none_found"
     },
     "id": "github.issue.6679993215",
-    "updated": "2026-11-29T14:52:59Z"
+    "updated": "2026-11-29T16:00:20Z"
   }
 }
