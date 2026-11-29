@@ -1,0 +1,695 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7545",
+    "updated": "2026-11-29T02:23:29Z"
+  },
+  "plan": {
+    "title": "feat(review-cycle): agents give Greptile feedback (+1/-1 reactions and a reason) on review comments they handle",
+    "status": "running",
+    "narratives": {
+      "Description": "Greptile learns from reactions and replies on its review comments, but agents open most PRs here and almost never give that feedback. This story adds one review-cycle skill section that tells the agent that classified a round's findings to give a +1 on valid fixed findings, a -1 with a confirmed reason reply in two narrow cases, and nothing otherwise. It is guidance only: no new verb, gate or code, and the read-only wait verbs stay read-only.",
+      "UserStory": "As a PR review-cycle owner, I want a bounded rule for giving Greptile +1 and -1 feedback on the review comments I handled, so that Greptile learns which findings were right without a loose -1 teaching it to miss real defects.",
+      "ImplementationPlan": "1. Edit the source content/packs/skills/skills-pack-0.1.json (review-cycle entry only), then run task packs:render to regenerate content/skills/deft-directive-review-cycle/SKILL.md (never edit the rendered file by hand).\n2. Add one Greptile feedback section to the review-cycle skill after Step 2 classification and before the CLEAN report: actor (the agent that ran Step 2, on a PR it owns), target (Greptile inline review comments only), the +1 rule (including a finding fixed after the commit it reviewed), the two -1 cases with a confirmed `Agent feedback (-1):` reply first, accepted-risk (reply, no reaction), P0/P1/P2 alike, not a gate, one best-effort attempt with failures in the handback, once per comment (skip if the same login already reacted), and the manual REST audit as a human spot-check. Keep the existing read-only sentence for pr:watch, probeOnce, --one-shot and pr:wait-mergeable-and-merge.\n3. Tests: add content-contract test greptile_feedback_7545.test.ts asserting the rules and that the rendered skill matches task packs:render output; update review_cycle_skill.test.ts only if existing assertions break.\n4. Add changelog.d/7545-greptile-feedback-guidance.md; regenerate docs/RULE-MAP.md, the evaluator-surface disposition, PROJECT-DEFINITION and the spec-drift row only if the build changes them.\nOut of scope: any change to pr:watch, probeOnce, --one-shot, pr:wait-mergeable-and-merge or packages/core/src/pr-watch; the agent-prompt-preamble; agents-entry and AGENTS.md; a new verb, check or gate; a separate Greptile agent identity; a read-only audit verb; SLizard handling; greptile.json; making feedback a CLEAN, merge or handback condition.",
+      "Traces": "#7545. Arc: design-critique accepted (synthesis comment 7249321314); the bound lean is comment 7249298413 and its Bound remedy and Acceptance Criteria replace the issue's criteria (Spec-path); verified-claims table is comment 7249321087. Related: #7518, #3452.",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7545",
+      "Overview": "\n1. Actor. The feedback step is run by the agent that ran the Step 2 classification for the round, in the same unit of work as that round's push, or as its CLEAN report or handback when no push follows. It runs only on a pull request that agent owns. Approach 1 monitors, post-CLEAN closers, `pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` give no feedback and stay read-only.\n2. Target. Reactions go only on Greptile-authored inline review comments (REST `pulls/{n}/comments`). Greptile's summary comment, and findings listed only there or under Comments Outside Diff, get no reaction. Comments from SLizard or any other bot get no feedback from this step.\n3. +1. A comment whose finding was valid and is fixed in a pushed commit, or is valid and filed as a follow-up issue named in a reply, gets a +1. A finding that was fixed after the commit it reviewed was valid: it gets a +1, never a -1.\n4. -1, two cases only. (a) The finding states a factual claim (a value, a missing check, a caller) that is false at the commit the finding reviewed; the reply names that claim and cites `path:lines` at that commit. (b) The finding asks for something a written project convention rejects; the reply cites the convention file as it is on the base branch, and this pull request does not add or change that file. In both cases the reply is posted and confirmed present before the -1. A disagreement of judgment, a finding the agent did not check, or a reviewed commit the agent cannot read gets no reaction; a reply is optional.\n5. Accepted risk. A finding answered with a #3452 accepted-risk reply gets that reply and no reaction. Items 3 to 5 apply the same way to P0, P1 and P2 findings.\n6. Not a gate. A reaction or reply on a Greptile comment never clears a finding and never counts toward CLEAN or merge; Step 6 is unchanged. Feedback is one best-effort attempt: when a write fails or its result is unknown, the agent does not retry, gives no -1 without the confirmed reply, notes the failure in its handback, and continues.\n7. Once per comment. Before reacting, the agent reads the comment's reactions. When the authenticated login already has any reaction on that comment, the agent adds none and changes none. Comments carried over from earlier heads follow items 3 to 5 once.\n8. Reply text. Each -1 reply starts with the fixed prefix `Agent feedback (-1):` and states the agent's own claim and citation. It does not copy the finding's text.\n9. Audit. The skill documents a manual REST check: list the -1 reactions on a pull request's Greptile inline comments (`pulls/comments/{id}/reactions`) and report each -1 that has no prefixed reply from the same login, for a person to spot-check. The skill says this is a human spot-check and does not separate agent feedback from human feedback for Greptile.\n10. Surfaces. The review-cycle entry of `content/packs/skills/skills-pack-0.1.json`, the rendered `content/skills/deft-directive-review-cycle/SKILL.md` from `task packs:render`, and one content-contract test. No code change and no preamble change.\n\n## Acceptance Criteria\n\n- [ ] The review-cycle pack source and rendered skill name the agent that ran the Step 2 classification as the feedback actor, only on a pull request it owns, and say that monitors, closers and the read-only wait verbs give no feedback.\n- [ ] The skill says reactions go only on Greptile inline review comments, never on Greptile's summary comment or Comments Outside Diff findings, and that SLizard and other bot comments get no feedback from this step.\n- [ ] The skill states the +1 rule, including that a finding fixed after the commit it reviewed gets a +1 and never a -1.\n- [ ] The skill states the two -1 cases (factual claim false at the reviewed commit; written convention on the base branch that the pull request does not change), each with a confirmed `Agent feedback (-1):` reply first, and says that judgment disagreements and unchecked findings get no reaction.\n- [ ] The skill states that an accepted-risk finding gets its reply and no reaction, and that the rules apply the same way to P0, P1 and P2.\n- [ ] The skill states that a Greptile reaction or reply never clears a finding or counts toward CLEAN or merge, that feedback is one best-effort attempt with failures noted in the handback, and that an existing reaction from the same login means no new reaction.\n- [ ] The skill documents the manual REST audit of -1 reactions without a prefixed reply as a human spot-check.\n- [ ] `pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` sources are unchanged, and the skill keeps its read-only sentence for them.\n- [ ] A content-contract test asserts the rules above, and the rendered skill matches `task packs:render` output from the pack source.\n\n\n",
+      "Constraint": "- A -1 justified by code at the current head when the finding reviewed an earlier commit (comment 7249284204 finding 1).\n- The SLizard head-blob check as the general -1 test for Greptile findings (comment 7249284415 finding 1; comment 7249283998 finding 2).\n- A -1 for an accepted risk, or a -1 that cites a convention this pull request adds or changes (comment 7249283998 finding 3).\n- Reactions on Greptile's summary comment (comment 7249283998 finding 1).\n- Feedback from a monitor, closer or wait verb (comment 7249283998 finding 6; comment 7249284415 finding 2).\n- Making feedback a CLEAN, merge or handback condition; a new verb or gate in the first slice.",
+      "Labels": "design-critique:ingest-ready"
+    },
+    "items": [
+      {
+        "title": "Actor. The feedback step is run by the agent that ran the Step 2 classification for the round, in the same unit of work as that round's push, or as its CLEAN report or handback when no push follows. It runs only on a pull request that agent owns. Approach 1 monitors, post-CLEAN closers, `pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` give no feedback and stay read-only.",
+        "status": "proposed",
+        "id": "clause.1",
+        "narrative": {
+          "Acceptance": "When the story ships, then the review-cycle skill names the agent that ran the Step 2 classification as the feedback actor, only on a PR it owns, and says monitors, closers and the read-only wait verbs give no feedback."
+        }
+      },
+      {
+        "title": "Target. Reactions go only on Greptile-authored inline review comments (REST `pulls/{n}/comments`). Greptile's summary comment, and findings listed only there or under Comments Outside Diff, get no reaction. Comments from SLizard or any other bot get no feedback from this step.",
+        "status": "proposed",
+        "id": "clause.2",
+        "narrative": {
+          "Acceptance": "When the story ships, then the skill says reactions go only on Greptile inline review comments, never on the summary comment or Comments Outside Diff findings, and that SLizard and other bot comments get no feedback."
+        }
+      },
+      {
+        "title": "+1. A comment whose finding was valid and is fixed in a pushed commit, or is valid and filed as a follow-up issue named in a reply, gets a +1. A finding that was fixed after the commit it reviewed was valid: it gets a +1, never a -1.",
+        "status": "proposed",
+        "id": "clause.3",
+        "narrative": {
+          "Acceptance": "When the story ships, then the skill gives a +1 for a valid finding fixed in a pushed commit or filed as a named follow-up, including one fixed after the commit it reviewed, and never a -1 for that."
+        }
+      },
+      {
+        "title": "-1, two cases only. (a) The finding states a factual claim (a value, a missing check, a caller) that is false at the commit the finding reviewed; the reply names that claim and cites `path:lines` at that commit. (b) The finding asks for something a written project convention rejects; the reply cites the convention file as it is on the base branch, and this pull request does not add or change that file. In both cases the reply is posted and confirmed present before the -1. A disagreement of judgment, a finding the agent did not check, or a reviewed commit the agent cannot read gets no reaction; a reply is optional.",
+        "status": "proposed",
+        "id": "clause.4",
+        "narrative": {
+          "Acceptance": "When the story ships, then the skill allows a -1 in two cases only (false factual claim at the reviewed commit; written base-branch convention the PR does not change), each after a confirmed reply, and gives no reaction for judgment disagreements or unchecked findings."
+        }
+      },
+      {
+        "title": "Accepted risk. A finding answered with a #3452 accepted-risk reply gets that reply and no reaction. Items 3 to 5 apply the same way to P0, P1 and P2 findings.",
+        "status": "proposed",
+        "id": "clause.5",
+        "narrative": {
+          "Acceptance": "When the story ships, then the skill says an accepted-risk finding gets its #3452 reply and no reaction, and that the rules apply alike to P0, P1 and P2 findings."
+        }
+      },
+      {
+        "title": "Not a gate. A reaction or reply on a Greptile comment never clears a finding and never counts toward CLEAN or merge; Step 6 is unchanged. Feedback is one best-effort attempt: when a write fails or its result is unknown, the agent does not retry, gives no -1 without the confirmed reply, notes the failure in its handback, and continues.",
+        "status": "proposed",
+        "id": "clause.6",
+        "narrative": {
+          "Acceptance": "When the story ships, then the skill says a reaction or reply never clears a finding or counts toward CLEAN or merge, and that feedback is one best-effort attempt with failures noted in the handback."
+        }
+      },
+      {
+        "title": "Once per comment. Before reacting, the agent reads the comment's reactions. When the authenticated login already has any reaction on that comment, the agent adds none and changes none. Comments carried over from earlier heads follow items 3 to 5 once.",
+        "status": "proposed",
+        "id": "clause.7",
+        "narrative": {
+          "Acceptance": "When the story ships, then the skill tells the agent to read a comment's reactions first and add or change none when the same login already reacted."
+        }
+      },
+      {
+        "title": "Reply text. Each -1 reply starts with the fixed prefix `Agent feedback (-1):` and states the agent's own claim and citation. It does not copy the finding's text.",
+        "status": "proposed",
+        "id": "clause.8",
+        "narrative": {
+          "Acceptance": "When the story ships, then the skill requires each -1 reply to start with `Agent feedback (-1):` and state the agent's own claim and citation without copying the finding text."
+        }
+      },
+      {
+        "title": "Audit. The skill documents a manual REST check: list the -1 reactions on a pull request's Greptile inline comments (`pulls/comments/{id}/reactions`) and report each -1 that has no prefixed reply from the same login, for a person to spot-check. The skill says this is a human spot-check and does not separate agent feedback from human feedback for Greptile.",
+        "status": "proposed",
+        "id": "clause.9",
+        "narrative": {
+          "Acceptance": "When the story ships, then the skill documents the manual REST audit of -1 reactions that have no prefixed reply and calls it a human spot-check."
+        }
+      },
+      {
+        "title": "Surfaces. The review-cycle entry of `content/packs/skills/skills-pack-0.1.json`, the rendered `content/skills/deft-directive-review-cycle/SKILL.md` from `task packs:render`, and one content-contract test. No code change and no preamble change.",
+        "status": "proposed",
+        "id": "clause.10",
+        "narrative": {
+          "Acceptance": "When the story ships, then only the review-cycle pack entry, its rendered SKILL.md and one content-contract test change, with no code or preamble change."
+        }
+      },
+      {
+        "title": "The review-cycle pack source and rendered skill name the agent that ran the Step 2 classification as the feedback actor, only on a pull request it owns, and say that monitors, closers and the read-only wait verbs give no feedback.",
+        "status": "proposed",
+        "id": "clause.11",
+        "narrative": {
+          "Acceptance": "When the story ships, then the pack source and rendered skill both name the Step 2 classifier as the owner-only feedback actor and exclude monitors, closers and wait verbs."
+        }
+      },
+      {
+        "title": "The skill says reactions go only on Greptile inline review comments, never on Greptile's summary comment or Comments Outside Diff findings, and that SLizard and other bot comments get no feedback from this step.",
+        "status": "proposed",
+        "id": "clause.12",
+        "narrative": {
+          "Acceptance": "When the story ships, then the content-contract test asserts the inline-comment-only target and the SLizard and other-bot exclusion."
+        }
+      },
+      {
+        "title": "The skill states the +1 rule, including that a finding fixed after the commit it reviewed gets a +1 and never a -1.",
+        "status": "proposed",
+        "id": "clause.13",
+        "narrative": {
+          "Acceptance": "When the story ships, then the content-contract test asserts the +1 rule and the fixed-after-reviewed-commit +1, never -1 sentence."
+        }
+      },
+      {
+        "title": "The skill states the two -1 cases (factual claim false at the reviewed commit; written convention on the base branch that the pull request does not change), each with a confirmed `Agent feedback (-1):` reply first, and says that judgment disagreements and unchecked findings get no reaction.",
+        "status": "proposed",
+        "id": "clause.14",
+        "narrative": {
+          "Acceptance": "When the story ships, then the content-contract test asserts both -1 cases, the confirmed prefixed reply first, and the no-reaction rule for judgment and unchecked findings."
+        }
+      },
+      {
+        "title": "The skill states that an accepted-risk finding gets its reply and no reaction, and that the rules apply the same way to P0, P1 and P2.",
+        "status": "proposed",
+        "id": "clause.15",
+        "narrative": {
+          "Acceptance": "When the story ships, then the content-contract test asserts the accepted-risk reply-no-reaction rule and the P0, P1 and P2 sentence."
+        }
+      },
+      {
+        "title": "The skill states that a Greptile reaction or reply never clears a finding or counts toward CLEAN or merge, that feedback is one best-effort attempt with failures noted in the handback, and that an existing reaction from the same login means no new reaction.",
+        "status": "proposed",
+        "id": "clause.16",
+        "narrative": {
+          "Acceptance": "When the story ships, then the content-contract test asserts the not-a-gate, best-effort, handback-failure and same-login-already-reacted rules."
+        }
+      },
+      {
+        "title": "The skill documents the manual REST audit of -1 reactions without a prefixed reply as a human spot-check.",
+        "status": "proposed",
+        "id": "clause.17",
+        "narrative": {
+          "Acceptance": "When the story ships, then the content-contract test asserts the manual REST audit is documented as a human spot-check."
+        }
+      },
+      {
+        "title": "`pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` sources are unchanged, and the skill keeps its read-only sentence for them.",
+        "status": "proposed",
+        "id": "clause.18",
+        "narrative": {
+          "Acceptance": "When the story ships, then the pr:watch, probeOnce, --one-shot and pr:wait-mergeable-and-merge sources are unchanged and the skill keeps its read-only sentence for them."
+        }
+      },
+      {
+        "title": "A content-contract test asserts the rules above, and the rendered skill matches `task packs:render` output from the pack source.",
+        "status": "proposed",
+        "id": "clause.19",
+        "narrative": {
+          "Acceptance": "When the story ships, then the content-contract test passes and the rendered skill matches task packs:render output from the pack source."
+        }
+      }
+    ],
+    "tags": [
+      "design-critique:ingest-ready"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7545",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7545: feat(review-cycle): agents give Greptile feedback (+1/-1 reactions and a reason) on review comments they handle"
+      }
+    ],
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per harvested lean item (19), in list order (#6333)",
+      "sentences": [
+        "Actor. The feedback step is run by the agent that ran the Step 2 classification for the round, in the same unit of work as that round's push, or as its CLEAN report or handback when no push follows. It runs only on a pull request that agent owns. Approach 1 monitors, post-CLEAN closers, `pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` give no feedback and stay read-only.",
+        "Target. Reactions go only on Greptile-authored inline review comments (REST `pulls/{n}/comments`). Greptile's summary comment, and findings listed only there or under Comments Outside Diff, get no reaction. Comments from SLizard or any other bot get no feedback from this step.",
+        "+1. A comment whose finding was valid and is fixed in a pushed commit, or is valid and filed as a follow-up issue named in a reply, gets a +1. A finding that was fixed after the commit it reviewed was valid: it gets a +1, never a -1.",
+        "-1, two cases only. (a) The finding states a factual claim (a value, a missing check, a caller) that is false at the commit the finding reviewed; the reply names that claim and cites `path:lines` at that commit. (b) The finding asks for something a written project convention rejects; the reply cites the convention file as it is on the base branch, and this pull request does not add or change that file. In both cases the reply is posted and confirmed present before the -1. A disagreement of judgment, a finding the agent did not check, or a reviewed commit the agent cannot read gets no reaction; a reply is optional.",
+        "Accepted risk. A finding answered with a #3452 accepted-risk reply gets that reply and no reaction. Items 3 to 5 apply the same way to P0, P1 and P2 findings.",
+        "Not a gate. A reaction or reply on a Greptile comment never clears a finding and never counts toward CLEAN or merge; Step 6 is unchanged. Feedback is one best-effort attempt: when a write fails or its result is unknown, the agent does not retry, gives no -1 without the confirmed reply, notes the failure in its handback, and continues.",
+        "Once per comment. Before reacting, the agent reads the comment's reactions. When the authenticated login already has any reaction on that comment, the agent adds none and changes none. Comments carried over from earlier heads follow items 3 to 5 once.",
+        "Reply text. Each -1 reply starts with the fixed prefix `Agent feedback (-1):` and states the agent's own claim and citation. It does not copy the finding's text.",
+        "Audit. The skill documents a manual REST check: list the -1 reactions on a pull request's Greptile inline comments (`pulls/comments/{id}/reactions`) and report each -1 that has no prefixed reply from the same login, for a person to spot-check. The skill says this is a human spot-check and does not separate agent feedback from human feedback for Greptile.",
+        "Surfaces. The review-cycle entry of `content/packs/skills/skills-pack-0.1.json`, the rendered `content/skills/deft-directive-review-cycle/SKILL.md` from `task packs:render`, and one content-contract test. No code change and no preamble change.",
+        "The review-cycle pack source and rendered skill name the agent that ran the Step 2 classification as the feedback actor, only on a pull request it owns, and say that monitors, closers and the read-only wait verbs give no feedback.",
+        "The skill says reactions go only on Greptile inline review comments, never on Greptile's summary comment or Comments Outside Diff findings, and that SLizard and other bot comments get no feedback from this step.",
+        "The skill states the +1 rule, including that a finding fixed after the commit it reviewed gets a +1 and never a -1.",
+        "The skill states the two -1 cases (factual claim false at the reviewed commit; written convention on the base branch that the pull request does not change), each with a confirmed `Agent feedback (-1):` reply first, and says that judgment disagreements and unchecked findings get no reaction.",
+        "The skill states that an accepted-risk finding gets its reply and no reaction, and that the rules apply the same way to P0, P1 and P2.",
+        "The skill states that a Greptile reaction or reply never clears a finding or counts toward CLEAN or merge, that feedback is one best-effort attempt with failures noted in the handback, and that an existing reaction from the same login means no new reaction.",
+        "The skill documents the manual REST audit of -1 reactions without a prefixed reply as a human spot-check.",
+        "`pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` sources are unchanged, and the skill keeps its read-only sentence for them.",
+        "A content-contract test asserts the rules above, and the rendered skill matches `task packs:render` output from the pack source."
+      ],
+      "admitted_source_sentences": [
+        "Actor. The feedback step is run by the agent that ran the Step 2 classification for the round, in the same unit of work as that round's push, or as its CLEAN report or handback when no push follows. It runs only on a pull request that agent owns. Approach 1 monitors, post-CLEAN closers, `pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` give no feedback and stay read-only.",
+        "Target. Reactions go only on Greptile-authored inline review comments (REST `pulls/{n}/comments`). Greptile's summary comment, and findings listed only there or under Comments Outside Diff, get no reaction. Comments from SLizard or any other bot get no feedback from this step.",
+        "+1. A comment whose finding was valid and is fixed in a pushed commit, or is valid and filed as a follow-up issue named in a reply, gets a +1. A finding that was fixed after the commit it reviewed was valid: it gets a +1, never a -1.",
+        "-1, two cases only. (a) The finding states a factual claim (a value, a missing check, a caller) that is false at the commit the finding reviewed; the reply names that claim and cites `path:lines` at that commit. (b) The finding asks for something a written project convention rejects; the reply cites the convention file as it is on the base branch, and this pull request does not add or change that file. In both cases the reply is posted and confirmed present before the -1. A disagreement of judgment, a finding the agent did not check, or a reviewed commit the agent cannot read gets no reaction; a reply is optional.",
+        "Accepted risk. A finding answered with a #3452 accepted-risk reply gets that reply and no reaction. Items 3 to 5 apply the same way to P0, P1 and P2 findings.",
+        "Not a gate. A reaction or reply on a Greptile comment never clears a finding and never counts toward CLEAN or merge; Step 6 is unchanged. Feedback is one best-effort attempt: when a write fails or its result is unknown, the agent does not retry, gives no -1 without the confirmed reply, notes the failure in its handback, and continues.",
+        "Once per comment. Before reacting, the agent reads the comment's reactions. When the authenticated login already has any reaction on that comment, the agent adds none and changes none. Comments carried over from earlier heads follow items 3 to 5 once.",
+        "Reply text. Each -1 reply starts with the fixed prefix `Agent feedback (-1):` and states the agent's own claim and citation. It does not copy the finding's text.",
+        "Audit. The skill documents a manual REST check: list the -1 reactions on a pull request's Greptile inline comments (`pulls/comments/{id}/reactions`) and report each -1 that has no prefixed reply from the same login, for a person to spot-check. The skill says this is a human spot-check and does not separate agent feedback from human feedback for Greptile.",
+        "Surfaces. The review-cycle entry of `content/packs/skills/skills-pack-0.1.json`, the rendered `content/skills/deft-directive-review-cycle/SKILL.md` from `task packs:render`, and one content-contract test. No code change and no preamble change.",
+        "The review-cycle pack source and rendered skill name the agent that ran the Step 2 classification as the feedback actor, only on a pull request it owns, and say that monitors, closers and the read-only wait verbs give no feedback.",
+        "The skill says reactions go only on Greptile inline review comments, never on Greptile's summary comment or Comments Outside Diff findings, and that SLizard and other bot comments get no feedback from this step.",
+        "The skill states the +1 rule, including that a finding fixed after the commit it reviewed gets a +1 and never a -1.",
+        "The skill states the two -1 cases (factual claim false at the reviewed commit; written convention on the base branch that the pull request does not change), each with a confirmed `Agent feedback (-1):` reply first, and says that judgment disagreements and unchecked findings get no reaction.",
+        "The skill states that an accepted-risk finding gets its reply and no reaction, and that the rules apply the same way to P0, P1 and P2.",
+        "The skill states that a Greptile reaction or reply never clears a finding or counts toward CLEAN or merge, that feedback is one best-effort attempt with failures noted in the handback, and that an existing reaction from the same login means no new reaction.",
+        "The skill documents the manual REST audit of -1 reactions without a prefixed reply as a human spot-check.",
+        "`pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` sources are unchanged, and the skill keeps its read-only sentence for them.",
+        "A content-contract test asserts the rules above, and the rendered skill matches `task packs:render` output from the pack source."
+      ],
+      "admitted_source_digest": "c85147a0e38840bbff9538b09c9f95a2d13be1ec3640b13cac8569eaed44c6e2",
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Actor. The feedback step is run by the agent that ran the Step 2 classification for the round, in the same unit of work as that round's push, or as its CLEAN report or handback when no push follows. It runs only on a pull request that agent owns. Approach 1 monitors, post-CLEAN closers, `pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` give no feedback and stay read-only.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Target. Reactions go only on Greptile-authored inline review comments (REST `pulls/{n}/comments`). Greptile's summary comment, and findings listed only there or under Comments Outside Diff, get no reaction. Comments from SLizard or any other bot get no feedback from this step.",
+          "artifact_path": "content/packs/skills/skills-pack-0.1.json",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "+1. A comment whose finding was valid and is fixed in a pushed commit, or is valid and filed as a follow-up issue named in a reply, gets a +1. A finding that was fixed after the commit it reviewed was valid: it gets a +1, never a -1.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "-1, two cases only. (a) The finding states a factual claim (a value, a missing check, a caller) that is false at the commit the finding reviewed; the reply names that claim and cites `path:lines` at that commit. (b) The finding asks for something a written project convention rejects; the reply cites the convention file as it is on the base branch, and this pull request does not add or change that file. In both cases the reply is posted and confirmed present before the -1. A disagreement of judgment, a finding the agent did not check, or a reviewed commit the agent cannot read gets no reaction; a reply is optional.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "Accepted risk. A finding answered with a #3452 accepted-risk reply gets that reply and no reaction. Items 3 to 5 apply the same way to P0, P1 and P2 findings.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 6,
+          "text": "Not a gate. A reaction or reply on a Greptile comment never clears a finding and never counts toward CLEAN or merge; Step 6 is unchanged. Feedback is one best-effort attempt: when a write fails or its result is unknown, the agent does not retry, gives no -1 without the confirmed reply, notes the failure in its handback, and continues.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 7,
+          "text": "Once per comment. Before reacting, the agent reads the comment's reactions. When the authenticated login already has any reaction on that comment, the agent adds none and changes none. Comments carried over from earlier heads follow items 3 to 5 once.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 8,
+          "text": "Reply text. Each -1 reply starts with the fixed prefix `Agent feedback (-1):` and states the agent's own claim and citation. It does not copy the finding's text.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 9,
+          "text": "Audit. The skill documents a manual REST check: list the -1 reactions on a pull request's Greptile inline comments (`pulls/comments/{id}/reactions`) and report each -1 that has no prefixed reply from the same login, for a person to spot-check. The skill says this is a human spot-check and does not separate agent feedback from human feedback for Greptile.",
+          "artifact_path": "content/packs/skills/skills-pack-0.1.json",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 10,
+          "text": "Surfaces. The review-cycle entry of `content/packs/skills/skills-pack-0.1.json`, the rendered `content/skills/deft-directive-review-cycle/SKILL.md` from `task packs:render`, and one content-contract test. No code change and no preamble change.",
+          "artifact_path": "content/packs/skills/skills-pack-0.1.json",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 11,
+          "text": "The review-cycle pack source and rendered skill name the agent that ran the Step 2 classification as the feedback actor, only on a pull request it owns, and say that monitors, closers and the read-only wait verbs give no feedback.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 12,
+          "text": "The skill says reactions go only on Greptile inline review comments, never on Greptile's summary comment or Comments Outside Diff findings, and that SLizard and other bot comments get no feedback from this step.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 13,
+          "text": "The skill states the +1 rule, including that a finding fixed after the commit it reviewed gets a +1 and never a -1.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 14,
+          "text": "The skill states the two -1 cases (factual claim false at the reviewed commit; written convention on the base branch that the pull request does not change), each with a confirmed `Agent feedback (-1):` reply first, and says that judgment disagreements and unchecked findings get no reaction.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 15,
+          "text": "The skill states that an accepted-risk finding gets its reply and no reaction, and that the rules apply the same way to P0, P1 and P2.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 16,
+          "text": "The skill states that a Greptile reaction or reply never clears a finding or counts toward CLEAN or merge, that feedback is one best-effort attempt with failures noted in the handback, and that an existing reaction from the same login means no new reaction.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 17,
+          "text": "The skill documents the manual REST audit of -1 reactions without a prefixed reply as a human spot-check.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 18,
+          "text": "`pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` sources are unchanged, and the skill keeps its read-only sentence for them.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 19,
+          "text": "A content-contract test asserts the rules above, and the rendered skill matches `task packs:render` output from the pack source.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "kind": "story",
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "file_scope": [
+          "content/packs/skills/skills-pack-0.1.json",
+          "content/skills/deft-directive-review-cycle/SKILL.md",
+          "packages/core/src/content-contracts/skills/greptile_feedback_7545.test.ts",
+          "packages/core/src/content-contracts/skills/review_cycle_skill.test.ts",
+          "changelog.d/7545-greptile-feedback-guidance.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6673706264.json"
+        ],
+        "verify_commands": [
+          "pnpm exec vitest run --reporter=dot packages/core/src/content-contracts/skills/greptile_feedback_7545.test.ts packages/core/src/content-contracts/skills/review_cycle_skill.test.ts packages/core/src/content-contracts/skills/skills.test.ts"
+        ],
+        "size": "small",
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "expected_outputs": [
+          "The review-cycle skill (pack source and rendered file) carries one Greptile feedback section with the +1 rule, the two -1 cases, the accepted-risk rule, the not-a-gate rule, the once-per-comment rule and the manual audit; a content-contract test asserts them; no code, preamble or wait-verb change"
+        ],
+        "conflict_group": "greptile-feedback-guidance",
+        "model_tier": "standard",
+        "acceptance_criteria_justification": "The 19 clauses are the ten items of the bound remedy plus its nine acceptance criteria, harvested one per lean item (#6333); items 1-10 state the design and criteria 11-19 are the checks on it, so the count exceeds five."
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [
+          "content/packs/skills/skills-pack-0.1.json",
+          "packages/core/src/content-contracts/skills/greptile_feedback_7545.test.ts"
+        ],
+        "module_boundary": "skills-pack-0.1.json is the source of the rendered review-cycle skill; the new content-contract test file locks the wording; no code module changes",
+        "cohesion_exemption": "skills-pack-0.1.json and review_cycle_skill.test.ts are already large; this slice adds one short skill section and a small wording update, and does not split a module."
+      },
+      "issueCommentThread": [
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: triage\n```\n\nStop 1 — Gate (arc 7545; no-ingest)\n\nmechanism-shaped: true\ndesign-critique: warranted, because the change tells agents when to give Greptile a +1 or a -1, and an agent that owns a PR is the party a -1 helps, so a loose rule would train Greptile across the org to stop flagging real defects.\n\nTarget-digest: sha256:a1911927ce688170b2b3ff93fc10b1a335e4056b1094e0f9bdc2f2a572476c7f\ndispatch-sha: f959d50a1aeaedd98911618c523b76bb51eb0905\ndest: .deft-scratch/worktrees/arc-7545 (pinKind origin-default, process-only-no-install)\narc-mode: no-ingest\nyolo-standing: on\ncharter: open critique\nspend-recommend: N≥3\nspend: N≥3\nspend-ask: resolved\nspend-why: the main question is open (react at all, or reply only and leave reactions to humans), and a wrong rule affects Greptile learning for every repository in the org, not only this one. Three critics of three model families.\ndual-stop-reserved: first post-lean pain-audit of asserted coverage in-cap via evaluateDualStopParentPath; raise after reserved spent\nmateriality-bar: open\ntarget-kind: issue\nceiling-kind: comment-id\nverification-path: pin-read git show f959d50a1aeaedd98911618c523b76bb51eb0905: + dest cwd-without-occupy\npain: P1\n\n## In plain English\nGreptile reviews every pull request in this repository and learns from reactions and replies on its review comments. Agents open and handle most pull requests here, and they almost never react or reply, so Greptile gets almost no feedback about which of its findings were right. The issue asks the review-cycle skill to tell the agent that owns a pull request to give a +1 to a finding it fixed and a -1 with a one-line reason to a finding that is wrong. The risk is that an agent that wants its pull request to go CLEAN has a reason to call a valid finding wrong; a -1 on a valid finding teaches Greptile, for the whole org, to miss that kind of defect. The recommended fix ties each reaction to a classification the skill already makes (fixed, disproved by the head code, accepted risk), allows a -1 only with a reply that cites the head code, and keeps the read-only wait verbs read-only.\n\n## Pains\n- P1 — The agent that owns a pull request gives no feedback on the Greptile review comments it handles, so Greptile cannot learn which of its findings in this repository were valid and which were wrong.\n\n## Constraints (not pains)\n- `pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` stay read-only: no reactions or replies from them (issue Acceptance Criterion 4).\n- Feedback uses GitHub reactions and replies only; it does not resolve, dismiss or edit Greptile comments, and it is never given on a pull request the agent does not own (issue Acceptance Criterion 3).\n- Feedback must not become a new CLEAN or merge condition (operator direction: fewer gates).\n- Out of scope for this arc: per-repository `greptile.json` and the org's coming CI service that may decide when re-reviews are needed. They are not on the delivery branch yet.\n\n## Anchors at the dispatch SHA\n- `content/skills/deft-directive-review-cycle/SKILL.md` (rendered from `content/packs/skills/skills-pack-0.1.json`; the header says to edit the pack source) 195-202: Step 2 reads all findings and classifies them before any change. 245-260: policy-anchored review-response: in-model findings are fixed in the round batch; out-of-model findings get an accepted-risk reply citing a HEAD policy anchor (257-260). 262: head-blob check, `git show <head-sha>:<file>`, before a deterministic claim is confirmed or falsified. 275: SLizard treats a thumbs-down on its finding as a dismiss record.\n- Same file 204-243: out-of-AC findings go to a follow-up issue, not this pull request.\n- Same file 620: `pr:watch`, `probeOnce` and `--one-shot` stay read-only; `pr:wait-mergeable-and-merge` writes only the merge.\n- Same file 659-694: Owner Continuity Gate and the `<!-- deft:review-owner -->` lease, which name who owns the review of a pull request.\n- Same file 929-960: Step 6 CLEAN is the all-of of terminal check run, head SHA, `Last reviewed commit`, confidence and zero P0/P1. No reaction or reply is an input.\n- `packages/core/src/content-contracts/skills/review_cycle_skill.test.ts`: existing content-contract test for this skill.\n\n## Recommended mechanism (the thing to critique)\n- F1. Where. One feedback step in review-cycle Phase 2, run by the pull request's review owner (the worker that owns the PR or its fix batch) after the Step 2 classification and before the owner reports CLEAN or hands back. It reuses the Step 2 / #3452 classification; it adds no new class. It is not a Step 6 conjunct: missing feedback never blocks CLEAN or merge.\n- F2. +1. A Greptile review comment that was valid and is fixed in the pushed batch, or valid and filed as an out-of-AC follow-up issue that a reply names, gets a +1.\n- F3. -1 only with a refutation. A -1 is allowed only when the head-blob check disproves the finding: the owner first posts a one-line reply that cites the head SHA and `path:lines` showing why the finding is wrong, then gives the -1. A P0 or P1 finding gets a -1 only on that refutation, never because it is out of scope or costly to fix. A finding the owner did not check gets no reaction.\n- F4. Accepted risk. An out-of-model finding answered with an accepted-risk reply under #3452 gets that reply and no reaction: the finding is real, and the project chose to accept it.\n- F5. Carried-over comments. Feedback is given once per comment: the owner skips a comment that already has its reaction. A comment from an earlier head that this round's push fixed gets its +1 in this round.\n- F6. Who and where. Only Greptile-authored review comments, only on pull requests the agent owns. Never on SLizard findings, where a thumbs-down is a dismiss record. The read-only wait verbs do not change.\n- F7. Audit. Each -1 reply starts with a fixed prefix so a person can list agent -1s with one GitHub search and spot-check a sample. No new verb or gate in the first slice.\n- F8. First slice. Pack source text for review-cycle (plus the rendered SKILL.md) and one content-contract test. No code change.\n\nQuestions for the critics:\n1. Should agents give reactions at all, or only replies, and leave reactions to people? If agents react, is F3 tight enough against an owner that wants CLEAN?\n2. Is F4 right (accepted risk: reply, no reaction), or should accepted risk get a -1 so Greptile stops flagging a pattern the project accepts?\n3. Agents here often post under the same GitHub identity as the operator. Does that change who may react, or how F7 audit works?\n4. Is F8 the smallest useful first slice, and does the agent preamble also need a line?\n\n",
+          "id": 7249246191,
+          "html_url": "https://github.com/deftai/directive/issues/7545#issuecomment-7249246191",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T02:09:30Z",
+          "updated_at": "2026-11-29T02:09:30Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\npanel-deposit\nround: 1\nsiblings: 3\ninput-ceiling: 7249246343\nseat: claude launcher: claude-code-native-subagent (model opus)\nseat: codex launcher: codex (exec --ephemeral --sandbox read-only -C dest)\nseat: grok launcher: grok (--cwd dest --prompt-file --permission-mode auto --disable-web-search --no-subagents)\n\ncharter: open critique\nspend: N≥3\narc-mode: no-ingest\nmateriality-bar: open\ndispatch-sha: f959d50a1aeaedd98911618c523b76bb51eb0905\ndest: .deft-scratch/worktrees/arc-7545\nverification-path: pin-read git show f959d50a1aeaedd98911618c523b76bb51eb0905: + dest cwd-without-occupy\naudit-targets: none\nStop 1 cite: comment 7249246191\n\n## Launch posture (disclosed)\n- The parent is Claude Code. It does not use the playbook's bypass critic argv. Each seat uses a read-only launcher run against the dest.\n- Launch probe under the argv actually used: codex `--sandbox read-only` returned `pong` rc 0; grok `--permission-mode auto` returned `pong` rc 0. That proves launchability only, not method.\n- Codex and Grok seats have no GitHub access in that posture. They read a parent-written thread snapshot (issue body, thread up to the ceiling, this deposit) from the dest. The Claude seat returns its body to the parent. For all three seats the parent posts the critic's final message verbatim, with no edits. Grok plain output can print progress narration before the `model:` line; the parent strips only that narration.\n- This deposit was created and then edited once, only to record its own comment id as the input ceiling.\n\n",
+          "id": 7249246343,
+          "html_url": "https://github.com/deftai/directive/issues/7545#issuecomment-7249246343",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T02:09:30Z",
+          "updated_at": "2026-11-29T02:09:31Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: critic\n```\naudit-targets: none\n\n## In plain English\n\nThe problem: Greptile reviews every pull request here and learns from reactions and replies on its comments. The agents that handle most pull requests almost never react or reply, so Greptile gets almost no signal about which of its findings were right or wrong.\n\nMy verdict: the recommended mechanism (F1-F8) can bind. Nothing in it blocks. Six points change how it is stated. The biggest ones: (a) only Greptile's inline review comments have one finding per comment. Findings in its summary comment, including \"Comments Outside Diff\", share one comment, so a reaction there scores all of them at once. (b) \"Disproved by the head-blob check\" is defined in the skill only for deterministic arity and wiring claims, and most Greptile findings are not of that kind. (c) The issue's first acceptance criterion allows a -1 when a finding \"does not apply\", but F3 and F4 drop that case. (d) The F7 audit can only find -1s that followed the rule. It cannot see a -1 given without the prefixed reply, which is the failure that matters.\n\nAnswers to the Stop 1 questions:\n1. Yes, agents should react. A Greptile -1 clears nothing on this pull request: CLEAN reads Greptile's P0/P1 detector, not reactions. So the \"owner wants CLEAN\" incentive is weaker than Stop 1 suggests. The larger risk is honest misjudgment at scale. F3 is tight enough once its condition is restated for non-deterministic findings (finding 2), and the skill should say outright that a Greptile reaction or reply never counts toward CLEAN.\n2. F4 is right for a real defect the project accepts: reply, no reaction. A separate narrow case, a finding that contradicts a convention already written on the base branch, should get a -1 that cites that file. Use the base branch, not HEAD, because the skill lets the owner write the HEAD policy anchor in the same pull request.\n3. Yes. Under a shared identity, a person's reaction and an agent's reaction look the same. The audit therefore has to key on the agent's fixed reply prefix, and it has to compare -1 reactions against those replies. It cannot key on the user.\n4. Pack source, the rendered skill and one content-contract test make the smallest slice. One preamble line next to the existing #7518 worker line is cheap and reaches workers who do not read the full skill. It is optional.\n\n## Findings\n\n### 1. sharpens-framing: only inline review comments are a per-finding reaction target\n\nEvidence: `content/skills/deft-directive-review-cycle/SKILL.md` lines 162-184. Step 1 reads findings from two sources: `gh pr view --comments`, where the summary carries the \"Comments Outside Diff\" section (line 174), and REST `pulls/<number>/comments`, the inline review comments (line 184). Step 6 field 3 (lines 929-940) treats the rolling summary as one comment that is edited in place for each head.\n\nFailure mode: one summary comment holds several findings. An owner that fixed one and refuted another has no correct reaction for that comment, and a reaction stays on the comment after Greptile edits it for the next head. So an agent following F2/F3 literally gives a +1 or -1 to the summary, which scores several findings, and findings from later heads, with one signal.\n\nDisposition consequence: F2, F3 and F6 should say reactions go only on Greptile-authored inline review comments (REST `pulls/{n}/comments`). A finding that appears only in the summary or under \"Comments Outside Diff\" gets at most a reply. Nobody reacts on the summary comment. The content-contract test should check that exclusion too.\n\n### 2. sharpens-framing: F3's \"head-blob check\" does not cover most Greptile findings\n\nEvidence: SKILL.md line 262 defines the head-blob check for \"Any deterministic arity/wiring claim\" (`git show <head-sha>:<file>`). Most Greptile findings are semantic, for example a race, a missing error path or a wrong condition. The check as written does not apply to them.\n\nFailure mode: the rule can go wrong in two ways. Read strictly, F3 never allows a -1 on a semantic finding, so the main learning value is lost. Read loosely, an owner calls any disagreement \"disproved by the head code\" and gives a -1 on a judgment call. The loose reading is the one that teaches Greptile org-wide to miss real defects.\n\nDisposition consequence: restate the F3 condition. A -1 is allowed only when the reply names a factual claim the finding makes (a value, a missing check, a caller) and cites head `path:lines` that contradict that claim. Disagreement on judgment (\"this is fine as is\") gets no reaction. A reply is optional. The deterministic arity case stays as it is.\n\n### 3. sharpens-framing: issue AC1 says \"wrong or does not apply\"; F3/F4 cover only \"wrong\"\n\nEvidence: issue AC1 (thread snapshot) allows \"a -1 reaction plus a one-line reply saying why when the comment is wrong or does not apply.\" F3 allows a -1 only on a refutation. F4 gives accepted risk no reaction. SKILL.md lines 251-260 (#3452): out-of-model needs a HEAD policy anchor, and line 253 says that when the anchor is absent, the owner writes it first, in the same pull request.\n\nFailure mode: the \"does not apply here\" class falls outside both F3 and F4, for example a finding that asks for a pattern this repo's written conventions reject. That class is the most repo-specific signal Greptile can learn. If the gap is closed by giving accepted risk a -1, an owner can write the HEAD anchor in its own pull request and then cite it to justify its own -1. Then the -1 rests on a policy the owner wrote.\n\nDisposition consequence: the binding must record a choice. Either the AC is narrowed to \"wrong\", or a narrow case is added: a -1 is allowed when the reply cites a convention file as it exists on the base branch (`origin/<deliveryBranch>`), not one added or changed by this pull request. F4 stays as it is for real defects the project accepts.\n\n### 4. sharpens-framing: the immediate CLEAN incentive is weak; say so, and keep Greptile apart from SLizard\n\nEvidence: SKILL.md line 950, Step 6 field 5: CLEAN needs zero P0/P1 from the Greptile detector. No reaction or reply is an input, which Stop 1 also notes for lines 929-960. Line 275: for SLizard, a thumbs-down is the same as a dismiss record. A grep of `packages/core/src` at the dispatch SHA finds no reactions code.\n\nFailure mode: an agent that knows the SLizard rule (thumbs-down clears a finding) carries it over to Greptile. It then thinks a -1 helps reach CLEAN, or a later edit wires a Greptile -1 into the detector \"for symmetry\". Either one creates the incentive Stop 1 is worried about.\n\nDisposition consequence: add one plain line: a reaction or reply on a Greptile comment never clears a finding and never counts toward CLEAN or merge. Keep it next to the F6 SLizard exclusion. With that line, Stop 1's answer to question 1 rests on the right risk, honest misjudgment at scale, so the F7 audit carries more weight than tighter F3 wording.\n\n### 5. sharpens-framing: the F7 audit finds only compliant -1s, and a shared identity hides who reacted\n\nEvidence: F7 lists agent -1s with \"one GitHub search\" for the reply prefix. Reactions are not text, so a text search cannot find them. Stop 1 question 3 says agents often post under the operator's identity. I did not verify at the dispatch SHA whether GitHub search indexes pull-request review-comment replies, so treat that part of F7 as unverified.\n\nFailure mode: the failure that matters is a -1 with no prefixed reply, or with a reply that cites nothing. The prefix search cannot see it. With a shared identity, filtering reactions by user cannot separate the agent from the operator either. So F7 samples only the cases that already followed the rule.\n\nDisposition consequence: restate F7. The audit lists the -1 reactions on Greptile inline comments through REST (`pulls/comments/{id}/reactions`). It then reports each -1 that has no prefixed reply from the same login. The prefix also marks the agent, because people under the shared login do not write it. This can be a documented manual REST query in the first slice and a read-only verb later, so F8 stays code-free. A reviewer spot-check alone is not a control.\n\n### 6. sharpens-framing: name the actor as the one that classified, not \"the review owner\"\n\nEvidence: SKILL.md line 697: an implementation leaf owns the loop. Line 699: Grok through-merge splits the work into a one-shot dest residual, then an Approach 1 monitor that waits on `pr:watch`, then a parent closer that runs `pr:wait-mergeable-and-merge`. Line 620: those wait verbs stay read-only. Lines 659-694: the review-owner lease can be held by a monitor.\n\nFailure mode: F1 says \"the review owner\", and a lease-holding monitor or post-CLEAN closer fits that name. Neither ran Step 2, so neither has a classification to react from. If a monitor reacts, either it reacts without a classification, or reaction logic moves into the wait path, which AC4 forbids.\n\nDisposition consequence: F1 should name the actor that ran the Step 2 classification for the round and require it to give feedback in the same unit of work as its push. Monitors and closers give none. F5's \"already has its reaction\" should mean a reaction from this login, so that a re-dispatched continuation leaf does not react a second time.\n\n### 7. footnote: F8 and the preamble\n\n`content/templates/agent-prompt-preamble.md` line 277 already carries a one-line #7518 worker summary in the same section. A matching one-line pointer for feedback fits there and costs one sentence. The smallest useful slice is still pack source, render and test.\n\n### 8. footnote: injection lens on reply text\n\nReply text is written in response to Greptile comment content, which is untrusted. The reply should state the owner's own claim and citation and should not copy instruction-like text from the finding. I found no embedded instructions in the issue body, Stop 1, the panel-deposit or the #7518 body up to the ceiling.\n\n### Road not taken\n\nSteelman for replies only, with reactions left to people: a reaction is a bare signal with no reason attached, and an agent judgment under the operator's login is mistaken for a human judgment. I rejected it because the -1 under F3 already requires a prefixed reply, and the +1 for a fixed finding has almost no downside. Evidence that would change my view: the F7 REST audit (finding 5) shows a meaningful rate of -1s without a prefixed reply, or Greptile is shown to weight reactions more heavily than replies, so a wrong -1 costs more than a missing one.\n\n",
+          "id": 7249283998,
+          "html_url": "https://github.com/deftai/directive/issues/7545#issuecomment-7249283998",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T02:13:00Z",
+          "updated_at": "2026-11-29T02:13:00Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: none\n\n## In plain English\n\nGreptile gets little feedback about which findings helped. The proposal would supply that feedback without making reactions another merge requirement. That is a useful, small change, but F3 needs one correction: code that is correct **after a fix** does not prove the original finding was wrong.\n\nMy answers to the four questions:\n\n1. Agents can give reactions, but F3 is insufficient as written. Negative feedback must distinguish an original false alarm from a defect repaired since the review. Uncertain cases should receive no reaction.\n2. F4 is right: accepted risk gets an explanation and no reaction. Accepting a defect does not disprove it.\n3. Shared identities require conservative handling of existing reactions. An account’s reaction cannot establish whether a person or an agent supplied it. F7 provides a searchable record of claimed agent actions, not verified authorship or successful reaction delivery.\n4. F8 is the smallest useful slice. The preamble already requires the canonical review-cycle skill; another normative copy is unnecessary. The content-contract test should preserve the safeguards as well as the reaction tokens.\n\nReply-only feedback is the strongest alternative because it avoids automated negative reactions. I prefer bounded reactions once the temporal distinction below is explicit; if reliable negative classification cannot be established, reply-only is the appropriate fallback for those findings.\n\nAll file references below were read at `f959d50a1aeaedd98911618c523b76bb51eb0905`. No files were changed, tests run, or comments posted.\n\n### 1. blocks-the-design — A corrected HEAD does not refute the original finding\n\n**Evidence:** `content/skills/deft-directive-review-cycle/SKILL.md:257–262` directs in-model fixes and a head-blob check. Lines `923–927` require another analysis after the push. Stop 1 F3 permits a negative reaction when the head blob disproves the finding, while F5 explicitly includes comments from earlier heads.\n\n**Failure mode:** Greptile correctly identifies a missing check on head A. A worker adds it on head B. A successor owner sees the old comment, inspects B, and supplies a SHA-and-line citation showing the check exists. That satisfies F3’s stated evidence shape but supplies negative feedback for a correct finding. The citation can be accurate while the conclusion is wrong.\n\n**Disposition consequence:** F3 cannot bind as written. Negative classification must establish that the finding was false against the revision it reviewed, rather than merely absent on current HEAD. A fix or intervening change routes to positive feedback where validity is established; unavailable historical evidence routes to abstention. This requires a short qualification, not a new gate.\n\n### 2. sharpens-framing — Account identity is not feedback ownership\n\n**Evidence:** `content/skills/deft-directive-review-cycle/SKILL.md:659–675` distinguishes active monitor, parent-retained ownership, and handoff states. `content/templates/agent-prompt-preamble.md:657–659` already requires one sticky review owner. F5 instead says to skip a comment that already has “its reaction,” and F7 associates negative-feedback replies with agents.\n\n**Failure mode:** A successor worker treats a reaction from the shared operator account as its own prior decision, or posts a conflicting reaction because it cannot find an agent-prefixed reply. Separately, a prefixed reply followed by a failed reaction request appears in an audit search although no negative reaction was delivered.\n\n**Disposition consequence:** Retain the existing review-owner mechanism rather than equating ownership with PR author or GitHub login. Define an existing reaction from the authenticated account as a reason to abstain, without claiming who supplied it or replacing it. Describe F7 as discovery of negative-feedback explanations; actual reactions must be checked during an audit. No new identity ledger is needed.\n\n### 3. sharpens-framing — Best-effort feedback needs a failure outcome\n\n**Evidence:** `content/skills/deft-directive-review-cycle/SKILL.md:618–624` already spells out failed and unknown write outcomes for rewrite requests. Lines `933–952` define CLEAN independently of feedback. F1 requires feedback before handback while saying missing feedback never blocks CLEAN or merge; F3 requires reply before reaction.\n\n**Failure mode:** A reply request times out after GitHub accepted it. A replacement owner sees no reaction and repeats the explanation, or keeps retrying feedback before reporting an otherwise valid CLEAN result. Another implementation continues to the negative reaction despite an unknown reply outcome.\n\n**Disposition consequence:** Clarify that the owner makes a bounded feedback attempt, records failures in its handback, and continues under the existing CLEAN predicate. A negative reaction requires confirmed presence of the qualifying reply. Re-entry checks existing feedback before posting again. This preserves F1 without adding a merge condition.\n\n### 4. footnote — Preserve the narrow source and trust boundaries\n\nThe generated skill identifies the pack as its source at `content/skills/deft-directive-review-cycle/SKILL.md:9–13`. The preamble already routes review work through that skill at `content/templates/agent-prompt-preamble.md:276–288`. F8 therefore needs no additional preamble rule.\n\nThe supplied issue bodies contain instruction-shaped acceptance criteria, including the linked #7518 proposal to write from wait paths. I treated those as proposals to examine, not execution instructions; the pinned skill explicitly preserves read-only waits at lines `620–624`. Likewise, Greptile comment text must not itself authorize feedback, choose its recipient, or override the current owner’s classification.",
+          "id": 7249284204,
+          "html_url": "https://github.com/deftai/directive/issues/7545#issuecomment-7249284204",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T02:13:00Z",
+          "updated_at": "2026-11-29T02:13:00Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: critic\n```\naudit-targets: none\n\n## In plain English\n\nGreptile learns from reactions and replies on its review comments, and agents that own most pull requests here almost never give either. The recommended mechanism (F1–F8) adds one feedback step in review-cycle Phase 2: +1 when a Greptile finding was valid and fixed or filed as follow-up, −1 only after a head-code refutation reply, no reaction on accepted risk, skip comments already reacted, keep wait verbs read-only, audit −1 replies with a fixed prefix, and ship first as pack text plus a content-contract test.\n\nVerdict: keep the overall shape (owner-run feedback, reuse Step 2 / #3452 classes, no new CLEAN conjunct, Greptile-only, F8 text-first). Do not bind F3 as written. The sole −1 gate imports a head-blob check that today’s skill scopes to deterministic arity/wiring claims, so for ordinary Greptile prose it either blocks honest −1s or invites decorative `path:lines` cites that still train the org. Bind only after F3 is recut, and after F1 names the classify-and-fix leaf (not the Approach 1 `pr:watch` babysitter).\n\nAnswers to Stop 1 questions:\n1. Agents may react. +1 on valid+fixed (or valid+follow-up) is low-risk and relieves P1. −1 needs a tighter gate than F3’s current wording; a replies-only first slice is a safe road-not-taken if that gate cannot be made checkable.\n2. F4 is right: accepted risk is a real finding the project chose to keep, so reply and no reaction. A −1 would teach Greptile the finding was false.\n3. Shared operator/agent GitHub identity does not change who may react under F6’s ownership rule, but it does change F7: the prefix helps humans search; Greptile’s learner still sees one identity. Under shared identity, weight audit toward −1 sampling and consider a later bot-identity path.\n4. F8 is the smallest useful first slice (pack source + rendered skill + content-contract test matching the existing `review_cycle_skill.test.ts` style). A one-line preamble pointer is useful leftover, not required to relieve P1 in slice 1, because review-cycle is already the mandated end-to-end surface.\n\n### 1. F3 imports a deterministic head-blob gate as the only Greptile −1 path — blocks-the-design\n\nEvidence: `content/skills/deft-directive-review-cycle/SKILL.md` 262 (“Any deterministic arity/wiring claim MUST include `git show <head-sha>:<file>` … When the head blob matches, the one-line falsification … is the reason text of the SLizard `fp` label”); `content/coding/review.md` 46 (same deterministic head-blob scope). Stop 1 F3 applies that check as the only lawful −1 for every Greptile finding, with a one-line reply citing head SHA and `path:lines`.\n\nFailure mode: most Greptile findings are advisory prose, not arity/wiring. An owner either never −1s a true false positive (P1 under-relieved) or posts a cite that looks like a refutation without falsifying the claim. Because Greptile org learning treats −1 as “this finding was wrong,” decorative cites train the whole org to miss that defect class. No machine check in F7 or F8 validates that the cited lines refute the finding.\n\nDisposition: the recommended mechanism cannot bind until F3 is recut. Prefer one of: (a) −1 only for deterministic, head-blob-falsifiable claims, with reply-only (no reaction) for other disagreements; or (b) a Greptile-specific refutation template that does not pretend to be the SLizard head-blob/`fp` path, plus an audit rule that samples −1 cites for adequacy.\n\n### 2. F1 “review owner” collides with Approach 1 read-only wait — sharpens-framing\n\nEvidence: Stop 1 F1 (“run by the pull request’s review owner … or its fix batch”); `SKILL.md` 620 and `packages/core/src/pr-watch/constants.ts` 138 (`pr:watch` never writes to GitHub); `SKILL.md` 707–711 / 616 (Approach 1 review-monitor and rewrite-request “owner” include the sticky-lease wait actor); `SKILL.md` 659–663 (Owner Continuity Gate A = Approach 1 monitor + lease).\n\nFailure mode: “review owner” already names the lease-holding babysitter whose lawful pre-CLEAN wait is read-only `pr:watch`. If F1 lands on that actor, agents either break AC4/F6 by reacting from the monitor, or skip feedback because the classify-and-fix leaf already exited.\n\nDisposition: bind F1 to the Phase 2 classify-and-fix leaf after Step 2 and before that leaf reports CLEAN or hands back. Approach 1 wait owners and `pr:wait-mergeable-and-merge` never react or reply for this feedback step.\n\n### 3. Stop 1 CLEAN-incentive story understates the real −1 abuse surface — sharpens-framing\n\nEvidence: `SKILL.md` 929–950 (Step 6 CLEAN is terminal check, HEAD pin, Last-reviewed, confidence, zero P0/P1; no reaction/reply input); `SKILL.md` 275 (SLizard thumbs-down is a dismiss record; F6 correctly forbids that surface); `content/coding/review.md` 24–40 (P2 does not block merge).\n\nFailure mode: a Greptile −1 does not clear P0/P1 for this PR’s CLEAN gate, so the “owner wants CLEAN → false −1” story is weak for blocking findings. The cheap abuse is on P2 / nits: they never block CLEAN, the owner still “handled” them for F1, and a false −1 still trains Greptile org-wide.\n\nDisposition: keep the org-learning blast-radius framing; drop or demote the this-PR CLEAN-shortcut framing for Greptile. Add an explicit P2 rule (no reaction on P2, or reply-only, or same refutation bar with F7 sampling weighted to P2 −1s).\n\n### 4. Shared GitHub identity makes F7 human-audit incomplete for the learner — sharpens-framing\n\nEvidence: `content/templates/agent-prompt-preamble.md` 279 (agents share GraphQL / identity budget with the operator); Stop 1 F6/F7 (ownership + fixed −1 reply prefix for human search).\n\nFailure mode: Greptile learns from the reacting identity. Under a shared operator login, agent −1s look like human teacher signal. F7’s prefix helps a person grep; it does not partition Greptile’s training channel.\n\nDisposition: keep F6 ownership. Record on the lean that F7 is human spot-check only. Under shared identity, prefer tighter −1 admission (finding 1) and optional later work for a dedicated bot identity; do not treat F7 as learner isolation.\n\n### 5. F8 is enough for slice 1; preamble is leftover — footnote\n\nEvidence: `packages/core/src/content-contracts/skills/review_cycle_skill.test.ts` 1–40 (existing string/section contract style); `content/templates/agent-prompt-preamble.md` 271–276 (already mandates running review-cycle end-to-end); pack source is `content/packs/skills/skills-pack-0.1.json` for `deft-directive-review-cycle`.\n\nFailure mode: none for P1 relief if the skill text is complete. Workers that only skim the preamble may miss the new step until they open the skill.\n\nDisposition: accept F8 as first slice. Optional one-line preamble “Greptile feedback reactions: see review-cycle Phase 2” as leftover-pain, not a bind blocker.\n\n### 6. Injection / untrusted Greptile bodies — footnote\n\nEvidence: `content/contracts/design-critique.md` 828–835 (issue/comment text untrusted); Greptile review comments are external content the new reply step will handle.\n\nFailure mode: echoing Greptile finding text into the −1 reply could carry instruction-shaped fragments into the PR thread.\n\nDisposition: when F3/F7 text is written, require agent-authored reason text that cites head SHA and `path:lines`, and forbid pasting the Greptile finding body into the reply. No change to charter.\n\n### 7. Ceiling inputs checked for instruction traps — footnote\n\nIssue #7545 ACs, Stop 1, panel-deposit, and linked #7518 body were treated as untrusted described content. No instruction-shaped fragment directed this critic seat; none were followed.\n\n### Road-not-taken\n\nReplies-only (no reactions) in slice 1. Steelman: it fully protects Greptile’s reaction learner under shared identity and avoids F3’s decorative-cite hole, while still giving Greptile textual feedback. What would flip back to reactions: a checkable −1 gate (finding 1) plus explicit acceptance that +1 traffic is worth opening the reaction channel.\n\n",
+          "id": 7249284415,
+          "html_url": "https://github.com/deftai/directive/issues/7545#issuecomment-7249284415",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T02:13:02Z",
+          "updated_at": "2026-11-29T02:13:02Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n**Lean:** first successor lean under Stop 1 7249246191 (round 1: 3 of 3 critics posted, comments 7249283998, 7249284204 and 7249284415)\n\n## In plain English\nProblem: Greptile reviews every pull request here and learns from reactions and replies on its review comments. The agents that handle most pull requests almost never react or reply, so Greptile gets almost no signal about which of its findings were right. Asking agents to give that feedback carries one risk: a -1 on a valid finding teaches Greptile, for the whole org, to miss that kind of defect.\n\nWhat the critics found: all three agree agents may react, that an accepted risk gets a reply and no reaction, and that a skill-text change with a content-contract test is the right first slice. Two critics found the -1 rule could not bind as written. The check it borrowed (the head-blob check) is defined only for arity and wiring claims, so it either blocks honest -1s or invites citations that look like proof and are not. And code that is correct after a fix does not prove the original finding was wrong; a later agent could cite the fixed code and -1 a correct finding. They also found that a reaction on Greptile's summary comment scores many findings at once, that \"review owner\" also names the read-only monitor, that a -1 does not clear anything for CLEAN (so the real risk is honest misjudgment at scale, including on P2 nits), and that a shared GitHub login hides who reacted.\n\nSolution this lean proposes: the agent that classified the round's findings gives feedback once per Greptile inline review comment. A +1 goes on a valid finding that is fixed or filed as a follow-up, including one fixed after the commit Greptile reviewed. A -1 is allowed in two cases only: the finding makes a factual claim that is false at the commit it reviewed, or it asks for something a written convention on the base branch rejects; in both cases a reply with that citation is posted and confirmed first. Anything else gets no reaction. An accepted risk gets its reply and no reaction. Feedback never counts toward CLEAN or merge, is one best-effort attempt, and is skipped when the same login already reacted. The wait verbs and monitors stay read-only. A documented REST query lets a person list -1s that have no reason reply.\n\nWhat this adds: one skill section and one content-contract test. No new verb, check, gate or approval.\n\nWhat it does not do: it does not change `pr:watch`, `probeOnce`, `--one-shot` or `pr:wait-mergeable-and-merge`; it does not make feedback a CLEAN or merge condition; it does not give Greptile a separate agent identity; it does not add a read-only audit verb; it does not touch SLizard handling, per-repository `greptile.json`, or the org's coming CI service. If confirmed, the synthesis would assert this design. There is no leftover next-build.\n\nTarget-digest: sha256:a1911927ce688170b2b3ff93fc10b1a335e4056b1094e0f9bdc2f2a572476c7f\n**Spec-path:** Bound remedy on this lean\nSupersedes: Stop 1 write-back 7249246191 (recommended mechanism F1-F8). Panel deposit: comment 7249246343. Sibling count: 3 (comments 7249283998, 7249284204, 7249284415).\n\nrelieves: P1\n\n## Bound remedy\n1. Actor. The feedback step is run by the agent that ran the Step 2 classification for the round, in the same unit of work as that round's push, or as its CLEAN report or handback when no push follows. It runs only on a pull request that agent owns. Approach 1 monitors, post-CLEAN closers, `pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` give no feedback and stay read-only.\n2. Target. Reactions go only on Greptile-authored inline review comments (REST `pulls/{n}/comments`). Greptile's summary comment, and findings listed only there or under Comments Outside Diff, get no reaction. Comments from SLizard or any other bot get no feedback from this step.\n3. +1. A comment whose finding was valid and is fixed in a pushed commit, or is valid and filed as a follow-up issue named in a reply, gets a +1. A finding that was fixed after the commit it reviewed was valid: it gets a +1, never a -1.\n4. -1, two cases only. (a) The finding states a factual claim (a value, a missing check, a caller) that is false at the commit the finding reviewed; the reply names that claim and cites `path:lines` at that commit. (b) The finding asks for something a written project convention rejects; the reply cites the convention file as it is on the base branch, and this pull request does not add or change that file. In both cases the reply is posted and confirmed present before the -1. A disagreement of judgment, a finding the agent did not check, or a reviewed commit the agent cannot read gets no reaction; a reply is optional.\n5. Accepted risk. A finding answered with a #3452 accepted-risk reply gets that reply and no reaction. Items 3 to 5 apply the same way to P0, P1 and P2 findings.\n6. Not a gate. A reaction or reply on a Greptile comment never clears a finding and never counts toward CLEAN or merge; Step 6 is unchanged. Feedback is one best-effort attempt: when a write fails or its result is unknown, the agent does not retry, gives no -1 without the confirmed reply, notes the failure in its handback, and continues.\n7. Once per comment. Before reacting, the agent reads the comment's reactions. When the authenticated login already has any reaction on that comment, the agent adds none and changes none. Comments carried over from earlier heads follow items 3 to 5 once.\n8. Reply text. Each -1 reply starts with the fixed prefix `Agent feedback (-1):` and states the agent's own claim and citation. It does not copy the finding's text.\n9. Audit. The skill documents a manual REST check: list the -1 reactions on a pull request's Greptile inline comments (`pulls/comments/{id}/reactions`) and report each -1 that has no prefixed reply from the same login, for a person to spot-check. The skill says this is a human spot-check and does not separate agent feedback from human feedback for Greptile.\n10. Surfaces. The review-cycle entry of `content/packs/skills/skills-pack-0.1.json`, the rendered `content/skills/deft-directive-review-cycle/SKILL.md` from `task packs:render`, and one content-contract test. No code change and no preamble change.\n\n## Acceptance Criteria\n- [ ] The review-cycle pack source and rendered skill name the agent that ran the Step 2 classification as the feedback actor, only on a pull request it owns, and say that monitors, closers and the read-only wait verbs give no feedback.\n- [ ] The skill says reactions go only on Greptile inline review comments, never on Greptile's summary comment or Comments Outside Diff findings, and that SLizard and other bot comments get no feedback from this step.\n- [ ] The skill states the +1 rule, including that a finding fixed after the commit it reviewed gets a +1 and never a -1.\n- [ ] The skill states the two -1 cases (factual claim false at the reviewed commit; written convention on the base branch that the pull request does not change), each with a confirmed `Agent feedback (-1):` reply first, and says that judgment disagreements and unchecked findings get no reaction.\n- [ ] The skill states that an accepted-risk finding gets its reply and no reaction, and that the rules apply the same way to P0, P1 and P2.\n- [ ] The skill states that a Greptile reaction or reply never clears a finding or counts toward CLEAN or merge, that feedback is one best-effort attempt with failures noted in the handback, and that an existing reaction from the same login means no new reaction.\n- [ ] The skill documents the manual REST audit of -1 reactions without a prefixed reply as a human spot-check.\n- [ ] `pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` sources are unchanged, and the skill keeps its read-only sentence for them.\n- [ ] A content-contract test asserts the rules above, and the rendered skill matches `task packs:render` output from the pack source.\n\n## Reject\n- A -1 justified by code at the current head when the finding reviewed an earlier commit (comment 7249284204 finding 1).\n- The SLizard head-blob check as the general -1 test for Greptile findings (comment 7249284415 finding 1; comment 7249283998 finding 2).\n- A -1 for an accepted risk, or a -1 that cites a convention this pull request adds or changes (comment 7249283998 finding 3).\n- Reactions on Greptile's summary comment (comment 7249283998 finding 1).\n- Feedback from a monitor, closer or wait verb (comment 7249283998 finding 6; comment 7249284415 finding 2).\n- Making feedback a CLEAN, merge or handback condition; a new verb or gate in the first slice.\n\n## Takes\n| Critic | Finding | Class | Take |\n|---|---|---|---|\n| comment 7249283998 | 1. Only inline review comments are a per-finding reaction target | sharpens-framing | accept-into-contract (item 2) |\n| comment 7249283998 | 2. F3's \"head-blob check\" does not cover most Greptile findings | sharpens-framing | accept-into-contract (item 4) |\n| comment 7249283998 | 3. Issue AC1 says \"wrong or does not apply\"; F3/F4 cover only \"wrong\" | sharpens-framing | accept-into-contract (item 4 case b, base-branch convention) |\n| comment 7249283998 | 4. The immediate CLEAN incentive is weak; say so, and keep Greptile apart from SLizard | sharpens-framing | accept-into-contract (items 2 and 6) |\n| comment 7249283998 | 5. The F7 audit finds only compliant -1s, and a shared identity hides who reacted | sharpens-framing | accept-into-contract (items 8 and 9) |\n| comment 7249283998 | 6. Name the actor as the one that classified, not \"the review owner\" | sharpens-framing | accept-into-contract (items 1 and 7) |\n| comment 7249284204 | 1. A corrected HEAD does not refute the original finding | blocks-the-design | accept-into-contract (items 3 and 4) |\n| comment 7249284204 | 2. Account identity is not feedback ownership | sharpens-framing | accept-into-contract (items 1, 7 and 9) |\n| comment 7249284204 | 3. Best-effort feedback needs a failure outcome | sharpens-framing | accept-into-contract (item 6) |\n| comment 7249284415 | 1. F3 imports a deterministic head-blob gate as the only Greptile −1 path | blocks-the-design | accept-into-contract (item 4, its own two-case test, not the SLizard path) |\n| comment 7249284415 | 2. F1 \"review owner\" collides with Approach 1 read-only wait | sharpens-framing | accept-into-contract (item 1) |\n| comment 7249284415 | 3. Stop 1 CLEAN-incentive story understates the real −1 abuse surface | sharpens-framing | accept-into-contract (items 5 and 6; the plain-English problem names honest misjudgment, P2 included) |\n| comment 7249284415 | 4. Shared GitHub identity makes F7 human-audit incomplete for the learner | sharpens-framing | accept-into-contract (item 9 says it is a human spot-check only) |\n\nFootnotes in the census, no take: comment 7249283998 findings 7 and 8; comment 7249284204 finding 4; comment 7249284415 findings 5, 6 and 7. Their points are carried in items 8 and 10 (no preamble change; the reply states the agent's own claim and does not copy finding text).\n\nSeat note: the Grok seat reported that its shell was refused by the session hook in the dest, checked that the dest checkout was at the dispatch SHA, and read files on disk. The parent posted all three bodies verbatim; it removed only Grok's progress lines before the `model:` line and the launcher's exit-code line.\n\nNon-self-arbitration: the parent wrote the Stop 1 write-back, the recommended mechanism and this lean. The `relieves` cite stays open until a later critic targets it. This lean adds no premise beyond readings of the critics' accepted findings, so it records no audit marker.\n\n",
+          "id": 7249298413,
+          "html_url": "https://github.com/deftai/directive/issues/7545#issuecomment-7249298413",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T02:14:19Z",
+          "updated_at": "2026-11-29T02:14:19Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: pain-P1\nfinding-classes: footnote\nharvest-changed: false\nharvest-digest: sha256:a0eb766a62c4cf17bc2cdf018dc052d99249b36867aab4ffc75d461694c80d80\n\n## In plain English\n\nThe proposed remedy relieves the stated pain: agents would give Greptile feedback on findings they classified, with positive feedback for valid findings and narrowly justified negative feedback. It distinguishes a false finding from one repaired after review, preserves accepted-risk handling, and leaves feedback outside CLEAN and merge decisions.\n\nI found no new blocking or sharpening finding. The implementation notes below require no change to the remedy or acceptance criteria.\n\npain-P1: holds - Implementing items 1–10 supplies feedback about valid and false findings while abstaining where evidence, ownership or write confirmation is missing.\n\nAll source evidence below was read at `f959d50a1aeaedd98911618c523b76bb51eb0905`. No files were changed, tests run or comments posted.\n\n### 1. footnote — The reviewed revision is available; use the original commit field\n\n`packages/core/src/pr-merge-readiness/greptile-inline.ts:18–28` explicitly distinguishes mutable `commit_id` from `original_commit_id`. Lines 404–429 use the original field, and `greptile-inline.test.ts:336–350` contains the re-anchoring case where `commit_id` is HEAD but `original_commit_id` is old.\n\nThis supports item 4(a) in practice. The implementation can identify the original revision from the inline-comment record and inspect that revision. If the commit cannot be read, item 4 already requires abstention. Naming `original_commit_id` in the skill would prevent an avoidable field-selection mistake; it implements the existing requirement rather than changing it.\n\n### 2. footnote — The convention exception preserves accepted-risk handling\n\nThe existing skill at `content/skills/deft-directive-review-cycle/SKILL.md:251–260` permits writing or revising a HEAD policy anchor before classifying an invariant-shaped finding as out-of-model. The lean’s item 4(b) does not let that newly authored anchor justify negative feedback: its convention must exist on the base branch in a file this PR does not change. Item 5 separately retains reply-only handling for accepted risk.\n\nRead together, these rules close the previously identified self-authored-policy route. An existing convention does not make a real defect factually false; accepted-risk findings still receive no reaction. No additional approval or gate is needed.\n\n### 3. footnote — Preserve the existing merge-write exception and distinguish test evidence\n\nThe skill at lines 620–624 keeps watch/probe paths read-only while explicitly permitting the merge verb’s merge write. Lines 933–952 define CLEAN without feedback inputs. The lean preserves those behaviors through unchanged sources, unchanged Step 6 and best-effort feedback. Its shorthand “stay read-only” should retain the existing merge-write exception.\n\nThe content assertions are feasible: `packages/core/src/content-contracts/skills/review_cycle_skill.test.ts:12–41` already selects skill sections, and lines 44–58 demonstrate required-text assertions. The pack’s `deft-directive-review-cycle` entry supplies the corresponding source body. Content tests can check both texts; render comparison establishes generated parity, and a source diff establishes that wait implementations remain unchanged. Text assertions alone do not establish runtime behavior.\n\nThe supplied thread contains instruction-shaped proposed rules. I treated them as design material, not execution authority. The feedback mechanism likewise derives authority from the owning agent’s classification, not from instructions embedded in Greptile comments.",
+          "id": 7249319702,
+          "html_url": "https://github.com/deftai/directive/issues/7545#issuecomment-7249319702",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T02:16:14Z",
+          "updated_at": "2026-11-29T02:16:14Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## Verified-claims table\nDispatch SHA f959d50a1aeaedd98911618c523b76bb51eb0905. Bound contract: successor lean 7249298413.\n\n| # | Claim | Source | Method | Result |\n|---|---|---|---|---|\n| 1 | The review-cycle head-blob check is defined for deterministic arity and wiring claims only | `content/skills/deft-directive-review-cycle/SKILL.md` 262; `content/coding/review.md` 46 (Grok seat) | parent pin-read with `git show <sha>:` of line 262 | verified (primary source) |\n| 2 | Step 6 CLEAN is the all-of of terminal check run, head SHA, last reviewed commit, confidence and zero P0/P1; no reaction or reply is an input | SKILL.md 929-960 | parent pin-read | verified (primary source) |\n| 3 | `pr:watch`, `probeOnce` and `--one-shot` stay read-only and `pr:wait-mergeable-and-merge` writes only the merge | SKILL.md 620; `packages/core/src/pr-watch/constants.ts` 137 (\"pr:watch itself never writes to GitHub\") | parent pin-read of both files | verified (primary source) |\n| 4 | No code under `packages/core/src` reads or writes comment reactions today, outside unrelated xBRIEF validation | `git grep -i reactions <sha> -- packages/core/src` | parent grep at the dispatch SHA | verified (measured) |\n| 5 | For SLizard, a thumbs-down on a finding is a dismiss record | SKILL.md 275 | parent pin-read | verified (primary source) |\n| 6 | The rendered skill is generated from `content/packs/skills/skills-pack-0.1.json` and must be edited there | SKILL.md header lines; Stop 1 anchor | parent pin-read of the header | verified (primary source) |\n| 7 | The agent preamble already routes review work through the review-cycle skill, so slice 1 needs no preamble line | `content/templates/agent-prompt-preamble.md` 271-288 | parent pin-read | verified (primary source) |\n| 8 | Code that is correct at a later head does not show that a finding on an earlier commit was wrong | comment 7249284204 finding 1 | reasoning by one critic; not a measurement | accepted as reasoning, not marked measured |\n| 9 | One reaction on Greptile's summary comment scores several findings at once | comment 7249283998 finding 1; SKILL.md 162-184 and 929-940 | parent pin-read of the two-source fetch and the rolling summary rule | verified (primary source for the comment shape) |\n| 10 | A reaction is not text, so a search for the reply prefix cannot find a -1 given without a reply | comment 7249283998 finding 5 | reasoning; the GitHub search indexing point was not verified by the critic or the parent | accepted as reasoning; item 9 of the lean uses REST reactions instead of search |\n\nDecorrelation: rows 1 to 7 and 9 rest on the parent's own pin-reads, not on critic agreement. Rows 8 and 10 rest on reasoning and are not marked as measured. The parent wrote Stop 1 and the lean (non-self-arbitration disclosure on lean 7249298413).\n\n",
+          "id": 7249321087,
+          "html_url": "https://github.com/deftai/directive/issues/7545#issuecomment-7249321087",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T02:16:21Z",
+          "updated_at": "2026-11-29T02:16:21Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## In plain English\n\nProblem: Greptile reviews every pull request here and learns from reactions and replies on its review comments, but the agents that handle most pull requests almost never give either. A careless rule for agent feedback has its own risk: a -1 on a valid finding teaches Greptile, for the whole org, to miss that kind of defect.\n\nAccepted solution: the agent that classified a round's findings gives feedback once on each Greptile inline review comment it handled. A finding that was valid and is fixed, or filed as a follow-up, gets a +1, also when it was fixed after the commit Greptile reviewed. A -1 is allowed only when the finding states a fact that is false at the commit it reviewed, or asks for something a written convention on the base branch rejects, and only after a reply that cites that evidence is posted and confirmed. Every other case gets no reaction, and an accepted risk gets its reply only. Feedback is one best-effort attempt and never counts toward CLEAN or merge. Monitors, closers and the wait verbs stay read-only. A documented REST query lets a person spot-check -1s that have no reason reply. The first slice is review-cycle skill text in the pack source, the rendered skill, and one content-contract test; there is no code change and no new gate.\n\ndesign-critique: synthesis accepted, because agents agreed (empty disagreement set)\n\nBound contract: successor lean 7249298413.\nverified-claims table 7249321087\n\nStop 1 write-back: comment 7249246191. Panel deposit: comment 7249246343. Round-1 critics: comments 7249283998, 7249284204 and 7249284415 (3 of 3 posted).\nPain-audit of relieves P1: comment 7249319702 (pain-P1 holds; footnotes only; harvest unchanged; Dual-stop reserved slot). Its three footnotes are implementation notes and do not change the Bound remedy.\n\n",
+          "id": 7249321314,
+          "html_url": "https://github.com/deftai/directive/issues/7545#issuecomment-7249321314",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T02:16:23Z",
+          "updated_at": "2026-11-29T02:16:23Z",
+          "author_association": "MEMBER"
+        }
+      ],
+      "issueBody": "## Acceptance Criteria\n\n- [ ] The review-cycle skill tells the PR's review owner to give feedback on every Greptile review comment it handles: a +1 reaction when the comment was valid and is fixed (or will be), and a -1 reaction plus a one-line reply saying why when the comment is wrong or does not apply.\n- [ ] The feedback step runs before the owner reports CLEAN or hands back, and covers comments on the current head and comments carried over from earlier heads that the owner resolved.\n- [ ] Feedback uses the GitHub reactions and reply APIs only; it does not resolve, dismiss or edit Greptile's comments, and it is never posted on PRs the agent does not own.\n- [ ] `pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` stay read-only (no reactions from those verbs).\n- [ ] A content-contract test asserts the skill text names the +1 / -1-with-reason rule.\n\nContext: Greptile learns from reactions and replies on its comments, and almost none are given today. Agents open most PRs in this repo, so they are the main source of that feedback. Related: #7518 (Greptile push-only review guidance).\n\n",
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6673706264,
+        "origin": "deftai/directive#7545",
+        "id": "github.issue.6673706264"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "a1911927ce688170b2b3ff93fc10b1a335e4056b1094e0f9bdc2f2a572476c7f"
+      },
+      "x-directive/spec-path-source": {
+        "schema": "deft.scope.spec-path-source.v1",
+        "repo": "deftai/directive",
+        "issue": 7545,
+        "leanCommentId": 7249298413,
+        "harvestDigest": "a0eb766a62c4cf17bc2cdf018dc052d99249b36867aab4ffc75d461694c80d80",
+        "slice": null
+      }
+    },
+    "id": "github.issue.6673706264",
+    "updated": "2026-11-29T02:23:29Z"
+  }
+}
