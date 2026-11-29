@@ -77,7 +77,8 @@
           "docs/RULE-MAP.md",
           "xbrief/evaluator-surface-disposition.json",
           "xbrief/PROJECT-DEFINITION.xbrief.json",
-          "xbrief/.audit/spec-drift/github.issue.6657539965.json"
+          "xbrief/.audit/spec-drift/github.issue.6657539965.json",
+          "content/packs/skills/skills-pack-0.1.json"
         ],
         "file_scope_confidence": "medium",
         "depends_on": [],
