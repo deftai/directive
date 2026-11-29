@@ -1427,6 +1427,10 @@ describe("markdown-wrapped possessives are not quote openers (#7546)", () => {
     ]);
   });
 
+  it("pairs a hyphenated literal that starts like a suffix", () => {
+    expect(spans("Includes `x` and *'re-entry'*").map((span) => span.token)).toEqual(["re-entry"]);
+  });
+
   it("pairs a literal after a double-backtick opener", () => {
     expect(spans("Includes ``'required'``").map((span) => span.token)).toEqual(["required"]);
   });
