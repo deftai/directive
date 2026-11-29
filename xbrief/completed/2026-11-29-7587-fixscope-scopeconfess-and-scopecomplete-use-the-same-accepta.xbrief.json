@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7587",
-    "updated": "2026-11-29T20:24:33Z"
+    "updated": "2026-11-29T21:03:02Z"
   },
   "plan": {
     "title": "fix(scope): scope:confess and scope:complete use the same acceptance sentence list",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "fix(scope): scope:confess and scope:complete use the same acceptance sentence list",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7587",
@@ -17,23 +17,51 @@
     "items": [
       {
         "title": "`scope:confess` and `scope:complete` resolve acceptance sentences through one shared resolver.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "287f86c73ddc0c3e87db32cebc89aceb3ec763ab",
+          "recorded_at": "2026-11-29T21:03:02Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "On a brief with no stored sentence list, `scope:confess --all-unmapped` confesses the same sentences that `scope:complete` reports as unmapped.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "287f86c73ddc0c3e87db32cebc89aceb3ec763ab",
+          "recorded_at": "2026-11-29T21:03:02Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "When confess works on a computed list, it stores that list with the confessions.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "287f86c73ddc0c3e87db32cebc89aceb3ec763ab",
+          "recorded_at": "2026-11-29T21:03:02Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "The admitted-source (#5055) and clause-text refusals are unchanged.",
-        "status": "proposed",
-        "id": "clause.4"
+        "status": "completed",
+        "id": "clause.4",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "287f86c73ddc0c3e87db32cebc89aceb3ec763ab",
+          "recorded_at": "2026-11-29T21:03:02Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -139,9 +167,38 @@
         "github_issue_id": 6683632200,
         "origin": "deftai/directive#7587",
         "id": "github.issue.6683632200"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "30905ea37515e4534deee1e37d3201d9ab56e154",
+        "prNumber": 7592,
+        "prBase": "master",
+        "mergeCommit": "287f86c73ddc0c3e87db32cebc89aceb3ec763ab",
+        "deliveryBranch": "master",
+        "deliveryCommit": "1e0751b6d8dec5887cf3047ef435883055c5aabe",
+        "verifiedAt": "2026-11-29T21:03:02Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7589
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-29T21:03:02Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-29T21:03:02Z"
       }
     },
     "id": "github.issue.6683632200",
-    "updated": "2026-11-29T20:24:33Z"
+    "updated": "2026-11-29T21:03:02Z"
   }
 }
