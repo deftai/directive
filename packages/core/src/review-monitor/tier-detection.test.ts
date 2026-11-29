@@ -180,9 +180,9 @@ describe("tier-detection", () => {
       const want = { tier: 3, primitive: null, descriptor: "antigravity" };
       expect(probeMonitoringTier(AGY)).toEqual(want);
       for (const primitive of ["spawn_subagent", "cursor-task"] as const) {
-        expect(
-          probeMonitoringTier(AGY, { hostCapabilityStamp: stamp(primitive, null) }),
-        ).toEqual(want);
+        expect(probeMonitoringTier(AGY, { hostCapabilityStamp: stamp(primitive, null) })).toEqual(
+          want,
+        );
       }
       expect(probeMonitoringTier({ ...AGY, DEFT_HAS_SPAWN_SUBAGENT: "1" })).toEqual(want);
       expect(probeMonitoringTier({ ...AGY, DEFT_PROBE_GROK_BUILD: "1" })).toEqual(want);

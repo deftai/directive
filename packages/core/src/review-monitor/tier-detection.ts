@@ -9,7 +9,7 @@ import {
 /** Descriptor for an Antigravity-only session with no Tier-1/2 proof (#7547). */
 export const ANTIGRAVITY_DESCRIPTOR = "antigravity";
 
-const TRUTHY =new Set(["1", "true", "yes", "on"]);
+const TRUTHY = new Set(["1", "true", "yes", "on"]);
 
 /** Canonical Approach-1 platform primitives for review-monitor register/verify (#2655 / #2876 / #3134). */
 export type PlatformPrimitive =
