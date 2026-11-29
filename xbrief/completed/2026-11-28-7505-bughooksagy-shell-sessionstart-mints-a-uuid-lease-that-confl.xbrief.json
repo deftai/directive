@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7505",
-    "updated": "2026-11-28T23:24:50Z"
+    "updated": "2026-11-29T01:39:57Z"
   },
   "plan": {
     "title": "bug(hooks,agy): shell session:start mints a UUID lease that conflicts with agy's host:agy:v1 session ID",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "bug(hooks,agy): shell session:start mints a UUID lease that conflicts with agy's host:agy:v1 session ID",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7505",
@@ -18,18 +18,39 @@
     "items": [
       {
         "title": "`deft session:start` run from an agy shell detects the agy host and refuses to mint a conflicting UUID lease; the refusal prints the exact `--session-id=host:agy:v1:<id>` to use.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5d254d0a1b5751f0a3c97742d537712a36aeb1a5",
+          "recorded_at": "2026-11-29T01:39:57Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "The agy print companion is print-only: it is never an occupancy claim source.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5d254d0a1b5751f0a3c97742d537712a36aeb1a5",
+          "recorded_at": "2026-11-29T01:39:57Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Unit tests cover the agy host presence marker, the printed `--session-id`, and the refuse-mint path in occupancy.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5d254d0a1b5751f0a3c97742d537712a36aeb1a5",
+          "recorded_at": "2026-11-29T01:39:57Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -106,6 +127,35 @@
         "github_issue_id": 6672138534,
         "origin": "deftai/directive#7505",
         "id": "github.issue.6672138534"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "2a0e328d45248f1f2c5c20ab11dc2bf5d0ec6f16",
+        "prNumber": 7527,
+        "prBase": "master",
+        "mergeCommit": "5d254d0a1b5751f0a3c97742d537712a36aeb1a5",
+        "deliveryBranch": "master",
+        "deliveryCommit": "2f5176fd1cfb90071dc7f9bc86b81641ff70a4a1",
+        "verifiedAt": "2026-11-29T01:39:57Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7521
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-29T01:39:57Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-29T01:39:57Z"
       }
     },
     "acceptance": {
@@ -151,6 +201,6 @@
       "ambiguity_attestation": "none_found"
     },
     "id": "github.issue.6672138534",
-    "updated": "2026-11-28T23:24:50Z"
+    "updated": "2026-11-29T01:39:57Z"
   }
 }
