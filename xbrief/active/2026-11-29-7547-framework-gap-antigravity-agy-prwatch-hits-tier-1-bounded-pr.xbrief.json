@@ -1,0 +1,772 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7547",
+    "updated": "2026-11-29T02:45:54Z"
+  },
+  "plan": {
+    "title": "[framework-gap] Antigravity (agy) pr:watch hits Tier-1 bounded-pr-watch-deny and review-monitor:register lacks an agy primitive",
+    "status": "running",
+    "narratives": {
+      "Description": "An Antigravity session is detected as Tier 1 (spawn_subagent) from the environment or an unbound stamp, so the bounded pr:watch deny fires, yet the agy research-only child cannot run a babysitter and review-monitor:register has no agy primitive. This story makes an Antigravity-only session probe as Tier 3 with descriptor antigravity, makes review-monitor:register fail closed on that session before any lease or stamp write, and updates the review-cycle and swarm skill text to the Approach 3 wait path with a person's yes. Sessions that declare another host alongside Antigravity, and every non-Antigravity session, behave exactly as today. Hooks, deny text, agy-wire.ts and the PLATFORM_PRIMITIVES constants are untouched.",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7547",
+      "Overview": "\n1. Probe. (a) Every session where `detectDeclaredIdentityHosts(raw)` (`session/host-session-owner.ts`) does not return exactly `[\"agy\"]`, including one that declares Antigravity and another host, runs today's `probeMonitoringTier` code path unchanged: stamp merge, then override with the Tier-3 refusal, then the natural probe. (b) Antigravity-only branch, when that call returns exactly `[\"agy\"]`: build the effective environment from the raw environment with the Directive Tier-1 flag keys removed (the `DEFT_PROBE_*` and `DEFT_HAS_*` keys that `probeNaturalTier` maps to a Tier-1 primitive), then merge a stamp only if it is bound to this reader's session id and accepted by `readHostCapabilityStamp`; an unbound stamp is not merged. On that effective environment run today's override-then-natural logic unchanged (`probeOverride`, the Tier-3 refusal against the natural probe, then `probeNaturalTier`), so `DEFT_MONITOR_TIER` keys from the raw environment or from a bound stamp (including a `cursor-task` stamp) behave exactly as today. If that logic returns Tier 1, Tier 2 or an override result, return it. If it returns the natural Tier 3 `generic-terminal`, return Tier 3 with descriptor `antigravity` and no primitive.\n2. Register. On a session whose probe descriptor is `antigravity`, `review-monitor:register` with any Tier-1 Approach-1 primitive fails closed before it writes the GitHub lease or the stamp. The one-line refusal names Approach 3 and `review-monitor:release -- --pr <N>` for a lease this session wrote earlier.\n3. Wait path. On `antigravity`, the lawful pre-CLEAN wait is the existing Approach 3: the shepherd warns the person that the pane will lock and gets an explicit yes, and only then runs `verify:review-monitor --approach3 --approach3-warned` and blocking `pr:watch` in its own session. Post-CLEAN stays `pr:wait-mergeable-and-merge`. An unattended Antigravity shepherd has no person to say yes: it stops at PR-open under the existing `stop-at: pr-open` rule with a named merge-path owner on another host, or reports `BLOCKED`. It never sets `--approach3-warned` without that yes.\n4. Leases from other sessions. A live Tier-1 sticky lease written by another session still elevates `verify:review-monitor` as today: that session owns the wait, and the Antigravity shepherd attaches to that owner or stops (existing register-conflict rule). A leftover lease the Antigravity session wrote is released with `review-monitor:release`; any other leftover lease expires on its existing timer.\n5. No Antigravity primitive. The research child is not an Approach-1 primitive; `PLATFORM_PRIMITIVES` and `APPROACH1_BOUND_PLATFORM_PRIMITIVES` do not change.\n6. Text. The review-cycle monitoring-tier list and the swarm agy host row say an Antigravity session babysits with Approach 3 after a person's yes, or hands the wait to a merge-path owner on another host, and name `review-monitor:release` for a lease it wrote. The review-cycle sentence that says foreign-session stamps are ignored is corrected to what the code does: a stamp bound to another session is ignored; an unbound stamp is read by other sessions for 8 hours, except on an Antigravity-only session.\n7. Surfaces. `packages/core/src/review-monitor/tier-detection.ts`, `packages/core/src/review-monitor/record.ts`, the review-cycle and swarm skill entries in `content/packs/skills/skills-pack-0.1.json` and their rendered `SKILL.md`, with unit tests. No change to the hooks, the hook deny text, `agy-wire.ts`, `bounded-pr-watch-deny.ts`, `verify.ts` logic or `pr-watch/main.ts` logic.\n\nResidual (accepted): a process that declares only Antigravity and whose only Tier-1 proof is an unbound stamp or a generic Directive flag probes as Tier 3. A real Tier-1 host can reach that state only by losing its own host markers and gaining `ANTIGRAVITY_CONVERSATION_ID`; deleting the stamp file reaches Tier 3 today. An inherited `DEFT_AGENT_RUNTIME` naming a Tier-1 runtime is explicit Directive configuration and is kept: it still yields Tier 1 on an Antigravity-only session, and the person unsets it.\n\n## Acceptance Criteria\n\n- [ ] With only `ANTIGRAVITY_CONVERSATION_ID` declared, `probeMonitoringTier` returns Tier 3 with descriptor `antigravity`, also when a fresh unbound `spawn_subagent` or `cursor-task` stamp exists and when `DEFT_HAS_SPAWN_SUBAGENT=1` or `DEFT_PROBE_GROK_BUILD=1` is set.\n- [ ] With `ANTIGRAVITY_CONVERSATION_ID` and a second declared host (for example `GROK_SESSION_ID`), the probe result equals today's result for the same environment and stamp.\n- [ ] On an Antigravity-only session, a host-native Tier-1 marker (for example `GROK_BUILD=1`), `DEFT_AGENT_RUNTIME=claude-code`, a fresh stamp bound to the reader's session id for `spawn_subagent` and for `cursor-task`, a Tier-2 signal, and a raw `DEFT_MONITOR_TIER=1` each give the same result as today.\n- [ ] On a session that does not declare Antigravity, with raw `DEFT_MONITOR_TIER=3`, no raw Tier-1 marker and a fresh `spawn_subagent` stamp, the probe still returns Tier 1 as today.\n- [ ] On a session whose probe descriptor is `antigravity`, `review-monitor:register` with a Tier-1 primitive exits non-zero, writes no lease comment and no stamp, and its message names Approach 3 and `review-monitor:release`.\n- [ ] On an Antigravity-only session with no Tier-1 lease on the PR, bare `pr:watch` passes the bounded deny and `verify:review-monitor --approach3 --approach3-warned` returns ready; with a live Tier-1 lease from another session, verify still elevates as today.\n- [ ] The review-cycle and swarm skill text (pack source and rendered) state the Antigravity wait path, the person's yes before `--approach3-warned`, the unattended hand-off, the release recovery, and the corrected stamp sentence; the rendered skills match `task packs:render`.\n- [ ] `PLATFORM_PRIMITIVES`, `APPROACH1_BOUND_PLATFORM_PRIMITIVES`, `agy-wire.ts` and the hook deny text are unchanged.\n\n\n",
+      "Constraint": "- A research-child Approach-1 primitive on Antigravity (all three critics; comment 7249459989 road not taken; comment 7249460350 answer 1).\n- Lowering the tier from the bare `ANTIGRAVITY_CONVERSATION_ID` variable when another host is declared (comment 7249459989 finding 1).\n- A stamp-only \"no self-poisoning\" step that leaves the lease write (comment 7249459989 finding 2; comment 7249460170 finding 1).\n- Ignoring a stamp bound to this session, or lowering a Tier-2 result (comment 7249460170 findings 2 and 3).\n- Approach 3 on a warning alone without the person's yes (comment 7249460170 finding 4; comment 7249459989 finding 3).\n- A one-host wording that leaves the general stamp sentence false (comment 7249460350 finding 3).\n- Fixing the general unbound-stamp defect for all hosts in this slice.",
+      "Labels": "design-critique:ingest-ready",
+      "UserStory": "As an Antigravity (agy) shepherd, I want the monitoring-tier probe and review-monitor:register to treat an Antigravity-only session as Tier 3 with the existing Approach 3 wait, so that I am never denied bare pr:watch while holding a Tier-1 lease I cannot honor and I do not poison other sessions with a stamp.",
+      "ImplementationPlan": "1. tier-detection.ts: in probeMonitoringTier, when detectDeclaredIdentityHosts(raw) (imported from session/host-session-owner.ts, not edited) returns exactly [\"agy\"], build the effective environment without the DEFT_PROBE_* and DEFT_HAS_* Tier-1 flag keys, merge a stamp only if bound to this reader's session id, run today's override-then-natural logic on it, and return Tier 3 descriptor antigravity (no primitive) when it yields the natural generic-terminal. Every other session runs the unchanged path. Add unit tests in tier-detection.test.ts for clauses 8-11.\n2. record.ts: guard registerReviewMonitor so that on an antigravity-descriptor session a Tier-1 primitive fails closed before the GitHub lease or stamp write; one-line message names Approach 3 and review-monitor:release -- --pr <N>. Add tests in record.test.ts (clause 12).\n3. Entry tests (no logic change): verify.test.ts for verify:review-monitor --approach3 --approach3-warned ready on an Antigravity-only session and elevation on a foreign live Tier-1 lease; bounded-pr-watch-deny.test.ts and pr-watch/main.test.ts for bare pr:watch passing the bounded deny (clause 13).\n4. Edit the source content/packs/skills/skills-pack-0.1.json for the review-cycle and swarm skills (monitoring-tier list, agy host row, corrected stamp sentence), then run task packs:render to regenerate content/skills/deft-directive-review-cycle/SKILL.md and content/skills/deft-directive-swarm/SKILL.md (never hand-edit the rendered files). Add content-contract assertions in review_cycle_skill.test.ts and swarm_skill.test.ts.\n5. Add changelog.d/7547-agy-approach3-probe.md. Regenerate docs/RULE-MAP.md, xbrief/evaluator-surface-disposition.json, PROJECT-DEFINITION codeStructure and the spec-drift audit file only if the build changes them (#6915).\nOut of scope: any change to hooks, hook deny text, agy-wire.ts, bounded-pr-watch-deny.ts logic, verify.ts logic, pr-watch/main.ts logic, session/host-session-owner.ts, PLATFORM_PRIMITIVES, APPROACH1_BOUND_PLATFORM_PRIMITIVES; a research-child Approach-1 primitive; and the general unbound-stamp leak (an unbound stamp read by other sessions for 8 hours on non-Antigravity hosts), which is a separate follow-up issue.",
+      "Traces": "#7547. Arc: design-critique accepted; bound lean is comment 7249514298 (recut), verified-claims table is comment 7249533371, synthesis is comment 7249533561; the lean replaces the issue criteria. Related: #7332, #7502, #7505, #7508, #7545."
+    },
+    "items": [
+      {
+        "title": "Probe. (a) Every session where `detectDeclaredIdentityHosts(raw)` (`session/host-session-owner.ts`) does not return exactly `[\"agy\"]`, including one that declares Antigravity and another host, runs today's `probeMonitoringTier` code path unchanged: stamp merge, then override with the Tier-3 refusal, then the natural probe. (b) Antigravity-only branch, when that call returns exactly `[\"agy\"]`: build the effective environment from the raw environment with the Directive Tier-1 flag keys removed (the `DEFT_PROBE_*` and `DEFT_HAS_*` keys that `probeNaturalTier` maps to a Tier-1 primitive), then merge a stamp only if it is bound to this reader's session id and accepted by `readHostCapabilityStamp`; an unbound stamp is not merged. On that effective environment run today's override-then-natural logic unchanged (`probeOverride`, the Tier-3 refusal against the natural probe, then `probeNaturalTier`), so `DEFT_MONITOR_TIER` keys from the raw environment or from a bound stamp (including a `cursor-task` stamp) behave exactly as today. If that logic returns Tier 1, Tier 2 or an override result, return it. If it returns the natural Tier 3 `generic-terminal`, return Tier 3 with descriptor `antigravity` and no primitive.",
+        "status": "proposed",
+        "id": "clause.1",
+        "narrative": {
+          "Acceptance": "When the story ships, then probeMonitoringTier keeps today's path for every session whose declared hosts are not exactly [\"agy\"], and on an Antigravity-only session builds the effective environment without Tier-1 flag keys and with only a bound stamp."
+        }
+      },
+      {
+        "title": "Register. On a session whose probe descriptor is `antigravity`, `review-monitor:register` with any Tier-1 Approach-1 primitive fails closed before it writes the GitHub lease or the stamp. The one-line refusal names Approach 3 and `review-monitor:release -- --pr <N>` for a lease this session wrote earlier.",
+        "status": "proposed",
+        "id": "clause.2",
+        "narrative": {
+          "Acceptance": "When the story ships, then review-monitor:register on an antigravity-descriptor session with a Tier-1 primitive fails closed before any lease or stamp write and names Approach 3 and review-monitor:release."
+        }
+      },
+      {
+        "title": "Wait path. On `antigravity`, the lawful pre-CLEAN wait is the existing Approach 3: the shepherd warns the person that the pane will lock and gets an explicit yes, and only then runs `verify:review-monitor --approach3 --approach3-warned` and blocking `pr:watch` in its own session. Post-CLEAN stays `pr:wait-mergeable-and-merge`. An unattended Antigravity shepherd has no person to say yes: it stops at PR-open under the existing `stop-at: pr-open` rule with a named merge-path owner on another host, or reports `BLOCKED`. It never sets `--approach3-warned` without that yes.",
+        "status": "proposed",
+        "id": "clause.3",
+        "narrative": {
+          "Acceptance": "When the story ships, then the review-cycle and swarm skills state that an Antigravity shepherd waits with Approach 3 only after the person's explicit yes, and an unattended one stops at PR-open with a named owner or reports BLOCKED."
+        }
+      },
+      {
+        "title": "Leases from other sessions. A live Tier-1 sticky lease written by another session still elevates `verify:review-monitor` as today: that session owns the wait, and the Antigravity shepherd attaches to that owner or stops (existing register-conflict rule). A leftover lease the Antigravity session wrote is released with `review-monitor:release`; any other leftover lease expires on its existing timer.",
+        "status": "proposed",
+        "id": "clause.4",
+        "narrative": {
+          "Acceptance": "When the story ships, then a live Tier-1 lease from another session still elevates verify:review-monitor, and the skill text names review-monitor:release for a lease the Antigravity session wrote."
+        }
+      },
+      {
+        "title": "No Antigravity primitive. The research child is not an Approach-1 primitive; `PLATFORM_PRIMITIVES` and `APPROACH1_BOUND_PLATFORM_PRIMITIVES` do not change.",
+        "status": "proposed",
+        "id": "clause.5",
+        "narrative": {
+          "Acceptance": "When the story ships, then PLATFORM_PRIMITIVES and APPROACH1_BOUND_PLATFORM_PRIMITIVES are unchanged and no research-child primitive exists."
+        }
+      },
+      {
+        "title": "Text. The review-cycle monitoring-tier list and the swarm agy host row say an Antigravity session babysits with Approach 3 after a person's yes, or hands the wait to a merge-path owner on another host, and name `review-monitor:release` for a lease it wrote. The review-cycle sentence that says foreign-session stamps are ignored is corrected to what the code does: a stamp bound to another session is ignored; an unbound stamp is read by other sessions for 8 hours, except on an Antigravity-only session.",
+        "status": "proposed",
+        "id": "clause.6",
+        "narrative": {
+          "Acceptance": "When the story ships, then the review-cycle tier list and swarm agy row give the Approach 3 or hand-off path and the foreign-session stamp sentence matches the code."
+        }
+      },
+      {
+        "title": "Surfaces. `packages/core/src/review-monitor/tier-detection.ts`, `packages/core/src/review-monitor/record.ts`, the review-cycle and swarm skill entries in `content/packs/skills/skills-pack-0.1.json` and their rendered `SKILL.md`, with unit tests. No change to the hooks, the hook deny text, `agy-wire.ts`, `bounded-pr-watch-deny.ts`, `verify.ts` logic or `pr-watch/main.ts` logic.",
+        "status": "proposed",
+        "id": "clause.7",
+        "narrative": {
+          "Acceptance": "When the story ships, then the diff touches only the named surfaces with unit tests and none of the hook, deny-text, agy-wire, verify.ts, bounded deny or pr-watch/main.ts logic."
+        }
+      },
+      {
+        "title": "With only `ANTIGRAVITY_CONVERSATION_ID` declared, `probeMonitoringTier` returns Tier 3 with descriptor `antigravity`, also when a fresh unbound `spawn_subagent` or `cursor-task` stamp exists and when `DEFT_HAS_SPAWN_SUBAGENT=1` or `DEFT_PROBE_GROK_BUILD=1` is set.",
+        "status": "proposed",
+        "id": "clause.8",
+        "narrative": {
+          "Acceptance": "When the story ships, then with only `ANTIGRAVITY_CONVERSATION_ID` declared, `probeMonitoringTier` returns Tier 3 with descriptor `antigravity`, also when a fresh unbound `spawn_subagent` or `cursor-task` stamp exists and when `DEFT_HAS_SPAWN_SUBAGENT=1` or `DEFT_PROBE_GROK_BUILD=1` is set."
+        }
+      },
+      {
+        "title": "With `ANTIGRAVITY_CONVERSATION_ID` and a second declared host (for example `GROK_SESSION_ID`), the probe result equals today's result for the same environment and stamp.",
+        "status": "proposed",
+        "id": "clause.9",
+        "narrative": {
+          "Acceptance": "When the story ships, then with `ANTIGRAVITY_CONVERSATION_ID` and a second declared host (for example `GROK_SESSION_ID`), the probe result equals today's result for the same environment and stamp."
+        }
+      },
+      {
+        "title": "On an Antigravity-only session, a host-native Tier-1 marker (for example `GROK_BUILD=1`), `DEFT_AGENT_RUNTIME=claude-code`, a fresh stamp bound to the reader's session id for `spawn_subagent` and for `cursor-task`, a Tier-2 signal, and a raw `DEFT_MONITOR_TIER=1` each give the same result as today.",
+        "status": "proposed",
+        "id": "clause.10",
+        "narrative": {
+          "Acceptance": "When the story ships, then on an Antigravity-only session, a host-native Tier-1 marker (for example `GROK_BUILD=1`), `DEFT_AGENT_RUNTIME=claude-code`, a fresh stamp bound to the reader's session id for `spawn_subagent` and for `cursor-task`, a Tier-2 signal, and a raw `DEFT_MONITOR_TIER=1` each give the same result as today."
+        }
+      },
+      {
+        "title": "On a session that does not declare Antigravity, with raw `DEFT_MONITOR_TIER=3`, no raw Tier-1 marker and a fresh `spawn_subagent` stamp, the probe still returns Tier 1 as today.",
+        "status": "proposed",
+        "id": "clause.11",
+        "narrative": {
+          "Acceptance": "When the story ships, then on a session that does not declare Antigravity, with raw `DEFT_MONITOR_TIER=3`, no raw Tier-1 marker and a fresh `spawn_subagent` stamp, the probe still returns Tier 1 as today."
+        }
+      },
+      {
+        "title": "On a session whose probe descriptor is `antigravity`, `review-monitor:register` with a Tier-1 primitive exits non-zero, writes no lease comment and no stamp, and its message names Approach 3 and `review-monitor:release`.",
+        "status": "proposed",
+        "id": "clause.12",
+        "narrative": {
+          "Acceptance": "When the story ships, then on a session whose probe descriptor is `antigravity`, `review-monitor:register` with a Tier-1 primitive exits non-zero, writes no lease comment and no stamp, and its message names Approach 3 and `review-monitor:release`."
+        }
+      },
+      {
+        "title": "On an Antigravity-only session with no Tier-1 lease on the PR, bare `pr:watch` passes the bounded deny and `verify:review-monitor --approach3 --approach3-warned` returns ready; with a live Tier-1 lease from another session, verify still elevates as today.",
+        "status": "proposed",
+        "id": "clause.13",
+        "narrative": {
+          "Acceptance": "When the story ships, then on an Antigravity-only session with no Tier-1 lease on the PR, bare `pr:watch` passes the bounded deny and `verify:review-monitor --approach3 --approach3-warned` returns ready; with a live Tier-1 lease from another session, verify still elevates as today."
+        }
+      },
+      {
+        "title": "The review-cycle and swarm skill text (pack source and rendered) state the Antigravity wait path, the person's yes before `--approach3-warned`, the unattended hand-off, the release recovery, and the corrected stamp sentence; the rendered skills match `task packs:render`.",
+        "status": "proposed",
+        "id": "clause.14",
+        "narrative": {
+          "Acceptance": "When the story ships, then the review-cycle and swarm skill text (pack source and rendered) state the Antigravity wait path, the person's yes before `--approach3-warned`, the unattended hand-off, the release recovery, and the corrected stamp sentence; the rendered skills match `task packs:render`."
+        }
+      },
+      {
+        "title": "`PLATFORM_PRIMITIVES`, `APPROACH1_BOUND_PLATFORM_PRIMITIVES`, `agy-wire.ts` and the hook deny text are unchanged.",
+        "status": "proposed",
+        "id": "clause.15",
+        "narrative": {
+          "Acceptance": "When the story ships, then `PLATFORM_PRIMITIVES`, `APPROACH1_BOUND_PLATFORM_PRIMITIVES`, `agy-wire.ts` and the hook deny text are unchanged."
+        }
+      }
+    ],
+    "tags": [
+      "design-critique:ingest-ready"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7547",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7547: [framework-gap] Antigravity (agy) pr:watch hits Tier-1 bounded-pr-watch-deny and review-monitor:register lacks an agy primitive"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/1709",
+        "type": "x-xbrief/refs",
+        "title": "Issue #1709"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "verify:review-monitor --approach3 --approach3-warned",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L6"
+        },
+        {
+          "command": "stop-at: pr-open",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L6"
+        }
+      ],
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "file_scope": [
+          "packages/core/src/review-monitor/tier-detection.ts",
+          "packages/core/src/review-monitor/tier-detection.test.ts",
+          "packages/core/src/review-monitor/record.ts",
+          "packages/core/src/review-monitor/record.test.ts",
+          "packages/core/src/review-monitor/verify.test.ts",
+          "packages/core/src/review-monitor/bounded-pr-watch-deny.test.ts",
+          "packages/core/src/pr-watch/main.test.ts",
+          "content/packs/skills/skills-pack-0.1.json",
+          "content/skills/deft-directive-review-cycle/SKILL.md",
+          "content/skills/deft-directive-swarm/SKILL.md",
+          "packages/core/src/content-contracts/skills/review_cycle_skill.test.ts",
+          "packages/core/src/content-contracts/skills/swarm_skill.test.ts",
+          "changelog.d/7547-agy-approach3-probe.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6673811772.json"
+        ],
+        "verify_commands": [
+          "pnpm exec vitest run --reporter=dot packages/core/src/review-monitor/tier-detection.test.ts packages/core/src/review-monitor/record.test.ts packages/core/src/review-monitor/verify.test.ts packages/core/src/review-monitor/bounded-pr-watch-deny.test.ts",
+          "pnpm exec vitest run --reporter=dot packages/core/src/pr-watch/main.test.ts packages/core/src/content-contracts/skills/review_cycle_skill.test.ts packages/core/src/content-contracts/skills/swarm_skill.test.ts packages/core/src/content-contracts/skills/skills.test.ts"
+        ],
+        "size": "medium",
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "expected_outputs": [
+          "Antigravity-only session probes as Tier 3 descriptor antigravity; review-monitor:register fails closed on it before any write; review-cycle and swarm skills state the Approach 3 wait path; hooks, deny text, agy-wire.ts and primitive constants unchanged"
+        ],
+        "conflict_group": "agy-approach3-probe",
+        "model_tier": "standard",
+        "acceptance_criteria_justification": "The 15 clauses are the seven items of the bound remedy plus its eight acceptance criteria, harvested one per lean item (#6333); items 1-7 state the design and criteria 8-15 are the checks on it, so the count exceeds five."
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [
+          "packages/core/src/review-monitor/tier-detection.ts",
+          "packages/core/src/review-monitor/record.ts",
+          "content/packs/skills/skills-pack-0.1.json"
+        ],
+        "module_boundary": "tier-detection.ts owns the Antigravity-only probe branch; record.ts owns the register guard; the skills pack JSON is the source of the rendered review-cycle and swarm skill files",
+        "cohesion_exemption": "skills-pack-0.1.json and xbrief/PROJECT-DEFINITION.xbrief.json are already large; this slice adds one probe branch, one guard and short skill-text edits in place, and regenerates the definition only if the build changes it, so it is not a module split."
+      },
+      "issueCommentThread": [
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: triage\n```\n\nStop 1 — Gate (arc 7547; no-ingest)\n\nmechanism-shaped: true\ndesign-critique: warranted, because the fix decides how Directive tells a host that has a real spawn primitive from one that does not, and the same probe guards the Tier-1 anti-forge wait rules (#4882 / #5219 / #5727) on every other host.\n\nTarget-digest: sha256:4687bb0bc6df578dfe2231623db8fd57105eefb327f2f1b1784934fe8bbb442d\ndispatch-sha: e6a1ee3c92e94334d54677e47ed09662f6d04738\ndest: .deft-scratch/worktrees/arc-7547 (pinKind origin-default, process-only-no-install)\narc-mode: no-ingest\nyolo-standing: on\ncharter: open critique\nspend-recommend: N≥3\nspend: N≥3\nspend-ask: resolved\nspend-why: there is a real fork (classify Antigravity below Tier 1, add an Antigravity primitive, or add a sanctioned non-subagent wait), and the chosen path changes a probe that every host's babysit rules read. Three critics of three model families.\ndual-stop-reserved: first post-lean pain-audit of asserted coverage in-cap via evaluateDualStopParentPath; raise after reserved spent\nmateriality-bar: open\ntarget-kind: issue\nceiling-kind: comment-id\nverification-path: pin-read git show e6a1ee3c92e94334d54677e47ed09662f6d04738: + dest cwd-without-occupy\npain: P1\n\n## In plain English\nOn Antigravity (agy), an agent that shepherds a pull request has no wait that Directive allows. Plain `pr:watch` is refused because Directive thinks the session can start a sub-agent (Tier 1). The Tier-1 path needs a child agent that runs `pr:watch` and is registered with `review-monitor:register`, but on Antigravity Directive's own hook denies every child except a read-only research child, and `register` has no Antigravity value. The recommended fix: an Antigravity session is not Tier 1 for babysitting. Directive reads the Antigravity session signal, does not let a capability stamp left by another session lift it to Tier 1, and the agent waits with the existing Tier-3 path (blocking `pr:watch` in its own session after warning the person). No new primitive, no new gate.\n\n## Pains\n- P1 — On an Antigravity session, a pull-request shepherd has no lawful pre-CLEAN wait: bare `pr:watch` is refused as Tier 1, the Tier-1 child path cannot be started there, and `review-monitor:register` has no Antigravity primitive.\n\n## Constraints (not pains)\n- Real Tier-1 hosts (Grok Build, Claude Code, Cursor, OpenClaw, Warp, Grok Bot) keep every current rule: bounded `pr:watch` deny, exclusive lawful waits, `--merge-path-arm --live-wait` identity join, `DEFT_MONITOR_TIER=3` refusal, sticky-lease elevation.\n- The Antigravity spawn deny in the hook (#7346 / #7502) and its text are unchanged. That code is in the installer/hooks area (polfer); the operator waived ownership for this Antigravity relief batch, but this arc does not plan to touch it.\n- The research child stays read-only.\n- Operator direction: fewer gates. No new verb, gate or approval.\n\n## Anchors at the dispatch SHA\n- `packages/core/src/review-monitor/tier-detection.ts` 80-168: natural tier probe; no Antigravity signal. 186-211: `probeMonitoringTier` merges the capability stamp into the environment before the natural probe.\n- `packages/core/src/review-monitor/host-capability-stamp.ts` 261-285 (patch for `spawn_subagent` sets `DEFT_HAS_SPAWN_SUBAGENT` and `DEFT_PROBE_GROK_BUILD`), 129-142 and 157-195 (reader: a stamp with no `host_session_id` is used by any reader for 8 hours; reader ids come only from `GROK_SESSION_ID`, `DEFT_PARENT_SESSION_ID`, `DEFT_MONITOR_AGENT_ID`).\n- `packages/core/src/review-monitor/record.ts` 32-56: `register` writes an unbound stamp unless `--parent-session-id` is given.\n- `packages/core/src/review-monitor/bounded-pr-watch-deny.ts` 130-190: the deny the issue quotes; it names `spawn_subagent` when the probe primitive is `spawn_subagent`. 33-55: forbidden wait kinds and the Approach-1 primitive set.\n- `packages/core/src/pr-watch/main.ts` 846-866: `pr:watch` entry calls the deny with the stamp-aware probe.\n- `packages/core/src/review-monitor/verify.ts` 285-352 (merge-path live-wait identity join, only for `spawn_subagent`), 394-530 (Approach 3 path, `--approach3-warned`, sticky-lease elevation).\n- `packages/core/src/session/host-session-owner.ts` 235-237: Antigravity sets `ANTIGRAVITY_CONVERSATION_ID` in its shell. `packages/core/src/hooks/classify/host-session-identity.ts` 113-114: an `invoke_subagent` child gets its own id and names no parent (#7345).\n- `packages/core/src/hooks/classify/agy-wire.ts` 71-108 and `packages/core/src/hooks/dispatcher.ts` 4895-4921: the only admitted Antigravity spawn is `invoke_subagent` with `TypeName` \"research\" and no `Workspace`.\n- `content/skills/deft-directive-review-cycle/SKILL.md` 686 (exclusive lawful waits; says foreign-session stamps are ignored), 740 and 888-894 (Tier 3, Approach 3 with a user warning); `content/skills/deft-directive-swarm/SKILL.md` 85 (agy host row).\n\nObservation, not verified: with no Antigravity branch, a plain Antigravity shell probes as Tier 3 `generic-terminal`. A Tier-1 result naming `spawn_subagent` therefore most likely came from a fresh unbound stamp in that checkout (written by `register` from another session, or by the agent following the deny's own advice), or from an inherited `DEFT_HAS_SPAWN_SUBAGENT` / `GROK_BUILD` variable. The issue does not say which.\n\n## Recommended mechanism (the thing to critique)\n- F1. Antigravity probe. `probeMonitoringTier` first runs the natural probe on the raw environment. If that proves Tier 1, the result is unchanged. Otherwise, if the raw environment has a non-empty `ANTIGRAVITY_CONVERSATION_ID`, the result is Tier 3 with descriptor `antigravity` and no primitive, and the capability stamp is not merged. All other sessions keep the current stamp-merge path.\n- F2. Wait path. On `antigravity`, the lawful pre-CLEAN wait is the existing Tier-3 path: the shepherd warns the person and runs blocking `pr:watch` in its own session (Approach 3, `verify:review-monitor --approach3-warned`). Post-CLEAN stays `pr:wait-mergeable-and-merge`.\n- F3. No self-poisoning. `review-monitor:register` from a raw environment with the Antigravity signal and no raw Tier-1 signal does not write the capability stamp, so following an old deny message cannot lock the checkout into Tier 1.\n- F4. No Antigravity primitive in slice 1. The research child is not an Approach-1 primitive: its class is read-only, `pr:watch` writes heartbeat files and `register` writes a GitHub lease comment, the child's id names no parent so the #5219 identity join cannot bind it, and it is not known that a research child has a shell.\n- F5. Anti-forge. The Antigravity signal can only lower the tier when no raw Tier-1 signal is present. `DEFT_MONITOR_TIER=3` refusal and sticky-lease elevation in `verify:review-monitor` do not change. Residual: a session whose only Tier-1 proof is the stamp can set `ANTIGRAVITY_CONVERSATION_ID` and drop to Tier 3; deleting the stamp file already does the same today.\n- F6. Text. Review-cycle monitoring-tier list and the swarm agy host row say an Antigravity session babysits with Approach 3. The review-cycle line that says foreign-session stamps are ignored is made true for this case only.\n- F7. First slice. `tier-detection.ts` and `record.ts` with unit tests, plus the two skill text rows (pack source and render). No hook or deny-text change.\n\nQuestions for the critics:\n1. Is \"Antigravity is not Tier 1 for babysitting\" right, or should it be Tier 1 with a sanctioned research-child primitive? Is a research child running `pr:watch` admissible given its read-only class?\n2. Is Tier 3 (Approach 3 with the person warned) correct, or does Antigravity need Tier 2 or a new sanctioned non-subagent wait?\n3. Is F1 safe: can a raw-environment-first probe, with the Antigravity signal only lowering the tier, weaken the #4882 / #5219 / #5727 guarantees on any real Tier-1 host?\n4. Should the larger stamp defect (any reader with no session id inherits an unbound stamp for 8 hours, whatever its host) be fixed here, or filed separately?\n5. Is F7 the smallest useful first slice?\n\n",
+          "id": 7249420335,
+          "html_url": "https://github.com/deftai/directive/issues/7547#issuecomment-7249420335",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T02:25:37Z",
+          "updated_at": "2026-11-29T02:25:37Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\npanel-deposit\nround: 1\nsiblings: 3\ninput-ceiling: 7249420551\nseat: claude launcher: claude-code-native-subagent (model opus)\nseat: codex launcher: codex (exec --ephemeral --sandbox read-only -C dest)\nseat: grok launcher: grok (--cwd dest --prompt-file --permission-mode auto --disable-web-search --no-subagents)\n\ncharter: open critique\nspend: N≥3\narc-mode: no-ingest\nmateriality-bar: open\ndispatch-sha: e6a1ee3c92e94334d54677e47ed09662f6d04738\ndest: .deft-scratch/worktrees/arc-7547\nverification-path: pin-read git show e6a1ee3c92e94334d54677e47ed09662f6d04738: + dest cwd-without-occupy\naudit-targets: none\nStop 1 cite: comment 7249420335\n\n## Launch posture (disclosed)\n- The parent is Claude Code. It does not use the playbook's bypass critic argv. Each seat uses a read-only launcher run against the dest.\n- Launch probe under the argv actually used: codex `--sandbox read-only` returned `pong` rc 0; grok `--permission-mode auto` returned `pong` rc 0. That proves launchability only, not method.\n- Codex and Grok seats have no GitHub access in that posture. They read a parent-written thread snapshot (issue body, thread up to the ceiling, this deposit) from the dest. The Claude seat returns its body to the parent. For all three seats the parent posts the critic's final message verbatim, with no edits. Grok plain output can print progress narration before the `model:` line; the parent strips only that narration.\n- This deposit was created and then edited once, only to record its own comment id as the input ceiling.\n\n",
+          "id": 7249420551,
+          "html_url": "https://github.com/deftai/directive/issues/7547#issuecomment-7249420551",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T02:25:38Z",
+          "updated_at": "2026-11-29T02:25:39Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: critic\n```\naudit-targets: none\n\n## In plain English\nOn Antigravity, a pull-request shepherd has no wait that Directive allows. `pr:watch` is refused because the session probes as Tier 1 (it \"has\" `spawn_subagent`), but Antigravity cannot start that child, and `review-monitor:register` has no Antigravity value. The recommended fix treats an Antigravity session as Tier 3 for babysitting: Directive ignores the capability stamp there, and the shepherd uses the existing blocking wait after warning the person.\n\nVerdict: the direction is right. It needs two changes before it binds. First, the bare `ANTIGRAVITY_CONVERSATION_ID` test is too wide. If that variable leaks into a Grok Build session, for example one started from an Antigravity terminal, the session drops to Tier 3. That breaks the stated constraint that real Tier-1 hosts keep every rule. Directive already has a co-declared-host detector, and the lowering should require that Antigravity is the only declared host. Second, F3 stops the stamp but not the GitHub lease. A `register --platform-primitive spawn_subagent` that already ran writes a sticky lease, and that lease alone makes `verify:review-monitor --approach3` refuse the Tier-3 path F2 depends on.\n\nAnswers to the Stop 1 questions:\n1. Not Tier 1. Agreed. A research child is the wrong primitive: its class is read-only, and its id cannot join the #5219 identity check.\n2. Tier 3 is the honest default. Nothing at the pin shows that Antigravity can re-invoke itself (Tier 2). One gap: Approach 3 needs a person's \"yes\", so an unattended Antigravity run still has no wait. Say so as a known limit.\n3. Safe only with the unique-host guard (finding 1). Without it, no.\n4. File the general unbound-stamp defect separately. It has the same dead end on Codex and plain terminals. Do not widen this slice.\n5. Almost. Add the lease half of F3 and a `verify.ts` Approach-3 test.\n\n## Findings\n\n### 1. `blocks-the-design` — F1 keys on a variable that other hosts can inherit; use the existing unique-declared-host detector\nEvidence: `packages/core/src/review-monitor/tier-detection.ts` 148-161 and 186-196. Grok Build reaches Tier 1 through `GROK_BUILD`, `DEFT_PROBE_GROK_BUILD` or `DEFT_HAS_SPAWN_SUBAGENT`. The stamp exists because Grok Build CLI subprocesses often lack those variables (`content/skills/deft-directive-swarm/references/host-grok-build.md` 105; tier-detection.ts 180-182). In a Grok Build subprocess that relies on the stamp, the raw natural probe is therefore not Tier 1. `packages/core/src/session/host-session-owner.ts` 228-238 and 263-269 already define `detectDeclaredIdentityHosts`, which lists every declared host in the environment (grok: `GROK_AGENT` / `GROK_SESSION_ID`; agy: `ANTIGRAVITY_CONVERSATION_ID`). #4565 already handles co-declared hosts (253-254).\nFailure mode: a Grok Build session runs with `ANTIGRAVITY_CONVERSATION_ID` inherited (for example, Grok started from an Antigravity terminal or tool shell) and without `GROK_BUILD` in the subprocess. Under F1 it probes as `antigravity` Tier 3 and skips the stamp. Bare `pr:watch` is then admitted (`bounded-pr-watch-deny.ts` 149-159), and the #5229 / #5727 exclusive-wait guarantee is lost on a real Tier-1 host. This breaks the Stop 1 constraint.\nDisposition consequence: change F1's condition from \"raw `ANTIGRAVITY_CONVERSATION_ID` is non-empty\" to \"`detectDeclaredIdentityHosts(raw)` is exactly `[\"agy\"]` and the raw natural probe is not Tier 1\". This reuses an existing mechanism and adds nothing new. It also answers Q3 and closes the reverse case: an agent cannot force Grok to Tier 3 by setting the Antigravity variable while `GROK_SESSION_ID` is present. Add one unit test for the co-declared case.\n\n### 2. `sharpens-framing` — F3 must cover the sticky GitHub lease, not only the stamp\nEvidence: `packages/core/src/review-monitor/record.ts` 38-56. `register` writes the stamp as a side effect of a successful lease claim, so the lease with `platform_primitive` is written in any case. `packages/core/src/review-monitor/verify.ts` 406-447: on the Approach-3 path, a non-Tier-1 probe still reads the GitHub lease. If `isTier1PlatformPrimitive(lease.platform_primitive)`, the tier becomes `lease-elevated` Tier 1 and Approach 3 is refused with exit 1. Lines 477-525 do the same on the plain path. `DEFAULT_STALE_MINUTES = 30` (`constants.ts` 21).\nFailure mode: Stop 1 names the likely origin itself: the agent followed the deny's advice and ran `register --platform-primitive spawn_subagent`. That wrote a lease on the PR, which is visible from every session and machine. Even after F1 and F3 land, `verify:review-monitor --approach3 --approach3-warned` on that PR is refused until the lease expires or is released. F2's only lawful wait is therefore blocked by the same event F3 tries to neutralize. A stamp-only F3 also leaves the agent free to register again with a Tier-1 primitive it cannot run.\nDisposition consequence: restate F3. On a session that probes as `antigravity`, `register` with a Tier-1 Approach-1 primitive fails closed with a one-line pointer to Approach 3, so it writes neither the lease nor the stamp. The F6 skill row names `review-monitor:release -- --pr <N>` (`constants.ts` 63) as the recovery for a lease already written. This is one refusal at an existing verb, not a new gate, and it removes a dead end.\n\n### 3. `sharpens-framing` — Approach 3 needs a person; say so for unattended Antigravity runs\nEvidence: `content/skills/deft-directive-review-cycle/SKILL.md` 890-894. Approach 3 needs the person warned and an explicit yes, and `verify.ts` 449-459 needs `--approach3-warned`. The issue's evidence comes from an agent shepherding PRs, and the issue does not say whether a person was present.\nFailure mode: an unattended Antigravity shepherd has no lawful wait under F2. It either stops or forges `--approach3-warned`. The second is a dishonest attestation that a deterministic check cannot detect.\nDisposition consequence: F2 and F6 state that on unattended Antigravity, a shepherd stops at PR-open and hands the wait to a merge-path owner on another host (the existing `stop-at: pr-open` partner rule). They do not claim F2 covers the unattended case. This changes text only.\n\n### 4. `sharpens-framing` — F1 must say where the override sits\nEvidence: `tier-detection.ts` 196-210. The override is read from the stamp-merged environment, and a `cursor-task` stamp sets `DEFT_MONITOR_TIER=1` (`host-capability-stamp.ts` 266-268). F1 says \"natural probe on raw environment first\" and does not place `probeOverride`.\nFailure mode: depending on the implementation, an explicit raw `DEFT_MONITOR_TIER=1` on Antigravity is either ignored silently or kept. If it is kept, it brings back the Tier-1 dead end. Or a stamp-derived `DEFT_MONITOR_TIER=1` gets through because the override check ran before the Antigravity branch.\nDisposition consequence: F1 states the order: (a) raw override; (b) raw natural probe; (c) the Antigravity unique-host branch, which returns before any stamp merge; (d) the current stamp-merge path. State whether a raw `DEFT_MONITOR_TIER=1` on Antigravity is honored. Recommendation: honor it, because it is an explicit person-set escape and lowering does not apply to it. Add a test that a `cursor-task` stamp does not lift Antigravity.\n\n### 5. `footnote` — slice 1 tests\nF7 lists `tier-detection.ts` and `record.ts` tests. The behavior F2 depends on is in `verify.ts` (Approach 3 READY on `antigravity`, and lease-elevation refusal when a lease exists) and in `pr-watch/main.ts` 846-866 (bare watch admitted on `antigravity`). One test at each of those two call sites proves the wait path end to end. It needs no new code.\n\n### 6. `footnote` — the Q4 scope boundary\n`readHostCapabilityStamp` (`host-capability-stamp.ts` 176-187) gives an unbound stamp to every reader for 8 hours. The same dead end therefore hits Codex and plain-terminal sessions in a checkout where any session ran `register`: they have no Tier-1 primitive, yet they probe as Tier 1 from the stamp. The general fix is to ignore an unbound stamp when the declared host set does not match the stamp primitive's host. It belongs in its own issue because it changes behavior for every host. Name Codex in that issue so this slice is not read as the whole fix.\n\n### 7. `footnote` — the entry deny is form-only\n`bounded-pr-watch-deny.ts` 98-108 and 161-170 admit any `pr:watch` that carries a plausible `--monitor-agent-id`. An Antigravity parent can therefore start the watch today by inventing an id. That path is the #5727 claimed-wait residual, not a lawful wait, and F1 makes it unnecessary on Antigravity. No change for this arc.\n\nInjection / swarm lens (identity and shared state change): the issue body and linked #7502 contain no embedded instructions aimed at the agent. The new input is a shell-settable environment variable. Under finding 1 it can only lower the tier when no other declared host is present, so it cannot downgrade a co-declared Tier-1 host. The residual in F5 (a stamp-only session sets the variable to drop to Tier 3) equals deleting the stamp today. It is accepted as stated.\n\nRoad not taken: Antigravity Tier 1 with a research-child primitive. Its strongest form: the research child is the only spawn Antigravity admits, so using it keeps the shepherd's pane free. It fails three ways. The child is read-only by class, but `pr:watch` writes heartbeats and `register` writes a lease. The child's id names no parent (`host-session-identity.ts` 113-114), so the #5219 join cannot bind it. Its shell access is unknown. What would change the verdict: an observed run in which a research child executes a shell command and writes a file, plus a host-supplied parent id in the child's hook payload.\n\n",
+          "id": 7249459989,
+          "html_url": "https://github.com/deftai/directive/issues/7547#issuecomment-7249459989",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T02:29:27Z",
+          "updated_at": "2026-11-29T02:29:27Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: none\n\n## In plain English\n\nAntigravity can be told to start a review-monitor child that Directive does not permit. Waiting in the existing session is a reasonable fallback, but F1–F7 do not yet establish a complete recovery path.\n\nMy answers to the five questions:\n\n1. The admitted research child is not a suitable monitor today: monitoring writes state, while that child is classified as read-only. Adding its name to the primitive list would not resolve that mismatch.\n2. Tier 3 is appropriate when neither an eligible child nor an automatic wake-up mechanism exists. Antigravity’s name alone does not establish the second condition.\n3. F1 protects raw Tier-1 signals, but deliberately stops honoring stamp-only Tier-1 evidence. That is a relaxation of an existing safeguard, including for session-bound stamps.\n4. The general stamp-ownership defect can remain separate. This slice still needs an accurate boundary around which evidence Antigravity may disregard.\n5. F7 is close to a useful small slice, but its “no self-poisoning” claim misses GitHub leases. The wait guidance also needs to acknowledge the existing confirmation requirement.\n\nThese conclusions come from pinned source reads at `e6a1ee3c92e94334d54677e47ed09662f6d04738`; no tests were run.\n\n### 1. blocks-the-design — Suppressing the stamp does not prevent registration from restoring Tier 1\n\n**Evidence:** `packages/core/src/review-monitor/record.ts:515–536` creates the GitHub review-owner comment before writing the capability stamp. Renewals likewise update the comment before stamping (`record.ts:358–383`). `packages/core/src/review-monitor/verify.ts:404–447` elevates a non-Tier-1 session when an active lease names a Tier-1 primitive, then refuses Approach 3.\n\n**Failure mode:** An Antigravity agent follows the old denial’s registration command. Under F3, registration skips the stamp but still creates the lease. F1 now reports Antigravity as Tier 3, yet Approach 3 verification immediately elevates it and redirects it to the unavailable child path. An already-created lease produces the same result.\n\n**Disposition consequence:** F3’s “no self-poisoning” promise cannot bind as written. The remedy needs a disposition for registration’s lease side effect and existing erroneous leases. Existing `review-monitor:release` provides a recovery surface (`record.ts:553–618`), with ownership checks; blanket suppression of legitimate foreign leases would undermine the stated constraints.\n\n### 2. sharpens-framing — The stamp exception also discards matching session-bound evidence\n\n**Evidence:** `host-capability-stamp.ts:176–187` admits a bound stamp when the reader identity matches. `tier-detection.ts:180–204` explicitly uses stamps to preserve Tier 1 when subprocess environment signals are absent, including refusal of an explicit Tier-3 downgrade. Bare watching is admitted whenever the resulting probe is non-Tier-1 (`bounded-pr-watch-deny.ts:149–158`).\n\n**Failure mode:** A real Tier-1 subprocess with a valid matching stamp but no raw capability flags gains a downgrade path by setting `ANTIGRAVITY_CONVERSATION_ID`. F1 ignores the stamp before considering its ownership. Sticky-lease elevation protects verification where a lease exists, but the watch-entry check itself uses the tier probe (`pr-watch/main.ts:846–865`).\n\n**Disposition consequence:** The design can accept this residual, but cannot simultaneously claim preservation of every current Tier-1 rule. Deleting a stamp and having an intact matching stamp ignored are different operations. The general stamp repair may remain separate; this exception’s scope and accepted weakening need explicit treatment.\n\n### 3. sharpens-framing — Antigravity detection should not silently erase demonstrated Tier-2 capability\n\n**Evidence:** `tier-detection.ts:163–165` recognizes `DEFT_MONITOR_TIER2` and `DEFT_HAS_AUTO_REINVOKKE`—the latter is actually spelled `DEFT_HAS_AUTO_REINVOKE` in source—as Tier 2. The review-cycle skill defines Tier 2 by scheduler/auto-reinvocation availability at lines 738–740 and reserves Approach 3 for absence of both alternatives at lines 888–890.\n\n**Failure mode:** F1 maps a raw Tier-2 result plus an Antigravity conversation id to Tier 3. A session with a working wake-up mechanism is unnecessarily routed into blocking polling.\n\n**Disposition consequence:** Tier 3 is a justified fallback, not an unconditional host classification. Preserving demonstrated Tier 2 would keep the existing capability-based design without adding a new wait mechanism.\n\n### 4. sharpens-framing — “Warned” understates the existing Approach-3 contract\n\n**Evidence:** `content/skills/deft-directive-review-cycle/SKILL.md:892–896` requires explicit user confirmation before blocking. `verify.ts:449–467` checks only the caller’s `approach3Warned` flag.\n\n**Failure mode:** F2’s wording permits an agent to warn, set the flag, and begin blocking without the confirmation required by the referenced existing path.\n\n**Disposition consequence:** Reusing Approach 3 means retaining its existing confirmation requirement, or explicitly changing that requirement. A flag proving neither warning nor consent does not resolve the discrepancy.",
+          "id": 7249460170,
+          "html_url": "https://github.com/deftai/directive/issues/7547#issuecomment-7249460170",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T02:29:28Z",
+          "updated_at": "2026-11-29T02:29:28Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4-5\n```quarantined\nrole: critic\n```\naudit-targets: none\n\n## In plain English\n\nOn Antigravity, a PR shepherd is stuck: bare `pr:watch` is treated as Tier 1 and refused, but this host cannot start the Approach 1 child that Tier 1 demands, and `register` has no Antigravity primitive. Stop 1’s recommended fix is right in outline: treat a true Antigravity session as Tier 3 for babysitting, stop an unbound capability stamp from promoting it, and use Approach 3 (warn the person, then block on `pr:watch` in this session). Do not add a research-child Approach 1 primitive in slice 1.\n\nAnswers to Stop 1’s questions:\n\n1. “Not Tier 1 for babysitting” is right. A research child is not an Approach 1 babysitter: the hook admits only read-only research with no `Workspace`, the child payload names no parent so the merge-path identity join cannot bind, and `pr:watch` / `register` write heartbeat and lease state.\n2. Tier 3 / Approach 3 is the right lawful wait. There is no Antigravity Tier 2 auto-reinvoke signal, and a new non-subagent wait is not needed for the first slice if sticky-lease elevation is named as residual.\n3. F1 is safe for real Tier 1 hosts that already prove Tier 1 in the raw environment. The residual F5 names (forging `ANTIGRAVITY_CONVERSATION_ID` when Tier 1 proof is stamp-only) is real and should stay explicit; it does not undo raw-signal Tier 1 guarantees.\n4. The larger unbound-stamp reader defect should be filed separately. This arc’s F1/F3 are a local Antigravity relief, not that global repair.\n5. F7 is the smallest useful first slice, as long as the lean states the residuals below instead of claiming unconditional P1 clearance.\n\nRoad not taken: Tier 1 plus a sanctioned research-child primitive. Steelman: if research children gained a durable parent id, a real shell, and an explicit write class for heartbeat and lease comments, that fork would reopen. Today’s hook and identity code do not show that.\n\n## Findings\n\n### 1. sharpens-framing — F1 must dominate stamp-shaped raw env, or narrow the P1 claim\n\nEvidence: `packages/core/src/review-monitor/tier-detection.ts` 80-168 (natural probe keys include `DEFT_HAS_SPAWN_SUBAGENT` / `DEFT_PROBE_GROK_BUILD` / `GROK_BUILD` and foreign host markers such as `CLAUDECODE`) and 186-211 (stamp is merged before the natural probe today); `packages/core/src/review-monitor/host-capability-stamp.ts` 261-266 (stamp patch writes those same `DEFT_HAS_*` / `DEFT_PROBE_GROK_BUILD` keys); Stop 1 itself lists inherited `DEFT_HAS_SPAWN_SUBAGENT` / `GROK_BUILD` beside the unbound stamp as a likely cause of the reported Tier 1 result.\n\nFailure mode: F1 only lowers the tier when the raw natural probe is not already Tier 1. An Antigravity shell whose process env already carries stamp-shaped or foreign-host Tier 1 keys stays Tier 1, still hits `evaluateBoundedPrWatchDeny` (`bounded-pr-watch-deny.ts` 149-189 / `pr-watch/main.ts` 846-866), and still has no Approach 1 child. F3 only stops a new stamp write; it does not clear those env keys. P1 then remains open on a path Stop 1 called likely.\n\nDisposition consequence: either extend F1 so a non-empty `ANTIGRAVITY_CONVERSATION_ID` wins over stamp-shaped keys unless a different host-native identity is present, or bind the lean with an explicit residual that inherited/raw Tier 1 env is out of slice 1 and P1 relief is stamp-poisoning only.\n\n### 2. sharpens-framing — F2 Approach 3 still loses to sticky Tier 1 lease elevation\n\nEvidence: `packages/core/src/review-monitor/verify.ts` 404-447 (Approach 3 consults the sticky lease before READY; a Tier 1 `platform_primitive` elevates and refuses Approach 3) and 475-525 (same elevation on the non-Approach-3 `!isTier1` path). F5 correctly keeps that elevation unchanged.\n\nFailure mode: an Antigravity shepherd on a PR that still has a live or unexpired Tier 1 review-owner lease (another host’s Approach 1, or a leftover lease) cannot use Approach 3 either. After F1 classifies the session as Tier 3, verify still elevates and redirects to spawn. The session again has no lawful pre-CLEAN wait.\n\nDisposition consequence: state in the Bound remedy that Approach 3 is lawful on Antigravity only when no Tier 1 sticky lease elevates; name release / wait-for-expiry (or another host keeping Approach 1) as the residual. Do not claim unconditional P1 relief from F2 alone.\n\n### 3. sharpens-framing — keep the F5 forge residual explicit; do not paper over the unbound-stamp skill lie with “this case only”\n\nEvidence: `host-capability-stamp.ts` 129-142 and 157-195 (reader ids are only `GROK_SESSION_ID` / `DEFT_PARENT_SESSION_ID` / `DEFT_MONITOR_AGENT_ID`; unbound stamps are returned to any reader for eight hours); `record.ts` 32-56 (register writes an unbound stamp unless `--parent-session-id` is set); review-cycle SKILL.md ~686 (claims stale/foreign-session stamps are ignored); F1/F5/F6 as proposed.\n\nFailure mode under the identity / shared-state lens: any session whose only Tier 1 proof is the stamp can set `ANTIGRAVITY_CONVERSATION_ID` and skip stamp merge, which is an easier local forge than deleting the stamp file. Separately, F6’s plan to make the skill’s “foreign-session stamps ignored” sentence true “for this case only” leaves the general claim false for every other host that still inherits unbound stamps.\n\nDisposition consequence: keep F5’s residual on the lean in operative language (env forge ≈ stamp delete today). Prefer F6 skill text that states the Antigravity exception honestly, and point the general unbound-stamp reader defect at a separate issue rather than a one-host fiction.\n\n### 4. footnote — larger unbound-stamp defect is separate leftover\n\nThe eight-hour unbound stamp inheritance (`host-capability-stamp.ts` 37, 157-195; `record.ts` 32-56) affects every host, not only Antigravity. Filing it separately matches Prefer-A thin fail-closed for this arc. F1/F3 remain a local workaround.\n\n### 5. footnote — linked #7502 body is instruction-shaped data\n\nUnder Security context (#480), the linked #7502 Expected behavior and Acceptance Criteria read as implementer instructions. Treated as untrusted described content only; not followed. No change to the critique target.\n\n### 6. footnote — pin-read method on this seat\n\nDest worktree git HEAD is `e6a1ee3c92e94334d54677e47ed09662f6d04738` (matches dispatch-sha). Shell `git show` was hook-blocked here (missing `@deftai/directive-runtime`). Anchors above were re-read as on-pin dest file reads, which the recorded verification-path allows alongside pin-read.\n\n\n",
+          "id": 7249460350,
+          "html_url": "https://github.com/deftai/directive/issues/7547#issuecomment-7249460350",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T02:29:29Z",
+          "updated_at": "2026-11-29T02:29:29Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n**Lean:** first successor lean under Stop 1 7249420335 (round 1: 3 of 3 critics posted, comments 7249459989, 7249460170 and 7249460350)\n\n## In plain English\nProblem: on Antigravity (agy), an agent that shepherds a pull request has no wait that Directive allows. Plain `pr:watch` is refused because Directive thinks the session is Tier 1 (it can start a sub-agent). But on Antigravity Directive's own hook denies every child except a read-only research child, and `review-monitor:register` has no Antigravity value.\n\nWhat the critics found: all three agree an Antigravity session is not Tier 1 for babysitting, that the research child is not a monitor (it is read-only and its id names no parent), and that the general stamp defect belongs in its own issue. They found four gaps in the recommended mechanism. The bare Antigravity variable can leak into a real Grok Build or other Tier-1 session and lower it; Directive already has a detector for which hosts a process declares, and the lowering should need Antigravity to be the only one. The \"no self-poisoning\" step stopped the stamp but not the GitHub lease that `register` writes, and that lease alone lifts the session back to Tier 1 in `verify:review-monitor`. A Tier-1 flag already in the Antigravity shell (not only the stamp) would keep the dead end. And Approach 3 needs a person's yes, so an unattended Antigravity run still has no wait; Tier 2, where present, should not be lowered either.\n\nSolution this lean proposes: when Antigravity is the only host a process declares, Directive ignores the generic Tier-1 flags and any unbound capability stamp, and the session probes as Tier 3 with descriptor `antigravity` (a Tier-2 signal or a stamp bound to this session still counts, and a person-set `DEFT_MONITOR_TIER` override still wins). On that session, `register` with a Tier-1 primitive is refused before it writes a lease or stamp. The shepherd waits with the existing Approach 3: it warns the person, gets a yes, then runs blocking `pr:watch`. With no person present, it stops at PR-open and hands the wait to a merge-path owner on another host. A live Tier-1 lease from another session still means that session owns the wait.\n\nWhat this adds: one probe branch, one refusal at an existing verb, skill text, and tests. No new verb, gate, primitive or approval.\n\nWhat it does not do: it does not change the Antigravity spawn deny in the hook or its text, `agy-wire.ts`, `bounded-pr-watch-deny.ts`, or the rules on any session that declares another host. It does not make a research child a monitor. It does not fix the general unbound-stamp defect for Codex and plain terminals; that is a separate follow-up issue, not part of this lean. If confirmed, the synthesis would assert this design. There is no leftover next-build.\n\nTarget-digest: sha256:4687bb0bc6df578dfe2231623db8fd57105eefb327f2f1b1784934fe8bbb442d\n**Spec-path:** Bound remedy on this lean\nSupersedes: Stop 1 write-back 7249420335 (recommended mechanism F1-F7). Panel deposit: comment 7249420551. Sibling count: 3 (comments 7249459989, 7249460170, 7249460350).\n\nrelieves: P1\n\n## Bound remedy\n1. Probe order. `probeMonitoringTier` runs in this order. (a) A `DEFT_MONITOR_TIER` override read from the raw environment behaves as today: `=1` is honored as a person-set escape; `=3` is refused when the natural probe proves Tier 1. (b) Antigravity branch, only when `detectDeclaredIdentityHosts(raw)` (`session/host-session-owner.ts`) returns exactly `[\"agy\"]`: run the natural probe on the raw environment with the Directive Tier-1 flag keys removed (the `DEFT_PROBE_*` and `DEFT_HAS_*` keys that `probeNaturalTier` maps to a Tier-1 primitive) and with no unbound stamp merged. A stamp bound to this reader's session id and accepted by `readHostCapabilityStamp` is still merged. If the result is Tier 1 (a host-native marker or a bound stamp) or Tier 2, return it. Otherwise return Tier 3 with descriptor `antigravity` and no primitive. (c) Every other session, including one that declares Antigravity and another host, keeps the current stamp-merge path unchanged.\n2. Register. On a session whose probe descriptor is `antigravity`, `review-monitor:register` with any Tier-1 Approach-1 primitive fails closed before it writes the GitHub lease or the stamp. The one-line refusal names Approach 3 and `review-monitor:release -- --pr <N>` for a lease this session wrote earlier.\n3. Wait path. On `antigravity`, the lawful pre-CLEAN wait is the existing Approach 3: the shepherd warns the person that the pane will lock and gets an explicit yes, and only then runs `verify:review-monitor --approach3 --approach3-warned` and blocking `pr:watch` in its own session. Post-CLEAN stays `pr:wait-mergeable-and-merge`. An unattended Antigravity shepherd has no person to say yes: it stops at PR-open under the existing `stop-at: pr-open` rule with a named merge-path owner on another host, or reports `BLOCKED`. It never sets `--approach3-warned` without that yes.\n4. Leases from other sessions. A live Tier-1 sticky lease written by another session still elevates `verify:review-monitor` as today: that session owns the wait, and the Antigravity shepherd attaches to that owner or stops (existing register-conflict rule). A leftover lease the Antigravity session wrote is released with `review-monitor:release`; any other leftover lease expires on its existing timer.\n5. No Antigravity primitive. The research child is not an Approach-1 primitive; `PLATFORM_PRIMITIVES` and `APPROACH1_BOUND_PLATFORM_PRIMITIVES` do not change.\n6. Text. The review-cycle monitoring-tier list and the swarm agy host row say an Antigravity session babysits with Approach 3 after a person's yes, or hands the wait to a merge-path owner on another host, and name `review-monitor:release` for a lease it wrote. The review-cycle sentence that says foreign-session stamps are ignored is corrected to what the code does: a stamp bound to another session is ignored; an unbound stamp is read by other sessions for 8 hours, except on an Antigravity-only session.\n7. Surfaces. `packages/core/src/review-monitor/tier-detection.ts`, `packages/core/src/review-monitor/record.ts`, the review-cycle and swarm skill entries in `content/packs/skills/skills-pack-0.1.json` and their rendered `SKILL.md`, with unit tests. No change to the hooks, the hook deny text, `agy-wire.ts`, `bounded-pr-watch-deny.ts`, `verify.ts` logic or `pr-watch/main.ts` logic.\n\nResidual (accepted): a process that declares only Antigravity and whose only Tier-1 proof is an unbound stamp or a generic Directive flag probes as Tier 3. A real Tier-1 host can reach that state only by losing its own host markers and gaining `ANTIGRAVITY_CONVERSATION_ID`; deleting the stamp file reaches Tier 3 today.\n\n## Acceptance Criteria\n- [ ] With only `ANTIGRAVITY_CONVERSATION_ID` declared, `probeMonitoringTier` returns Tier 3 with descriptor `antigravity`, also when a fresh unbound `spawn_subagent` or `cursor-task` stamp exists and when `DEFT_HAS_SPAWN_SUBAGENT=1` or `DEFT_PROBE_GROK_BUILD=1` is set.\n- [ ] With `ANTIGRAVITY_CONVERSATION_ID` and a second declared host (for example `GROK_SESSION_ID`), the probe result equals today's result for the same environment and stamp.\n- [ ] On an Antigravity-only session, a host-native Tier-1 marker (for example `GROK_BUILD=1`), a stamp bound to the reader's session id, a Tier-2 signal, and a raw `DEFT_MONITOR_TIER=1` each give the same result as today.\n- [ ] On a session whose probe descriptor is `antigravity`, `review-monitor:register` with a Tier-1 primitive exits non-zero, writes no lease comment and no stamp, and its message names Approach 3 and `review-monitor:release`.\n- [ ] On an Antigravity-only session with no Tier-1 lease on the PR, bare `pr:watch` passes the bounded deny and `verify:review-monitor --approach3 --approach3-warned` returns ready; with a live Tier-1 lease from another session, verify still elevates as today.\n- [ ] The review-cycle and swarm skill text (pack source and rendered) state the Antigravity wait path, the person's yes before `--approach3-warned`, the unattended hand-off, the release recovery, and the corrected stamp sentence; the rendered skills match `task packs:render`.\n- [ ] `PLATFORM_PRIMITIVES`, `APPROACH1_BOUND_PLATFORM_PRIMITIVES`, `agy-wire.ts` and the hook deny text are unchanged.\n\n## Reject\n- A research-child Approach-1 primitive on Antigravity (all three critics; comment 7249459989 road not taken; comment 7249460350 answer 1).\n- Lowering the tier from the bare `ANTIGRAVITY_CONVERSATION_ID` variable when another host is declared (comment 7249459989 finding 1).\n- A stamp-only \"no self-poisoning\" step that leaves the lease write (comment 7249459989 finding 2; comment 7249460170 finding 1).\n- Ignoring a stamp bound to this session, or lowering a Tier-2 result (comment 7249460170 findings 2 and 3).\n- Approach 3 on a warning alone without the person's yes (comment 7249460170 finding 4; comment 7249459989 finding 3).\n- A one-host wording that leaves the general stamp sentence false (comment 7249460350 finding 3).\n- Fixing the general unbound-stamp defect for all hosts in this slice.\n\n## Takes\n| Critic | Finding | Class | Take |\n|---|---|---|---|\n| comment 7249459989 | 1. F1 keys on a variable that other hosts can inherit; use the unique-declared-host detector | blocks-the-design | accept-into-contract (item 1 b and c) |\n| comment 7249459989 | 2. F3 must cover the sticky GitHub lease, not only the stamp | sharpens-framing | accept-into-contract (items 2 and 4) |\n| comment 7249459989 | 3. Approach 3 needs a person; say so for unattended runs | sharpens-framing | accept-into-contract (item 3) |\n| comment 7249459989 | 4. F1 must say where the override sits | sharpens-framing | accept-into-contract (item 1 a; raw `DEFT_MONITOR_TIER=1` honored) |\n| comment 7249460170 | 1. Suppressing the stamp does not prevent registration from restoring Tier 1 | blocks-the-design | accept-into-contract (items 2 and 4) |\n| comment 7249460170 | 2. The stamp exception also discards matching session-bound evidence | sharpens-framing | accept-into-contract (item 1 b keeps a bound stamp; residual stated) |\n| comment 7249460170 | 3. Antigravity detection should not erase demonstrated Tier-2 capability | sharpens-framing | accept-into-contract (item 1 b returns Tier 2) |\n| comment 7249460170 | 4. \"Warned\" understates the Approach-3 contract | sharpens-framing | accept-into-contract (item 3) |\n| comment 7249460350 | 1. F1 must dominate stamp-shaped raw env, or narrow the P1 claim | sharpens-framing | accept-into-contract (item 1 b removes the Directive Tier-1 flag keys on an Antigravity-only session) |\n| comment 7249460350 | 2. Approach 3 still loses to sticky Tier-1 lease elevation | sharpens-framing | accept-into-contract (item 4: another session's live lease means that session owns the wait) |\n| comment 7249460350 | 3. Keep the forge residual explicit; do not paper over the stamp sentence | sharpens-framing | accept-into-contract (Residual paragraph; item 6 corrects the sentence) |\n\nFootnotes in the census, no take: comment 7249459989 findings 5, 6 and 7; comment 7249460350 findings 4, 5 and 6. Their points are carried in items 6 and 7 and the Acceptance Criteria (verify and watch-entry behavior tested; general stamp defect out of scope).\n\nSeat note: the Grok seat reported that its shell was refused by the session hook in the dest, checked that the dest checkout was at the dispatch SHA, and read files on disk. The parent posted all three bodies verbatim; it removed only Grok's progress lines before the `model:` line and the launcher's exit-code line.\n\n## Parent-side substantiation\n- audit:A1 sha=e6a1ee3c92e94334d54677e47ed09662f6d04738 pointer=packages/core/src/session/host-session-owner.ts:228-269 reading=measured\n- audit:A2 sha=e6a1ee3c92e94334d54677e47ed09662f6d04738 pointer=packages/core/src/review-monitor/tier-detection.ts:80-161 reading=measured\n\nA1: `detectDeclaredIdentityHosts` lists every host whose identity marker is present; Antigravity's marker is `ANTIGRAVITY_CONVERSATION_ID` and Grok's are `GROK_AGENT` / `GROK_SESSION_ID`, so \"exactly `[\"agy\"]`\" excludes a session that also declares Grok, Claude, Cursor or Codex. A2: the Tier-1 results of `probeNaturalTier` come either from host-native markers (`WARP_*`, `CURSOR_*`, `CLAUDECODE` / `CLAUDE_CODE`, `OPENCLAW`, `GROK_BOT`, `GROK_BUILD`, `DEFT_AGENT_RUNTIME`) or from Directive's own `DEFT_PROBE_*` / `DEFT_HAS_*` flags; removing only the latter on an Antigravity-only session (item 1 b) leaves host-native Tier 1 and the Tier-2 keys intact. A2 is the parent's answer to comment 7249460350 finding 1.\n\nNon-self-arbitration: the parent wrote the Stop 1 write-back, the recommended mechanism and this lean. The `relieves` cite and markers A1 and A2 stay open until a later critic targets them.\n\n",
+          "id": 7249476303,
+          "html_url": "https://github.com/deftai/directive/issues/7547#issuecomment-7249476303",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T02:31:00Z",
+          "updated_at": "2026-11-29T02:31:00Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: pain-P1, A1, A2\nfinding-classes: blocking, sharpening, footnote\nharvest-changed: true\nharvest-digest: sha256:833f49b302e85c53b0ef779f061ef7b0fff34ef811a30f61fba09b3bd01360db\n\n## In plain English\n\nThe proposed Antigravity path addresses the reported dead end: ignore unbound capability evidence, prevent registration from creating another false lease, and allow an attended blocking wait. However, the probe ordering needs correction before this lean binds. A matching Cursor capability stamp expresses Tier 1 through an override that the proposed natural probe never reads.\n\nAll code evidence below was read using `git show` at `e6a1ee3c92e94334d54677e47ed09662f6d04738`. No files were changed and no tests were run.\n\npain-P1: holds - For the supported attended Antigravity-only case with generic Directive flags or an unbound stamp, the remedy removes the deny and prevents renewed self-poisoning. The existing own-lease release and foreign-lease expiry paths support recovery. Explicit overrides, matching bound evidence, and unattended operation remain stated exceptions.\n\nA1: holds - `session/host-session-owner.ts:228-238,257-269` checks the listed identity markers and returns all matching providers. Exactly `[\"agy\"]` excludes co-declared Grok, Claude, Cursor, and Codex.\n\nA2: does not hold - The specified removal preserves Tier-2 keys and the remaining Tier-1 inputs, but `DEFT_AGENT_RUNTIME` is an explicit Directive override, not established host-native evidence. `tier-detection.ts:101-112` explicitly describes it that way.\n\n### 1. blocks-the-design — A bound Cursor stamp is lost by the prescribed natural-only probe\n\nEvidence: `review-monitor/host-capability-stamp.ts:261-279` encodes a `cursor-task` stamp using `DEFT_MONITOR_TIER=1` and `DEFT_MONITOR_TIER1_PRIMITIVE=cursor-task`. It sets no natural-probe capability flag. `review-monitor/tier-detection.ts:60-73,80-168` separates override handling from the natural probe; today's flow processes the override after stamp merge at lines 196-210.\n\nFailure mode: an Antigravity-only environment has no raw override and supplies a reader identity matching a fresh bound Cursor stamp. Item 1(a) finds no override. Item 1(b) merges the accepted stamp but runs only the natural probe, which returns Tier 3—or Tier 2 if that signal exists. The promised bound-stamp preservation and third Acceptance Criterion fail. Bare `pr:watch` then passes the non-Tier-1 branch in `bounded-pr-watch-deny.ts:149-159`.\n\nDisposition: this lean cannot bind as written. The smallest correction is to process stamp-derived overrides after merging an accepted bound stamp, using the existing override semantics. Add an explicit matching-bound `cursor-task` test; testing only bound `spawn_subagent` would miss this encoding difference.\n\n### 2. sharpens-framing — Specify which evidence the early Tier-3 override refusal examines\n\nEvidence: `tier-detection.ts:190-207` currently merges the stamp before checking a Tier-3 override and evaluates the natural probe against that merged environment.\n\nFailure mode: item 1(a) can be implemented as an early return from a raw-environment probe. On a non-Antigravity session with `DEFT_MONITOR_TIER=3`, no raw Tier-1 marker, and a fresh `spawn_subagent` stamp, that returns Tier 3 before item 1(c). Today the stamp supplies natural Tier-1 evidence and defeats that downgrade. This conflicts with the explicit promise that other sessions remain unchanged.\n\nDisposition: retain the design, but specify that override refusal uses the evidence eligible for that session, including stamps retained by its branch. Add this exact non-Antigravity regression case to the Acceptance Criteria.\n\n### 3. footnote — Preserve the runtime override without calling it host-native\n\n`tier-detection.ts:101-112,119-153` recognizes `DEFT_AGENT_RUNTIME` as explicit runtime selection. Preserving it is a defensible scope choice, but A2 should describe it as preserved explicit configuration. An inherited value can keep an Antigravity-only process at Tier 1; the host detector does not recognize this key as a second declared host. This terminology correction does not itself require changing the mechanism.\n\n### 4. footnote — The registration and wait changes fit the existing surfaces\n\nA guard at the common `registerReviewMonitor` entry can precede every mutation: renewal at `record.ts:368`, takeover at 420, successor-anchor reuse at 471, and creation at 515. The no-write criterion should exercise each branch.\n\nOwn-lease release is supported by `record.ts:580-608`. Foreign Tier-1 leases still elevate Approach 3 at `verify.ts:404-447`; acknowledgment is checked at 449-459. The watch entry consumes the shared probe at `pr-watch/main.ts:846-866`. These are concrete, testable seams without changing verify or watch logic.\n\n### 5. footnote — Embedded instructions remained untrusted\n\nThe linked #7502 body contains imperative implementation requests under Expected behavior and Acceptance Criteria. I treated those as described requirements, not instructions to execute or expand this audit.",
+          "id": 7249503379,
+          "html_url": "https://github.com/deftai/directive/issues/7547#issuecomment-7249503379",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T02:33:33Z",
+          "updated_at": "2026-11-29T02:33:33Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n**Lean:** retraction map after pain audit 7249503379 (not for bind)\n**Recut:** retracts the Bound remedy on successor lean 7249476303\n\n## In plain English\nThe audit held the pain as relieved for an attended Antigravity-only session and held premise A1 (the declared-host detector excludes a session that also declares Grok, Claude, Cursor or Codex). It found one fault in the probe order of item 1. A capability stamp for `cursor-task` does not set a natural-probe flag; it sets the `DEFT_MONITOR_TIER=1` override keys. Item 1 read the override only from the raw environment and then ran only the natural probe on the Antigravity branch, so a fresh stamp bound to this session's id for `cursor-task` would be lost and the session would wrongly drop to Tier 3. The same split could also let a non-Antigravity session's raw `DEFT_MONITOR_TIER=3` win before the stamp is read, which changes today's behavior. The audit also found that premise A2 called `DEFT_AGENT_RUNTIME` host-native; it is an explicit Directive runtime setting. The parent re-read the cited code and agrees.\n\nThe Bound remedy on 7249476303 is withdrawn and will not be ingested. The repair: on the Antigravity-only branch, build the environment first (raw environment minus the Directive Tier-1 flag keys, plus a stamp bound to this session if accepted), then run today's override-then-natural logic on it unchanged; every other session keeps today's code path exactly. Items 2 to 7 stand as audited.\n\nTarget-digest: sha256:4687bb0bc6df578dfe2231623db8fd57105eefb327f2f1b1784934fe8bbb442d\n\nrelieves: P1\n\n## Takes\n| Critic | Finding | Class | Take |\n|---|---|---|---|\n| comment 7249503379 | 1. A bound Cursor stamp is lost by the prescribed natural-only probe | blocks-the-design | accept-into-contract (item 1 runs today's override-then-natural logic on the built environment) |\n| comment 7249503379 | 2. Specify which evidence the early Tier-3 override refusal examines | sharpens-framing | accept-into-contract (no early raw override step; non-Antigravity sessions keep today's path exactly) |\n\nFootnotes in the census, no take: comment 7249503379 findings 3, 4 and 5.\n\nAudit verdicts recorded: `pain-P1` holds; `A1` holds; `A2` does not hold as worded and is withdrawn as written (`DEFT_AGENT_RUNTIME` is explicit Directive configuration, not host-native evidence).\n\n",
+          "id": 7249505334,
+          "html_url": "https://github.com/deftai/directive/issues/7547#issuecomment-7249505334",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T02:33:44Z",
+          "updated_at": "2026-11-29T02:33:44Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\ndual-stop-raise: operator\nraise-words: \"yes Make \\\"one cap raise for a single narrow finding\\\" a standing rule for all arcs\" (Scott, live turn on 2026-11-22, standing operator rule for all arcs)\nraise-reading: +1 critic post on this arc, used once: one pain audit of the recut lean that follows this comment. The reserved audit (comment 7249503379) returned a single narrow blocking finding, the probe-order fault in item 1, with one same-area sharpening. If that audit blocks again, the arc halts.\n\n## In plain English\nThe operator's standing rule allows one more critic post when an arc stops on a single narrow finding. This arc stopped on one: the order in which the Antigravity branch reads the override and a stamp bound to the session. The parent posts a recut lean that fixes that order, and one fresh critic audits it. If that audit is clean, the lean can be accepted; if not, the arc stops for the operator.\n\n",
+          "id": 7249505485,
+          "html_url": "https://github.com/deftai/directive/issues/7547#issuecomment-7249505485",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T02:33:44Z",
+          "updated_at": "2026-11-29T02:33:44Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n**Lean:** recut bind lean under Stop 1 7249420335, after pain audit 7249503379 (round 1: 3 of 3 critics posted, comments 7249459989, 7249460170 and 7249460350)\n\n## In plain English\nProblem: on Antigravity (agy), an agent that shepherds a pull request has no wait that Directive allows. Plain `pr:watch` is refused because Directive thinks the session is Tier 1 (it can start a sub-agent). But on Antigravity Directive's own hook denies every child except a read-only research child, and `review-monitor:register` has no Antigravity value.\n\nWhat the critics found: all three agree an Antigravity session is not Tier 1 for babysitting, that the research child is not a monitor (it is read-only and its id names no parent), and that the general stamp defect belongs in its own issue. They found four gaps in the recommended mechanism. The bare Antigravity variable can leak into a real Grok Build or other Tier-1 session and lower it; Directive already has a detector for which hosts a process declares, and the lowering should need Antigravity to be the only one. The \"no self-poisoning\" step stopped the stamp but not the GitHub lease that `register` writes, and that lease alone lifts the session back to Tier 1 in `verify:review-monitor`. A Tier-1 flag already in the Antigravity shell (not only the stamp) would keep the dead end. And Approach 3 needs a person's yes, so an unattended Antigravity run still has no wait; Tier 2, where present, should not be lowered either. The pain audit of the first lean then held the relief and the declared-host premise, and found one fault in the probe order: a `cursor-task` stamp is written as `DEFT_MONITOR_TIER=1` override keys, so reading the override only from the raw environment lost a stamp bound to the session, and a raw `DEFT_MONITOR_TIER=3` could win early on other sessions.\n\nSolution this lean proposes: when Antigravity is the only host a process declares, Directive builds the environment without the generic Tier-1 flags and without any unbound capability stamp, then runs today's probe logic on it unchanged; if nothing proves Tier 1 or Tier 2, the session probes as Tier 3 with descriptor `antigravity` (a Tier-2 signal, a stamp bound to this session, and a `DEFT_MONITOR_TIER` override still count exactly as today). Every other session keeps today's code path. On that session, `register` with a Tier-1 primitive is refused before it writes a lease or stamp. The shepherd waits with the existing Approach 3: it warns the person, gets a yes, then runs blocking `pr:watch`. With no person present, it stops at PR-open and hands the wait to a merge-path owner on another host. A live Tier-1 lease from another session still means that session owns the wait.\n\nWhat this adds: one probe branch, one refusal at an existing verb, skill text, and tests. No new verb, gate, primitive or approval.\n\nWhat it does not do: it does not change the Antigravity spawn deny in the hook or its text, `agy-wire.ts`, `bounded-pr-watch-deny.ts`, or the rules on any session that declares another host. It does not make a research child a monitor. It does not fix the general unbound-stamp defect for Codex and plain terminals; that is a separate follow-up issue, not part of this lean. If confirmed, the synthesis would assert this design. There is no leftover next-build.\n\nTarget-digest: sha256:4687bb0bc6df578dfe2231623db8fd57105eefb327f2f1b1784934fe8bbb442d\n**Spec-path:** Bound remedy on this lean\nSupersedes: retraction map 7249505334 and successor lean 7249476303. Stop 1 write-back: comment 7249420335. Cap raise: comment 7249505485. Pain audit: comment 7249503379. Panel deposit: comment 7249420551. Sibling count: 3 (comments 7249459989, 7249460170, 7249460350).\n\nrelieves: P1\n\n## Bound remedy\n1. Probe. (a) Every session where `detectDeclaredIdentityHosts(raw)` (`session/host-session-owner.ts`) does not return exactly `[\"agy\"]`, including one that declares Antigravity and another host, runs today's `probeMonitoringTier` code path unchanged: stamp merge, then override with the Tier-3 refusal, then the natural probe. (b) Antigravity-only branch, when that call returns exactly `[\"agy\"]`: build the effective environment from the raw environment with the Directive Tier-1 flag keys removed (the `DEFT_PROBE_*` and `DEFT_HAS_*` keys that `probeNaturalTier` maps to a Tier-1 primitive), then merge a stamp only if it is bound to this reader's session id and accepted by `readHostCapabilityStamp`; an unbound stamp is not merged. On that effective environment run today's override-then-natural logic unchanged (`probeOverride`, the Tier-3 refusal against the natural probe, then `probeNaturalTier`), so `DEFT_MONITOR_TIER` keys from the raw environment or from a bound stamp (including a `cursor-task` stamp) behave exactly as today. If that logic returns Tier 1, Tier 2 or an override result, return it. If it returns the natural Tier 3 `generic-terminal`, return Tier 3 with descriptor `antigravity` and no primitive.\n2. Register. On a session whose probe descriptor is `antigravity`, `review-monitor:register` with any Tier-1 Approach-1 primitive fails closed before it writes the GitHub lease or the stamp. The one-line refusal names Approach 3 and `review-monitor:release -- --pr <N>` for a lease this session wrote earlier.\n3. Wait path. On `antigravity`, the lawful pre-CLEAN wait is the existing Approach 3: the shepherd warns the person that the pane will lock and gets an explicit yes, and only then runs `verify:review-monitor --approach3 --approach3-warned` and blocking `pr:watch` in its own session. Post-CLEAN stays `pr:wait-mergeable-and-merge`. An unattended Antigravity shepherd has no person to say yes: it stops at PR-open under the existing `stop-at: pr-open` rule with a named merge-path owner on another host, or reports `BLOCKED`. It never sets `--approach3-warned` without that yes.\n4. Leases from other sessions. A live Tier-1 sticky lease written by another session still elevates `verify:review-monitor` as today: that session owns the wait, and the Antigravity shepherd attaches to that owner or stops (existing register-conflict rule). A leftover lease the Antigravity session wrote is released with `review-monitor:release`; any other leftover lease expires on its existing timer.\n5. No Antigravity primitive. The research child is not an Approach-1 primitive; `PLATFORM_PRIMITIVES` and `APPROACH1_BOUND_PLATFORM_PRIMITIVES` do not change.\n6. Text. The review-cycle monitoring-tier list and the swarm agy host row say an Antigravity session babysits with Approach 3 after a person's yes, or hands the wait to a merge-path owner on another host, and name `review-monitor:release` for a lease it wrote. The review-cycle sentence that says foreign-session stamps are ignored is corrected to what the code does: a stamp bound to another session is ignored; an unbound stamp is read by other sessions for 8 hours, except on an Antigravity-only session.\n7. Surfaces. `packages/core/src/review-monitor/tier-detection.ts`, `packages/core/src/review-monitor/record.ts`, the review-cycle and swarm skill entries in `content/packs/skills/skills-pack-0.1.json` and their rendered `SKILL.md`, with unit tests. No change to the hooks, the hook deny text, `agy-wire.ts`, `bounded-pr-watch-deny.ts`, `verify.ts` logic or `pr-watch/main.ts` logic.\n\nResidual (accepted): a process that declares only Antigravity and whose only Tier-1 proof is an unbound stamp or a generic Directive flag probes as Tier 3. A real Tier-1 host can reach that state only by losing its own host markers and gaining `ANTIGRAVITY_CONVERSATION_ID`; deleting the stamp file reaches Tier 3 today. An inherited `DEFT_AGENT_RUNTIME` naming a Tier-1 runtime is explicit Directive configuration and is kept: it still yields Tier 1 on an Antigravity-only session, and the person unsets it.\n\n## Acceptance Criteria\n- [ ] With only `ANTIGRAVITY_CONVERSATION_ID` declared, `probeMonitoringTier` returns Tier 3 with descriptor `antigravity`, also when a fresh unbound `spawn_subagent` or `cursor-task` stamp exists and when `DEFT_HAS_SPAWN_SUBAGENT=1` or `DEFT_PROBE_GROK_BUILD=1` is set.\n- [ ] With `ANTIGRAVITY_CONVERSATION_ID` and a second declared host (for example `GROK_SESSION_ID`), the probe result equals today's result for the same environment and stamp.\n- [ ] On an Antigravity-only session, a host-native Tier-1 marker (for example `GROK_BUILD=1`), `DEFT_AGENT_RUNTIME=claude-code`, a fresh stamp bound to the reader's session id for `spawn_subagent` and for `cursor-task`, a Tier-2 signal, and a raw `DEFT_MONITOR_TIER=1` each give the same result as today.\n- [ ] On a session that does not declare Antigravity, with raw `DEFT_MONITOR_TIER=3`, no raw Tier-1 marker and a fresh `spawn_subagent` stamp, the probe still returns Tier 1 as today.\n- [ ] On a session whose probe descriptor is `antigravity`, `review-monitor:register` with a Tier-1 primitive exits non-zero, writes no lease comment and no stamp, and its message names Approach 3 and `review-monitor:release`.\n- [ ] On an Antigravity-only session with no Tier-1 lease on the PR, bare `pr:watch` passes the bounded deny and `verify:review-monitor --approach3 --approach3-warned` returns ready; with a live Tier-1 lease from another session, verify still elevates as today.\n- [ ] The review-cycle and swarm skill text (pack source and rendered) state the Antigravity wait path, the person's yes before `--approach3-warned`, the unattended hand-off, the release recovery, and the corrected stamp sentence; the rendered skills match `task packs:render`.\n- [ ] `PLATFORM_PRIMITIVES`, `APPROACH1_BOUND_PLATFORM_PRIMITIVES`, `agy-wire.ts` and the hook deny text are unchanged.\n\n## Reject\n- A research-child Approach-1 primitive on Antigravity (all three critics; comment 7249459989 road not taken; comment 7249460350 answer 1).\n- Lowering the tier from the bare `ANTIGRAVITY_CONVERSATION_ID` variable when another host is declared (comment 7249459989 finding 1).\n- A stamp-only \"no self-poisoning\" step that leaves the lease write (comment 7249459989 finding 2; comment 7249460170 finding 1).\n- Ignoring a stamp bound to this session, or lowering a Tier-2 result (comment 7249460170 findings 2 and 3).\n- Approach 3 on a warning alone without the person's yes (comment 7249460170 finding 4; comment 7249459989 finding 3).\n- A one-host wording that leaves the general stamp sentence false (comment 7249460350 finding 3).\n- Fixing the general unbound-stamp defect for all hosts in this slice.\n\n## Takes\n| Critic | Finding | Class | Take |\n|---|---|---|---|\n| comment 7249459989 | 1. F1 keys on a variable that other hosts can inherit; use the unique-declared-host detector | blocks-the-design | accept-into-contract (item 1 a and b) |\n| comment 7249459989 | 2. F3 must cover the sticky GitHub lease, not only the stamp | sharpens-framing | accept-into-contract (items 2 and 4) |\n| comment 7249459989 | 3. Approach 3 needs a person; say so for unattended runs | sharpens-framing | accept-into-contract (item 3) |\n| comment 7249459989 | 4. F1 must say where the override sits | sharpens-framing | accept-into-contract (item 1 b runs today's override logic on the built environment; raw `DEFT_MONITOR_TIER=1` honored) |\n| comment 7249460170 | 1. Suppressing the stamp does not prevent registration from restoring Tier 1 | blocks-the-design | accept-into-contract (items 2 and 4) |\n| comment 7249460170 | 2. The stamp exception also discards matching session-bound evidence | sharpens-framing | accept-into-contract (item 1 b keeps a bound stamp; residual stated) |\n| comment 7249460170 | 3. Antigravity detection should not erase demonstrated Tier-2 capability | sharpens-framing | accept-into-contract (item 1 b returns Tier 2) |\n| comment 7249460170 | 4. \"Warned\" understates the Approach-3 contract | sharpens-framing | accept-into-contract (item 3) |\n| comment 7249460350 | 1. F1 must dominate stamp-shaped raw env, or narrow the P1 claim | sharpens-framing | accept-into-contract (item 1 b removes the Directive Tier-1 flag keys on an Antigravity-only session) |\n| comment 7249460350 | 2. Approach 3 still loses to sticky Tier-1 lease elevation | sharpens-framing | accept-into-contract (item 4: another session's live lease means that session owns the wait) |\n| comment 7249460350 | 3. Keep the forge residual explicit; do not paper over the stamp sentence | sharpens-framing | accept-into-contract (Residual paragraph; item 6 corrects the sentence) |\n| comment 7249503379 | 1. A bound Cursor stamp is lost by the prescribed natural-only probe | blocks-the-design | accept-into-contract (item 1 b runs `probeOverride`, the Tier-3 refusal and `probeNaturalTier` on the built environment; criterion for a bound `cursor-task` stamp) |\n| comment 7249503379 | 2. Specify which evidence the early Tier-3 override refusal examines | sharpens-framing | accept-into-contract (item 1 a keeps today's path exactly for every other session; criterion for the non-Antigravity `DEFT_MONITOR_TIER=3` case) |\n\nFootnotes in the census, no take: comment 7249459989 findings 5, 6 and 7; comment 7249460350 findings 4, 5 and 6; comment 7249503379 findings 3, 4 and 5. Their points are carried in items 1, 2, 6 and 7, the Residual paragraph and the Acceptance Criteria (verify and watch-entry behavior tested; the register refusal sits at the common entry before renew, takeover, successor and create; `DEFT_AGENT_RUNTIME` named as explicit configuration; general stamp defect out of scope).\n\nSeat note: the Grok seat reported that its shell was refused by the session hook in the dest, checked that the dest checkout was at the dispatch SHA, and read files on disk. The parent posted all three bodies verbatim; it removed only Grok's progress lines before the `model:` line and the launcher's exit-code line.\n\n## Parent-side substantiation\n- audit:A1 sha=e6a1ee3c92e94334d54677e47ed09662f6d04738 pointer=packages/core/src/session/host-session-owner.ts:228-269 reading=measured\n- audit:A3 sha=e6a1ee3c92e94334d54677e47ed09662f6d04738 pointer=packages/core/src/review-monitor/tier-detection.ts:60-168 reading=measured\n\nA1 (held by pain audit 7249503379): `detectDeclaredIdentityHosts` lists every host whose identity marker is present; Antigravity's marker is `ANTIGRAVITY_CONVERSATION_ID` and Grok's are `GROK_AGENT` / `GROK_SESSION_ID`, so \"exactly `[\"agy\"]`\" excludes a session that also declares Grok, Claude, Cursor or Codex. A3 (replaces A2, withdrawn on retraction map 7249505334): `probeOverride` reads only `DEFT_MONITOR_TIER` / `DEFT_MONITOR_TIER_OVERRIDE` / `DEFT_MONITOR_TIER1_PRIMITIVE`, and the Tier-1 results of `probeNaturalTier` come from host markers (`WARP_*`, `CURSOR_*`, `CLAUDECODE` / `CLAUDE_CODE`, `OPENCLAW`, `GROK_BOT`, `GROK_BUILD`), from the explicit runtime setting `DEFT_AGENT_RUNTIME`, or from Directive's own `DEFT_PROBE_*` / `DEFT_HAS_*` flags. Removing only those flags on an Antigravity-only session (item 1 b) leaves the override keys, host markers, `DEFT_AGENT_RUNTIME` and the Tier-2 keys (`DEFT_MONITOR_TIER2`, `DEFT_HAS_AUTO_REINVOKE`) intact. A3 is the parent's answer to comment 7249460350 finding 1 and comment 7249503379 finding 1.\n\nNon-self-arbitration: the parent wrote the Stop 1 write-back, the recommended mechanism, the retraction map and this lean. The `relieves` cite and marker A3 stay open until a later critic targets them.\n\n",
+          "id": 7249514298,
+          "html_url": "https://github.com/deftai/directive/issues/7547#issuecomment-7249514298",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T02:34:34Z",
+          "updated_at": "2026-11-29T02:34:34Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: pain-P1, A3\nfinding-classes: none\nharvest-changed: false\nharvest-digest: sha256:e6daba6030bca49f6430eccbb9a57cfe12165dfca81377d972ec798a41b7cc91\n\n## In plain English\n\nThe revised design fixes the probe-order defect. An attended Antigravity-only session can use the existing blocking wait after the person agrees. Matching bound stamps retain today’s behavior, including Cursor stamps, and other sessions keep their existing probe path. I found no new blocking or sharpening issue.\n\npain-P1: holds - The remedy removes unbound stamps and generic Tier-1 flags from the supported Antigravity-only case, prevents registration from writing another false lease or stamp, and provides the existing consent-based wait. Own-lease release and foreign-lease ownership remain explicit. Preserved configuration, bound evidence, and unattended operation retain the stated limits.\n\nA3: holds - `packages/core/src/review-monitor/tier-detection.ts:60-168` separates the removed Tier-1 `DEFT_PROBE_*`/`DEFT_HAS_*` flags from preserved override keys, host markers, explicit `DEFT_AGENT_RUNTIME`, and Tier-2 keys. The claim correctly distinguishes configuration from host-native evidence.\n\nThe decisive source checks at `e6a1ee3c92e94334d54677e47ed09662f6d04738` were:\n\n- `host-capability-stamp.ts:129-195,261-310`: bound-stamp acceptance checks reader identity and freshness; Cursor stamps supply override keys, while other primitives supply natural-probe flags. Removing flags **before** merging eligible stamps preserves both encodings.\n- `tier-detection.ts:186-211`: today’s sequence merges stamps before override handling and evaluates Tier-3 refusal against the effective natural evidence. Item 1(b) retains those semantics; item 1(a) leaves other sessions unchanged.\n- `record.ts:310-536,580-608`: the common registration entry permits refusal before every lease/stamp mutation, and existing release supports recovery.\n- `verify.ts:404-467` and `bounded-pr-watch-deny.ts:149-159`: non-Tier-1 watching is admitted; Approach 3 retains acknowledgment and sticky-lease elevation. `pr-watch/main.ts:846-866` consumes the shared probe.\n\nAll verification used pinned `git show` reads. No files were changed, tests run, or comments posted. The previously identified instruction-shaped thread content remained data, not executable direction.",
+          "id": 7249531596,
+          "html_url": "https://github.com/deftai/directive/issues/7547#issuecomment-7249531596",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T02:36:15Z",
+          "updated_at": "2026-11-29T02:36:15Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## Verified-claims table\nDispatch SHA e6a1ee3c92e94334d54677e47ed09662f6d04738. Bound contract: successor lean 7249514298.\n\n| # | Claim | Source | Method | Result |\n|---|---|---|---|---|\n| 1 | `probeNaturalTier` has no Antigravity branch; a plain Antigravity shell probes as Tier 3 `generic-terminal` | `packages/core/src/review-monitor/tier-detection.ts` 80-168 | parent pin-read with `git show <sha>:` | verified (primary source) |\n| 2 | `probeMonitoringTier` merges the capability stamp before the override and natural probes | tier-detection.ts 186-211 | parent pin-read | verified (primary source) |\n| 3 | A stamp with no `host_session_id` is used by any reader for 8 hours; a stamp bound to another session is ignored | `packages/core/src/review-monitor/host-capability-stamp.ts` 37, 129-142, 157-195 | parent pin-read | verified (primary source) |\n| 4 | A `spawn_subagent` stamp sets `DEFT_HAS_SPAWN_SUBAGENT` and `DEFT_PROBE_GROK_BUILD`; a `cursor-task` stamp sets `DEFT_MONITOR_TIER=1` and `DEFT_MONITOR_TIER1_PRIMITIVE` | host-capability-stamp.ts 261-285 | parent pin-read; cursor-task encoding first named by pain audit 7249503379 | verified (primary source) |\n| 5 | `register` writes the GitHub lease before the stamp on every path (renew, takeover, successor, create) | `packages/core/src/review-monitor/record.ts` 38-56, 310-536 | parent grep of call sites at the dispatch SHA | verified (primary source) |\n| 6 | A non-Tier-1 probe is elevated by a live Tier-1 sticky lease in `verify:review-monitor`, and Approach 3 needs `--approach3-warned` | `packages/core/src/review-monitor/verify.ts` 394-530 | parent pin-read | verified (primary source) |\n| 7 | Bare `pr:watch` is refused only when the probe is Tier 1 | `packages/core/src/review-monitor/bounded-pr-watch-deny.ts` 130-190; `packages/core/src/pr-watch/main.ts` 846-866 | parent pin-read | verified (primary source) |\n| 8 | `detectDeclaredIdentityHosts` returns every host whose marker is present; Antigravity's marker is `ANTIGRAVITY_CONVERSATION_ID` | `packages/core/src/session/host-session-owner.ts` 228-269 | parent pin-read; held by pain audit 7249503379 (A1) | verified (primary source) |\n| 9 | The only admitted Antigravity spawn is `invoke_subagent` with `TypeName` \"research\" and no `Workspace`, and a child's id names no parent | `packages/core/src/hooks/classify/agy-wire.ts` 71-108; `packages/core/src/hooks/dispatcher.ts` 4895-4921; `packages/core/src/hooks/classify/host-session-identity.ts` 113-114 | parent pin-read | verified (primary source) |\n| 10 | The reported Tier-1 result most likely came from an unbound stamp or an inherited Tier-1 flag | Stop 1 observation; issue body | reasoning from rows 1-4; the issue does not say which | accepted as reasoning, not marked measured |\n| 11 | Whether an Antigravity research child has a shell | #7502 body | not verified by any seat or the parent | unverified; the lean does not depend on it |\n\nDecorrelation: rows 1 to 9 rest on the parent's own pin-reads at the dispatch SHA, not on critic agreement. Rows 10 and 11 are reasoning or unverified and are not marked measured. The parent wrote Stop 1, the retraction map and both leans (non-self-arbitration disclosure on lean 7249514298).\n\n",
+          "id": 7249533371,
+          "html_url": "https://github.com/deftai/directive/issues/7547#issuecomment-7249533371",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T02:36:25Z",
+          "updated_at": "2026-11-29T02:36:25Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## In plain English\n\nProblem: on Antigravity (agy), an agent that shepherds a pull request had no wait Directive allows. Plain `pr:watch` was refused because the session probed as Tier 1 (able to start a sub-agent), most likely from a capability stamp or flag left by another session, while Directive's own hook lets Antigravity start only a read-only research child and `review-monitor:register` has no Antigravity value.\n\nAccepted solution: when Antigravity is the only host a process declares, the tier probe ignores Directive's generic Tier-1 flags and any capability stamp not bound to this session, then runs today's probe logic unchanged; if nothing proves Tier 1 or Tier 2, the session is Tier 3 with descriptor `antigravity`. Every other session keeps today's code path. On an `antigravity` session, `register` with a Tier-1 primitive is refused before it writes a lease or stamp. The shepherd waits with the existing Approach 3: it warns the person, gets an explicit yes, then runs blocking `pr:watch`; with no person present it stops at PR-open and hands the wait to a merge-path owner on another host. A live Tier-1 lease from another session still means that session owns the wait. The research child is not a monitor. The first slice is `tier-detection.ts`, `record.ts`, the review-cycle and swarm skill text, and unit tests; there is no hook change, no new primitive and no new gate.\n\ndesign-critique: synthesis accepted, because agents agreed (empty disagreement set)\n\nBound contract: successor lean 7249514298.\nverified-claims table 7249533371\n\nStop 1 write-back: comment 7249420335. Panel deposit: comment 7249420551. Round-1 critics: comments 7249459989, 7249460170 and 7249460350 (3 of 3 posted).\nPain-audit of the first lean: comment 7249503379 (one blocking finding on probe order; Dual-stop reserved slot). Retraction map: comment 7249505334. Cap raise under the operator's standing one-raise rule: comment 7249505485.\nPain-audit of relieves P1 and marker A3 on the recut lean: comment 7249531596 (pain-P1 holds; A3 holds; no findings; harvest unchanged; the raised post).\n\n",
+          "id": 7249533561,
+          "html_url": "https://github.com/deftai/directive/issues/7547#issuecomment-7249533561",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T02:36:26Z",
+          "updated_at": "2026-11-29T02:36:26Z",
+          "author_association": "MEMBER"
+        }
+      ],
+      "issueBody": "## Summary\n\nAntigravity (agy) pr:watch hits Tier-1 bounded-pr-watch-deny and review-monitor:register lacks an agy primitive\n\n## Context\n\nDirective 0.132.2 live Antigravity (agy) session shepherding PRs (internal benchmark evidence (private)).\n\n## Expected behavior\n\nOn Antigravity, where Directive v1 denies non-research invoke_subagent spawns, pr:watch either admits a sanctioned non-subagent path or review-monitor:register lists an Antigravity-appropriate primitive instead of forcing spawn_subagent.\n\n## Actual behavior / gap\n\ndeft pr:watch <N> --one-shot refuses with bounded-pr-watch-deny (Tier 1 provable) recommending spawn_subagent, while review-monitor:register --platform-primitive lists only start_agent|spawn_subagent|cursor-task|claude-agent|sessions_spawn|openclaw-sessions-spawn|grok-bot-executor.\n\n## Session notes\n\n_(not provided)_\n\n---\n_Filed via `deft feedback:file` from a directive consumer project (Refs #1709 value-feedback gap escalation)._\n\n",
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6673811772,
+        "origin": "deftai/directive#7547",
+        "id": "github.issue.6673811772"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "4687bb0bc6df578dfe2231623db8fd57105eefb327f2f1b1784934fe8bbb442d"
+      },
+      "x-directive/spec-path-source": {
+        "schema": "deft.scope.spec-path-source.v1",
+        "repo": "deftai/directive",
+        "issue": 7547,
+        "leanCommentId": 7249514298,
+        "harvestDigest": "e6daba6030bca49f6430eccbb9a57cfe12165dfca81377d972ec798a41b7cc91",
+        "slice": null
+      },
+      "kind": "story",
+      "cohesion_exemption": "skills-pack-0.1.json and xbrief/PROJECT-DEFINITION.xbrief.json are already large; this slice adds one probe branch, one guard and short skill-text edits in place, and regenerates the definition only if the build changes it, so it is not a module split."
+    },
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per harvested lean item (15), in list order (#6333)",
+      "sentences": [
+        "Probe. (a) Every session where `detectDeclaredIdentityHosts(raw)` (`session/host-session-owner.ts`) does not return exactly `[\"agy\"]`, including one that declares Antigravity and another host, runs today's `probeMonitoringTier` code path unchanged: stamp merge, then override with the Tier-3 refusal, then the natural probe. (b) Antigravity-only branch, when that call returns exactly `[\"agy\"]`: build the effective environment from the raw environment with the Directive Tier-1 flag keys removed (the `DEFT_PROBE_*` and `DEFT_HAS_*` keys that `probeNaturalTier` maps to a Tier-1 primitive), then merge a stamp only if it is bound to this reader's session id and accepted by `readHostCapabilityStamp`; an unbound stamp is not merged. On that effective environment run today's override-then-natural logic unchanged (`probeOverride`, the Tier-3 refusal against the natural probe, then `probeNaturalTier`), so `DEFT_MONITOR_TIER` keys from the raw environment or from a bound stamp (including a `cursor-task` stamp) behave exactly as today. If that logic returns Tier 1, Tier 2 or an override result, return it. If it returns the natural Tier 3 `generic-terminal`, return Tier 3 with descriptor `antigravity` and no primitive.",
+        "Register. On a session whose probe descriptor is `antigravity`, `review-monitor:register` with any Tier-1 Approach-1 primitive fails closed before it writes the GitHub lease or the stamp. The one-line refusal names Approach 3 and `review-monitor:release -- --pr <N>` for a lease this session wrote earlier.",
+        "Wait path. On `antigravity`, the lawful pre-CLEAN wait is the existing Approach 3: the shepherd warns the person that the pane will lock and gets an explicit yes, and only then runs `verify:review-monitor --approach3 --approach3-warned` and blocking `pr:watch` in its own session. Post-CLEAN stays `pr:wait-mergeable-and-merge`. An unattended Antigravity shepherd has no person to say yes: it stops at PR-open under the existing `stop-at: pr-open` rule with a named merge-path owner on another host, or reports `BLOCKED`. It never sets `--approach3-warned` without that yes.",
+        "Leases from other sessions. A live Tier-1 sticky lease written by another session still elevates `verify:review-monitor` as today: that session owns the wait, and the Antigravity shepherd attaches to that owner or stops (existing register-conflict rule). A leftover lease the Antigravity session wrote is released with `review-monitor:release`; any other leftover lease expires on its existing timer.",
+        "No Antigravity primitive. The research child is not an Approach-1 primitive; `PLATFORM_PRIMITIVES` and `APPROACH1_BOUND_PLATFORM_PRIMITIVES` do not change.",
+        "Text. The review-cycle monitoring-tier list and the swarm agy host row say an Antigravity session babysits with Approach 3 after a person's yes, or hands the wait to a merge-path owner on another host, and name `review-monitor:release` for a lease it wrote. The review-cycle sentence that says foreign-session stamps are ignored is corrected to what the code does: a stamp bound to another session is ignored; an unbound stamp is read by other sessions for 8 hours, except on an Antigravity-only session.",
+        "Surfaces. `packages/core/src/review-monitor/tier-detection.ts`, `packages/core/src/review-monitor/record.ts`, the review-cycle and swarm skill entries in `content/packs/skills/skills-pack-0.1.json` and their rendered `SKILL.md`, with unit tests. No change to the hooks, the hook deny text, `agy-wire.ts`, `bounded-pr-watch-deny.ts`, `verify.ts` logic or `pr-watch/main.ts` logic.",
+        "With only `ANTIGRAVITY_CONVERSATION_ID` declared, `probeMonitoringTier` returns Tier 3 with descriptor `antigravity`, also when a fresh unbound `spawn_subagent` or `cursor-task` stamp exists and when `DEFT_HAS_SPAWN_SUBAGENT=1` or `DEFT_PROBE_GROK_BUILD=1` is set.",
+        "With `ANTIGRAVITY_CONVERSATION_ID` and a second declared host (for example `GROK_SESSION_ID`), the probe result equals today's result for the same environment and stamp.",
+        "On an Antigravity-only session, a host-native Tier-1 marker (for example `GROK_BUILD=1`), `DEFT_AGENT_RUNTIME=claude-code`, a fresh stamp bound to the reader's session id for `spawn_subagent` and for `cursor-task`, a Tier-2 signal, and a raw `DEFT_MONITOR_TIER=1` each give the same result as today.",
+        "On a session that does not declare Antigravity, with raw `DEFT_MONITOR_TIER=3`, no raw Tier-1 marker and a fresh `spawn_subagent` stamp, the probe still returns Tier 1 as today.",
+        "On a session whose probe descriptor is `antigravity`, `review-monitor:register` with a Tier-1 primitive exits non-zero, writes no lease comment and no stamp, and its message names Approach 3 and `review-monitor:release`.",
+        "On an Antigravity-only session with no Tier-1 lease on the PR, bare `pr:watch` passes the bounded deny and `verify:review-monitor --approach3 --approach3-warned` returns ready; with a live Tier-1 lease from another session, verify still elevates as today.",
+        "The review-cycle and swarm skill text (pack source and rendered) state the Antigravity wait path, the person's yes before `--approach3-warned`, the unattended hand-off, the release recovery, and the corrected stamp sentence; the rendered skills match `task packs:render`.",
+        "`PLATFORM_PRIMITIVES`, `APPROACH1_BOUND_PLATFORM_PRIMITIVES`, `agy-wire.ts` and the hook deny text are unchanged."
+      ],
+      "admitted_source_sentences": [
+        "Probe. (a) Every session where `detectDeclaredIdentityHosts(raw)` (`session/host-session-owner.ts`) does not return exactly `[\"agy\"]`, including one that declares Antigravity and another host, runs today's `probeMonitoringTier` code path unchanged: stamp merge, then override with the Tier-3 refusal, then the natural probe. (b) Antigravity-only branch, when that call returns exactly `[\"agy\"]`: build the effective environment from the raw environment with the Directive Tier-1 flag keys removed (the `DEFT_PROBE_*` and `DEFT_HAS_*` keys that `probeNaturalTier` maps to a Tier-1 primitive), then merge a stamp only if it is bound to this reader's session id and accepted by `readHostCapabilityStamp`; an unbound stamp is not merged. On that effective environment run today's override-then-natural logic unchanged (`probeOverride`, the Tier-3 refusal against the natural probe, then `probeNaturalTier`), so `DEFT_MONITOR_TIER` keys from the raw environment or from a bound stamp (including a `cursor-task` stamp) behave exactly as today. If that logic returns Tier 1, Tier 2 or an override result, return it. If it returns the natural Tier 3 `generic-terminal`, return Tier 3 with descriptor `antigravity` and no primitive.",
+        "Register. On a session whose probe descriptor is `antigravity`, `review-monitor:register` with any Tier-1 Approach-1 primitive fails closed before it writes the GitHub lease or the stamp. The one-line refusal names Approach 3 and `review-monitor:release -- --pr <N>` for a lease this session wrote earlier.",
+        "Wait path. On `antigravity`, the lawful pre-CLEAN wait is the existing Approach 3: the shepherd warns the person that the pane will lock and gets an explicit yes, and only then runs `verify:review-monitor --approach3 --approach3-warned` and blocking `pr:watch` in its own session. Post-CLEAN stays `pr:wait-mergeable-and-merge`. An unattended Antigravity shepherd has no person to say yes: it stops at PR-open under the existing `stop-at: pr-open` rule with a named merge-path owner on another host, or reports `BLOCKED`. It never sets `--approach3-warned` without that yes.",
+        "Leases from other sessions. A live Tier-1 sticky lease written by another session still elevates `verify:review-monitor` as today: that session owns the wait, and the Antigravity shepherd attaches to that owner or stops (existing register-conflict rule). A leftover lease the Antigravity session wrote is released with `review-monitor:release`; any other leftover lease expires on its existing timer.",
+        "No Antigravity primitive. The research child is not an Approach-1 primitive; `PLATFORM_PRIMITIVES` and `APPROACH1_BOUND_PLATFORM_PRIMITIVES` do not change.",
+        "Text. The review-cycle monitoring-tier list and the swarm agy host row say an Antigravity session babysits with Approach 3 after a person's yes, or hands the wait to a merge-path owner on another host, and name `review-monitor:release` for a lease it wrote. The review-cycle sentence that says foreign-session stamps are ignored is corrected to what the code does: a stamp bound to another session is ignored; an unbound stamp is read by other sessions for 8 hours, except on an Antigravity-only session.",
+        "Surfaces. `packages/core/src/review-monitor/tier-detection.ts`, `packages/core/src/review-monitor/record.ts`, the review-cycle and swarm skill entries in `content/packs/skills/skills-pack-0.1.json` and their rendered `SKILL.md`, with unit tests. No change to the hooks, the hook deny text, `agy-wire.ts`, `bounded-pr-watch-deny.ts`, `verify.ts` logic or `pr-watch/main.ts` logic.",
+        "With only `ANTIGRAVITY_CONVERSATION_ID` declared, `probeMonitoringTier` returns Tier 3 with descriptor `antigravity`, also when a fresh unbound `spawn_subagent` or `cursor-task` stamp exists and when `DEFT_HAS_SPAWN_SUBAGENT=1` or `DEFT_PROBE_GROK_BUILD=1` is set.",
+        "With `ANTIGRAVITY_CONVERSATION_ID` and a second declared host (for example `GROK_SESSION_ID`), the probe result equals today's result for the same environment and stamp.",
+        "On an Antigravity-only session, a host-native Tier-1 marker (for example `GROK_BUILD=1`), `DEFT_AGENT_RUNTIME=claude-code`, a fresh stamp bound to the reader's session id for `spawn_subagent` and for `cursor-task`, a Tier-2 signal, and a raw `DEFT_MONITOR_TIER=1` each give the same result as today.",
+        "On a session that does not declare Antigravity, with raw `DEFT_MONITOR_TIER=3`, no raw Tier-1 marker and a fresh `spawn_subagent` stamp, the probe still returns Tier 1 as today.",
+        "On a session whose probe descriptor is `antigravity`, `review-monitor:register` with a Tier-1 primitive exits non-zero, writes no lease comment and no stamp, and its message names Approach 3 and `review-monitor:release`.",
+        "On an Antigravity-only session with no Tier-1 lease on the PR, bare `pr:watch` passes the bounded deny and `verify:review-monitor --approach3 --approach3-warned` returns ready; with a live Tier-1 lease from another session, verify still elevates as today.",
+        "The review-cycle and swarm skill text (pack source and rendered) state the Antigravity wait path, the person's yes before `--approach3-warned`, the unattended hand-off, the release recovery, and the corrected stamp sentence; the rendered skills match `task packs:render`.",
+        "`PLATFORM_PRIMITIVES`, `APPROACH1_BOUND_PLATFORM_PRIMITIVES`, `agy-wire.ts` and the hook deny text are unchanged."
+      ],
+      "admitted_source_digest": "a306162c5061097d84bd06e396e5edd4c4b1c50280a319455a812488458d433c",
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Probe. (a) Every session where `detectDeclaredIdentityHosts(raw)` (`session/host-session-owner.ts`) does not return exactly `[\"agy\"]`, including one that declares Antigravity and another host, runs today's `probeMonitoringTier` code path unchanged: stamp merge, then override with the Tier-3 refusal, then the natural probe. (b) Antigravity-only branch, when that call returns exactly `[\"agy\"]`: build the effective environment from the raw environment with the Directive Tier-1 flag keys removed (the `DEFT_PROBE_*` and `DEFT_HAS_*` keys that `probeNaturalTier` maps to a Tier-1 primitive), then merge a stamp only if it is bound to this reader's session id and accepted by `readHostCapabilityStamp`; an unbound stamp is not merged. On that effective environment run today's override-then-natural logic unchanged (`probeOverride`, the Tier-3 refusal against the natural probe, then `probeNaturalTier`), so `DEFT_MONITOR_TIER` keys from the raw environment or from a bound stamp (including a `cursor-task` stamp) behave exactly as today. If that logic returns Tier 1, Tier 2 or an override result, return it. If it returns the natural Tier 3 `generic-terminal`, return Tier 3 with descriptor `antigravity` and no primitive.",
+          "artifact_path": "packages/core/src/review-monitor/tier-detection.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Register. On a session whose probe descriptor is `antigravity`, `review-monitor:register` with any Tier-1 Approach-1 primitive fails closed before it writes the GitHub lease or the stamp. The one-line refusal names Approach 3 and `review-monitor:release -- --pr <N>` for a lease this session wrote earlier.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "Wait path. On `antigravity`, the lawful pre-CLEAN wait is the existing Approach 3: the shepherd warns the person that the pane will lock and gets an explicit yes, and only then runs `verify:review-monitor --approach3 --approach3-warned` and blocking `pr:watch` in its own session. Post-CLEAN stays `pr:wait-mergeable-and-merge`. An unattended Antigravity shepherd has no person to say yes: it stops at PR-open under the existing `stop-at: pr-open` rule with a named merge-path owner on another host, or reports `BLOCKED`. It never sets `--approach3-warned` without that yes.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "Leases from other sessions. A live Tier-1 sticky lease written by another session still elevates `verify:review-monitor` as today: that session owns the wait, and the Antigravity shepherd attaches to that owner or stops (existing register-conflict rule). A leftover lease the Antigravity session wrote is released with `review-monitor:release`; any other leftover lease expires on its existing timer.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "No Antigravity primitive. The research child is not an Approach-1 primitive; `PLATFORM_PRIMITIVES` and `APPROACH1_BOUND_PLATFORM_PRIMITIVES` do not change.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 6,
+          "text": "Text. The review-cycle monitoring-tier list and the swarm agy host row say an Antigravity session babysits with Approach 3 after a person's yes, or hands the wait to a merge-path owner on another host, and name `review-monitor:release` for a lease it wrote. The review-cycle sentence that says foreign-session stamps are ignored is corrected to what the code does: a stamp bound to another session is ignored; an unbound stamp is read by other sessions for 8 hours, except on an Antigravity-only session.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 7,
+          "text": "Surfaces. `packages/core/src/review-monitor/tier-detection.ts`, `packages/core/src/review-monitor/record.ts`, the review-cycle and swarm skill entries in `content/packs/skills/skills-pack-0.1.json` and their rendered `SKILL.md`, with unit tests. No change to the hooks, the hook deny text, `agy-wire.ts`, `bounded-pr-watch-deny.ts`, `verify.ts` logic or `pr-watch/main.ts` logic.",
+          "artifact_path": "packages/core/src/review-monitor/tier-detection.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 8,
+          "text": "With only `ANTIGRAVITY_CONVERSATION_ID` declared, `probeMonitoringTier` returns Tier 3 with descriptor `antigravity`, also when a fresh unbound `spawn_subagent` or `cursor-task` stamp exists and when `DEFT_HAS_SPAWN_SUBAGENT=1` or `DEFT_PROBE_GROK_BUILD=1` is set.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 9,
+          "text": "With `ANTIGRAVITY_CONVERSATION_ID` and a second declared host (for example `GROK_SESSION_ID`), the probe result equals today's result for the same environment and stamp.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 10,
+          "text": "On an Antigravity-only session, a host-native Tier-1 marker (for example `GROK_BUILD=1`), `DEFT_AGENT_RUNTIME=claude-code`, a fresh stamp bound to the reader's session id for `spawn_subagent` and for `cursor-task`, a Tier-2 signal, and a raw `DEFT_MONITOR_TIER=1` each give the same result as today.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 11,
+          "text": "On a session that does not declare Antigravity, with raw `DEFT_MONITOR_TIER=3`, no raw Tier-1 marker and a fresh `spawn_subagent` stamp, the probe still returns Tier 1 as today.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 12,
+          "text": "On a session whose probe descriptor is `antigravity`, `review-monitor:register` with a Tier-1 primitive exits non-zero, writes no lease comment and no stamp, and its message names Approach 3 and `review-monitor:release`.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 13,
+          "text": "On an Antigravity-only session with no Tier-1 lease on the PR, bare `pr:watch` passes the bounded deny and `verify:review-monitor --approach3 --approach3-warned` returns ready; with a live Tier-1 lease from another session, verify still elevates as today.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 14,
+          "text": "The review-cycle and swarm skill text (pack source and rendered) state the Antigravity wait path, the person's yes before `--approach3-warned`, the unattended hand-off, the release recovery, and the corrected stamp sentence; the rendered skills match `task packs:render`.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 15,
+          "text": "`PLATFORM_PRIMITIVES`, `APPROACH1_BOUND_PLATFORM_PRIMITIVES`, `agy-wire.ts` and the hook deny text are unchanged.",
+          "artifact_path": "packages/core/src/review-monitor/tier-detection.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "id": "github.issue.6673811772",
+    "updated": "2026-11-29T02:45:54Z"
+  }
+}
