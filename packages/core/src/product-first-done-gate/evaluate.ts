@@ -95,8 +95,6 @@ import {
   readAdmittedSourceExtractor,
   readAdmittedSourceSentences,
   readPlanAcceptance,
-  STATEMENT_SENTENCE_NARRATIVE_KEYS,
-  stampAcceptanceFromLiteralCapture,
   validatePlanAcceptance,
 } from "./acceptance.js";
 import {
@@ -116,6 +114,7 @@ import {
   projectHasSuiteFloor,
   type VerifyAcResolution,
 } from "./empty-resolution.js";
+import { acceptanceForSentenceFloor } from "./sentence-floor-acceptance.js";
 import type { AcSourceRung, PlanAcceptance } from "./types.js";
 
 export interface VerifyAcResult extends LiteralAcceptanceGateResult {
@@ -1712,54 +1711,6 @@ function asPlanRecord(value: unknown): Record<string, unknown> | null {
     return value as Record<string, unknown>;
   }
   return null;
-}
-
-/**
- * Narrative text the production stamp reads. A generated brief carries this
- * body. A bare title or an evidence item is not that body (#3550).
- */
-function planCarriesNarrativeStatement(plan: Record<string, unknown>): boolean {
-  const narratives = asPlanRecord(plan.narratives);
-  if (narratives === null) {
-    return false;
-  }
-  for (const key of STATEMENT_SENTENCE_NARRATIVE_KEYS) {
-    const value = narratives[key];
-    if (typeof value === "string" && /[A-Za-z]/.test(value)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function walkedClauseCount(walked: unknown): number {
-  const clauses = asPlanRecord(walked)?.clauses;
-  return Array.isArray(clauses) ? clauses.length : 0;
-}
-
-/**
- * The sentence list the floor checks. A stored list wins. A generated brief
- * that has clauses and narrative statement text, but has not stored a list,
- * still goes through the production stamp (#3550).
- */
-function acceptanceForSentenceFloor(plan: Record<string, unknown>, walked: unknown): unknown {
-  const current = plan.acceptance ?? walked;
-  const stored = asPlanRecord(plan.acceptance);
-  if (stored !== null && Object.hasOwn(stored, "sentences") && stored.sentences !== undefined) {
-    return stored;
-  }
-  if (walkedClauseCount(walked) === 0 || !planCarriesNarrativeStatement(plan)) {
-    return current;
-  }
-  try {
-    const stamped = stampAcceptanceFromLiteralCapture(plan);
-    if (stamped.acceptance !== undefined) {
-      return stamped.acceptance;
-    }
-  } catch {
-    // A safety refusal is already the walk verdict. Do not replace it with a throw.
-  }
-  return current;
 }
 
 function normalizeIdentityText(text: string): string {

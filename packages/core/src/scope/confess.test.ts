@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { acceptanceForSentenceFloor } from "../product-first-done-gate/sentence-floor-acceptance.js";
 import { evaluateStatementSentenceCoverage, readAcceptanceClauses } from "../verify-ac/clauses.js";
 import { formatBriefJson } from "./brief-io.js";
 import { CONFESS_ACTION, CONFESS_VERB, confessOnBrief, confessSentencesOnPlan } from "./confess.js";
@@ -146,6 +147,49 @@ describe("scope:confess (#6644)", () => {
     const clauseText = confessSentencesOnPlan(unpinned, { sentences: [CLAUSE_ONE] });
     expect(clauseText.ok).toBe(false);
     expect(clauseText.message).toContain("clause 1 text");
+  });
+
+  describe("#7587 shared sentence list", () => {
+    function unstoredPlan(extra: Record<string, unknown> = {}): Record<string, unknown> {
+      const body = plan(extra);
+      const acc = body.acceptance as Record<string, unknown>;
+      delete acc.sentences;
+      delete acc.admitted_source_sentences;
+      body.narratives = { Overview: `${CLAUSE_ONE} ${NOISE_A} ${NOISE_B}` };
+      return body;
+    }
+
+    it("clauses 1-3: with no stored list, --all-unmapped confesses what the floor lists as unmapped and stores the list", () => {
+      const body = unstoredPlan();
+      const floor = acceptanceForSentenceFloor(body, body.acceptance) as Record<string, unknown>;
+      const expected = evaluateStatementSentenceCoverage(
+        floor,
+        readAcceptanceClauses(body.acceptance as Record<string, unknown>),
+      ).unmapped;
+      expect(expected.length).toBeGreaterThan(0);
+      const result = confessSentencesOnPlan(body, { allUnmapped: true });
+      expect(result.ok).toBe(true);
+      expect(result.confessed).toEqual([...expected]);
+      const stored = body.acceptance as Record<string, unknown>;
+      expect(stored.sentences).toEqual(floor.sentences);
+      expect(stored.confessions).toEqual([...expected]);
+      expect(unmapped(body)).toEqual([]);
+    });
+
+    it("clause 4: clause text still refuses on a computed list", () => {
+      const body = unstoredPlan();
+      const result = confessSentencesOnPlan(body, { sentences: [CLAUSE_ONE] });
+      expect(result.ok).toBe(false);
+      expect(result.message).toContain("clause 1 text");
+      expect((body.acceptance as Record<string, unknown>).sentences).toBeUndefined();
+    });
+
+    it("clause 4: a pin removed while its digest remains still refuses on a computed list", () => {
+      const body = unstoredPlan({ admitted_source_digest: "a".repeat(64) });
+      const result = confessSentencesOnPlan(body, { allUnmapped: true });
+      expect(result.ok).toBe(false);
+      expect(result.message).toContain("admitted-source pin is missing");
+    });
   });
 
   it("reports an unreadable brief and an empty --all-unmapped as unchanged", () => {
