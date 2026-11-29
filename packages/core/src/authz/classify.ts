@@ -4533,11 +4533,53 @@ function allSegmentsPlainRead(text: string): boolean {
   return true;
 }
 
+/**
+ * Quoted-glob mention (#7567). A quoted regex such as `'BEGIN .* KEY'` reads as a glob that
+ * could match a flag name once quotes are stripped, and a pipe inside the quotes makes the
+ * split untrusted, so a read-only `git diff | grep -E '...|...' | head || true` was refused.
+ * When no literal flag name appears and the quoting is simple (no backslash, no `$'`, no
+ * `$` or backtick inside double quotes, every quote closed), strip the quotes and turn
+ * separator and redirect characters inside them into `_`, so the plain-read test runs on
+ * what the shell actually splits while quoted option words stay visible.
+ * Returns null when this relaxation does not apply; the caller then keeps the strict rule.
+ */
+function maskQuotedRegions(command: string, texts: readonly [string, string]): string | null {
+  for (const text of texts) {
+    for (const name of KILL_SWITCH_BASENAMES) if (text.includes(name)) return null;
+  }
+  const raw = stripLineContinuations(command);
+  if (raw.includes("\\") || raw.includes("$'")) return null;
+  let out = "";
+  let sawQuote = false;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i] as string;
+    // A comment can hold a stray quote that pairs with a later one: stay strict.
+    if (ch === "#") return null;
+    if (ch !== "'" && ch !== '"') {
+      out += ch;
+      continue;
+    }
+    const close = raw.indexOf(ch, i + 1);
+    if (close < 0) return null;
+    const body = raw.slice(i + 1, close);
+    if (ch === '"' && (body.includes("$") || body.includes("`"))) return null;
+    sawQuote = true;
+    // Keep the quoted text so option words (`'-o'`) stay visible to the read test; only
+    // neutralize characters that would split or redirect if they were unquoted.
+    out += body.replace(/[;&|<>\r\n]/g, "_");
+    i = close;
+  }
+  return sawQuote ? out : null;
+}
+
 function mentionRefused(command: string): boolean {
   const texts = normalizeMentionText(command);
   if (!mentionsKillSwitchText(texts)) return false;
   const dataLine = quotedHereDocDataLine(command);
   if (dataLine !== null) return mentionsKillSwitchText(normalizeMentionText(dataLine));
+  const masked = maskQuotedRegions(command, texts);
+  // The mention stays: refused unless every segment of the masked line is a plain read.
+  if (masked !== null) return !allSegmentsPlainRead(normalizeMentionText(masked)[0]);
   if (!splitIsTrusted(command, texts[0])) return true;
   return !allSegmentsPlainRead(texts[0]);
 }
