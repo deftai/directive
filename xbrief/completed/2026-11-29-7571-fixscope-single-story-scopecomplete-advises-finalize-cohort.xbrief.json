@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7571",
-    "updated": "2026-11-29T15:27:28Z"
+    "updated": "2026-11-29T16:04:06Z"
   },
   "plan": {
     "title": "fix(scope): single-story scope:complete advises finalize-cohort instead of refusing (#7562 item 7)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "fix(scope): single-story scope:complete advises finalize-cohort instead of refusing (#7562 item 7)",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7571",
@@ -19,42 +19,77 @@
     "items": [
       {
         "title": "When the target story's own product PR is merged, a single-story `scope:complete` completes it even if two or more other active briefs also have merged product PRs.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.1",
         "narrative": {
           "Acceptance": "a test with the target's own PR merged and two other merged briefs completes through lifecycleMain with exit 0"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4b98729bf0116f7efe874d6caa7794b183a6daa8",
+          "recorded_at": "2026-11-29T16:04:06Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "In that case `scope:complete` prints the `swarm:finalize-cohort` command for the other merged active briefs as advice, and it exits 0 when the completion succeeds.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.2",
         "narrative": {
           "Acceptance": "the gate returns an advice line with the finalize-cohort command and lifecycleMain prints it on success"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4b98729bf0116f7efe874d6caa7794b183a6daa8",
+          "recorded_at": "2026-11-29T16:04:06Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The printed `swarm:finalize-cohort` command lists the right PR for each brief it names, and never names the target story after it is completed.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.3",
         "narrative": {
           "Acceptance": "the advice lists only the other merged briefs' PRs and cohorts, never the target"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4b98729bf0116f7efe874d6caa7794b183a6daa8",
+          "recorded_at": "2026-11-29T16:04:06Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "`--in-pr` and `swarm:finalize-cohort` behavior is unchanged.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.4",
         "narrative": {
           "Acceptance": "the in-PR case still returns before any lookup and finalize-cohort code is not touched"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4b98729bf0116f7efe874d6caa7794b183a6daa8",
+          "recorded_at": "2026-11-29T16:04:06Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "All other `scope:complete` refusals (delivery evidence missing, unmerged target, verify:ac, spec drift) are unchanged.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.5",
         "narrative": {
           "Acceptance": "runTransition refusals are not edited; the existing scope tests for them still pass"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4b98729bf0116f7efe874d6caa7794b183a6daa8",
+          "recorded_at": "2026-11-29T16:04:06Z",
+          "recorded_by": "scope:complete"
         }
       }
     ],
@@ -170,9 +205,38 @@
         "github_issue_id": 6680255069,
         "origin": "deftai/directive#7571",
         "id": "github.issue.6680255069"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "e9ab962adc9384b957c4fe9ff3fd040e76106e00",
+        "prNumber": 7576,
+        "prBase": "master",
+        "mergeCommit": "4b98729bf0116f7efe874d6caa7794b183a6daa8",
+        "deliveryBranch": "master",
+        "deliveryCommit": "4b98729bf0116f7efe874d6caa7794b183a6daa8",
+        "verifiedAt": "2026-11-29T16:04:06Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7574
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-29T16:04:06Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-29T16:04:06Z"
       }
     },
     "id": "github.issue.6680255069",
-    "updated": "2026-11-29T15:27:28Z"
+    "updated": "2026-11-29T16:04:06Z"
   }
 }
