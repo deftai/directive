@@ -60,7 +60,7 @@ describe("policy_anchored_review_response_3452", () => {
     expect(section).toMatch(/Local review pass/);
     expect(section).toMatch(/Never push per finding|never push per finding/);
     expect(section).toMatch(/[Rr]iders/);
-    expect(section).toMatch(/mechanical rebases/);
+    expect(section).toMatch(/Riders are allowed on base merges/);
   });
   it("rounds_tripwire_composes_3448_escalates_3434", () => {
     const section = policySection();
