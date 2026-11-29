@@ -1,0 +1,744 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7432",
+    "updated": "2026-11-29T22:00:19Z"
+  },
+  "plan": {
+    "title": "[framework-gap] scope:complete clause walk reads HEAD instead of --merge-commit, breaking close-out after later refactors",
+    "status": "running",
+    "narratives": {
+      "Description": "After a story's product PR merges, scope:complete re-reads each bound acceptance file from the current checkout, so a later refactor, rename or deletion stops a shipped story from closing without an operator grant. The clause walk must instead read the bound file's existence, type and content at the merge commit the delivery gate joined to the story's PR.",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7432",
+      "Overview": "\n1. Tree source. `scope:complete` passes the clause walk the merge commit from a successful delivery gate whose provenance disposition is `delivered` (supplied with `--merge-commit` or discovered from a `deft-story` PR, after the existing identity join and ancestry check). It never uses `smallChangeLane.deliveredCommit`, a raw CLI value, or brief text that did not pass that gate. With no such commit (`--in-pr`, non-delivery dispositions, standalone `verify:ac`, `deft check`), the walk reads the working tree as today.\n2. One tree for the whole static check. Existence, file type and quoted-token content are all read from the selected commit. Only regular blob entries (modes 100644 / 100755) count as a shipped file; a symlink or gitlink entry fails as \"not a shipped file\". Path containment refuses absolute paths and `..` segments before the tree read. The declared-scope check (#3835) still runs first, unchanged.\n3. Reader. Use one tree reader with `--no-replace-objects` and an injected `runGit`, reusing the pattern in `freshness/generation-gate.ts` (`ls-tree` probe then `show <oid>:<path>`). It separates absent, unreadable and present. An unreadable commit or object fails the clause closed with a remedy to fetch the commit; it never falls back to the working tree.\n4. Diagnostics. Each walked row names the tree it read (`merge <short sha>` or `working tree`).\n5. Unchanged: executed acceptance commands and the #7047 declared-test floor run in the working tree; grant handling (#6644), token polarity (#7170 / #6269), the declared scope, the delivery identity join, and the `deft check` session-completed re-walk (#7596) do not change.\n\n## Acceptance Criteria\n\n- [ ] Given a delivered merge commit whose bound file holds every quoted token and a working tree where a later commit moved one token to another file, `scope:complete` passes the clause.\n- [ ] Given a delivered merge commit whose bound file lacks a token and a working tree whose file has it, `scope:complete` fails the clause.\n- [ ] Given a bound file renamed or deleted after the delivered merge commit, `scope:complete` checks it at that commit and does not report \"artifact missing\".\n- [ ] Given a supplied `--merge-commit` and a discovered `deft-story` merge commit, both select the merge tree; a `smallChangeLane.deliveredCommit` alone does not.\n- [ ] Given `--in-pr` or a non-delivery disposition, the walk reads the working tree as today.\n- [ ] Given a delivered merge commit whose object is not available locally, the clause fails closed with a fetch remedy and is not read from the working tree.\n- [ ] A bound path that is a symlink or gitlink entry at the merge commit fails as not a shipped file.\n- [ ] The tree reader passes `--no-replace-objects`.\n- [ ] Walk diagnostics name the tree each row was read from.\n\n\n",
+      "Constraint": "- Matching quoted tokens across all `file_scope` files (critics 7262033405 finding 3, 7262033665 finding 4, 7262085642 finding 2).\n- Passing when either the working tree or the merge commit holds the token (critics 7262033405 finding 3, 7262033665 finding 4, 7262085642 finding 1).\n- Taking the tree from a caller-supplied value that skipped the delivery gate, including `smallChangeLane.deliveredCommit` (critics 7262033405 finding 1, 7262033665 finding 1).\n- Trusting a merge commit stamped in brief text on ancestry alone, or falling back to the working tree when it fails (audit 7262120505 findings 1 and 2; moved to #7596).\n- Checking out the merge commit or running acceptance commands against it (critics 7262033405 finding 5, 7262033665 finding 7).\n- A new authorization store, verb or gate.",
+      "Labels": "design-critique:ingest-ready",
+      "UserStory": "As a Directive operator, I want scope:complete to check bound files at the delivered merge commit, so that a later refactor does not block closing a shipped story.",
+      "ImplementationPlan": "1. packages/core/src/verify-ac/clauses.ts: add an optional mergeTree option (commit, runGit) to ClauseWalkOptions; walkOne reads existence, type and quoted-token content through one reader using git --no-replace-objects (ls-tree probe then show <oid>:<path>), accepts only regular blobs (100644/100755), refuses absolute and .. paths before the read, fails closed with a fetch remedy when the commit or object is unreadable (never the checkout), and labels each row with the tree it read. 2. packages/core/src/product-first-done-gate/evaluate.ts: add an option carrying the gate-joined merge commit and pass it to walkAcceptanceClauses. 3. packages/core/src/scope/transition.ts: pass only the merge commit from the successful delivery gate (provenance disposition delivered, supplied --merge-commit or discovered deft-story PR); never smallChangeLane.deliveredCommit or raw input; --in-pr and non-delivery dispositions pass none. 4. Tests in clauses.test.ts, product-first-done-gate/product-first-done-gate.test.ts and scope/transition.test.ts. Out of scope: the deft check re-walk (#7596), token polarity (#7170), executed commands and the test floor (stay in the working tree), cross-file token matching, any new store or gate.",
+      "Traces": "Issue #7432"
+    },
+    "items": [
+      {
+        "title": "Tree source. `scope:complete` passes the clause walk the merge commit from a successful delivery gate whose provenance disposition is `delivered` (supplied with `--merge-commit` or discovered from a `deft-story` PR, after the existing identity join and ancestry check). It never uses `smallChangeLane.deliveredCommit`, a raw CLI value, or brief text that did not pass that gate. With no such commit (`--in-pr`, non-delivery dispositions, standalone `verify:ac`, `deft check`), the walk reads the working tree as today.",
+        "status": "proposed",
+        "id": "clause.1",
+        "narrative": {
+          "Acceptance": "When the delivery gate joins a delivered merge commit, scope:complete passes that commit to the clause walk and never uses the lane deliveredCommit or raw input"
+        }
+      },
+      {
+        "title": "One tree for the whole static check. Existence, file type and quoted-token content are all read from the selected commit. Only regular blob entries (modes 100644 / 100755) count as a shipped file; a symlink or gitlink entry fails as \"not a shipped file\". Path containment refuses absolute paths and `..` segments before the tree read. The declared-scope check (#3835) still runs first, unchanged.",
+        "status": "proposed",
+        "id": "clause.2",
+        "narrative": {
+          "Acceptance": "Given a delivered merge commit, the walk returns existence, file type and quoted-token content from that commit, and a symlink or gitlink entry fails"
+        }
+      },
+      {
+        "title": "Reader. Use one tree reader with `--no-replace-objects` and an injected `runGit`, reusing the pattern in `freshness/generation-gate.ts` (`ls-tree` probe then `show <oid>:<path>`). It separates absent, unreadable and present. An unreadable commit or object fails the clause closed with a remedy to fetch the commit; it never falls back to the working tree.",
+        "status": "proposed",
+        "id": "clause.3",
+        "narrative": {
+          "Acceptance": "When the tree reader runs it passes --no-replace-objects, and an unreadable commit or object fails the clause closed with a fetch remedy"
+        }
+      },
+      {
+        "title": "Diagnostics. Each walked row names the tree it read (`merge <short sha>` or `working tree`).",
+        "status": "proposed",
+        "id": "clause.4",
+        "narrative": {
+          "Acceptance": "When a clause row is walked, it shows merge <short sha> or working tree as the tree it read"
+        }
+      },
+      {
+        "title": "Unchanged: executed acceptance commands and the #7047 declared-test floor run in the working tree; grant handling (#6644), token polarity (#7170 / #6269), the declared scope, the delivery identity join, and the `deft check` session-completed re-walk (#7596) do not change.",
+        "status": "proposed",
+        "id": "clause.5",
+        "narrative": {
+          "Acceptance": "Given acceptance commands, the declared test floor and the deft check re-walk, each then runs in the working tree exactly as today"
+        }
+      },
+      {
+        "title": "Given a delivered merge commit whose bound file holds every quoted token and a working tree where a later commit moved one token to another file, `scope:complete` passes the clause.",
+        "status": "proposed",
+        "id": "clause.6",
+        "narrative": {
+          "Acceptance": "Given a token moved to another file after the merge commit, scope:complete passes the clause because the merge commit file holds every token"
+        }
+      },
+      {
+        "title": "Given a delivered merge commit whose bound file lacks a token and a working tree whose file has it, `scope:complete` fails the clause.",
+        "status": "proposed",
+        "id": "clause.7",
+        "narrative": {
+          "Acceptance": "Given a token absent at the merge commit but present in the working tree, scope:complete fails the clause"
+        }
+      },
+      {
+        "title": "Given a bound file renamed or deleted after the delivered merge commit, `scope:complete` checks it at that commit and does not report \"artifact missing\".",
+        "status": "proposed",
+        "id": "clause.8",
+        "narrative": {
+          "Acceptance": "Given a bound file renamed or deleted after the merge commit, scope:complete reads it at that commit and returns no artifact-missing failure"
+        }
+      },
+      {
+        "title": "Given a supplied `--merge-commit` and a discovered `deft-story` merge commit, both select the merge tree; a `smallChangeLane.deliveredCommit` alone does not.",
+        "status": "proposed",
+        "id": "clause.9",
+        "narrative": {
+          "Acceptance": "Given a supplied --merge-commit or a discovered deft-story merge commit, the walk selects that tree; a lane deliveredCommit alone selects nothing"
+        }
+      },
+      {
+        "title": "Given `--in-pr` or a non-delivery disposition, the walk reads the working tree as today.",
+        "status": "proposed",
+        "id": "clause.10",
+        "narrative": {
+          "Acceptance": "Given --in-pr or a non-delivery disposition, the walk reads the working tree as it does today"
+        }
+      },
+      {
+        "title": "Given a delivered merge commit whose object is not available locally, the clause fails closed with a fetch remedy and is not read from the working tree.",
+        "status": "proposed",
+        "id": "clause.11",
+        "narrative": {
+          "Acceptance": "Given a delivered merge commit whose object is missing locally, the clause fails closed with a fetch remedy and is not read from the working tree"
+        }
+      },
+      {
+        "title": "A bound path that is a symlink or gitlink entry at the merge commit fails as not a shipped file.",
+        "status": "proposed",
+        "id": "clause.12",
+        "narrative": {
+          "Acceptance": "Given a bound path that is a symlink or gitlink at the merge commit, the clause fails as not a shipped file"
+        }
+      },
+      {
+        "title": "The tree reader passes `--no-replace-objects`.",
+        "status": "proposed",
+        "id": "clause.13",
+        "narrative": {
+          "Acceptance": "Given any tree read, the git invocation includes --no-replace-objects, and a test fails when the flag is absent"
+        }
+      },
+      {
+        "title": "Walk diagnostics name the tree each row was read from.",
+        "status": "proposed",
+        "id": "clause.14",
+        "narrative": {
+          "Acceptance": "When the walk output renders, it shows for each row the tree it was read from"
+        }
+      }
+    ],
+    "tags": [
+      "design-critique:ingest-ready"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7432",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7432: [framework-gap] scope:complete clause walk reads HEAD instead of --merge-commit, breaking close-out after later refactors"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/1709",
+        "type": "x-xbrief/refs",
+        "title": "Issue #1709"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "deft-story",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L4"
+        },
+        {
+          "command": "deft check",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L4"
+        }
+      ],
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "file_scope": [
+          "packages/core/src/verify-ac/clauses.ts",
+          "packages/core/src/verify-ac/clauses.test.ts",
+          "packages/core/src/product-first-done-gate/evaluate.ts",
+          "packages/core/src/product-first-done-gate/product-first-done-gate.test.ts",
+          "packages/core/src/scope/transition.ts",
+          "packages/core/src/scope/transition.test.ts",
+          "changelog.d/7432-clause-walk-merge-tree.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6639034542.json"
+        ],
+        "verify_commands": [
+          "npx vitest run packages/core/src/verify-ac/clauses.test.ts packages/core/src/scope/transition.test.ts packages/core/src/product-first-done-gate/product-first-done-gate.test.ts"
+        ],
+        "size": "medium",
+        "file_scope_confidence": "high",
+        "depends_on": [],
+        "expected_outputs": [
+          "walkOne reads existence, type and content from the delivered merge commit when one is given",
+          "scope:complete passes only the delivery-gate merge commit to the clause walk",
+          "an unreadable merge commit fails the clause closed with a fetch remedy"
+        ],
+        "conflict_group": "verify-ac-clause-walk",
+        "model_tier": "standard",
+        "acceptance_criteria_justification": "The nine criteria and five contract items are the arc's accepted recut lean for #7432, harvested one clause each."
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "issueCommentThread": [
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: triage\n```\n\nStop 1 — Gate (arc 7432; no-ingest)\n\nmechanism-shaped: true\ndesign-critique: warranted, because the fix changes which tree the scope:complete acceptance clause walk trusts as evidence (the working tree today, a merge commit after the fix); a wrong choice either keeps failing shipped stories or credits a clause from a commit that is not the story's delivered code.\n\nTarget-digest: sha256:6d4e4d942f77330336112a440a2e874c89fdaa02af9356b9242380db03bad466\ndispatch-sha: af4a3403641c85b0e42f9ccb6ac886ee832132d3\ndest: .deft-scratch/worktrees/arc-7432 (pinKind origin-default, process-only-no-install)\narc-mode: no-ingest\nyolo-standing: on\ncharter: open critique\nspend-recommend: N≥3\nspend: N≥3\nspend-ask: resolved\nspend-why: the issue itself names more than one remedy (read the bound file at the merge commit, or match tokens across file_scope files), and a third (pass if either the working tree or the merge commit holds the token) is plausible; the choice decides what evidence a completion gate accepts. Three critics of three model families.\ndual-stop-reserved: first post-lean pain-audit of asserted coverage in-cap via evaluateDualStopParentPath; raise after reserved spent\nmateriality-bar: open\ntarget-kind: issue\nceiling-kind: comment-id\nverification-path: pin-read git show af4a3403641c85b0e42f9ccb6ac886ee832132d3: + dest cwd-without-occupy\npain: P1, P2\n\n## In plain English\nWhen `deft scope:complete` closes a story after its product PR merged, it re-checks each acceptance clause by reading the file the clause is bound to and looking for the clause's quoted words. It reads that file from the current checkout, not from the commit that shipped the story. If a later PR moves a quoted string into a constant, renames the file or deletes it, the earlier story can no longer close, although its code shipped and was tested. The only way out today is an operator grant. The open question is which tree the check should read, and what makes that tree trustworthy.\n\n## Pains\n- P1 — `scope:complete` with a merge commit (passed with `--merge-commit` or discovered from a `deft-story` PR) checks quoted tokens against the file in the working tree, so a later change on the delivery branch that moves a token out of the bound file fails an already-shipped clause with `clause-walk-failed`, and close-out needs an `acceptance-disposition` grant.\n- P2 — The existence and file-type checks on a bound artifact path read the working tree too, so a file moved or removed after the merge fails the clause as \"artifact missing at stated path\".\n\n## Out of this arc\n- Standalone `verify:ac` and `deft check` with no merge commit: they keep reading the working tree.\n- Quoted-token polarity and which phrases count as tokens (#7170 / #6269).\n- The delivery identity join itself (which merge commit a story may claim, #3675 / #5710); the arc may rely on it but does not redesign it.\n- Acceptance-disposition grants (#6644) and the spec-drift guard.\n\n## Anchors at the dispatch SHA (claims, to be re-verified)\n- `packages/core/src/verify-ac/clauses.ts` 1566-1700: `walkOne` resolves the artifact under `projectRoot` and uses `existsSync`, `statSync` and `readFileSync` on the working tree.\n- `packages/core/src/verify-ac/clauses.ts` 2045-2052: `walkAcceptanceClauses(clauses, projectRoot, { declaredScope })` takes no commit.\n- `packages/core/src/product-first-done-gate/evaluate.ts` 1490-1511: `applyClauseWalk` passes only `projectRoot` and the declared scope.\n- `packages/core/src/scope/transition.ts` 845-918: the delivery gate (`discoverDeliveryEvidenceForComplete`, `evaluateDeliveryGate`) runs and stamps delivered provenance before the acceptance walk at line 1000; `driftDelivery` already carries the product merge commit for the spec-drift proof (#6335).\n- `packages/core/src/scope/acceptance-evidence.ts` 2634-2678: `evaluateScopeCompleteAcceptanceWalk` reads the stamped `mergeCommit` only to pick the remedy text, not to read files.\n- `packages/core/src/scope/delivery-evidence.ts` 2064-2080 and 3006-3045: merge commit vs PR `merge_commit_sha` join, and ancestry of the merge commit to the refreshed delivery ref.\n\n",
+          "id": 7261972483,
+          "html_url": "https://github.com/deftai/directive/issues/7432#issuecomment-7261972483",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T20:18:21Z",
+          "updated_at": "2026-11-29T20:18:21Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\npanel-deposit\nround: 1\nsiblings: 3\ninput-ceiling: 7261975383\nseat: codex launcher: codex (exec --ephemeral --sandbox read-only -C dest -o file)\nseat: grok launcher: grok (--cwd dest --prompt-file envelope --permission-mode auto --disable-web-search --no-subagents)\nseat: claude launcher: spawn_subagent (native Claude Code Agent, model opus, read-only)\n\ncharter: open critique\nspend: N≥3\narc-mode: no-ingest\nmateriality-bar: open\ndispatch-sha: af4a3403641c85b0e42f9ccb6ac886ee832132d3\ndest: .deft-scratch/worktrees/arc-7432\nverification-path: pin-read git show af4a3403641c85b0e42f9ccb6ac886ee832132d3: + dest cwd-without-occupy\naudit-targets: none\nStop 1 cite: comment 7261972483\n\n## Launch posture (disclosed)\n- The parent is Claude Code. The three seats are three model families (Codex, Grok, Claude), each run read-only against the dest. Launch probe: `codex --version` and `grok --version` both answered before this deposit.\n- Codex and Grok have no GitHub access; all three seats read the same parent-written thread snapshot (issue body, Stop 1, this deposit) up to the input ceiling. The parent posts each critic's final message verbatim.\n- This deposit carries no design content. Critics read code with `git show <dispatch-sha>:<path>`.\n- This deposit was created and then edited once, only to record its own comment id as the input ceiling.\n\n",
+          "id": 7261975383,
+          "html_url": "https://github.com/deftai/directive/issues/7432#issuecomment-7261975383",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T20:18:34Z",
+          "updated_at": "2026-11-29T20:18:38Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: none\n\n## In plain English\n\nBoth reported failures are supported by the pinned code: completion validates delivery, then checks the bound files in the current working tree. Later edits can therefore prevent an earlier story from closing.\n\nThe narrow remedy is to check each bound file in the validated delivery commit, including its existence and type. Searching across files or accepting whichever tree passes would weaken what the gate proves. The existing delivery checks provide the trust boundary; the new reader must preserve it.\n\nAll code references below were read at `af4a3403641c85b0e42f9ccb6ac886ee832132d3`. No tests, commands that change state, or network operations were run.\n\n### 1. blocks-the-design — The evidence tree must come from successful delivery validation\n\n**Evidence.** `packages/core/src/scope/transition.ts:845–918` discovers evidence, calls the delivery gate, refuses failures, and stamps provenance before the acceptance walk at lines 1000–1009. Existing controls include merge-commit equality with the PR’s `merge_commit_sha` in `scope/delivery-evidence.ts:2064–2079` and ancestry to the refreshed delivery ref at lines 3006–3044. Meanwhile, `scope/acceptance-evidence.ts:2659–2675` reads completion provenance only after running the walk, for verdict context.\n\n**Failure mode.** A new reader that accepts the raw CLI argument or arbitrary brief metadata independently of that validation lets the caller choose evidence from a different commit. In a swarm, a peer’s successful tree could then credit the wrong story. Ancestry alone would not establish the required PR identity.\n\n**Disposition consequence.** A remedy cannot bind merely as “pass `--merge-commit` to the walker.” It needs one explicit handoff from successful delivery validation to the static artifact reader, covering both supplied and discovered evidence. This reuses the existing identity join without redesigning it. Completion paths without validated delivered evidence must not silently acquire historical-tree authority.\n\n### 2. blocks-the-design — Existence, file type, and contents must use the same tree\n\n**Evidence.** `verify-ac/clauses.ts:1613–1650` resolves the path locally and checks existence and file type; lines 1684–1693 read local bytes and match tokens. `walkAcceptanceClauses` at lines 2045–2050 has no commit input. `product-first-done-gate/evaluate.ts:1507–1511` supplies only the project root and declared scope.\n\n**Failure mode.** Changing only the token read leaves P2 intact: a file removed after delivery fails before its historical contents can be read. Conversely, checking local file type while reading historical bytes combines evidence from different trees. Treating a Git read error as absence also conflates unavailable evidence with a proven missing path.\n\n**Disposition consequence.** Both pains require a single source selection covering existence, type, and contents. Historical lookup must distinguish absent, unreadable, and present entries and define which Git entry modes count as shipped files. No local fallback should turn an unavailable historical read into success.\n\nThere is an existing pattern to reuse: `freshness/generation-gate.ts:336–370` probes a pinned OID, separates absence from read failure, and reads content from that same OID. Its generation-specific API is not a ready-made artifact reader, but the mechanism already exists.\n\n### 3. blocks-the-design — Cross-file matching and “either tree passes” prove a different claim\n\n**Evidence.** The current walker first authorizes the bound path against declared scope (`verify-ac/clauses.ts:1582–1598`), then matches all required and forbidden tokens against that file’s contents (lines 1684–1693). Declared scope limits readable paths; it does not establish that all those files jointly implement the clause.\n\n**Failure mode.** Searching all scoped files can credit a token found only in a test, comment, or unrelated component. Accepting either the working tree or delivery tree can credit a later implementation that did not exist when the story shipped. For absence clauses, choosing whichever tree passes can likewise conceal prohibited content in the delivered version.\n\n**Disposition consequence.** Neither alternative is an equivalent remedy for P1/P2. The strongest argument for cross-file matching is legitimate constant extraction, but that requires a separate definition of multi-file evidence or dependency resolution. It would change this verdict only with an explicit acceptance contract for that broader claim. Reading the original bound path at delivery already addresses the reported later-refactor case.\n\n### 4. sharpens-framing — A SHA pin also needs protection from local Git reinterpretation\n\n**Evidence.** The existing pinned reader in `freshness/generation-gate.ts:336–346` passes `--no-replace-objects` for both tree lookup and content reads. The clause walker already requires declared-scope authorization before filesystem access (`verify-ac/clauses.ts:1582–1598`).\n\n**Failure mode.** A bare historical Git read can honor local replacement objects, so the displayed commit identifier need not guarantee the bytes expected from that object. Shared repository state makes this relevant to concurrent workers. Moving to Git also risks dropping the current authorization-before-read ordering.\n\n**Disposition consequence.** The historical-reader design can bind with explicit preservation of the declared-path boundary and replacement-disabled reads at a fixed validated object ID. This is an existing repository hardening pattern, not grounds for a new authorization subsystem. The selected tree and path should be visible in failure diagnostics.\n\n### 5. sharpens-framing — Historical static checks do not imply historical test execution\n\n**Evidence.** `scope/acceptance-evidence.ts:2640–2647` invokes the shared acceptance evaluator. The clause walk is applied separately within `product-first-done-gate/evaluate.ts:1608–1618`; grant-covered clauses are already excluded at lines 1500–1509.\n\n**Failure mode.** Redirecting the entire evaluator’s project root to a historical checkout could change command execution, policy lookup, and grant handling. Conversely, a report that says acceptance was verified “at the merge commit” could overstate what happened when only static file checks used that commit.\n\n**Disposition consequence.** Keep this change scoped to the static artifact source and describe that boundary explicitly. Proposed regression coverage should pair historical-pass/current-fail with historical-fail/current-pass, cover later deletion or rename and unreadable Git evidence, and exercise both supplied and discovered delivery commits. Existing command execution and grant semantics remain separate.",
+          "id": 7262033405,
+          "html_url": "https://github.com/deftai/directive/issues/7432#issuecomment-7262033405",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T20:22:53Z",
+          "updated_at": "2026-11-29T20:22:53Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: critic\n```\naudit-targets: none\n\n## In plain English\nThe core idea is right. When `scope:complete` has a merge commit that the delivery gate has checked, the static clause checks should read files from that commit, not from the current checkout. The lean must say exactly where that commit comes from. Today two commit values sit side by side, and one of them can be supplied by the caller. The lean must also handle the same-session `deft check` re-walk, which still reads the checkout. If it does not, the failure moves from close-out to the lifecycle PR's pre-PR check. Two of the remedies the issue names (matching tokens across files, or passing if either tree holds them) make the evidence weaker and should be rejected. The code already has git tree readers for this, including one that ignores git replace refs, and the fix should use them.\n\nI re-read all six anchors at `af4a3403`. They hold: `walkOne` uses `resolve`/`existsSync`/`statSync`/`readFileSync` under `projectRoot` (clauses.ts 1566-1724). `walkAcceptanceClauses` takes no commit (2045). `applyClauseWalk` passes `projectRoot` and `readDeclaredArtifactScope(plan)` only (evaluate.ts 1490-1511). `evaluateScopeCompleteAcceptanceWalk` uses the stamped `mergeCommit` only for `completionContext` remedy text (acceptance-evidence.ts 2662-2678). The identity join and ancestry check are at delivery-evidence.ts 2064 and 3006.\n\n### 1. sharpens-framing — The tree selector must be the gate-validated merge commit, not `laneDeliveredCommit`\nEvidence: transition.ts 892-893 sets `laneDeliveredCommit = options.smallChangeLane?.deliveredCommit ?? discovered.evidence?.mergeCommit`. A value supplied by the caller wins over the discovered, joined commit. That value is already passed into the acceptance walk at line 1004 (`smallChangeLane: { ..., deliveredCommit: laneDeliveredCommit }`). That makes it the easiest thing to reuse as the tree selector. `driftDelivery` (896-900) is the other candidate. It is built from `discovered.evidence.mergeCommit` alone.\nFailure mode: if the walk reads `options.smallChangeLane.deliveredCommit`, the caller chooses the evidence tree. Any commit that ever held the quoted tokens then credits the clause, even though it is not the story's delivered code. The identity join (#3675) and ancestry check never see that value.\nDisposition consequence: the lean names the source as the merge commit from the delivery gate, and only when `gate.ok` and `gate.provenance.disposition === \"delivered\"`. With no such commit (including `--in-pr` and non-delivery dispositions), the walk keeps reading the working tree. The lean says this as one rule.\n\n### 2. sharpens-framing — The same-session `deft check` re-walk keeps P1 alive on the lifecycle PR\nEvidence: `check/session-completed-ac.ts` (#3357) targets the brief that `scope:complete` just moved to `xbrief/completed/`, using the `.deft/cache/last-completed.json` marker. `check` must not soft-skip it. That walk goes through `evaluateVerifyAcFromPlan` and `applyClauseWalk` against the working tree. Stop 1's out-of-arc line says \"Standalone `verify:ac` and `deft check` with no merge commit\". But this brief now carries a stamped delivered `completionProvenance.mergeCommit`, so the line does not describe this path.\nFailure mode: `scope:complete` passes on the merge-commit tree. Then the operator's pre-PR `deft check` for the lifecycle PR re-walks the same brief at the current checkout and fails `clause-walk-failed` again. The only exit is the same `acceptance-disposition` grant.\nDisposition consequence: the lean must pick one of two options. (a) A walk of a completed brief with delivered provenance reads that commit. Because the stamped SHA is now just text in the brief, the walk first re-runs the local `merge-base --is-ancestor` check against the delivery ref. (b) The lean names this as a leftover residual. It must not stay outside the arc without being named.\n\n### 3. sharpens-framing — The reported case is only half shown to be relieved\nEvidence: the issue says only that at `7a712915` the component `.tsx` held all clause-5 tokens. The second failing row is bound to the test file and is missing `<n> decks`. Nothing in the thread says the test file held that token at the merge commit. `<n>` looks like a placeholder, so this row may belong to the #7170 token-reading class, not to the choice of tree.\nFailure mode: the fix lands, and the reporting story still fails on the test-file row. Someone then reads that as a regression of the arc.\nDisposition consequence: the lean states P1 as the general mechanism. It does not claim the reported instance is fully relieved without a read of the test file at that commit, and it routes that row to #7170 if needed.\n\n### 4. sharpens-framing — Reject cross-file matching and either-tree OR\nEvidence: `isDeclaredArtifactPath` (#3835) limits which files the walk may read. It does not widen which files may give credit. Cross-file matching across `file_scope` would let a token in a test fixture credit a clause about a component. That is the false-verified pattern that #3826 and #4240 closed. The OR rule (\"pass if either the working tree or the merge commit holds the token\") keeps the editable working tree as a sufficient oracle. The completing agent controls that tree, so binding to the merge commit then adds no rigor.\nSteelman for OR: shallow CI or lifecycle checkouts (finalize-cohort uses `sweepRoot` with `assumeEvidenceValidated: true`) may not have the merge-commit object. The ancestry check fetches the delivery ref, but a depth-1 clone can still miss the commit.\nWhat would flip my verdict: evidence that missing objects are common in the supported close-out paths. Even then, the better answer is to fail closed with a named remedy (fetch the commit), not to fall back silently.\nRoad not taken: OR, and cross-file matching.\nDisposition consequence: the bound remedy reads the merge-commit tree only and fails closed when the object is missing.\n\n### 5. sharpens-framing — Reuse existing tree readers, with `--no-replace-objects`\nEvidence (inventory): `coverage-applicability/evaluate.ts` 1175-1199 (`pathPresenceInTree` via `ls-tree`, `readBlobText` via `show sha:path`). `freshness/generation-gate.ts` 338/345 and `release/release-input.ts` 502-709 read trees with `--no-replace-objects`. The `driftDelivery {deliveryCommit, runGit}` shape (#6335) already threads the commit and an injectable runner to a sibling gate.\nFailure mode (injection lens): a plain `git show <sha>:path` honors `refs/replace`. A local replace object can make the forge-joined SHA show content the forge never merged. That undoes the reason for binding to the merge commit: the identity is joined, but the content is not.\nDisposition consequence: the lean names one tree-read helper that uses `--no-replace-objects` and an injected `runGit`. It does not add a new reader.\n\n### 6. footnote — Tree semantics differ from file-system semantics\n`statSync().isFile()` follows symlinks. In a tree, a mode `120000` entry is the link text and a `160000` entry is a gitlink. Only `100644`/`100755` should count as \"shipped file\". `resolve`/`isContained` are file-system containment. For tree reads, the equivalent is to refuse absolute paths, `..` segments and `./`-relative specs before calling `sha:path`. These are implementation notes for the P2 existence and type checks.\n\n### 7. footnote — Mixed-tree verdict\nExecuted acceptance commands and the #7047 declared-test floor still run in the working tree. Only the static rows would move to the merge commit. That is reasonable, because commands cannot run against a tree that is not checked out. The lean should say the split is intended, so that no one later \"fixes\" it by checking out the merge commit.\n\n### 8. footnote — Brief fields still come from the working tree\n`artifact_path` and `file_scope` are read from the brief in the working tree, so a post-merge edit can still re-bind a clause. This is unchanged from today and is out of the arc. It fits with finding 1: the commit is trusted only because the gate validated it, and the brief text that points into the commit is not validated.\n\nInjection / swarm lens summary: today the completing agent controls the evidence tree through its own checkout. The fix moves that control to forge identity plus local ancestry. That improves trust only if (1) the selector cannot come from caller options or brief text that skips the join, and (2) the object read ignores replace refs. Findings 1, 2 and 5 cover these points.\n\n",
+          "id": 7262033665,
+          "html_url": "https://github.com/deftai/directive/issues/7432#issuecomment-7262033665",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T20:22:54Z",
+          "updated_at": "2026-11-29T20:22:54Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: critic\n```\naudit-targets: none\n\n## In plain English\nClosing a shipped story re-checks quoted acceptance words by reading the bound file from today’s checkout. A later refactor can move those words, so an already-merged story fails close-out and needs an operator grant. The fix should make that check read the story’s already-proven merge commit for the same bound path. It must not let either the checkout or the merge commit count as a pass, and it must not treat “any file in scope” as the same as the bound file.\n\n### 1. blocks-the-design — Dual-tree OR pass is an evidence fork\n**Evidence.** Stop 1 spend-why names a third remedy: pass if either the working tree or the merge commit holds the token. Today `walkOne` reads one body via `readFileSync` on a working-tree path (`packages/core/src/verify-ac/clauses.ts` ~1613–1686). Delivery already stamps one `mergeCommit` before the walk (`packages/core/src/scope/transition.ts` ~845–918, ~1000) after Prefer-A identity join to the PR `merge_commit_sha` (`packages/core/src/scope/delivery-evidence.ts` ~2064–2078, ~3006–3045).  \n**Failure mode.** An agent or operator can satisfy whichever surface is easier: plant literals in the live checkout while claiming a different delivered merge, or keep an old merge tree green for tokens while tip tests pass on later code. That is choosing the evidence tree after the fact.  \n**Disposition.** Bound remedy must name exactly one evidence tree for the `scope:complete` static walk. Refuse OR / dual-pass as Prefer-A.\n\n### 2. blocks-the-design — Cross-`file_scope` matching widens the oracle past the binding\n**Evidence.** The issue Expected offers matching tokens across `file_scope`. The walk binds one `artifact_path`, gates it with declared scope (#3835), then `includes` on that one file (`clauses.ts` ~1566–1700, `ClauseWalkOptions` only `declaredScope` ~58–68). Out of this arc already parks quoted-token polarity (#7170 / #6269).  \n**Failure mode.** A later change can place the quoted string in any other in-scope file. The earlier story then closes even though the bound shipped path never held the literals at delivery. That credits a different claim than “this bound artifact held these tokens when the story merged.”  \n**Disposition.** Prefer-A is: read the bound path at the identity-joined merge commit. Cross-file match is disagree or leftover; it is not a co-equal Prefer-A for this arc.\n\n### 3. sharpens-framing — Reuse the post-gate merge commit and existing blob readers\n**Evidence.** `evaluateScopeCompleteAcceptanceWalk` already reads stamped `mergeCommit`, but only to choose remedy text (`packages/core/src/scope/acceptance-evidence.ts` ~2659–2675). `applyClauseWalk` still calls `walkAcceptanceClauses(..., projectRoot, { declaredScope })` with no commit (`packages/core/src/product-first-done-gate/evaluate.ts` ~1490–1511). Inventory already has commit-tree reads: `showBlobsBatch` / `git show ${tip}:${path}` (`packages/core/src/session/git.ts` ~486–524), delivery-branch `git show` (`delivery-evidence.ts` ~3047–3077), and `readActiveRunningBriefsAtSha` via `cat-file` (`packages/core/src/pr-closeout-attestable/tree-at-sha.ts` ~54–96). Small-change lane already measures against `discovered.evidence?.mergeCommit` (`transition.ts` ~889–893).  \n**Failure mode.** A new reader wired to raw CLI `--merge-commit` (or a second SHA field) can diverge from the SHA the delivery gate just joined and stamped, so the walk trusts a tree the gate did not.  \n**Disposition.** Thread the gate’s joined `mergeCommit` into `ClauseWalkOptions` / `applyClauseWalk` and read through the existing show/cat-file helpers. Do not redesign delivery identity (#3675 / #5710 stay out of arc).\n\n### 4. sharpens-framing — P1 and P2 are one reader seam\n**Evidence.** Existence, file-type, and token body all use the same working-tree `abs` (`clauses.ts` ~1617–1686). P1 is the token branch; P2 is the missing/`statSync` branch on that same path.  \n**Failure mode.** Switching only the token read leaves renames/deletes after merge still failing as “artifact missing” on tip, or leaves tip existence succeeding while the merge tree lacked the file.  \n**Disposition.** One commit-tree reader covers exists, is-file, and body whenever complete-path has a joined merge commit.\n\n### 5. footnote — Tip executable runs beside a frozen static walk is the reported shape\nOut of this arc keeps standalone `verify:ac` / `deft check` on the working tree. The filed failure is tip unit tests green with `clause-walk-failed`. Freezing only the complete-path static walk to the joined merge commit matches that shape; requiring tests to also freeze is a later arc unless Bound remedy explicitly expands.\n\n**Road not taken.** Cross-`file_scope` steelman: the clause means “the product still shows this copy somewhere in the story surface.” That would flip only if binding itself moves from bound-path literals to scope-wide product copy—a #7170-class change, not a tree-pin fix. Prefer-A remains bound-path at the identity-joined merge commit.\n\n",
+          "id": 7262085642,
+          "html_url": "https://github.com/deftai/directive/issues/7432#issuecomment-7262085642",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T20:26:44Z",
+          "updated_at": "2026-11-29T20:26:44Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n**Lean:** first successor lean under Stop 1 7261972483 (round 1: 3 of 3 critics posted, comments 7262033405, 7262033665, 7262085642)\n\n## In plain English\nProblem: after a story's product PR merges, `deft scope:complete` re-checks each acceptance clause by reading the file the clause is bound to and looking for its quoted words. It reads the file from the current checkout. If a later PR moves a quoted string into a constant, or renames or deletes the file, the shipped story can no longer close without an operator grant. The same thing happens again when `deft check` re-walks the just-completed brief before the lifecycle PR.\n\nWhat the critics found: all three agree the file checks should read the commit the story shipped in, and that matching tokens across several files, or passing when either tree holds the token, would let the wrong evidence through. The commit must be the one the delivery gate already joined to the story's PR, never a value the caller types. Existence, file type and content must all come from that one commit. Reads must ignore local git replace objects; the repo already has readers that do this. Commands and the test floor still run in the checkout.\n\nSolution this lean proposes: when the delivery gate admits a delivered merge commit, the clause walk reads bound files from that commit's tree (existence, file type and content). When a completed brief already carries delivered provenance, the `deft check` re-walk does the same after a local ancestry check. With no delivered merge commit, the walk reads the checkout as today. A missing commit object fails closed with a fetch remedy; there is no fallback to the checkout.\n\nWhat it removes: the grant needed to close a shipped story after a later refactor, rename or deletion. What it does not do: it does not match tokens across files and does not change which phrases count as tokens (#7170). If confirmed, the synthesis would assert this design.\n\nTarget-digest: sha256:6d4e4d942f77330336112a440a2e874c89fdaa02af9356b9242380db03bad466\n**Spec-path:** Bound remedy on this lean\nStop 1: comment 7261972483. Sibling count: 3 (comments 7262033405, 7262033665, 7262085642). Panel deposit: comment 7261975383.\n\nrelieves: P1\nrelieves: P2\n\n## Bound remedy\n1. Tree source. `scope:complete` passes the clause walk the merge commit from a successful delivery gate whose provenance disposition is `delivered` (supplied with `--merge-commit` or discovered from a `deft-story` PR, after the existing identity join and ancestry check). It never uses `smallChangeLane.deliveredCommit`, a raw CLI value, or brief text that did not pass that gate. With no such commit (`--in-pr`, non-delivery dispositions, standalone `verify:ac`), the walk reads the working tree as today.\n2. Completed-brief re-walk. When the `deft check` session-completed walk (#3357) targets a brief in `completed/` whose stamped provenance is `delivered` with a `mergeCommit`, it reads that commit after a local `merge-base --is-ancestor <mergeCommit> <delivery ref>` check. If the check fails, the walk reads the working tree as today.\n3. One tree for the whole static check. Existence, file type and quoted-token content are all read from the selected commit. Only regular blob entries (modes 100644 / 100755) count as a shipped file; a symlink or gitlink entry fails as \"not a shipped file\". Path containment refuses absolute paths and `..` segments before the tree read. The declared-scope check (#3835) still runs first, unchanged.\n4. Reader. Use one tree reader with `--no-replace-objects` and an injected `runGit`, reusing the pattern in `freshness/generation-gate.ts` (`ls-tree` probe then `show <oid>:<path>`). It separates absent, unreadable and present. An unreadable commit or object fails the clause closed with a remedy to fetch the commit; it never falls back to the working tree.\n5. Diagnostics. Each walked row names the tree it read (`merge <short sha>` or `working tree`).\n6. Unchanged: executed acceptance commands and the #7047 declared-test floor run in the working tree; grant handling (#6644), token polarity (#7170 / #6269), the declared scope and the delivery identity join do not change.\n\n## Acceptance Criteria\n- [ ] Given a delivered merge commit whose bound file holds every quoted token and a working tree where a later commit moved one token to another file, `scope:complete` passes the clause.\n- [ ] Given a delivered merge commit whose bound file lacks a token and a working tree whose file has it, `scope:complete` fails the clause.\n- [ ] Given a bound file renamed or deleted after the delivered merge commit, `scope:complete` checks it at that commit and does not report \"artifact missing\".\n- [ ] Given a supplied `--merge-commit` and a discovered `deft-story` merge commit, both select the merge tree; a `smallChangeLane.deliveredCommit` alone does not.\n- [ ] Given `--in-pr` or a non-delivery disposition, the walk reads the working tree as today.\n- [ ] Given a delivered merge commit whose object is not available locally, the clause fails closed with a fetch remedy and is not read from the working tree.\n- [ ] A bound path that is a symlink or gitlink entry at the merge commit fails as not a shipped file.\n- [ ] The tree reader passes `--no-replace-objects`.\n- [ ] Given a completed brief with delivered provenance, the `deft check` session-completed walk reads the stamped merge commit when it is an ancestor of the delivery ref, and the working tree when it is not.\n- [ ] Walk diagnostics name the tree each row was read from.\n\n## Reject\n- Matching quoted tokens across all `file_scope` files (critics 7262033405 finding 3, 7262033665 finding 4, 7262085642 finding 2).\n- Passing when either the working tree or the merge commit holds the token (critics 7262033405 finding 3, 7262033665 finding 4, 7262085642 finding 1).\n- Taking the tree from a caller-supplied value that skipped the delivery gate, including `smallChangeLane.deliveredCommit` (critics 7262033405 finding 1, 7262033665 finding 1).\n- Checking out the merge commit or running acceptance commands against it (critics 7262033405 finding 5, 7262033665 finding 7).\n- A new authorization store, verb or gate.\n\n## Takes\n| Critic | Finding | Class | Take |\n|---|---|---|---|\n| comment 7262033405 | 1. The evidence tree must come from successful delivery validation | blocks-the-design | accept-into-contract (item 1) |\n| comment 7262033405 | 2. Existence, file type, and contents must use the same tree | blocks-the-design | accept-into-contract (items 3 and 4) |\n| comment 7262033405 | 3. Cross-file matching and \"either tree passes\" prove a different claim | blocks-the-design | accept-into-contract (Reject) |\n| comment 7262033405 | 4. A SHA pin also needs protection from local Git reinterpretation | sharpens-framing | accept-into-contract (items 4 and 5) |\n| comment 7262033405 | 5. Historical static checks do not imply historical test execution | sharpens-framing | accept-into-contract (item 6) |\n| comment 7262033665 | 1. The tree selector must be the gate-validated merge commit, not `laneDeliveredCommit` | sharpens-framing | accept-into-contract (item 1) |\n| comment 7262033665 | 2. The same-session `deft check` re-walk keeps P1 alive on the lifecycle PR | sharpens-framing | accept-into-contract (item 2, option a) |\n| comment 7262033665 | 3. The reported case is only half shown to be relieved | sharpens-framing | accept-into-contract (P1 is the general mechanism; the test-file row is not claimed relieved and goes to #7170 if it still fails) |\n| comment 7262033665 | 4. Reject cross-file matching and either-tree OR | sharpens-framing | accept-into-contract (Reject; item 4 fail-closed) |\n| comment 7262033665 | 5. Reuse existing tree readers, with `--no-replace-objects` | sharpens-framing | accept-into-contract (item 4) |\n| comment 7262033665 | 6. Tree semantics differ from file-system semantics | footnote | accept-into-contract (item 3) |\n| comment 7262033665 | 7. Mixed-tree verdict | footnote | accept-into-contract (item 6) |\n| comment 7262033665 | 8. Brief fields still come from the working tree | footnote | accept-into-contract (unchanged; out of arc) |\n| comment 7262085642 | 1. Dual-tree OR pass is an evidence fork | blocks-the-design | accept-into-contract (Reject; item 4 no fallback) |\n| comment 7262085642 | 2. Cross-`file_scope` matching widens the oracle past the binding | blocks-the-design | accept-into-contract (Reject) |\n| comment 7262085642 | 3. Reuse the post-gate merge commit and existing blob readers | sharpens-framing | accept-into-contract (items 1 and 4) |\n| comment 7262085642 | 4. P1 and P2 are one reader seam | sharpens-framing | accept-into-contract (item 3) |\n| comment 7262085642 | 5. Tip executable runs beside a frozen static walk is the reported shape | footnote | accept-into-contract (item 6) |\n## Parent-side substantiation\n- audit:A1 sha=af4a3403641c85b0e42f9ccb6ac886ee832132d3 pointer=packages/core/src/verify-ac/clauses.ts:1613-1693 reading=measured\n- audit:A2 sha=af4a3403641c85b0e42f9ccb6ac886ee832132d3 pointer=packages/core/src/scope/transition.ts:892-900 reading=measured\n- audit:A3 sha=af4a3403641c85b0e42f9ccb6ac886ee832132d3 pointer=packages/core/src/scope/transition.ts:1000-1009 reading=measured\n- audit:A4 sha=af4a3403641c85b0e42f9ccb6ac886ee832132d3 pointer=packages/core/src/freshness/generation-gate.ts:336-348 reading=measured\n- audit:A5 sha=af4a3403641c85b0e42f9ccb6ac886ee832132d3 pointer=packages/core/src/check/session-completed-ac.ts:28 reading=measured\n\nA1 (P1, P2): `walkOne` resolves the bound path under `projectRoot` and calls `existsSync`, `statSync` and `readFileSync` on the working tree.\n\nA2 (item 1): `laneDeliveredCommit` prefers `options.smallChangeLane?.deliveredCommit` over the discovered merge commit; `driftDelivery` uses only `discovered.evidence?.mergeCommit`.\n\nA3 (item 1): the acceptance walk runs after the delivery gate and receives `smallChangeLane.deliveredCommit: laneDeliveredCommit`, not the gate's merge commit.\n\nA4 (item 4): the generation gate reads a pinned OID with `--no-replace-objects` through `ls-tree` and `show <oid>:<path>`.\n\nA5 (item 2): `deft check` targets the just-completed brief through the `.deft/cache/last-completed.json` marker.\n\nRelay disclosure: all three critic bodies were posted verbatim by the parent. The Grok seat could not run git in the dest (hook-blocked) and read the dest files instead; it reported the dest one fast-forward past the dispatch SHA, so its line cites are approximate (marked ~).\n\nNon-self-arbitration: the parent wrote Stop 1 and this lean. The two `relieves` cites stay open until a later critic targets them.\n\n",
+          "id": 7262088322,
+          "html_url": "https://github.com/deftai/directive/issues/7432#issuecomment-7262088322",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T20:26:56Z",
+          "updated_at": "2026-11-29T20:26:56Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: pain-P1, pain-P2, A1, A2, A3, A4, A5\nfinding-classes: blocking\nharvest-changed: true\nharvest-digest: sha256:2fcd77cbfd8215f8df13de62b7e3fec0bfd6d0d9cb5aa3fe2006c95bba45e07d\n\n## In plain English\n\nThe proposed reader fixes the two reported `scope:complete` failures: later edits cannot change the file contents or existence at the validated delivery commit.\n\nThe completed-brief re-check is unsafe as written. It accepts a commit named in editable brief text after checking only that it belongs to delivery history. That does not prove it shipped this story. It also switches to the checkout when that check fails, contradicting the promised refusal when historical evidence is unavailable. These two defects prevent binding the lean as written.\n\nAll code below was read at `af4a3403641c85b0e42f9ccb6ac886ee832132d3`. No tests, writes, network access, or `deft`/`task` commands were run.\n\npain-P1: holds - For `scope:complete` with validated delivered evidence, items 1, 3 and 4 replace the working-tree token read at `packages/core/src/verify-ac/clauses.ts:1684–1693`; the first two acceptance criteria cover both directions of tree disagreement. This does not clear item 2’s separate trust defect.\n\npain-P2: holds - Item 3 moves existence and file-type checks into the same historical tree; the rename/deletion criterion addresses the working-tree checks at `packages/core/src/verify-ac/clauses.ts:1613–1650`.\n\nA1: holds - `packages/core/src/verify-ac/clauses.ts:1613–1693` resolves the local path and uses `existsSync`, `statSync` and `readFileSync`.\n\nA2: holds - `packages/core/src/scope/transition.ts:892–900` gives the caller’s small-change commit precedence for `laneDeliveredCommit`, while `driftDelivery` uses the discovered merge commit.\n\nA3: holds - `packages/core/src/scope/transition.ts:1000–1009` passes `laneDeliveredCommit` to the acceptance walk. The preceding delivery gate refuses failure and stamps provenance at lines 869–918.\n\nA4: holds - `packages/core/src/freshness/generation-gate.ts:336–348` uses `--no-replace-objects` for both `ls-tree` and `show` at the supplied OID. The following probe distinguishes missing entries from read failures.\n\nA5: holds - `packages/core/src/check/session-completed-ac.ts:28` defines `.deft/cache/last-completed.json`; its marker reader records path, session and time, not a validated story-to-commit identity.\n\n### 1. blocks-the-design — Ancestry cannot authenticate the completed brief’s evidence tree\n\n**Evidence.** Bound remedy item 2 authorizes historical reads from stamped brief text using only local ancestry. The existing delivery implementation explicitly distinguishes identity from reachability: `mergeCommitMismatch` at `packages/core/src/scope/delivery-evidence.ts:2064–2079` compares the claimed commit with the PR’s `merge_commit_sha`. `verifyDeliveryAncestry` at lines 3006–3044 separately establishes reachability. The session-completed marker identifies a brief; it does not preserve that identity join.\n\n**Failure mode.** A completed brief can name another ancestor of the delivery branch whose bound file satisfies the clause. The proposed re-walk accepts that tree even though the delivery gate never joined it to this story. In a swarm, another worker’s delivered change can become this story’s evidence. Calling the field “stamped” does not make later reads of editable text authoritative.\n\n**Disposition consequence.** Item 2 and its acceptance criterion must require the existing story/PR/merge identity validation before authorizing a historical tree. Ancestry alone is insufficient. Add a negative criterion for a reachable commit that does not match the story’s validated delivery identity. This reuses the existing delivery boundary; it does not require a new authorization store.\n\nThe strongest argument for the local check is inexpensive, offline re-verification after successful completion. That would change the verdict only if the design named an existing trustworthy binding to that earlier validation. The cited marker supplies no such binding.\n\n### 2. blocks-the-design — The ancestry fallback bypasses the unreadable-tree refusal\n\n**Evidence.** Item 2 says a failed ancestry check selects the working tree, and its acceptance criterion explicitly requires that fallback. Item 4 instead says unreadable commits or objects fail closed without fallback. Existing `verifyDeliveryAncestry` distinguishes “not an ancestor” from inability to determine ancestry; both are failures. A missing commit can therefore fail selection before the proposed tree reader runs.\n\n**Failure mode.** An unavailable historical commit can lead to a passing checkout-based verdict instead of the required fetch remedy. If the checkout has undergone the reported refactor or deletion, the same fallback also restores the original false failure. Even a definite non-ancestor result changes the evidence source despite the brief claiming delivered provenance.\n\n**Disposition consequence.** Replace item 2’s fallback and corresponding acceptance criterion with explicit refusal for invalid or unavailable claimed delivery evidence. Reserve working-tree selection for paths that legitimately have no delivered historical source, as item 1 describes. Cover missing objects, unavailable delivery refs and definite non-ancestry at the completed-brief entry point, so selection cannot bypass item 4’s reader-level protection.",
+          "id": 7262120505,
+          "html_url": "https://github.com/deftai/directive/issues/7432#issuecomment-7262120505",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T20:29:23Z",
+          "updated_at": "2026-11-29T20:29:23Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\ndesign-critique: halted, because the reserved pain-audit (comment 7262120505) returned two blocking findings on Bound remedy item 2 of lean 7262088322 (the `deft check` re-walk of a completed brief), and the reserved slot is spent; a cap raise needs the operator.\n\n## In plain English\nThe three critics agree on the core fix: `scope:complete` reads a clause's bound file (existence, type and content) from the merge commit the delivery gate already joined to the story's PR, with replace refs ignored and no fallback to the checkout. The audit found that this part relieves both pains.\n\nThe open point is the second walk: `deft check` re-walks the just-completed brief before the lifecycle PR. The lean trusted the merge commit stamped in the brief after a local ancestry check. The audit showed ancestry does not prove the commit is this story's, and that the lean's fallback to the checkout contradicts its own fail-closed rule.\n\n## Open choice for the operator\n- A. Keep the arc to `scope:complete` only and name the `deft check` re-walk as a leftover issue (the lifecycle PR may still need a grant until that lands).\n- B. Make the `deft check` re-walk re-run the existing identity join (PR `merge_commit_sha` match plus ancestry) before reading the stamped commit, and refuse instead of falling back when it cannot.\n\nEither needs one recut of item 2 and one more audit (a cap raise).\n\n",
+          "id": 7262122669,
+          "html_url": "https://github.com/deftai/directive/issues/7432#issuecomment-7262122669",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T20:29:33Z",
+          "updated_at": "2026-11-29T20:29:33Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\noperator-resume (arc 7432, after halt 7262122669)\n\nOperator decision (Scott, 2026-11-29, relayed by the coordinator session): option A. The arc is narrowed to the `scope:complete` merge-commit read. The `deft check` re-walk of a completed brief goes to leftover issue #7596, which carries the pain-audit's two findings; that re-walk keeps today's behavior until #7596 lands.\n\nCap raise: one post, under Scott's standing rule \"one cap raise for a single narrow finding\" (2026-11-22). Both blocking findings in audit 7262120505 sit in Bound remedy item 2 of lean 7262088322, which the decision removes. The parent posts one recut lean and runs one more pain-audit. A new blocking finding halts the arc again.\n\n## In plain English\nThe operator chose to finish the main fix now (close-out reads the story's merge commit) and to handle the later `deft check` re-walk in a separate issue, #7596.\n\n",
+          "id": 7263215198,
+          "html_url": "https://github.com/deftai/directive/issues/7432#issuecomment-7263215198",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T21:52:09Z",
+          "updated_at": "2026-11-29T21:52:09Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n**Lean:** recut successor lean under Stop 1 7261972483, superseding lean 7262088322 after pain-audit 7262120505 and operator-resume 7263215198 (round 1: 3 of 3 critics posted, comments 7262033405, 7262033665, 7262085642)\n\n## In plain English\nProblem: after a story's product PR merges, `deft scope:complete` re-checks each acceptance clause by reading the file the clause is bound to and looking for its quoted words. It reads the file from the current checkout. If a later PR moves a quoted string into a constant, or renames or deletes the file, the shipped story can no longer close without an operator grant.\n\nWhat the critics found: all three agree the file checks should read the commit the story shipped in, and that matching tokens across several files, or passing when either tree holds the token, would let the wrong evidence through. The commit must be the one the delivery gate already joined to the story's PR, never a value the caller types. Existence, file type and content must all come from that one commit, and reads must ignore local git replace objects. The pain-audit found that the first lean's extra step for the `deft check` re-walk trusted a commit on ancestry alone and fell back to the checkout; the operator moved that re-walk to #7596.\n\nSolution this lean proposes: when the delivery gate admits a delivered merge commit, the `scope:complete` clause walk reads bound files from that commit's tree (existence, file type and content). With no delivered merge commit, the walk reads the checkout as today. A commit or object that cannot be read fails closed with a fetch remedy; there is no fallback to the checkout.\n\nWhat it removes: the grant needed to close a shipped story after a later refactor, rename or deletion. What it does not do: it does not change the `deft check` re-walk (#7596), does not match tokens across files, and does not change which phrases count as tokens (#7170). If confirmed, the synthesis would assert this design.\n\nTarget-digest: sha256:6d4e4d942f77330336112a440a2e874c89fdaa02af9356b9242380db03bad466\n**Spec-path:** Bound remedy on this lean\nStop 1: comment 7261972483. Sibling count: 3 (comments 7262033405, 7262033665, 7262085642). Panel deposit: comment 7261975383.\n\nrelieves: P1\nrelieves: P2\n\n## Bound remedy\n1. Tree source. `scope:complete` passes the clause walk the merge commit from a successful delivery gate whose provenance disposition is `delivered` (supplied with `--merge-commit` or discovered from a `deft-story` PR, after the existing identity join and ancestry check). It never uses `smallChangeLane.deliveredCommit`, a raw CLI value, or brief text that did not pass that gate. With no such commit (`--in-pr`, non-delivery dispositions, standalone `verify:ac`, `deft check`), the walk reads the working tree as today.\n2. One tree for the whole static check. Existence, file type and quoted-token content are all read from the selected commit. Only regular blob entries (modes 100644 / 100755) count as a shipped file; a symlink or gitlink entry fails as \"not a shipped file\". Path containment refuses absolute paths and `..` segments before the tree read. The declared-scope check (#3835) still runs first, unchanged.\n3. Reader. Use one tree reader with `--no-replace-objects` and an injected `runGit`, reusing the pattern in `freshness/generation-gate.ts` (`ls-tree` probe then `show <oid>:<path>`). It separates absent, unreadable and present. An unreadable commit or object fails the clause closed with a remedy to fetch the commit; it never falls back to the working tree.\n4. Diagnostics. Each walked row names the tree it read (`merge <short sha>` or `working tree`).\n5. Unchanged: executed acceptance commands and the #7047 declared-test floor run in the working tree; grant handling (#6644), token polarity (#7170 / #6269), the declared scope, the delivery identity join, and the `deft check` session-completed re-walk (#7596) do not change.\n\n## Acceptance Criteria\n- [ ] Given a delivered merge commit whose bound file holds every quoted token and a working tree where a later commit moved one token to another file, `scope:complete` passes the clause.\n- [ ] Given a delivered merge commit whose bound file lacks a token and a working tree whose file has it, `scope:complete` fails the clause.\n- [ ] Given a bound file renamed or deleted after the delivered merge commit, `scope:complete` checks it at that commit and does not report \"artifact missing\".\n- [ ] Given a supplied `--merge-commit` and a discovered `deft-story` merge commit, both select the merge tree; a `smallChangeLane.deliveredCommit` alone does not.\n- [ ] Given `--in-pr` or a non-delivery disposition, the walk reads the working tree as today.\n- [ ] Given a delivered merge commit whose object is not available locally, the clause fails closed with a fetch remedy and is not read from the working tree.\n- [ ] A bound path that is a symlink or gitlink entry at the merge commit fails as not a shipped file.\n- [ ] The tree reader passes `--no-replace-objects`.\n- [ ] Walk diagnostics name the tree each row was read from.\n\n## Reject\n- Matching quoted tokens across all `file_scope` files (critics 7262033405 finding 3, 7262033665 finding 4, 7262085642 finding 2).\n- Passing when either the working tree or the merge commit holds the token (critics 7262033405 finding 3, 7262033665 finding 4, 7262085642 finding 1).\n- Taking the tree from a caller-supplied value that skipped the delivery gate, including `smallChangeLane.deliveredCommit` (critics 7262033405 finding 1, 7262033665 finding 1).\n- Trusting a merge commit stamped in brief text on ancestry alone, or falling back to the working tree when it fails (audit 7262120505 findings 1 and 2; moved to #7596).\n- Checking out the merge commit or running acceptance commands against it (critics 7262033405 finding 5, 7262033665 finding 7).\n- A new authorization store, verb or gate.\n\n## Takes\n| Critic | Finding | Class | Take |\n|---|---|---|---|\n| comment 7262033405 | 1. The evidence tree must come from successful delivery validation | blocks-the-design | accept-into-contract (item 1) |\n| comment 7262033405 | 2. Existence, file type, and contents must use the same tree | blocks-the-design | accept-into-contract (items 2 and 3) |\n| comment 7262033405 | 3. Cross-file matching and \"either tree passes\" prove a different claim | blocks-the-design | accept-into-contract (Reject) |\n| comment 7262033405 | 4. A SHA pin also needs protection from local Git reinterpretation | sharpens-framing | accept-into-contract (items 3 and 4) |\n| comment 7262033405 | 5. Historical static checks do not imply historical test execution | sharpens-framing | accept-into-contract (item 5) |\n| comment 7262033665 | 1. The tree selector must be the gate-validated merge commit, not `laneDeliveredCommit` | sharpens-framing | accept-into-contract (item 1) |\n| comment 7262033665 | 2. The same-session `deft check` re-walk keeps P1 alive on the lifecycle PR | sharpens-framing | accept-into-contract (option b: named leftover #7596, operator decision 7263215198; item 5) |\n| comment 7262033665 | 3. The reported case is only half shown to be relieved | sharpens-framing | accept-into-contract (P1 is the general mechanism; the test-file row is not claimed relieved and goes to #7170 if it still fails) |\n| comment 7262033665 | 4. Reject cross-file matching and either-tree OR | sharpens-framing | accept-into-contract (Reject; item 3 fail-closed) |\n| comment 7262033665 | 5. Reuse existing tree readers, with `--no-replace-objects` | sharpens-framing | accept-into-contract (item 3) |\n| comment 7262033665 | 6. Tree semantics differ from file-system semantics | footnote | accept-into-contract (item 2) |\n| comment 7262033665 | 7. Mixed-tree verdict | footnote | accept-into-contract (item 5) |\n| comment 7262033665 | 8. Brief fields still come from the working tree | footnote | accept-into-contract (unchanged; out of arc) |\n| comment 7262085642 | 1. Dual-tree OR pass is an evidence fork | blocks-the-design | accept-into-contract (Reject; item 3 no fallback) |\n| comment 7262085642 | 2. Cross-`file_scope` matching widens the oracle past the binding | blocks-the-design | accept-into-contract (Reject) |\n| comment 7262085642 | 3. Reuse the post-gate merge commit and existing blob readers | sharpens-framing | accept-into-contract (items 1 and 3) |\n| comment 7262085642 | 4. P1 and P2 are one reader seam | sharpens-framing | accept-into-contract (item 2) |\n| comment 7262085642 | 5. Tip executable runs beside a frozen static walk is the reported shape | footnote | accept-into-contract (item 5) |\n| comment 7262120505 | 1. Ancestry cannot authenticate the completed brief's evidence tree | blocks-the-design | accept-into-contract (former item 2 removed; Reject; leftover #7596) |\n| comment 7262120505 | 2. The ancestry fallback bypasses the unreadable-tree refusal | blocks-the-design | accept-into-contract (former item 2 removed; item 3 has no fallback; leftover #7596) |\n\n## Parent-side substantiation\n- audit:A1 sha=af4a3403641c85b0e42f9ccb6ac886ee832132d3 pointer=packages/core/src/verify-ac/clauses.ts:1613-1693 reading=measured\n- audit:A2 sha=af4a3403641c85b0e42f9ccb6ac886ee832132d3 pointer=packages/core/src/scope/transition.ts:892-900 reading=measured\n- audit:A3 sha=af4a3403641c85b0e42f9ccb6ac886ee832132d3 pointer=packages/core/src/scope/transition.ts:1000-1009 reading=measured\n- audit:A4 sha=af4a3403641c85b0e42f9ccb6ac886ee832132d3 pointer=packages/core/src/freshness/generation-gate.ts:336-348 reading=measured\n\nA1 (P1, P2): `walkOne` resolves the bound path under `projectRoot` and calls `existsSync`, `statSync` and `readFileSync` on the working tree.\n\nA2 (item 1): `laneDeliveredCommit` prefers `options.smallChangeLane?.deliveredCommit` over the discovered merge commit; `driftDelivery` uses only `discovered.evidence?.mergeCommit`.\n\nA3 (item 1): the acceptance walk runs after the delivery gate and receives `smallChangeLane.deliveredCommit: laneDeliveredCommit`, not the gate's merge commit.\n\nA4 (item 3): the generation gate reads a pinned OID with `--no-replace-objects` through `ls-tree` and `show <oid>:<path>`.\n\nRelay disclosure: all critic bodies were posted verbatim by the parent. The Grok seat could not run git in the dest (hook-blocked) and read the dest files instead; it reported the dest one fast-forward past the dispatch SHA, so its line cites are approximate (marked ~).\n\nNon-self-arbitration: the parent wrote Stop 1 and this lean. The two `relieves` cites stay open until a later critic targets them.\n\n",
+          "id": 7263222457,
+          "html_url": "https://github.com/deftai/directive/issues/7432#issuecomment-7263222457",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T21:52:41Z",
+          "updated_at": "2026-11-29T21:52:41Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: pain-P1, pain-P2, A1, A2, A3, A4\nfinding-classes: none\nharvest-changed: false\nharvest-digest: sha256:ad4b5e72065b9b72c1646ef4a63bd9c671b569652d93bc458f8061d6435b3277\n\n## In plain English\n\nLater edits can currently stop a shipped story from closing because completion checks files in the checkout. The recut addresses both reported pains by checking file existence, type and contents at the story’s validated merge commit.\n\nThe proposed handoff preserves the delivery gate’s authority: callers cannot select a different evidence tree, and unreadable historical evidence cannot fall back to the checkout. The separate `deft check` re-walk remains deferred to #7596. I found no additional findings requiring changes to this recut.\n\npain-P1: holds - Bound remedy items 1–3 replace the checkout token read at `packages/core/src/verify-ac/clauses.ts:1684–1693` with the validated merge-tree read. The first two acceptance criteria cover both a later checkout losing a shipped token and a later checkout adding a token absent at delivery.\n\npain-P2: holds - Item 2 moves existence and file-type checks into that same tree, replacing the checkout checks at `packages/core/src/verify-ac/clauses.ts:1613–1650`. The rename/deletion acceptance criterion directly covers this pain.\n\nA1: holds - `packages/core/src/verify-ac/clauses.ts:1613–1693` resolves the bound path under `projectRoot`, then uses `existsSync`, `statSync` and `readFileSync`.\n\nA2: holds - `packages/core/src/scope/transition.ts:892–899` gives `options.smallChangeLane?.deliveredCommit` precedence for `laneDeliveredCommit`, while `driftDelivery` uses `discovered.evidence?.mergeCommit`.\n\nA3: holds - `packages/core/src/scope/transition.ts:1000–1009` passes `laneDeliveredCommit` through `smallChangeLane` to the acceptance walk. Delivery validation and refusal occur earlier at lines 868–887; provenance is stamped at lines 910–918.\n\nA4: holds - `packages/core/src/freshness/generation-gate.ts:336–348` passes `--no-replace-objects` to both `ls-tree` and `show <oid>:<path>`. Lines 355–369 distinguish absent entries from failed reads.\n\nThe injection/swarm check supports the recut’s boundary. `packages/core/src/scope/delivery-evidence.ts:3433–3462` requires the story/PR/merge identity join; lines 3474–3481 construct identity-bound evidence, and lines 3506–3553 check ancestry before returning delivered provenance. Item 1 explicitly requires that validated merge commit and excludes the small-change override, raw CLI input and unvalidated brief text. Thus the recut does not authorize borrowing another worker’s evidence tree.\n\nItem 3 explicitly refuses unreadable commits or objects without checkout fallback. The working-tree cases in item 1 concern paths without admitted delivered evidence; they do not provide recovery from a failed historical read.\n\nAll code was re-read at `af4a3403641c85b0e42f9ccb6ac886ee832132d3`. This was a design audit using pinned reads; no tests, writes, network access, or `deft`/`task` commands were run.",
+          "id": 7263243174,
+          "html_url": "https://github.com/deftai/directive/issues/7432#issuecomment-7263243174",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T21:54:08Z",
+          "updated_at": "2026-11-29T21:54:08Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## Verified-claims table\n\nBound lean: comment 7263222457. Dispatch SHA: af4a3403641c85b0e42f9ccb6ac886ee832132d3. Non-self-arbitration: the parent wrote Stop 1 and the lean. Each row names a parent pin-read (`git show <sha>:<path>`) and/or a critic read. No tests were run; every method is a source read at the pin. The two pain-audits are from one family (Codex), so their agreement is not counted as extra confirmation.\n\n| # | Claim | Status | Method |\n|---|---|---|---|\n| 1 | The clause walk checks existence, file type and quoted tokens of the bound file in the working tree (`existsSync`, `statSync`, `readFileSync` under `projectRoot`) | verified | parent pin-read of `clauses.ts` 1566-1700; critics 7262033405, 7262033665, 7262085642; audit A1 (7262120505, 7263243174) |\n| 2 | `walkAcceptanceClauses` and `applyClauseWalk` take no commit, only the project root and declared scope | verified | parent pin-read of `clauses.ts` 2045-2052 and `evaluate.ts` 1490-1511; critic 7262033665 |\n| 3 | The delivery gate (identity join and ancestry) runs and stamps delivered provenance before the acceptance walk | verified | parent pin-read of `transition.ts` 845-918 and 1000-1009; audits A3; audit 7263243174 cites `delivery-evidence.ts` 3433-3553 |\n| 4 | The walk today receives `laneDeliveredCommit`, which prefers a caller-supplied `smallChangeLane.deliveredCommit` over the discovered merge commit | verified | parent pin-read of `transition.ts` 892-900 and 1004; critic 7262033665 finding 1; audit A2 |\n| 5 | A pinned-OID reader with `--no-replace-objects` (`ls-tree` then `show <oid>:<path>`) that separates absent from unreadable already exists | verified | parent pin-read of `generation-gate.ts` 334-348; audit A4 |\n| 6 | The recut Bound remedy relieves P1 and P2 as stated on Stop 1 7261972483, with no checkout fallback on an unreadable merge tree | verified as design coverage | audit 7263243174 (`pain-P1/P2: holds`, `finding-classes: none`, `harvest-changed: false`, digest equal to the recut lean's) |\n| 7 | The `deft check` session-completed re-walk still reads the working tree and is not relieved by this arc | verified as scoped out | audit 7262120505; operator decision 7263215198; leftover #7596 |\n| 8 | The reported test-file row (`<n> decks`) held its token at the merge commit | not verified | left to the build; routed to #7170 if it still fails |\n| 9 | A shallow lifecycle checkout has the merge-commit object available | not verified | the remedy fails closed with a fetch remedy when it does not |\n\n",
+          "id": 7263246279,
+          "html_url": "https://github.com/deftai/directive/issues/7432#issuecomment-7263246279",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T21:54:22Z",
+          "updated_at": "2026-11-29T21:54:22Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## In plain English\n\nProblem: after a story's product PR merges, `deft scope:complete` re-checks each acceptance clause by reading the bound file from the current checkout. A later PR that moves a quoted string into a constant, or renames or deletes the file, stops the shipped story from closing without an operator grant.\n\nAccepted solution: when the delivery gate has joined a delivered merge commit to the story's PR, the `scope:complete` clause walk reads the bound file's existence, type and content from that commit, through one reader that ignores git replace objects. The commit never comes from a caller-supplied value that skipped the gate. If the commit cannot be read, the clause fails closed with a fetch remedy; it never falls back to the checkout. Without a delivered merge commit, the walk reads the checkout as today. Commands and the test floor still run in the checkout. Matching tokens across files and passing when either tree has the token are rejected.\n\nLimits accepted: the `deft check` re-walk of a just-completed brief keeps today's behavior until #7596 (operator decision). Whether the reported test-file row is relieved is left to the build and to #7170. The design was checked by reading the source at the pinned commit; nothing was run.\n\ndesign-critique: synthesis accepted, because agents agreed (empty disagreement set)\n\nBound contract: successor lean 7263222457.\nverified-claims table 7263246279\n\nConfirm conjunct: yolo standing (Stop 1 7261972483, `yolo-standing: on`) plus the operator decision on the narrowed scope (7263215198). Round-1 critics: comments 7262033405 (Codex), 7262033665 (Claude), 7262085642 (Grok); every classified finding is accepted on the recut lean. Pain audits: 7262120505 (reserved slot; two blocking findings on the removed item, now leftover #7596) and 7263243174 after the one standing cap raise (`finding-classes: none`, `harvest-changed: false`, harvest digest equal to the recut lean's). Critic posts used: 5. All critic answers were relayed verbatim by the parent from read-only seats.\n\n",
+          "id": 7263251839,
+          "html_url": "https://github.com/deftai/directive/issues/7432#issuecomment-7263251839",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T21:54:45Z",
+          "updated_at": "2026-11-29T21:54:45Z",
+          "author_association": "MEMBER"
+        }
+      ],
+      "issueBody": "## Summary\n`deft scope:complete -- --merge-commit <sha>` runs `verify:ac` quoted-token clause checks against the current working tree (`HEAD`) instead of the specified `--merge-commit` tree. When a later PR refactors a literal string into an imported constant, completing the earlier PR's brief fails `clause-walk-failed` on `HEAD`.\n\n## Context\n- Repo: `deftai/evolution`, `@deftai/directive` 0.131.0\n- Brief: `xbrief/active/2026-11-25-1840-desk-p6-visage-idea-board-widget.xbrief.json` (`story.1840-desk-p6-visage-idea-board-widget`, PR #2267, merge commit `7a71291515884297ee28db4f3cd5555bd9317397`)\n- Follow-up PR: #2272 (`6ef8895ca674f75bbe912a72c722ac04c15d4f00`), merged before #2267's lifecycle close-out.\n\n## Expected\nWhen `scope:complete` is given `--merge-commit <sha>`, the static clause-walk token check should either read the bound `artifact_path` at `<sha>` (the commit being completed) or support resolving across files in `file_scope` so a subsequent PR extracting a UI string constant does not falsely fail the earlier story's close-out.\n\n## Actual\n- At `7a712915` (PR #2267), `web/src/components/desk/visage-idea-board.tsx` contained all quoted tokens from clause 5, including `\"<n> decks\"` and `\"Promote to project →\"`.\n- PR #2272 extracted `\"Promote to project →\"` into `IDEA_BOARD_PROMOTE_LABEL` in `web/src/lib/desk/visage-idea-board.ts` and referenced it from `visage-idea-board.tsx`.\n- Running `deft scope:complete` off `origin/main` (`6ef8895c`) passes all unit tests (`exit 0`) but fails clause 5:\n  - Bound to `visage-idea-board.tsx`: missing `Promote to project →`\n  - Bound to `visage-idea-board.test.tsx`: missing `<n> decks`\n- No single file on `HEAD` contains both strings, requiring an operator `acceptance-disposition` grant to close out an already-shipped and tested clause.\n\n## Session notes\nHit while closing out Agent Desk Phase 6 Wave 6 in a fresh worktree off `origin/main`. Related: #7170 (quoted phrases in clauses read as required literal tokens).\n\nRefs #1709\n\n",
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6639034542,
+        "origin": "deftai/directive#7432",
+        "id": "github.issue.6639034542"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "6d4e4d942f77330336112a440a2e874c89fdaa02af9356b9242380db03bad466"
+      },
+      "x-directive/spec-path-source": {
+        "schema": "deft.scope.spec-path-source.v1",
+        "repo": "deftai/directive",
+        "issue": 7432,
+        "leanCommentId": 7263222457,
+        "harvestDigest": "ad4b5e72065b9b72c1646ef4a63bd9c671b569652d93bc458f8061d6435b3277",
+        "slice": null
+      },
+      "kind": "story"
+    },
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per harvested lean item (14), in list order (#6333)",
+      "sentences": [
+        "Tree source. `scope:complete` passes the clause walk the merge commit from a successful delivery gate whose provenance disposition is `delivered` (supplied with `--merge-commit` or discovered from a `deft-story` PR, after the existing identity join and ancestry check). It never uses `smallChangeLane.deliveredCommit`, a raw CLI value, or brief text that did not pass that gate. With no such commit (`--in-pr`, non-delivery dispositions, standalone `verify:ac`, `deft check`), the walk reads the working tree as today.",
+        "One tree for the whole static check. Existence, file type and quoted-token content are all read from the selected commit. Only regular blob entries (modes 100644 / 100755) count as a shipped file; a symlink or gitlink entry fails as \"not a shipped file\". Path containment refuses absolute paths and `..` segments before the tree read. The declared-scope check (#3835) still runs first, unchanged.",
+        "Reader. Use one tree reader with `--no-replace-objects` and an injected `runGit`, reusing the pattern in `freshness/generation-gate.ts` (`ls-tree` probe then `show <oid>:<path>`). It separates absent, unreadable and present. An unreadable commit or object fails the clause closed with a remedy to fetch the commit; it never falls back to the working tree.",
+        "Diagnostics. Each walked row names the tree it read (`merge <short sha>` or `working tree`).",
+        "Unchanged: executed acceptance commands and the #7047 declared-test floor run in the working tree; grant handling (#6644), token polarity (#7170 / #6269), the declared scope, the delivery identity join, and the `deft check` session-completed re-walk (#7596) do not change.",
+        "Given a delivered merge commit whose bound file holds every quoted token and a working tree where a later commit moved one token to another file, `scope:complete` passes the clause.",
+        "Given a delivered merge commit whose bound file lacks a token and a working tree whose file has it, `scope:complete` fails the clause.",
+        "Given a bound file renamed or deleted after the delivered merge commit, `scope:complete` checks it at that commit and does not report \"artifact missing\".",
+        "Given a supplied `--merge-commit` and a discovered `deft-story` merge commit, both select the merge tree; a `smallChangeLane.deliveredCommit` alone does not.",
+        "Given `--in-pr` or a non-delivery disposition, the walk reads the working tree as today.",
+        "Given a delivered merge commit whose object is not available locally, the clause fails closed with a fetch remedy and is not read from the working tree.",
+        "A bound path that is a symlink or gitlink entry at the merge commit fails as not a shipped file.",
+        "The tree reader passes `--no-replace-objects`.",
+        "Walk diagnostics name the tree each row was read from."
+      ],
+      "admitted_source_sentences": [
+        "Tree source. `scope:complete` passes the clause walk the merge commit from a successful delivery gate whose provenance disposition is `delivered` (supplied with `--merge-commit` or discovered from a `deft-story` PR, after the existing identity join and ancestry check). It never uses `smallChangeLane.deliveredCommit`, a raw CLI value, or brief text that did not pass that gate. With no such commit (`--in-pr`, non-delivery dispositions, standalone `verify:ac`, `deft check`), the walk reads the working tree as today.",
+        "One tree for the whole static check. Existence, file type and quoted-token content are all read from the selected commit. Only regular blob entries (modes 100644 / 100755) count as a shipped file; a symlink or gitlink entry fails as \"not a shipped file\". Path containment refuses absolute paths and `..` segments before the tree read. The declared-scope check (#3835) still runs first, unchanged.",
+        "Reader. Use one tree reader with `--no-replace-objects` and an injected `runGit`, reusing the pattern in `freshness/generation-gate.ts` (`ls-tree` probe then `show <oid>:<path>`). It separates absent, unreadable and present. An unreadable commit or object fails the clause closed with a remedy to fetch the commit; it never falls back to the working tree.",
+        "Diagnostics. Each walked row names the tree it read (`merge <short sha>` or `working tree`).",
+        "Unchanged: executed acceptance commands and the #7047 declared-test floor run in the working tree; grant handling (#6644), token polarity (#7170 / #6269), the declared scope, the delivery identity join, and the `deft check` session-completed re-walk (#7596) do not change.",
+        "Given a delivered merge commit whose bound file holds every quoted token and a working tree where a later commit moved one token to another file, `scope:complete` passes the clause.",
+        "Given a delivered merge commit whose bound file lacks a token and a working tree whose file has it, `scope:complete` fails the clause.",
+        "Given a bound file renamed or deleted after the delivered merge commit, `scope:complete` checks it at that commit and does not report \"artifact missing\".",
+        "Given a supplied `--merge-commit` and a discovered `deft-story` merge commit, both select the merge tree; a `smallChangeLane.deliveredCommit` alone does not.",
+        "Given `--in-pr` or a non-delivery disposition, the walk reads the working tree as today.",
+        "Given a delivered merge commit whose object is not available locally, the clause fails closed with a fetch remedy and is not read from the working tree.",
+        "A bound path that is a symlink or gitlink entry at the merge commit fails as not a shipped file.",
+        "The tree reader passes `--no-replace-objects`.",
+        "Walk diagnostics name the tree each row was read from."
+      ],
+      "admitted_source_digest": "6362e944ee407b8f7a68924fc9a2b72c524d299ca92ce8fe6935b977bff40dab",
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Tree source. `scope:complete` passes the clause walk the merge commit from a successful delivery gate whose provenance disposition is `delivered` (supplied with `--merge-commit` or discovered from a `deft-story` PR, after the existing identity join and ancestry check). It never uses `smallChangeLane.deliveredCommit`, a raw CLI value, or brief text that did not pass that gate. With no such commit (`--in-pr`, non-delivery dispositions, standalone `verify:ac`, `deft check`), the walk reads the working tree as today.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "One tree for the whole static check. Existence, file type and quoted-token content are all read from the selected commit. Only regular blob entries (modes 100644 / 100755) count as a shipped file; a symlink or gitlink entry fails as \"not a shipped file\". Path containment refuses absolute paths and `..` segments before the tree read. The declared-scope check (#3835) still runs first, unchanged.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "Reader. Use one tree reader with `--no-replace-objects` and an injected `runGit`, reusing the pattern in `freshness/generation-gate.ts` (`ls-tree` probe then `show <oid>:<path>`). It separates absent, unreadable and present. An unreadable commit or object fails the clause closed with a remedy to fetch the commit; it never falls back to the working tree.",
+          "artifact_path": "packages/core/src/verify-ac/clauses.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "Diagnostics. Each walked row names the tree it read (`merge <short sha>` or `working tree`).",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "Unchanged: executed acceptance commands and the #7047 declared-test floor run in the working tree; grant handling (#6644), token polarity (#7170 / #6269), the declared scope, the delivery identity join, and the `deft check` session-completed re-walk (#7596) do not change.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 6,
+          "text": "Given a delivered merge commit whose bound file holds every quoted token and a working tree where a later commit moved one token to another file, `scope:complete` passes the clause.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 7,
+          "text": "Given a delivered merge commit whose bound file lacks a token and a working tree whose file has it, `scope:complete` fails the clause.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 8,
+          "text": "Given a bound file renamed or deleted after the delivered merge commit, `scope:complete` checks it at that commit and does not report \"artifact missing\".",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 9,
+          "text": "Given a supplied `--merge-commit` and a discovered `deft-story` merge commit, both select the merge tree; a `smallChangeLane.deliveredCommit` alone does not.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 10,
+          "text": "Given `--in-pr` or a non-delivery disposition, the walk reads the working tree as today.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 11,
+          "text": "Given a delivered merge commit whose object is not available locally, the clause fails closed with a fetch remedy and is not read from the working tree.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 12,
+          "text": "A bound path that is a symlink or gitlink entry at the merge commit fails as not a shipped file.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 13,
+          "text": "The tree reader passes `--no-replace-objects`.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 14,
+          "text": "Walk diagnostics name the tree each row was read from.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "id": "github.issue.6639034542",
+    "updated": "2026-11-29T22:00:19Z"
+  }
+}
