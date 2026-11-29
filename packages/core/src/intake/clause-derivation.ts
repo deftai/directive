@@ -17,6 +17,7 @@ import {
   collectPlanItemAcceptanceSurface,
   deriveAcceptanceClauses,
   formatZeroClauseAcceptanceShapedNotice,
+  isApostropheQuoteOpener,
   readAcceptanceClauses,
   serializeAcceptanceClauses,
   stripInlineMarkdownBold,
@@ -160,12 +161,21 @@ function extractClauseTokens(text: string): string[] {
     seen.add(token);
     found.push(token);
   };
-  const quoted = /["'`]([^"'`\n]{2,80})["'`]/g;
-  let match = quoted.exec(text);
-  while (match !== null) {
-    push(match[1] ?? "");
-    match = quoted.exec(text);
+  // Same opener rule as the verify:ac quote walk: a possessive is no opener (#7546).
+  const quoted = /([^"'`\n]{2,80})["'`]/y;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch !== '"' && ch !== "`" && !isApostropheQuoteOpener(text, i)) {
+      continue;
+    }
+    quoted.lastIndex = i + 1;
+    const hit = quoted.exec(text);
+    if (hit !== null) {
+      push(hit[1] ?? "");
+      i = quoted.lastIndex - 1;
+    }
   }
+  let match: RegExpExecArray | null;
   const pathRe =
     /(?<![A-Za-z0-9_])((?:[A-Za-z0-9_.-]+\/)+[A-Za-z0-9_.-]+\.[A-Za-z][A-Za-z0-9]+)(?![A-Za-z0-9_])/g;
   match = pathRe.exec(text);

@@ -1401,6 +1401,28 @@ describe("verified > 0 binds only where the walk has an oracle (#3826)", () => {
   });
 });
 
+describe("markdown-wrapped possessives are not quote openers (#7546)", () => {
+  const spans = (text: string) =>
+    extractQuotedSpans({ id: 1, text, artifact_path: "shipped.ts", ambiguous: false });
+
+  it("yields no span for a code-span possessive pair", () => {
+    expect(spans("`0.132.0`'s notes and `AGY`'s batch")).toEqual([]);
+  });
+
+  it("yields no span for bold and parenthesis possessives", () => {
+    expect(spans("**0.132.0**'s notes and (AGY)'s batch")).toEqual([]);
+  });
+
+  it("yields no span for two possessives in one sentence", () => {
+    expect(spans("_Scott_'s plan and the (release)'s notes")).toEqual([]);
+  });
+
+  it("still pairs a real single-quoted literal after markdown", () => {
+    expect(spans("the `x` names 'foo' verbatim").map((span) => span.token)).toEqual(["foo"]);
+    expect(spans("**note** 'foo' stays").map((span) => span.token)).toEqual(["foo"]);
+  });
+});
+
 describe("extractExpectedTokens quote-class pairing (#4103)", () => {
   const bound = (text: string) => ({
     id: 1,

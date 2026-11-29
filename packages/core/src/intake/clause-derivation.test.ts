@@ -638,6 +638,30 @@ describe("statement traceability (#3398)", () => {
   });
 });
 
+describe("markdown-wrapped possessives are not quote openers (#7546)", () => {
+  const trace = (text: string, statement: string) =>
+    traceClauseProvenance({ id: 1, text, artifact_path: null, ambiguous: false }, statement);
+
+  it("reads no spurious token between code-span possessives", () => {
+    expect(trace("`0.132.0`'s notes and `AGY`'s batch", "0.132.0 and AGY")).toBe("statement");
+  });
+
+  it("reads no spurious token between bold and parenthesis possessives", () => {
+    expect(trace("**0.132.0**'s notes and (AGY)'s batch use fooBar", "fooBar")).toBe("statement");
+  });
+
+  it("reads no spurious token from a two-possessive sentence", () => {
+    expect(trace("*Scott*'s plan and the (release)'s notes use fooBar", "fooBar")).toBe(
+      "statement",
+    );
+  });
+
+  it("still reads a real single-quoted literal", () => {
+    expect(trace("the clause names 'foo' verbatim", "unrelated")).toBe("implementation");
+    expect(trace("the clause names 'foo' verbatim", "foo")).toBe("statement");
+  });
+});
+
 describe("ambiguity attestation (#3398)", () => {
   it("records none_found when derivation yields no two-reading clause", () => {
     const plan: Record<string, unknown> = {

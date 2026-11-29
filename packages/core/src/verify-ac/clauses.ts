@@ -160,11 +160,25 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
+/** An apostrophe that can open a quoted literal (#4103, #7546). */
+export function isApostropheQuoteOpener(text: string, i: number): boolean {
+  if (text[i] !== "'") {
+    return false;
+  }
+  const prev = i === 0 ? "" : (text[i - 1] ?? "");
+  if (/[A-Za-z0-9]/.test(prev)) {
+    return false;
+  }
+  // A possessive after markdown: `code`'s, **bold**'s, _em_'s, (paren)'s (#7546).
+  return !(/[`*_)]/.test(prev) && /[A-Za-z0-9]/.test(text[i + 1] ?? ""));
+}
+
 /**
  * Quote pairs on one line, left to right (#6269). A quote pairs with the next
  * quote of the same kind; the other kind inside it is part of the literal,
  * and a closing quote never opens a new pair. An apostrophe right after a
- * letter or digit is a possessive or contraction, not an opener (#4103).
+ * letter or digit is a possessive or contraction, not an opener (#4103); so is
+ * one after a closing backtick, `*`, `_` or `)` when a word follows (#7546).
  */
 function quotePairs(text: string): Array<{ readonly open: number; readonly close: number }> {
   const pairs: Array<{ readonly open: number; readonly close: number }> = [];
@@ -173,7 +187,7 @@ function quotePairs(text: string): Array<{ readonly open: number; readonly close
     let open = -1;
     for (let i = cursor; i < text.length; i += 1) {
       const ch = text[i];
-      if (ch === '"' || (ch === "'" && (i === 0 || !/[A-Za-z0-9]/.test(text[i - 1] ?? "")))) {
+      if (ch === '"' || (ch === "'" && isApostropheQuoteOpener(text, i))) {
         open = i;
         break;
       }
