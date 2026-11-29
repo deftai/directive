@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7508",
-    "updated": "2026-11-28T23:23:52Z"
+    "updated": "2026-11-29T01:39:56Z"
   },
   "plan": {
     "title": "bug(hooks,agy): opt-out deletes .agents/deft-hook-*.mjs while live agy sessions still call it (MODULE_NOT_FOUND)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "After `policy:disable-host-hooks --host agy` removes `.agents/deft-hook-<hash>.mjs`, live agy sessions still call that module and every tool call fails with MODULE_NOT_FOUND. This slice only adds a warning to the opt-out output telling the operator to quit and respawn live agy sessions, with a test; what is deleted or deposited does not change.",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7508",
@@ -17,13 +17,27 @@
     "items": [
       {
         "title": "On opt-out (`policy:disable-host-hooks --host agy`), the command output warns that live agy sessions cache `.agents/hooks.json` and must be respawned, because the `.agents/deft-hook-<hash>.mjs` module is removed.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "bef4648909c9fd9e233e58383f4ce209974374d1",
+          "recorded_at": "2026-11-29T01:39:56Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "The warning is covered by a test of the opt-out output.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "bef4648909c9fd9e233e58383f4ce209974374d1",
+          "recorded_at": "2026-11-29T01:39:56Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -111,9 +125,38 @@
         "github_issue_id": 6672139374,
         "origin": "deftai/directive#7508",
         "id": "github.issue.6672139374"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "31b02f85f8eb5084d1e86c3a8708a29415278c00",
+        "prNumber": 7530,
+        "prBase": "master",
+        "mergeCommit": "bef4648909c9fd9e233e58383f4ce209974374d1",
+        "deliveryBranch": "master",
+        "deliveryCommit": "2f5176fd1cfb90071dc7f9bc86b81641ff70a4a1",
+        "verifiedAt": "2026-11-29T01:39:56Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7520
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-29T01:39:56Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-29T01:39:56Z"
       }
     },
     "id": "github.issue.6672139374",
-    "updated": "2026-11-28T23:23:52Z"
+    "updated": "2026-11-29T01:39:56Z"
   }
 }
