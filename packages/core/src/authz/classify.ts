@@ -4553,6 +4553,8 @@ function maskQuotedRegions(command: string, texts: readonly [string, string]): s
   let sawQuote = false;
   for (let i = 0; i < raw.length; i++) {
     const ch = raw[i] as string;
+    // A comment can hold a stray quote that pairs with a later one: stay strict.
+    if (ch === "#") return null;
     if (ch !== "'" && ch !== '"') {
       out += ch;
       continue;

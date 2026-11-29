@@ -3281,6 +3281,8 @@ describe("quoted regex glob is not a plant mention (#7567)", () => {
       `grep -E "BEGIN .*" "$(touch x)"`,
       "grep -E 'BEGIN .*' $(touch x)",
       "sort '-o' .no-deft-directiv? input.txt",
+      "echo .* # '\ntouch .no-deft-directiv?\n'",
+      "grep -E 'a|b' f # comment\ntouch .*",
       "sort '-o' '.*' input.txt",
       "sort '--output=.*' input.txt",
     ]) {
