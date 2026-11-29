@@ -351,7 +351,7 @@ describe("runtime-pinned project (AC10.11)", () => {
     const result = run(root, toolBefore("claude"));
     expect(result.status).toBe(2);
     expect(result.stderr).toContain(
-      "Directive can't run: the installed @deftai/directive-runtime 0.129.13 is not the pinned 0.129.14. Run `pnpm install --frozen-lockfile` in a terminal in this project.",
+      "Directive can't run: the installed @deftai/directive-runtime 0.129.13 is not the pinned 0.129.14. An agent may run exactly `pnpm install --frozen-lockfile` at the project root.",
     );
     expect(marker(root, "runtime")).toBeNull();
   });

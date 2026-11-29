@@ -281,7 +281,9 @@ Working name `deft-directive-review-response`. This is **how to respond while co
 
 ⊗ Offer `fp` and `risk` as interchangeable ways to turn the SLizard check green, or label an in-model defect (#6377).
 
-! **Batch discipline.** One consolidated push per review round. Local review pass before that push. Never push per finding. Riders are allowed on mechanical rebases.
+! **Batch discipline.** One consolidated push per review round. Local review pass before that push. Never push per finding. Riders are allowed on base merges.
+
+! **Update by merge (#7518).** Once a PR is open, bring it up to date only by merging the base branch into the PR branch (resolve conflicts in the merge commit) and pushing normally. ⊗ Rebase, amend or force-push an open PR's branch. Reason: Greptile is configured to review only new pushes, so a rewritten head gets no review and the required Greptile Review check stays pending. The merge queue squashes, so merge commits do not reach the base branch.
 
 ! **Rounds tripwire.** When **more than 3 review rounds** touch the same file, compose with the `#3448` **Same-fingerprint stop** (do not invent a second detector): escalate to a design pass (`#3434` motion), not round K+1 and not parking. `#3448` still governs park-vs-continue; this tripwire governs the continue-side exit.
 
@@ -607,11 +609,23 @@ Workflow failover arming (Blacksmith cancelled → GH-hosted lane) is sibling is
 
 ! When the narrowed trigger + sticky-sha clock fire, `pr:watch` exits `GREPTILE_SHA_STALL` (exit 2) with remedy `BLOCKED: greptile-sha-stall` (also in `--json` as `remedy`). Fail loud once — do not invent a third freestyle CLEAN/sleep poller; do not treat `sha_match` as dest residual (#4822).
 
-! **Ask-first post (keep #564):** Do **not** silent-auto-post `@greptileai review`. Surface Stall Detection Rubric (#564) escalation menu option 2 / ask the operator once; after approval (or recorded operator standing for that PR), post `@greptileai review`, then **re-enter native `pr:watch`**. Deliberate #564 recut that authorizes unsolicited agent auto-post is out of Prefer-A first-ship.
+! **Ask-first post (keep #564):** Do **not** silent-auto-post `@greptileai review`, except the rewrite request below (#7518), the one exception. For every other stall cause, surface Stall Detection Rubric (#564) escalation menu option 2 / ask the operator once; after approval (or recorded operator standing for that PR), post `@greptileai review`, then **re-enter native `pr:watch`**. Deliberate #564 recut that authorizes unsolicited agent auto-post is out of Prefer-A first-ship.
+
+#### Rewrite request (#7518)
+
+! **Rewrite request.** Greptile reviews only new pushes, so a rewritten head of an open PR may never get a review. The PR's review-cycle owner (the worker that owns the PR, or its review monitor) MAY post one comment whose whole body is `@greptileai review`, without asking the operator, when all of these hold when it checks: (a) the head was rewritten: the owner rewrote it itself, or the REST compare of the last reviewed commit named in Greptile's summary against the head reports `diverged` or `behind`; (b) REST `commits/{head}/check-runs?check_name=Greptile Review` returns no run in any state, read at least one `pr:watch` poll interval (90 s) after the head was pushed; (c) no PR comment carries the request note for this head SHA. A failed or unreadable check means not eligible. The owner checks after its own rewrite, or when `pr:watch` exits `GREPTILE_SHA_STALL`. A stall on a head that only added commits (compare `ahead`) is not a rewrite: the #564 ask stays.
+
+! **One request per head.** Before the trigger comment, the owner posts a note with the fixed text `Greptile review requested for head <full head SHA>: rewritten head, and Greptile reviews only new pushes (review-cycle rewrite request).` The note, keyed by the full SHA and not by any time or commit date, is the durable record of the attempt; condition (c) reads it on every check, so re-running `pr:watch` or a new agent never grants a second request on that head, and a note for another SHA does not count. If the note post fails or its result is unknown, the owner does not post the trigger and goes to the #564 ask. If the trigger post fails, it is not retried; the note stands and the next check goes to the #564 ask. After posting, the owner re-enters `pr:watch`; a second `GREPTILE_SHA_STALL` on the same head goes to the #564 ask.
+
+! `pr:watch`, `probeOnce` and `--one-shot` stay read-only (no GitHub writes); `pr:wait-mergeable-and-merge` posts no comments or review requests (its only write is the merge itself). The sticky-sha clock and `GREPTILE_SHA_STALL` are unchanged. Two agents or a late Greptile start can still cause one extra review.
+
+⊗ Post the rewrite request from `pr:watch`, `probeOnce` or any shared wait, or by anyone other than the PR's owner or its review monitor.
+⊗ Claim a head is history-only, or use a missing run, a force-push event or a tree comparison alone as the trigger.
+⊗ Post a second request on the same head, or retry a failed post.
 
 ⊗ Escalate bare one-poll / `--one-shot` `sha_match` as `greptile-sha-stall`.
 ⊗ Wire greptile-sha-stall to Stall Rubric IN_PROGRESS `startedAt`.
-⊗ Silent-auto-post `@greptileai review` without ask / menu option 2 / recorded standing.
+⊗ Silent-auto-post `@greptileai review` without ask / menu option 2 / recorded standing, except the rewrite request (#7518).
 ⊗ Invent a freestyle CLEAN/sleep monitor after `BLOCKED: greptile-sha-stall`.
 ⊗ Treat sticky `sha_match` as dest residual.
 
@@ -636,7 +650,7 @@ Workflow failover arming (Blacksmith cancelled → GH-hosted lane) is sibling is
 
 ! **`INCOMPLETE_BUT_RATED` stall signature (#1259):** when a poll observes a parsed `Confidence Score: X/5` number BUT no terminal check-run (no `completed` status with a `{success, neutral}` conclusion) AND/OR no HEAD-matching `Last reviewed commit:` completion marker, classify the state as **`INCOMPLETE_BUT_RATED`** — Greptile has emitted a confidence rating against a review that has NOT terminally landed on the current HEAD. This is NOT an exit condition (the Step 6 fail-closed all-of resolves the missing fields to `unknown`); treat it as a stall signature and keep polling, escalating per the 10-minute threshold above if it persists. A confidence number is the single most common false-positive for a premature exit. Thin HTML `<!-- greptile_summary -->` with confidence and no Last reviewed commit is the #4289 named state, not INCOMPLETE_BUT_RATED — `INCOMPLETE_BUT_RATED` names the trap so the agent does not mistake a rating for a verdict.
 
-⊗ Auto-retrigger Greptile (empty commits, force-pushes, agent-posted `@greptileai` comments, status-check rebuilds) without explicit user approval. The escalation menu's option 2 is the ONLY supported re-trigger path, and even that requires the user to pick it.
+⊗ Auto-retrigger Greptile (empty commits, force-pushes, agent-posted `@greptileai` comments, status-check rebuilds) without explicit user approval. The escalation menu's option 2 is the ONLY supported re-trigger path, and even that requires the user to pick it, except the owner's rewrite request for a rewritten head with no Greptile run (§ Rewrite request, #7518).
 
 ! Document any user-approved override in a brief PR comment for auditability -- e.g. `Note: review-cycle stall detected at <SHA> after <N> min; user approved manual re-trigger via @greptileai per skills/deft-directive-review-cycle Stall Detection Rubric (#564).` This makes the override visible to humans reviewing the PR history and to future agents that resume the cycle.
 

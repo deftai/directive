@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { HOOK_HOSTS } from "../hooks/hook-hosts.js";
 import {
   hostHookOuterGlobRel,
   hostHookRegistrationRelPath,
@@ -14,6 +15,7 @@ import {
   disableHostHooks,
   disableHostHooksInvocation,
   FIELD_HOST_HOOKS_CLI_ALIAS,
+  HOOK_HOST_USAGE,
   HOST_HOOKS_DISABLE_CAPABILITY_COST_DISCLOSURE,
   HOST_HOOKS_DISABLE_DISCLOSURE_REFUSAL_CAN_CLEAR,
   inspectHostHooks,
@@ -92,6 +94,20 @@ describe("hostHooks policy (#2752)", () => {
     expect(result.touchedPaths).toEqual([".agents/hooks.json", ".agents/deft-hook-*.mjs"]);
     expect(loadHostHooksPolicyFromProject(root).agy).toBe(false);
     expect(readFileSync(join(root, ".agents/hooks.json"), "utf8")).toBe(foreign);
+  });
+
+  it("warns that live agy sessions may cache the removed hook module (#7508)", () => {
+    const root = project();
+    writeProjectDefinition(root, { hostHooks: { agy: true } });
+    const result = disableHostHooks(root, { host: "agy", confirm: true, actor: "test" });
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("live agy sessions may cache the removed hook module");
+    expect(result.stdout).toContain("respawn");
+
+    const other = project();
+    writeProjectDefinition(other, { hostHooks: { claude: true } });
+    const claude = disableHostHooks(other, { host: "claude", confirm: true, actor: "test" });
+    expect(claude.stdout).not.toContain("may cache");
   });
 
   it("loads typed policy from PROJECT-DEFINITION", () => {
@@ -371,6 +387,11 @@ describe("hostHooks policy (#2752)", () => {
     const result = disableHostHooks(root, { host: "cursor", confirm: true });
     expect(result.exitCode).toBe(2);
     expect(result.stdout).toContain("Config error");
+  });
+
+  it("HOOK_HOST_USAGE lists every HOOK_HOSTS entry, including agy (#7507)", () => {
+    expect(HOOK_HOST_USAGE.split("|")).toEqual([...HOOK_HOSTS]);
+    expect(HOOK_HOST_USAGE).toContain("agy");
   });
 
   it("disable-host-hooks invocation names the confirm verb without go-task --", () => {

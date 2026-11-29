@@ -170,6 +170,13 @@ describe("shared-active write-fence bind (#4007)", () => {
     expect(result.message).toContain("scope:block");
     expect(result.message).toContain("scope:complete");
     expect(result.message).toContain("--merge-commit");
+    // #7506: name the working route for the new brief and the real stale-active relief.
+    expect(result.message).toContain("xbrief/proposed/");
+    expect(result.message).toContain("scope:promote");
+    expect(result.message).toContain("scope:activate");
+    expect(result.message).toContain("swarm:pre-dispatch");
+    expect(result.message).toContain("scope:cancel");
+    expect(result.message).not.toMatch(/demote\/complete|demote or complete/);
     // stamp-evidence is evidence-only; not a clear-deny peer (#4880 A).
     expect(result.message).toContain("scope:stamp-evidence");
     expect(result.message).toMatch(/does not clear this Write\/spawn deny/);

@@ -43,7 +43,7 @@ export const AGY_TOOL_DISPOSITIONS: Readonly<Record<string, AgyToolDisposition>>
   invoke_subagent: {
     intent: "spawn",
     mutates: true,
-    note: "native spawn; denied fail-closed in v1",
+    note: 'native spawn; only TypeName "research" with no Workspace is admitted (#7502)',
   },
   run_workflow: { intent: "spawn", mutates: true, note: "native spawn; denied fail-closed in v1" },
   swarm: { intent: "spawn", mutates: true, note: "native spawn; denied fail-closed in v1" },
@@ -75,17 +75,36 @@ export function isAgyUnsupportedSpawnTool(toolName: string | null): boolean {
   return toolName !== null && (AGY_UNSUPPORTED_SPAWN_TOOLS as readonly string[]).includes(toolName);
 }
 
+/** The one agy spawn class Directive admits: a read-only research child (#7502). */
+export const AGY_RESEARCH_SUBAGENT_TYPE = "research";
+
 /**
- * Fail-closed deny for a native agy spawn tool. The tool's `Workspace` mode does
- * not name a child checkout and `Role` / `Prompt` do not prove a process-only
- * worker, so Directive guesses neither. One supported route is named.
+ * True only for `invoke_subagent` with `TypeName` exactly `"research"` and no
+ * `Workspace` key, read from a payload already passed through
+ * `normalizeAgyHookPayload`. Any `Workspace` value (inherit, branch, share)
+ * asks for a child checkout mode Directive cannot read, so it stays denied.
+ */
+export function isAgyResearchSubagent(toolName: string | null, payload: unknown): boolean {
+  if (toolName !== "invoke_subagent") return false;
+  const toolInput = record(record(payload)?.tool_input);
+  if (toolInput === null) return false;
+  if (Object.hasOwn(toolInput, "Workspace")) return false;
+  return toolInput.TypeName === AGY_RESEARCH_SUBAGENT_TYPE;
+}
+
+/**
+ * Fail-closed deny for a native agy spawn tool that is not a read-only research
+ * child. The tool's `Workspace` mode does not name a child checkout and `Role` /
+ * `Prompt` do not prove a process-only worker, so Directive guesses neither.
+ * The routes named need no `agy` CLI on PATH.
  */
 export function agyUnsupportedSpawnDenialMessage(toolName: string): string {
   return (
-    `Directive denied agy ${toolName}: native Antigravity spawn tools are not gated in v1 ` +
-    "(no child checkout and no process-only class can be read from their arguments). " +
-    "Start the worker as its own `agy` process in the worktree allocated for it, as the " +
-    "swarm skill describes."
+    `Directive denied agy ${toolName}: Directive admits only invoke_subagent with ` +
+    'TypeName "research" and no Workspace (a read-only research child). Other native ' +
+    "Antigravity spawns are not gated (no child checkout and no process-only class can be " +
+    "read from their arguments). Do the work in this session, or have a person open a new " +
+    "Antigravity window on the worktree allocated for it (swarm skill, agy row)."
   );
 }
 
@@ -130,6 +149,10 @@ export function normalizeAgyHookPayload(payload: unknown): unknown {
     if (Object.hasOwn(AGY_ARG_KEYS, key) || Object.hasOwn(toolInput, key)) continue;
     if (typeof value === "object" && value !== null) toolInput[key] = value;
   }
+  // #7502: the spawn class (`TypeName`) and child checkout mode (`Workspace`) of
+  // invoke_subagent. Forwarded under their own names, so no shared reader picks them up.
+  if (typeof args.TypeName === "string") toolInput.TypeName = args.TypeName;
+  if (Object.hasOwn(args, "Workspace")) toolInput.Workspace = args.Workspace;
   const name = typeof toolCall.name === "string" ? toolCall.name : null;
   return {
     ...input,

@@ -111,7 +111,7 @@ describe("runDoctor launcher basic diagnosis (AC12.4)", () => {
       });
       expect(runDoctor(root, state, [], "9.9.9", c.io)).toBe(EXIT_CODES.FAILURE);
       expect(c.out()).toContain(
-        "Run `pnpm install --frozen-lockfile` in a terminal in this project.",
+        "An agent may run exactly `pnpm install --frozen-lockfile` at the project root.",
       );
     } finally {
       rmSync(root, { recursive: true, force: true });

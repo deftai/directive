@@ -265,8 +265,14 @@ function formatMultipleActiveMessage(eligible: readonly EligibleScope[]): string
     `Parent/operator: for a linked worktree, run ${PRE_DISPATCH_BEGIN_REPAIR} before spawn ` +
     "(begin records the worktree's story, #6379); otherwise " +
     `pin ${ACTIVE_SCOPE_PIN_ENV} to the dispatched story before spawn ` +
-    `(or demote/complete competitors / run \`deft ${BLOCK_SCOPE_VERB} -- <brief>\`), ` +
-    "and ensure the pin is visible to the hook environ that measured the deny " +
+    `(or run \`deft ${BLOCK_SCOPE_VERB} -- <brief>\`). ` +
+    "To write the NEW story's brief, create it under xbrief/proposed/ (a Write there is " +
+    "not fenced), then `deft scope:promote` / `deft scope:activate` it and bind the worktree " +
+    "with swarm:pre-dispatch. " +
+    "To retire a stale active brief, run `deft scope:cancel -- <path>` (abandoned) or " +
+    "`deft scope:complete -- <path>` (shipped); `scope:demote` only moves pending to proposed " +
+    "and does not relieve an active brief. " +
+    "Ensure the pin is visible to the hook environ that measured the deny " +
     "(process.env / spawn stdin env bag); restart the host when only User/system env was updated." +
     localShipHint +
     ` ${HISTORICAL_SHIP_CLOSEOUT_HINT} ` +

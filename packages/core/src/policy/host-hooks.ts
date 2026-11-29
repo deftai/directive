@@ -172,6 +172,9 @@ export function loadHostHooksPolicyFromProject(projectRoot: string): HostHooksPo
   return resolveHostHooksPolicy((policyBlock as Record<string, unknown>).hostHooks);
 }
 
+/** Usage-text alternation of every deposited host, derived from HOOK_HOSTS (#7507). */
+export const HOOK_HOST_USAGE: string = HOOK_HOSTS.join("|");
+
 export function parseHookHost(value: string | undefined): HookHost | null {
   if (value === undefined) return null;
   return HOOK_HOSTS.includes(value as HookHost) ? (value as HookHost) : null;
@@ -291,6 +294,11 @@ export function disableHostHooks(
       lines.push(
         `  Hooks bind to the launch checkout; run this verb (or \`directive install --repair\`) there — a new session alone is not enough.`,
       );
+      if (options.host === "agy") {
+        lines.push(
+          "  Warning: live agy sessions may cache the removed hook module; quit and respawn them.",
+        );
+      }
     }
     return {
       exitCode: stripError !== null ? 2 : 0,
