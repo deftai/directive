@@ -1,0 +1,20 @@
+{
+  "schema": "deft.intent-constraint.v1",
+  "planId": "github.issue.6657538499",
+  "xbriefRelPath": "xbrief/active/2026-11-28-7501-bughooksagy-agent-hooks-live-probe-runs-path-deft-hook-inste.xbrief.json",
+  "approvedAt": "2026-11-29T00:25:19Z",
+  "constraints": [
+    {
+      "value": "200",
+      "unit": "chars-live-probe-output-excerpt",
+      "rejectionScope": "invocation"
+    }
+  ],
+  "humanApproval": {
+    "kind": "declared",
+    "actor": "scott",
+    "mintedAt": "2026-11-29T00:25:19Z",
+    "mintedVia": "scope:record-intent-constraint"
+  },
+  "contractDigest": "09705f7fce7cfc6aa5cd60b5a31cae6a0b38c4ec034bebc3ef83fc070314c7aa"
+}
