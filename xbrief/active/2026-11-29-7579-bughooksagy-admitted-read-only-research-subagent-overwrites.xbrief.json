@@ -1,0 +1,524 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7579",
+    "updated": "2026-11-29T19:38:17Z"
+  },
+  "plan": {
+    "title": "bug(hooks,agy): admitted read-only research subagent overwrites .deft/applying-host.json and permanently locks parent out of mutation session:start",
+    "status": "running",
+    "narratives": {
+      "Description": "On agy, a read-only research child writes its own id into .deft/applying-host.json at SessionStart, before the parent holds a lease. The parent's mutation session:start is then denied as conflicting because the record names another session of the same provider, and the deny names the wrong id to use.",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7579",
+      "Overview": "\n1. Same-provider advisory. In `evaluateApplyingHostLifecycleAdmission`, when the deposit is the record's provider but a different session, the record is fresh, and no live occupancy lease exists, return `advisory-takeover` with the caller's id (the #6143 kind), not `repair`. When argv names an id that is neither the caller nor the record, keep `foreign-owner`. When a live lease exists, keep today's results (`live-owner-cleanup` for the lease holder, deny otherwise).\n2. No new mechanism. The dispatcher's existing `advisory-takeover` handling keeps the caller as owner; the mutation command takes the lease under the occupancy lock, which still refuses a live foreign owner that appeared after the hook check, and `session:start` then republishes applying-host for the caller. SessionStart publishing is unchanged; no child detection, lineage record or time window.\n3. Recovery text. The no-live-owner branch of `formatApplyingHostRepairDiagnostic` names the caller's own canonical id when known (`deft session:start --read-only --session-id=<caller id>`) and `deft applying-host:release`; with no known caller it says \"your own host session id\". It never prints the record's id or the `<applyingHostSessionId>` placeholder, and says not to use another session's id.\n4. Exact help. `session:start` whose only forwarded argument is `--help` or `-h` (`deft`/`directive` form and `task session:start -- --help`) is classified non-owning and non-publishing: the hook returns its decision with no applying-host admission and no applying-host write. Any other argument list keeps today's classification.\n\n## Acceptance Criteria\n\n- Given a fresh applying-host record naming session B of provider P and no live lease, mutation `session:start` from session A of provider P is admitted with A as owner, and after it succeeds the record names A.\n- Given the same record and a live lease naming B, mutation `session:start` from A is still denied.\n- Given a live lease naming A and a record naming B, the result is still `live-owner-cleanup`.\n- Given a lifecycle command that names an id other than the caller and the record, the result is still `foreign-owner`.\n- An agy replay test: parent SessionStart, then a research child's SessionStart under a different conversation id, then the parent's mutation `session:start` is admitted and the record names the parent.\n- The repair deny with no live owner names the caller's id and `applying-host:release`, and contains neither the record's id nor `<applyingHostSessionId>`.\n- `deft session:start --help` and `deft session:start -h` are allowed while the record conflicts, and the hook writes no applying-host record for them; `session:start --help` exits after printing usage with no occupancy or applying-host write.\n- `deft session:start --help --read-only` and other argument lists keep today's classification.\n\n\n",
+      "Constraint": "- Detecting the child at SessionStart, a parent-preserving stack, or time-window association (critic 7261263440 finding 1).\n- A new registry, lock, store, verb or takeover mechanism (critic 7261263440 finding 2).\n- Recovery text that asks the caller to adopt another session's id (critic 7261263440 finding 3).\n- A help exemption for any command that merely contains a help token, or routing help through the read-only publish branch (critic 7261263440 finding 4).\n- Any change to live-lease keep-outs (#5913 / #6101).",
+      "Labels": "bug, adoption-blocker, agent-experience, design-critique:ingest-ready",
+      "UserStory": "As an agy operator, I want a parent session to run mutation session:start after a read-only research child overwrote the applying-host record, so that the parent is not locked out of its own worktree.",
+      "Traces": "Issue #7579; arc record comment 7261345764; lean 7261281495; #6143 advisory-takeover precedent",
+      "ImplementationPlan": "1. packages/core/src/session/occupancy.ts evaluateApplyingHostLifecycleAdmission: when the deposit is the record's provider, a different session, the record is fresh and no live lease exists, return advisory-takeover with the caller's id instead of repair; keep foreign-owner for an argv id that is neither caller nor record; keep live-lease results unchanged. 2. formatApplyingHostRepairDiagnostic no-live-owner branch names the caller's own canonical id and `deft applying-host:release`, never the record's id or the placeholder. 3. packages/core/src/hooks/classify/host-session-identity.ts: session:start whose only forwarded argument is --help or -h is non-owning and non-publishing. 4. packages/core/src/hooks/dispatcher.ts and packages/runtime/src/session-start.ts only if the build shows the advisory-takeover path or the help exit needs a change; prove that session:start --help writes nothing. 5. Tests in occupancy.test.ts, host-session-identity.test.ts, a new dispatcher replay test and session-start.test.ts. 6. One changelog fragment, section Fixed. Out of scope: child detection at SessionStart, any new registry, lock, store or verb, any change to live-lease keep-outs (#5913 / #6101), changes to SessionStart publishing, and install, doctor or hook-deposit files."
+    },
+    "items": [
+      {
+        "title": "Same-provider advisory. In `evaluateApplyingHostLifecycleAdmission`, when the deposit is the record's provider but a different session, the record is fresh, and no live occupancy lease exists, return `advisory-takeover` with the caller's id (the #6143 kind), not `repair`. When argv names an id that is neither the caller nor the record, keep `foreign-owner`. When a live lease exists, keep today's results (`live-owner-cleanup` for the lease holder, deny otherwise).",
+        "status": "proposed",
+        "id": "clause.1",
+        "narrative": {
+          "Acceptance": "evaluateApplyingHostLifecycleAdmission returns advisory-takeover with the caller's id for a same-provider fresh record with no live lease, and unchanged foreign-owner and live-lease results"
+        }
+      },
+      {
+        "title": "No new mechanism. The dispatcher's existing `advisory-takeover` handling keeps the caller as owner; the mutation command takes the lease under the occupancy lock, which still refuses a live foreign owner that appeared after the hook check, and `session:start` then republishes applying-host for the caller. SessionStart publishing is unchanged; no child detection, lineage record or time window.",
+        "status": "proposed",
+        "id": "clause.2",
+        "narrative": {
+          "Acceptance": "a dispatcher test shows advisory-takeover keeps the caller as owner and the mutation session:start republishes the record for the caller"
+        }
+      },
+      {
+        "title": "Recovery text. The no-live-owner branch of `formatApplyingHostRepairDiagnostic` names the caller's own canonical id when known (`deft session:start --read-only --session-id=<caller id>`) and `deft applying-host:release`; with no known caller it says \"your own host session id\". It never prints the record's id or the `<applyingHostSessionId>` placeholder, and says not to use another session's id.",
+        "status": "proposed",
+        "id": "clause.3",
+        "narrative": {
+          "Acceptance": "formatApplyingHostRepairDiagnostic returns text that names the caller's id and applying-host:release, and has neither the record's id nor the placeholder"
+        }
+      },
+      {
+        "title": "Exact help. `session:start` whose only forwarded argument is `--help` or `-h` (`deft`/`directive` form and `task session:start -- --help`) is classified non-owning and non-publishing: the hook returns its decision with no applying-host admission and no applying-host write. Any other argument list keeps today's classification.",
+        "status": "proposed",
+        "id": "clause.4",
+        "narrative": {
+          "Acceptance": "the lifecycle classifier returns non-owning and non-publishing for the sole-argument help forms, and every other argument list keeps its classification"
+        }
+      },
+      {
+        "title": "Given a fresh applying-host record naming session B of provider P and no live lease, mutation `session:start` from session A of provider P is admitted with A as owner, and after it succeeds the record names A.",
+        "status": "proposed",
+        "id": "clause.5",
+        "narrative": {
+          "Acceptance": "mutation session:start from A over a fresh same-provider record naming B with no lease returns an admission with A as owner, and the record names A afterwards"
+        }
+      },
+      {
+        "title": "Given the same record and a live lease naming B, mutation `session:start` from A is still denied.",
+        "status": "proposed",
+        "id": "clause.6",
+        "narrative": {
+          "Acceptance": "the caller is still denied when a live lease names the record's session, as before the change"
+        }
+      },
+      {
+        "title": "Given a live lease naming A and a record naming B, the result is still `live-owner-cleanup`.",
+        "status": "proposed",
+        "id": "clause.7",
+        "narrative": {
+          "Acceptance": "an occupancy test asserts live-owner-cleanup when a live lease names the caller and the record names another session"
+        }
+      },
+      {
+        "title": "Given a lifecycle command that names an id other than the caller and the record, the result is still `foreign-owner`.",
+        "status": "proposed",
+        "id": "clause.8",
+        "narrative": {
+          "Acceptance": "an occupancy test asserts foreign-owner when argv names an id that is neither the caller nor the record"
+        }
+      },
+      {
+        "title": "An agy replay test: parent SessionStart, then a research child's SessionStart under a different conversation id, then the parent's mutation `session:start` is admitted and the record names the parent.",
+        "status": "proposed",
+        "id": "clause.9",
+        "narrative": {
+          "Acceptance": "a dispatcher replay of parent SessionStart, child SessionStart under another conversation id, then the parent's mutation session:start returns an admission and the record names the parent"
+        }
+      },
+      {
+        "title": "The repair deny with no live owner names the caller's id and `applying-host:release`, and contains neither the record's id nor `<applyingHostSessionId>`.",
+        "status": "proposed",
+        "id": "clause.10",
+        "narrative": {
+          "Acceptance": "the no-live-owner repair deny returns text that names the caller's id and applying-host:release and omits the record's id and the placeholder"
+        }
+      },
+      {
+        "title": "`deft session:start --help` and `deft session:start -h` are allowed while the record conflicts, and the hook writes no applying-host record for them; `session:start --help` exits after printing usage with no occupancy or applying-host write.",
+        "status": "proposed",
+        "id": "clause.11",
+        "narrative": {
+          "Acceptance": "the hook returns allow for the help forms while the record conflicts and records no applying-host or occupancy state, and the verb itself shows usage and exits"
+        }
+      },
+      {
+        "title": "`deft session:start --help --read-only` and other argument lists keep today's classification.",
+        "status": "proposed",
+        "id": "clause.12",
+        "narrative": {
+          "Acceptance": "the classifier returns today's classification when help is combined with another argument such as --read-only"
+        }
+      }
+    ],
+    "tags": [
+      "bug",
+      "adoption-blocker",
+      "agent-experience",
+      "design-critique:ingest-ready"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7579",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7579: bug(hooks,agy): admitted read-only research subagent overwrites .deft/applying-host.json and permanently locks parent out of mutation session:start"
+      }
+    ],
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per harvested lean item (12), in list order (#6333)",
+      "sentences": [
+        "Same-provider advisory. In `evaluateApplyingHostLifecycleAdmission`, when the deposit is the record's provider but a different session, the record is fresh, and no live occupancy lease exists, return `advisory-takeover` with the caller's id (the #6143 kind), not `repair`. When argv names an id that is neither the caller nor the record, keep `foreign-owner`. When a live lease exists, keep today's results (`live-owner-cleanup` for the lease holder, deny otherwise).",
+        "No new mechanism. The dispatcher's existing `advisory-takeover` handling keeps the caller as owner; the mutation command takes the lease under the occupancy lock, which still refuses a live foreign owner that appeared after the hook check, and `session:start` then republishes applying-host for the caller. SessionStart publishing is unchanged; no child detection, lineage record or time window.",
+        "Recovery text. The no-live-owner branch of `formatApplyingHostRepairDiagnostic` names the caller's own canonical id when known (`deft session:start --read-only --session-id=<caller id>`) and `deft applying-host:release`; with no known caller it says \"your own host session id\". It never prints the record's id or the `<applyingHostSessionId>` placeholder, and says not to use another session's id.",
+        "Exact help. `session:start` whose only forwarded argument is `--help` or `-h` (`deft`/`directive` form and `task session:start -- --help`) is classified non-owning and non-publishing: the hook returns its decision with no applying-host admission and no applying-host write. Any other argument list keeps today's classification.",
+        "Given a fresh applying-host record naming session B of provider P and no live lease, mutation `session:start` from session A of provider P is admitted with A as owner, and after it succeeds the record names A.",
+        "Given the same record and a live lease naming B, mutation `session:start` from A is still denied.",
+        "Given a live lease naming A and a record naming B, the result is still `live-owner-cleanup`.",
+        "Given a lifecycle command that names an id other than the caller and the record, the result is still `foreign-owner`.",
+        "An agy replay test: parent SessionStart, then a research child's SessionStart under a different conversation id, then the parent's mutation `session:start` is admitted and the record names the parent.",
+        "The repair deny with no live owner names the caller's id and `applying-host:release`, and contains neither the record's id nor `<applyingHostSessionId>`.",
+        "`deft session:start --help` and `deft session:start -h` are allowed while the record conflicts, and the hook writes no applying-host record for them; `session:start --help` exits after printing usage with no occupancy or applying-host write.",
+        "`deft session:start --help --read-only` and other argument lists keep today's classification."
+      ],
+      "admitted_source_sentences": [
+        "Same-provider advisory. In `evaluateApplyingHostLifecycleAdmission`, when the deposit is the record's provider but a different session, the record is fresh, and no live occupancy lease exists, return `advisory-takeover` with the caller's id (the #6143 kind), not `repair`. When argv names an id that is neither the caller nor the record, keep `foreign-owner`. When a live lease exists, keep today's results (`live-owner-cleanup` for the lease holder, deny otherwise).",
+        "No new mechanism. The dispatcher's existing `advisory-takeover` handling keeps the caller as owner; the mutation command takes the lease under the occupancy lock, which still refuses a live foreign owner that appeared after the hook check, and `session:start` then republishes applying-host for the caller. SessionStart publishing is unchanged; no child detection, lineage record or time window.",
+        "Recovery text. The no-live-owner branch of `formatApplyingHostRepairDiagnostic` names the caller's own canonical id when known (`deft session:start --read-only --session-id=<caller id>`) and `deft applying-host:release`; with no known caller it says \"your own host session id\". It never prints the record's id or the `<applyingHostSessionId>` placeholder, and says not to use another session's id.",
+        "Exact help. `session:start` whose only forwarded argument is `--help` or `-h` (`deft`/`directive` form and `task session:start -- --help`) is classified non-owning and non-publishing: the hook returns its decision with no applying-host admission and no applying-host write. Any other argument list keeps today's classification.",
+        "Given a fresh applying-host record naming session B of provider P and no live lease, mutation `session:start` from session A of provider P is admitted with A as owner, and after it succeeds the record names A.",
+        "Given the same record and a live lease naming B, mutation `session:start` from A is still denied.",
+        "Given a live lease naming A and a record naming B, the result is still `live-owner-cleanup`.",
+        "Given a lifecycle command that names an id other than the caller and the record, the result is still `foreign-owner`.",
+        "An agy replay test: parent SessionStart, then a research child's SessionStart under a different conversation id, then the parent's mutation `session:start` is admitted and the record names the parent.",
+        "The repair deny with no live owner names the caller's id and `applying-host:release`, and contains neither the record's id nor `<applyingHostSessionId>`.",
+        "`deft session:start --help` and `deft session:start -h` are allowed while the record conflicts, and the hook writes no applying-host record for them; `session:start --help` exits after printing usage with no occupancy or applying-host write.",
+        "`deft session:start --help --read-only` and other argument lists keep today's classification."
+      ],
+      "admitted_source_digest": "3281637c7727c376acf685895d5744ff178c592fb507e490d4507f45a1a02a7b",
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Same-provider advisory. In `evaluateApplyingHostLifecycleAdmission`, when the deposit is the record's provider but a different session, the record is fresh, and no live occupancy lease exists, return `advisory-takeover` with the caller's id (the #6143 kind), not `repair`. When argv names an id that is neither the caller nor the record, keep `foreign-owner`. When a live lease exists, keep today's results (`live-owner-cleanup` for the lease holder, deny otherwise).",
+          "artifact_path": "packages/core/src/session/occupancy.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "No new mechanism. The dispatcher's existing `advisory-takeover` handling keeps the caller as owner; the mutation command takes the lease under the occupancy lock, which still refuses a live foreign owner that appeared after the hook check, and `session:start` then republishes applying-host for the caller. SessionStart publishing is unchanged; no child detection, lineage record or time window.",
+          "artifact_path": "packages/core/src/hooks/dispatcher.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "Recovery text. The no-live-owner branch of `formatApplyingHostRepairDiagnostic` names the caller's own canonical id when known (`deft session:start --read-only --session-id=<caller id>`) and `deft applying-host:release`; with no known caller it says \"your own host session id\". It never prints the record's id or the `<applyingHostSessionId>` placeholder, and says not to use another session's id.",
+          "artifact_path": "packages/core/src/session/occupancy.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "Exact help. `session:start` whose only forwarded argument is `--help` or `-h` (`deft`/`directive` form and `task session:start -- --help`) is classified non-owning and non-publishing: the hook returns its decision with no applying-host admission and no applying-host write. Any other argument list keeps today's classification.",
+          "artifact_path": "packages/core/src/hooks/classify/host-session-identity.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "Given a fresh applying-host record naming session B of provider P and no live lease, mutation `session:start` from session A of provider P is admitted with A as owner, and after it succeeds the record names A.",
+          "artifact_path": "packages/core/src/session/occupancy.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 6,
+          "text": "Given the same record and a live lease naming B, mutation `session:start` from A is still denied.",
+          "artifact_path": "packages/core/src/session/occupancy.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 7,
+          "text": "Given a live lease naming A and a record naming B, the result is still `live-owner-cleanup`.",
+          "artifact_path": "packages/core/src/session/occupancy.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 8,
+          "text": "Given a lifecycle command that names an id other than the caller and the record, the result is still `foreign-owner`.",
+          "artifact_path": "packages/core/src/session/occupancy.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 9,
+          "text": "An agy replay test: parent SessionStart, then a research child's SessionStart under a different conversation id, then the parent's mutation `session:start` is admitted and the record names the parent.",
+          "artifact_path": "packages/core/src/hooks/dispatcher-applying-host-7579.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 10,
+          "text": "The repair deny with no live owner names the caller's id and `applying-host:release`, and contains neither the record's id nor `<applyingHostSessionId>`.",
+          "artifact_path": "packages/core/src/session/occupancy.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 11,
+          "text": "`deft session:start --help` and `deft session:start -h` are allowed while the record conflicts, and the hook writes no applying-host record for them; `session:start --help` exits after printing usage with no occupancy or applying-host write.",
+          "artifact_path": "packages/core/src/hooks/classify/host-session-identity.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 12,
+          "text": "`deft session:start --help --read-only` and other argument lists keep today's classification.",
+          "artifact_path": "packages/core/src/hooks/classify/host-session-identity.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "kind": "story",
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "file_scope": [
+          "packages/core/src/session/occupancy.ts",
+          "packages/core/src/session/occupancy.test.ts",
+          "packages/core/src/hooks/classify/host-session-identity.ts",
+          "packages/core/src/hooks/classify/host-session-identity.test.ts",
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/hooks/dispatcher-applying-host-7579.test.ts",
+          "packages/runtime/src/session-start.ts",
+          "packages/runtime/src/session-start.test.ts",
+          "changelog.d/7579-same-provider-applying-host-advisory.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6681098121.json"
+        ],
+        "verify_commands": [
+          "npx vitest run packages/core/src/session/occupancy.test.ts packages/core/src/hooks/classify/host-session-identity.test.ts",
+          "npx vitest run packages/core/src/hooks/dispatcher-applying-host-7579.test.ts packages/runtime/src/session-start.test.ts"
+        ],
+        "acceptance_criteria_justification": "The arc record's contract has four remedy items and eight acceptance criteria; ingest keeps each as one clause, so the count exceeds five.",
+        "size": "medium",
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "conflict_group": "applying-host-admission",
+        "model_tier": "standard",
+        "expected_outputs": [
+          "a same-provider fresh applying-host record with no live lease yields advisory-takeover for the caller",
+          "the no-live-owner repair deny names the caller's id and applying-host:release only",
+          "session:start with --help or -h as its only argument is non-owning and writes no applying-host record"
+        ]
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "issueCommentThread": [
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: triage\n```\n\nStop 1 — Gate (arc 7579; no-ingest)\n\nmechanism-shaped: true\ndesign-critique: warranted, because the fix changes who may replace or override the worktree applying-host record and which lifecycle commands the hook binds to it, an identity and occupancy guard (#5676 / #6101 / #6143); the choice decides whether a different session can displace a live owner.\n\nTarget-digest: sha256:aa26def6475539831bbe3a5af57736d9df3cb7091370ad5d0103cb72c2ae0af9\ndispatch-sha: af4a3403641c85b0e42f9ccb6ac886ee832132d3\ndest: .deft-scratch/worktrees/arc-7579 (pinKind origin-default, process-only-no-install)\narc-mode: no-ingest\nyolo-standing: on\ncharter: refutation\nrefutation-target: a SessionStart from an admitted read-only child on the same host can be told apart from a new top-level session, so skipping the child's applying-host publish is the fix.\nspend-recommend: N=1\nspend: N=1\nspend-ask: resolved\nspend-why: one critic seat (Codex, a different model family from the parent). The change is confined to the no-lease applying-host soft claim, the recovery text and the lifecycle parser; live-lease keep-outs are out of scope and the change is easy to reverse, so panel permission does not apply.\nmateriality-bar: open\ntarget-kind: issue\nceiling-kind: comment-id\nverification-path: pin-read git show af4a3403641c85b0e42f9ccb6ac886ee832132d3: + dest cwd-without-occupy\npain: P1, P2, P3\n\n## In plain English\nOn Antigravity (agy), a parent session that has not yet run mutation `session:start` spawns an admitted read-only research child in the same worktree. The child's SessionStart hook writes its own session id into `.deft/applying-host.json`. No lease exists, so nothing stops that write. Afterwards the parent's mutation `session:start` is denied as \"conflicting\", because the record names a different session of the same provider. The deny tells the parent to republish with `<applyingHostSessionId>`, which is the child's id, so following it changes nothing. Even `session:start --help` is denied. The parent has no supported way out.\n\n## Pains\n- P1 — When the applying-host record names another session of the same provider and no live lease backs it, the caller's mutation `session:start` (and other owner-bound lifecycle commands) is denied as \"conflicting\" with no takeover path; a different provider in the same state is admitted as advisory (#6143).\n- P2 — The printed recovery names `<applyingHostSessionId>`, the id in the record; following it republishes the record's own (child) id, exits 0, and leaves the caller denied.\n- P3 — `deft session:start --help` is treated as an owner-bound mutation lifecycle command and gets the same deny.\n\n## Out of this arc\n- Live-lease keep-outs (#5913 / #6101): when a live occupancy lease names another session, the record and the deny stay as they are.\n- Which agy spawns are admitted, and research `Workspace: \"inherit\"` (#7502 / #7563).\n- UUID / Harbor residuals (#5544) and the occupancy lease itself.\n- Install, hook deposit and hook wiring.\n\n## Anchors at the dispatch SHA (claims, to be re-verified)\n- `packages/core/src/hooks/dispatcher.ts` 4204-4241: `tryPublishApplyingHostFromSessionStart` publishes on every SessionStart with `allowForeignTakeover: true` unless a live lease names another session.\n- `packages/core/src/session/occupancy.ts` 667-727: `publishApplyingHost` defers only for a live foreign lease or (without `allowForeignTakeover`) a different provider's fresh record; a same-provider record is replaced.\n- `packages/core/src/session/occupancy.ts` 939-955: same-provider deposit that differs from the record returns `repair` \"conflicting\" whether or not a lease exists; 957-985: a different provider with no live lease returns `advisory-takeover`.\n- `packages/core/src/session/occupancy.ts` 614-643: `formatApplyingHostRepairDiagnostic` prints `--session-id=<applyingHostSessionId>` when no live owner is named.\n- `packages/core/src/hooks/dispatcher.ts` 4349-4392 (read-only `session:start` republishes the named id) and 4428-4442 (mutation lifecycle denies on `repair`).\n- `packages/core/src/hooks/classify/host-session-identity.ts` 531-533: `lifecycleRequiresOwner` is false only for `--read-only`; `--help` is not recognised.\n- `packages/core/src/hooks/classify/agy-observation.ts` 374-381: an agy child runs its hooks under a different `conversationId` and its payload carries no parent field.\n\n",
+          "id": 7261221349,
+          "html_url": "https://github.com/deftai/directive/issues/7579#issuecomment-7261221349",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T19:21:57Z",
+          "updated_at": "2026-11-29T19:21:57Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\npanel-deposit\nround: 1\nsiblings: 1\ninput-ceiling: 7261225022\nseat: codex launcher: codex (exec --ephemeral --sandbox read-only -C dest -o file)\n\ncharter: refutation\nspend: N=1\narc-mode: no-ingest\nmateriality-bar: open\ndispatch-sha: af4a3403641c85b0e42f9ccb6ac886ee832132d3\ndest: .deft-scratch/worktrees/arc-7579\nverification-path: pin-read git show af4a3403641c85b0e42f9ccb6ac886ee832132d3: + dest cwd-without-occupy\naudit-targets: none\nStop 1 cite: comment 7261221349\n\n## Launch posture (disclosed)\n- The parent is Claude Code. The one critic seat is Codex, run with a read-only sandbox against the dest. It has no GitHub access and reads a parent-written thread snapshot (issue body, Stop 1, this deposit). The parent posts the critic's final message verbatim.\n- This deposit carries no design content. The critic is told to read code with `git show <dispatch-sha>:<path>`.\n- This deposit was created and then edited once, only to record its own comment id as the input ceiling.\n\n",
+          "id": 7261225022,
+          "html_url": "https://github.com/deftai/directive/issues/7579#issuecomment-7261225022",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T19:22:14Z",
+          "updated_at": "2026-11-29T19:22:19Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: none\n\n## In plain English\n\nThe conflict is real, but the proposed child-specific fix depends on information the recorded Antigravity hook payload does not provide. A different conversation ID identifies another session; it does not identify a child.\n\nExisting mechanisms already distinguish a soft claim from a live lease, protect publication under a lock, and support clearing an abandoned claim. Those offer a smaller remedy space than a parent/child stack. The misleading recovery message and help-command denial remain separate defects.\n\n### 1. blocks-the-design — The proposed child detector has no verified input\n\n**Evidence:** The host observations state that a subagent has a different `conversationId` and that its payload carries no parent field. The identity resolver documents that same limitation. SessionStart publication resolves that identity and checks the live lease; it does not establish parentage. See [agy-observation.ts, lines 374–381](https://github.com/deftai/directive/blob/af4a3403641c85b0e42f9ccb6ac886ee832132d3/packages/core/src/hooks/classify/agy-observation.ts#L374-L381), [host-session-identity.ts, lines 106–118](https://github.com/deftai/directive/blob/af4a3403641c85b0e42f9ccb6ac886ee832132d3/packages/core/src/hooks/classify/host-session-identity.ts#L106-L118), and [dispatcher.ts, lines 4204–4240](https://github.com/deftai/directive/blob/af4a3403641c85b0e42f9ccb6ac886ee832132d3/packages/core/src/hooks/dispatcher.ts#L4204-L4240).\n\n**Failure mode:** Treating the next same-provider SessionStart as the admitted child can misclassify an independent top-level session. Concurrent child launches make temporal association still less reliable. A prompt, role description, or message recipient cannot substitute for verified host lineage when deciding authority over shared state.\n\n**Disposition consequence:** The refutation target in comment 7261221349 cannot bind on the supplied evidence. Skipping child publication would be attractive if a trusted, concurrency-safe child discriminator were demonstrated; that would change this verdict. Without it, the remedy needs to work without identifying which session is the parent. A parent-preserving stack adds lineage and exit-order assumptions that the current evidence does not support.\n\n### 2. sharpens-framing — P1 is an admission asymmetry, not an absence of recovery mechanisms\n\n**Evidence:** Same-provider identity mismatch returns `repair`; a different provider with no live lease can receive `advisory-takeover`. The dispatcher already handles that result by retaining the caller’s identity, including checks against a conflicting explicit session ID. Publication rechecks the live lease inside `withOccupancyLock`. Separately, `clearApplyingHost` supports clearing a no-lease claim. See [occupancy.ts, lines 939–985](https://github.com/deftai/directive/blob/af4a3403641c85b0e42f9ccb6ac886ee832132d3/packages/core/src/session/occupancy.ts#L939-L985), [dispatcher.ts, lines 4449–4486](https://github.com/deftai/directive/blob/af4a3403641c85b0e42f9ccb6ac886ee832132d3/packages/core/src/hooks/dispatcher.ts#L4449-L4486), and [occupancy.ts, lines 667–725 and 770–829](https://github.com/deftai/directive/blob/af4a3403641c85b0e42f9ccb6ac886ee832132d3/packages/core/src/session/occupancy.ts#L667-L829).\n\n**Failure mode:** A new child registry or takeover mechanism could duplicate these controls while leaving ordinary same-provider sessions blocked. Conversely, treating an unlocked “no lease” observation as permission to overwrite later could displace a lease acquired between those operations.\n\n**Disposition consequence:** P1 remains valid, but “no supported way out” is broader than the verified code establishes. The smaller candidate is same-provider no-lease admission using the existing caller-preserving path, with existing locked publication and live-owner checks retained. Absence of a lease need not prove that the recorded session has finished. The release mechanism is relevant inventory, though its end-to-end usability in the reported host was not established by this pin-read.\n\n### 3. sharpens-framing — P2 is a misleading identity instruction, not a missing publisher\n\n**Evidence:** The repair formatter receives `callerSessionId` but emits the literal placeholder `<applyingHostSessionId>` in its no-live-owner recovery. The read-only hook path can publish the explicitly named canonical identity, and same-provider publication is permitted without foreign-provider takeover authority. See [occupancy.ts, lines 614–643](https://github.com/deftai/directive/blob/af4a3403641c85b0e42f9ccb6ac886ee832132d3/packages/core/src/session/occupancy.ts#L614-L643) and [dispatcher.ts, lines 4349–4389](https://github.com/deftai/directive/blob/af4a3403641c85b0e42f9ccb6ac886ee832132d3/packages/core/src/hooks/dispatcher.ts#L4349-L4389).\n\n**Failure mode:** A reader substitutes the recorded child’s identity and republishes the same conflicting claim. Successful execution then looks like recovery although the parent remains blocked.\n\n**Disposition consequence:** P2 should describe this ambiguity precisely: the formatter does not interpolate the child ID itself. Recovery must refer to the verified caller or an applicable existing release path, without asking the caller to adopt another session’s identity. Child-publication prevention alone would leave this diagnostic defect intact.\n\n### 4. sharpens-framing — P3 needs a distinct help classification\n\n**Evidence:** Argument analysis recognizes read-only lifecycle forms but does not recognize help as non-owning. Unknown arguments make rewriting unsafe; they do not remove the ownership requirement. The applying-host conflict check therefore still runs. See [host-session-identity.ts, lines 465–533](https://github.com/deftai/directive/blob/af4a3403641c85b0e42f9ccb6ac886ee832132d3/packages/core/src/hooks/classify/host-session-identity.ts#L465-L533) and [dispatcher.ts, lines 4428–4442](https://github.com/deftai/directive/blob/af4a3403641c85b0e42f9ccb6ac886ee832132d3/packages/core/src/hooks/dispatcher.ts#L4428-L4442).\n\n**Failure mode:** Repairing the soft claim leaves help dependent on identity admission. Simply routing help through the existing non-owner branch also risks publication, because that branch can write applying-host state.\n\n**Disposition consequence:** P3 needs an exact, non-publishing help path matched to actual CLI parsing. A broad exemption whenever command text contains a help token would not establish that execution is non-mutating.\n\nVerification was limited to pinned source reads; no tests were run.",
+          "id": 7261263440,
+          "html_url": "https://github.com/deftai/directive/issues/7579#issuecomment-7261263440",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T19:25:06Z",
+          "updated_at": "2026-11-29T19:25:06Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n**Lean:** first successor lean under Stop 1 7261221349 (round 1: 1 of 1 critic posted, comment 7261263440)\n\n## In plain English\nProblem: on agy, a read-only research child spawned by a parent that has not yet run mutation `session:start` writes its own id into `.deft/applying-host.json` at SessionStart. With no lease in place nothing stops that. The parent's mutation `session:start` is then denied as \"conflicting\", because the record names another session of the same provider. A different provider in the same state is let through (#6143), so this is an asymmetry. The deny tells the caller to republish with `<applyingHostSessionId>`, which readers take as the child's id, so following it changes nothing. `session:start --help` gets the same deny.\n\nWhat the critic found: the agy child's hook payload has a different conversation id and no parent field, so a SessionStart cannot be told to be a child; the refutation target fails. The existing #6143 advisory path already admits a no-lease claim from another provider while keeping the caller's own identity, and lease acquisition under the occupancy lock still refuses a live foreign owner. `applying-host:release` already clears an abandoned no-lease claim. The deny text should name the caller, and help needs an exact, non-publishing classification.\n\nSolution this lean proposes: treat a same-provider no-lease claim the way #6143 treats another provider's: advisory. The parent's mutation `session:start` proceeds under its own id, takes the lease under the lock, and republishes the record for itself. SessionStart publishing does not change and no child detection is added; a child's overwrite becomes harmless instead of being prevented. When a live lease backs the record, everything stays as it is. The repair deny names the caller's own id and `applying-host:release`, never the record's id. `session:start --help` alone is admitted with no admission check and no write.\n\nWhat it removes: the wedge after a read-only child, and the wrong recovery instruction. What it does not do: it does not stop the child writing the record, and it does not change any live-lease keep-out. If confirmed, the synthesis would assert this design.\n\nTarget-digest: sha256:aa26def6475539831bbe3a5af57736d9df3cb7091370ad5d0103cb72c2ae0af9\n**Spec-path:** Bound remedy on this lean\nStop 1: comment 7261221349. Sibling count: 1 (comment 7261263440). Panel deposit: comment 7261225022.\n\nrelieves: P1\nrelieves: P2\nrelieves: P3\n\n## Bound remedy\n1. Same-provider advisory. In `evaluateApplyingHostLifecycleAdmission`, when the deposit is the record's provider but a different session, the record is fresh, and no live occupancy lease exists, return `advisory-takeover` with the caller's id (the #6143 kind), not `repair`. When argv names an id that is neither the caller nor the record, keep `foreign-owner`. When a live lease exists, keep today's results (`live-owner-cleanup` for the lease holder, deny otherwise).\n2. No new mechanism. The dispatcher's existing `advisory-takeover` handling keeps the caller as owner; the mutation command takes the lease under the occupancy lock, which still refuses a live foreign owner that appeared after the hook check, and `session:start` then republishes applying-host for the caller. SessionStart publishing is unchanged; no child detection, lineage record or time window.\n3. Recovery text. The no-live-owner branch of `formatApplyingHostRepairDiagnostic` names the caller's own canonical id when known (`deft session:start --read-only --session-id=<caller id>`) and `deft applying-host:release`; with no known caller it says \"your own host session id\". It never prints the record's id or the `<applyingHostSessionId>` placeholder, and says not to use another session's id.\n4. Exact help. `session:start` whose only forwarded argument is `--help` or `-h` (`deft`/`directive` form and `task session:start -- --help`) is classified non-owning and non-publishing: the hook returns its decision with no applying-host admission and no applying-host write. Any other argument list keeps today's classification.\n\n## Acceptance Criteria\n- Given a fresh applying-host record naming session B of provider P and no live lease, mutation `session:start` from session A of provider P is admitted with A as owner, and after it succeeds the record names A.\n- Given the same record and a live lease naming B, mutation `session:start` from A is still denied.\n- Given a live lease naming A and a record naming B, the result is still `live-owner-cleanup`.\n- Given a lifecycle command that names an id other than the caller and the record, the result is still `foreign-owner`.\n- An agy replay test: parent SessionStart, then a research child's SessionStart under a different conversation id, then the parent's mutation `session:start` is admitted and the record names the parent.\n- The repair deny with no live owner names the caller's id and `applying-host:release`, and contains neither the record's id nor `<applyingHostSessionId>`.\n- `deft session:start --help` and `deft session:start -h` are allowed while the record conflicts, and the hook writes no applying-host record for them; `session:start --help` exits after printing usage with no occupancy or applying-host write.\n- `deft session:start --help --read-only` and other argument lists keep today's classification.\n\n## Reject\n- Detecting the child at SessionStart, a parent-preserving stack, or time-window association (critic 7261263440 finding 1).\n- A new registry, lock, store, verb or takeover mechanism (critic 7261263440 finding 2).\n- Recovery text that asks the caller to adopt another session's id (critic 7261263440 finding 3).\n- A help exemption for any command that merely contains a help token, or routing help through the read-only publish branch (critic 7261263440 finding 4).\n- Any change to live-lease keep-outs (#5913 / #6101).\n\n## Takes\n| Critic | Finding | Class | Take |\n|---|---|---|---|\n| comment 7261263440 | 1. The proposed child detector has no verified input | blocks-the-design | accept-into-contract (item 2; refutation target refused; no child detection) |\n| comment 7261263440 | 2. P1 is an admission asymmetry, not an absence of recovery mechanisms | sharpens-framing | accept-into-contract (items 1 and 2; existing advisory path and locked lease acquisition; `applying-host:release` named in item 3) |\n| comment 7261263440 | 3. P2 is a misleading identity instruction, not a missing publisher | sharpens-framing | accept-into-contract (item 3) |\n| comment 7261263440 | 4. P3 needs a distinct help classification | sharpens-framing | accept-into-contract (item 4; exact sole-argument help, non-publishing) |\n\n## Parent-side substantiation\n- audit:A1 sha=af4a3403641c85b0e42f9ccb6ac886ee832132d3 pointer=packages/core/src/session/occupancy.ts:939-985 reading=measured\n- audit:A2 sha=af4a3403641c85b0e42f9ccb6ac886ee832132d3 pointer=packages/core/src/session/occupancy.ts:614-643 reading=measured\n- audit:A3 sha=af4a3403641c85b0e42f9ccb6ac886ee832132d3 pointer=packages/core/src/hooks/classify/host-session-identity.ts:465-533 reading=measured\n- audit:A4 sha=af4a3403641c85b0e42f9ccb6ac886ee832132d3 pointer=packages/runtime/src/session-start.ts:623-660 reading=measured\n- audit:A5 sha=af4a3403641c85b0e42f9ccb6ac886ee832132d3 pointer=packages/core/src/hooks/dispatcher.ts:4428-4470 reading=measured\n\nA1 (P1): a same-provider deposit that differs from the record returns `repair` \"conflicting\" before the lease is consulted (939-955); a different provider with no live lease returns `advisory-takeover` (967-975).\n\nA2 (P2): with no live owner named, the diagnostic prints `--session-id=<applyingHostSessionId>` (640) although `callerSessionId` is passed in.\n\nA3 (P3): only `--read-only` makes `session:start` non-owning (531-533); `--help` is an unknown flag, which marks the command rewrite-unsafe but keeps it owner-bound.\n\nA4 (item 2): after a successful `session:start`, the owner is republished through `publishApplyingHostFromCanonicalSessionId`; same-provider replacement is not deferred.\n\nA5 (item 2): `advisory-takeover` sets `liveOwnerBypass`, so the effective owner is the verified caller (4449-4452); `repair` denies (4441).\n\nNon-self-arbitration: the parent wrote Stop 1 and this lean. The three `relieves` cites stay open until a later critic targets them.\n\n",
+          "id": 7261281495,
+          "html_url": "https://github.com/deftai/directive/issues/7579#issuecomment-7261281495",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T19:26:28Z",
+          "updated_at": "2026-11-29T19:26:28Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: pain-P1, pain-P2, pain-P3, A1, A2, A3, A4, A5\nfinding-classes: footnote\nharvest-changed: false\nharvest-digest: sha256:9cc9644cf143e0850edb3a3c7d8a7ed8dcbf5d13d055725abf6366cebaf06fd8\n\n## In plain English\n\nThe proposed remedy covers all three pains. It lets the caller proceed under its own identity when no live lease exists, corrects the recovery instruction, and gives exact help commands a path that writes nothing. The existing identity checks and locked lease acquisition support that design.\n\nOne supporting claim needs correction: the current code consults the lease before returning the same-provider conflict. This does not require changing the Bound remedy or Acceptance Criteria.\n\npain-P1: holds - Bound items 1–2 remove the fresh, same-provider, no-lease admission conflict. The existing dispatcher retains the verified caller and rejects a mismatching explicit ID (`dispatcher.ts:4449–4486`); acquisition rechecks the foreign owner under lock (`occupancy.ts:2267–2299`).\n\npain-P2: holds - Bound item 3 and its acceptance criterion replace the misleading record-ID placeholder with caller-specific recovery and prohibit adopting another session’s ID. This directly addresses the formatter defect at `occupancy.ts:614–643`.\n\npain-P3: holds - Bound item 4 requires exact sole-argument help to bypass admission without publication; the acceptance criteria additionally require usage output without occupancy or applying-host writes. This covers both the current owner-bound classification and the publishing risk of reusing the read-only branch.\n\nA1: does not hold - The admission asymmetry is verified, but “before the lease is consulted” is false. `occupancy.ts:929–938` reads the lease and returns `live-owner-cleanup` for its holder before the conflict branch at lines 939–955.\n\nA2: holds - `occupancy.ts:614–643` accepts `callerSessionId`, yet its no-live-foreign-owner recovery prints the literal `<applyingHostSessionId>` placeholder.\n\nA3: holds - For `session:start`, `host-session-identity.ts:465–533` makes `--read-only` non-owning; an unknown help flag makes rewriting unsafe without removing the ownership requirement.\n\nA4: holds - `session-start.ts:623–660` attempts canonical-owner publication after successful, non-disabled completion. The helper’s same-provider replacement is permitted subject to its locked live-owner guard (`occupancy.ts:667–727`); publication failure or deferral is reported separately.\n\nA5: holds - `dispatcher.ts:4441–4470` denies repair except for the existing confirmed-steal bypass, maps advisory takeover to `liveOwnerBypass`, and selects the verified caller as effective owner.\n\n### 1. footnote — Correct A1’s account of lease-check ordering\n\n**Evidence:** The pinned [admission function](https://github.com/deftai/directive/blob/af4a3403641c85b0e42f9ccb6ac886ee832132d3/packages/core/src/session/occupancy.ts#L929-L955) consults the lease and admits live-owner cleanup before evaluating the same-provider conflict.\n\n**Concrete failure mode:** Reading A1 literally could lead an implementer to overlook the existing cleanup precedence when moving the conflict branch. The Bound remedy already requires preserving that precedence, and an acceptance criterion explicitly covers it.\n\n**Disposition consequence:** Correct the supporting prose to say that same-provider mismatch returns repair **after the live-owner-cleanup exception**, including when no live lease exists. No harvest change is needed.\n\nThe injection/swarm check found no new identity-substitution or live-owner displacement path in the proposed remedy: explicit IDs remain checked against the verified caller, acquisition rechecks ownership under lock, and publication independently checks the live lease under that lock. A session acquiring a lease after hook admission therefore remains protected.\n\nVerification used pinned source reads only; no tests, commands that mutate state, or network access were used.",
+          "id": 7261342738,
+          "html_url": "https://github.com/deftai/directive/issues/7579#issuecomment-7261342738",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T19:31:08Z",
+          "updated_at": "2026-11-29T19:31:08Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## Verified-claims table\n\nBound lean: comment 7261281495. Dispatch SHA: af4a3403641c85b0e42f9ccb6ac886ee832132d3. Non-self-arbitration: the parent wrote Stop 1 and the lean. Each row names a parent pin-read (`git show <sha>:<path>`) and/or a Codex critic read. No tests were run; every method is a source read at the pin. Both critic posts are from one family (Codex), so their agreement is not counted as extra confirmation.\n\n| # | Claim | Status | Method |\n|---|---|---|---|\n| 1 | Every SessionStart publishes applying-host with `allowForeignTakeover: true` unless a live lease names another session; a same-provider record is replaced | verified | parent pin-read of `dispatcher.ts` 4204-4241 and `occupancy.ts` 667-727; critic 7261263440 finding 1; audit A4 |\n| 2 | With no live lease, a same-provider caller that differs from the record gets `repair` \"conflicting\", while a different provider gets `advisory-takeover`; the live-owner-cleanup exception is checked first | verified | parent pin-read of `occupancy.ts` 929-985; audit A1 (corrected ordering, footnote) |\n| 3 | The no-live-owner repair diagnostic prints the literal `<applyingHostSessionId>` placeholder although the caller id is passed in | verified | parent pin-read of `occupancy.ts` 614-643; audit A2 |\n| 4 | `session:start --help` is owner-bound; only `--read-only` makes `session:start` non-owning | verified | parent pin-read of `host-session-identity.ts` 465-533; audit A3 |\n| 5 | `advisory-takeover` keeps the verified caller as effective owner, and a mismatching explicit id is still refused | verified | parent pin-read of `dispatcher.ts` 4428-4470; critic 7261263440 finding 2; audit A5 |\n| 6 | Lease acquisition rechecks a foreign live owner under the occupancy lock, and a successful `session:start` republishes applying-host for its owner | verified | audit pointers `occupancy.ts` 2267-2299 and `session-start.ts` 623-660; parent pin-read of `session-start.ts` 615-660 |\n| 7 | An agy child hook payload carries a different conversation id and no parent field | verified as recorded observation | parent pin-read of `agy-observation.ts` 374-381; critic 7261263440 finding 1 |\n| 8 | The Bound remedy relieves P1, P2 and P3 as stated on Stop 1 7261221349 | verified as design coverage | audit (`pain-P1/P2/P3: holds`, `finding-classes: footnote`, `harvest-changed: false`, digest equal to the lean's) |\n| 9 | `session:start --help` already exits after printing usage with no occupancy or applying-host write | not verified | left to the build as an acceptance criterion |\n| 10 | The child overwrite in the reported session happened as the issue body says | not verified | reporter observation on 2026-11-29 (issue body) |\n\n",
+          "id": 7261343656,
+          "html_url": "https://github.com/deftai/directive/issues/7579#issuecomment-7261343656",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T19:31:12Z",
+          "updated_at": "2026-11-29T19:31:12Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## In plain English\n\nProblem: on agy, a read-only research child spawned before the parent runs mutation `session:start` writes its own id into `.deft/applying-host.json`. No lease exists yet, so nothing stops it. The parent is then denied as \"conflicting\", because the record names another session of the same provider, while a different provider in the same state is let through. The deny tells the caller to republish with the record's id, which changes nothing, and even `session:start --help` is denied.\n\nAccepted solution: a same-provider claim with no live lease behind it becomes advisory, the same way #6143 treats another provider's. The parent's mutation `session:start` runs under its own id, takes the lease under the occupancy lock and republishes the record for itself. No child detection is added, because the child's hook payload has nothing that marks it as a child. The repair deny names the caller's own id and `applying-host:release`, never the record's id. `session:start --help` or `-h` as the only argument is let through with no admission check and no write. Live-lease keep-outs do not change.\n\nLimits accepted: a child can still overwrite the record before the parent takes the lease; that is now harmless rather than prevented. That `session:start --help` writes nothing is left to the build to prove. The design was checked by reading the source at the pinned commit; nothing was run. No leftover next-build.\n\ndesign-critique: synthesis accepted, because agents agreed (empty disagreement set)\n\nBound contract: successor lean 7261281495.\nverified-claims table 7261343656\n\nConfirm conjunct: yolo standing (Stop 1 7261221349, `yolo-standing: on`). Round-1 critic: comment 7261263440; its four classified findings are accepted on the lean. Pain audit: comment 7261342738 (`finding-classes: footnote`, `harvest-changed: false`, harvest digest equal to the lean's); its one footnote corrects the wording of A1 and changes no remedy item. Critic posts used: 2. All critic answers were relayed verbatim by the parent from read-only Codex CLI seats; the first pain-audit run was discarded unposted because it miscopied the harvest digest, and the same envelope was re-run.\n\n",
+          "id": 7261345764,
+          "html_url": "https://github.com/deftai/directive/issues/7579#issuecomment-7261345764",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T19:31:22Z",
+          "updated_at": "2026-11-29T19:31:22Z",
+          "author_association": "MEMBER"
+        }
+      ],
+      "issueBody": "## Summary\n\nOn **Antigravity (`--host agy`)** with `@deftai/directive-runtime@0.132.2`, invoking an **admitted read-only `research` subagent** (`invoke_subagent` with `TypeName: \"research\"` and no `Workspace`) in the same worktree causes the child's `SessionStart` hook to **overwrite `.deft/applying-host.json`** with the child subagent's session ID.\n\nOnce the read-only child completes, the **live parent session** is permanently blocked from running mutation `deft session:start` (and even `deft session:start --help`), and the recovery command printed in the hook's error message does not unblock the parent.\n\n---\n\n## Environment\n\n- **Host:** Antigravity (`--host agy`, native transport)\n- **Consumer repo:** `deftai/evolution` (linked git worktree `deft_presentation_overview_plan`)\n- **Pinned runtime:** `@deftai/directive-runtime@0.132.2`\n- **Parent session ID:** `9f40c535-751d-437f-b712-62c002d74d7c`\n- **Read-only child subagent ID:** `489502da-eff8-4f76-9a46-1acceb2e0249`\n\n---\n\n## Reproduction Steps\n\n1. Start an Antigravity session in a Directive-enabled worktree (read-only exploration; no mutation `deft session:start` yet).\n2. Invoke a read-only `research` subagent in the same worktree via `invoke_subagent(TypeName=\"research\", ...)` (which Directive's PreToolUse hook explicitly admits as the read-only carve-out).\n3. Wait for the `research` subagent to complete and return its report.\n4. Observe `.deft/applying-host.json` — it has been overwritten by the child subagent's `SessionStart` hook:\n   ```json\n   {\n     \"applyingHostSessionId\": \"host:agy:v1:NDg5NTAyZGEtZWZmOC00Zjc2LTlhNDYtMWFjY2ViMmUwMjQ5\",\n     \"claimed_at\": \"2026-11-29T15:33:18Z\",\n     \"provider\": \"agy\",\n     \"rawSessionId\": \"489502da-eff8-4f76-9a46-1acceb2e0249\",\n     \"schema\": \"deft.applying-host.v1\",\n     \"transport\": \"native\"\n   }\n   ```\n5. In the parent session, attempt to transition to mutation by running `deft session:start`.\n\n---\n\n## Actual Behavior\n\n1. **Parent is denied by PreToolUse hook:**\n   ```text\n   hook --host agy: Applying-host record conflicts with this host session.\n   Republish via host SessionStart reconnect and/or `deft session:start --read-only --session-id=<applyingHostSessionId>` before retrying mutation lifecycle.\n   UUID / Harbor residuals stay under #5544.\n   ```\n2. **Suggested recovery command succeeds with exit 0 but does NOT unblock the parent:**\n   Running:\n   ```bash\n   deft session:start --read-only --session-id=host:agy:v1:NDg5NTAyZGEtZWZmOC00Zjc2LTlhNDYtMWFjY2ViMmUwMjQ5\n   ```\n   prints `[deft session] ready=true posture=read-only` and exits `0`, **but `.deft/applying-host.json` still holds the child's session ID**, so retrying `deft session:start` immediately hits the exact same `Applying-host record conflicts with this host session` denial.\n3. **Even `deft session:start --help` is denied** with the same applying-host conflict error.\n4. The parent session has **no sanctioned way to recover** and must abort and ask the operator to start a brand-new Antigravity session or push manually from their terminal.\n\n---\n\n## Expected Behavior\n\n1. Launching an admitted **read-only `research` subagent** in the parent's shared worktree MUST NOT clobber the parent session's `.deft/applying-host.json` claim (a read-only child never owns mutation occupancy).\n2. If `.deft/applying-host.json` belongs to a completed/idle child session (with no active mutation lease), the parent session should be able to transition into mutation cleanly — or the printed recovery command should actually republish/reclaim the applying-host record for the live parent session rather than leaving it permanently wedged.\n3. Non-mutating help/inspection invocations such as `deft session:start --help` should not be blocked by the mutation applying-host conflict gate.\n\n---\n\n## Suggested Fix Directions\n\n- **Guard `SessionStart` applying-host writes on `agy`:** Skip overwriting `.deft/applying-host.json` when the starting session is a read-only subagent / non-root child (or record active host sessions as a parent-preserving stack / only claim applying-host when no live parent claim exists or when a mutation lease is actually acquired).\n- **Align recovery with `#5913` / `#6143`:** When no live occupancy lease backs the recorded `applyingHostSessionId` (or the recorded session is a finished read-only child), allow `deft session:start` from the live parent session to supersede the stale `applying-host.json` claim cleanly instead of deadlocking.\n- **Add regression test:** Simulate `agy` parent `SessionStart` → admitted `research` subagent `SessionStart` in the same worktree → child exit → parent `deft session:start` (mutation) and assert admission succeeds.\n\n---\n\n## Related Issues\n- #5544 (referenced in deny message)\n- #5913 (stale/killed session's `applying-host` claim blocking subsequent sessions)\n- #6143 (idle session's `applying-host` claim with no lease behind it)\n- #7332 / #7445 (Antigravity host hook integration)\n\n",
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6681098121,
+        "origin": "deftai/directive#7579",
+        "id": "github.issue.6681098121"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "aa26def6475539831bbe3a5af57736d9df3cb7091370ad5d0103cb72c2ae0af9"
+      },
+      "x-directive/spec-path-source": {
+        "schema": "deft.scope.spec-path-source.v1",
+        "repo": "deftai/directive",
+        "issue": 7579,
+        "leanCommentId": 7261281495,
+        "harvestDigest": "9cc9644cf143e0850edb3a3c7d8a7ed8dcbf5d13d055725abf6366cebaf06fd8",
+        "slice": null
+      }
+    },
+    "id": "github.issue.6681098121",
+    "updated": "2026-11-29T19:38:17Z"
+  }
+}
