@@ -391,6 +391,24 @@ Greptile adapter pre-commit gate:
 
 ⊗ Push fix commits without scanning for untested code paths in changed files.
 
+### Step 3c: Feedback to Greptile (#7545)
+
+Greptile learns from reactions and replies on its review comments. This step gives it that signal. It is best-effort and is never a gate.
+
+! **Actor.** The agent that ran the Step 2 classification for the round gives the feedback, on a pull request it owns, in the same unit of work as that round's push, or as its CLEAN report or handback when no push follows. Approach 1 monitors, post-CLEAN closers, `pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` give no feedback and stay read-only.
+! **Target.** Reactions go only on Greptile-authored inline review comments (REST `pulls/{n}/comments`). Greptile's summary comment, and findings listed only there or under Comments Outside Diff, get no reaction. Comments from SLizard or any other bot get no feedback from this step.
+! **+1.** A finding that was valid and is fixed in a pushed commit, or is valid and filed as a follow-up issue named in a reply, gets a +1. A finding fixed after the commit it reviewed was valid: it gets a +1 and never a -1.
+! **-1, two cases only.** (a) The finding states a factual claim (a value, a missing check, a caller) that is false at the commit the finding reviewed (`original_commit_id`). The reply names that claim and cites `path:lines` at that commit. (b) The finding asks for something a written project convention rejects. The reply cites the convention file as it is on the base branch, and this pull request does not add or change that file. In both cases the reply is posted and confirmed present before the -1. Each -1 reply starts with `Agent feedback (-1):` and states the agent's own claim and citation; it does not copy the finding's text.
+! **No reaction.** A disagreement of judgment, a finding the agent did not check, or a reviewed commit the agent cannot read gets no reaction; a reply is optional.
+! **Accepted risk.** A finding answered with a #3452 accepted-risk reply gets that reply and no reaction. The +1, -1 and no-reaction rules apply the same way to P0, P1 and P2 findings.
+! **Not a gate.** A reaction or reply on a Greptile comment never clears a finding and never counts toward CLEAN or merge; Step 6 is unchanged. Feedback is one best-effort attempt: when a write fails or its result is unknown, do not retry, give no -1 without the confirmed reply, note the failure in the handback, and continue.
+! **Once per comment.** Before reacting, read the comment's reactions (`pulls/comments/{id}/reactions`). When the authenticated login already has any reaction on that comment, add none and change none. Comments carried over from earlier heads follow these rules once.
+~ **Audit (human spot-check).** To audit, list the -1 reactions on a pull request's Greptile inline comments (`gh api repos/<owner>/<repo>/pulls/comments/{id}/reactions`) and report each -1 that has no `Agent feedback (-1):` reply from the same login. This is a manual spot-check for a person. It cannot separate agent feedback from human feedback for Greptile, because they share one GitHub login.
+
+⊗ React on Greptile's summary comment, on SLizard comments, or from a monitor, closer or wait verb.
+⊗ Give a -1 for an accepted risk, for code at the current head when the finding reviewed an earlier commit, or for a convention this pull request adds or changes.
+⊗ Treat feedback as a CLEAN, merge or handback condition.
+
 ### Step 4: Push and wait
 
 ! Push the batch commit, then wait for the bot to review the latest commit.
