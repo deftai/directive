@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7502",
-    "updated": "2026-11-28T23:16:51Z"
+    "updated": "2026-11-29T01:39:53Z"
   },
   "plan": {
     "title": "bug(hooks,agy): invoke_subagent unconditionally denied on Antigravity with unactionable agy CLI recovery",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "Antigravity's native invoke_subagent tool is denied unconditionally by the PreToolUse hook, and the denial tells the agent to start an agy process that is often not on PATH. This story admits invoke_subagent only when TypeName is exactly research, routes it through the explore routing conjunct, rewords the remaining denial, and adds an agy host row to the swarm skill.",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7502",
@@ -19,18 +19,32 @@
     "items": [
       {
         "title": "Gate `agy` `invoke_subagent` based on its actual `toolCall.args` (`TypeName`, `Workspace`, `Model`) — or at minimum admit `TypeName: \"research\"` (read-only).",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.1",
         "narrative": {
           "Acceptance": "Given an agy invoke_subagent call, when args.TypeName is exactly research, then the hook admits it as a read-only explore spawn, and when TypeName is any other value or Workspace is inherit, branch or share, then it stays denied."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "94dc76047c6e4f42b4dc639e7118b335443faac2",
+          "recorded_at": "2026-11-29T01:39:53Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Add an `agy` entry/adapter in `deft-directive-swarm/SKILL.md` so the denial message does not reference nonexistent guidance or an unavailable `agy` CLI binary.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.2",
         "narrative": {
           "Acceptance": "Given content/skills/deft-directive-swarm/SKILL.md, when the host adapters are read, then an agy row exists and the remaining denial message no longer points at an unavailable agy CLI."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "94dc76047c6e4f42b4dc639e7118b335443faac2",
+          "recorded_at": "2026-11-29T01:39:53Z",
+          "recorded_by": "scope:complete"
         }
       }
     ],
@@ -107,7 +121,37 @@
         "origin": "deftai/directive#7502",
         "id": "github.issue.6657539965"
       },
-      "kind": "story"
+      "kind": "story",
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "fa65e0af02518a9e5bd7ef455924a44f16ed597e",
+        "prNumber": 7532,
+        "prBase": "master",
+        "mergeCommit": "94dc76047c6e4f42b4dc639e7118b335443faac2",
+        "deliveryBranch": "master",
+        "deliveryCommit": "2f5176fd1cfb90071dc7f9bc86b81641ff70a4a1",
+        "verifiedAt": "2026-11-29T01:39:53Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7516,
+          7526
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-29T01:39:53Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-29T01:39:53Z"
+      }
     },
     "acceptance": {
       "commands": [],
@@ -143,6 +187,6 @@
       "ambiguity_attestation": "none_found"
     },
     "id": "github.issue.6657539965",
-    "updated": "2026-11-28T23:16:51Z"
+    "updated": "2026-11-29T01:39:53Z"
   }
 }
