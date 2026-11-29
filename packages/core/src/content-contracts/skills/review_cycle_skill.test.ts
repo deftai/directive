@@ -389,4 +389,15 @@ describe("test_review_cycle_skill", () => {
     // Anti-patterns block
     expect(text).toContain("silent hold (#3090)");
   });
+
+  it("states the Antigravity Approach 3 wait path and corrected stamp sentence (#7547)", () => {
+    const text = readReviewCycleSkill();
+    expect(text).toContain("descriptor `antigravity`");
+    expect(text).toContain("explicit yes to the pane-lock warning");
+    expect(text).toContain("--approach3-warned");
+    expect(text).toContain("merge-path owner on another host");
+    expect(text).toContain("review-monitor:release -- --pr <N>");
+    expect(text).toContain("a stamp bound to another session is ignored");
+    expect(text).not.toContain("stale/foreign-session stamps ignored");
+  });
 });

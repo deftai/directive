@@ -27,7 +27,12 @@ import {
   renderReviewOwnerComment,
   selectWinningReviewOwnerComment,
 } from "./lease-comment.js";
-import { isTier1PlatformPrimitive, type PlatformPrimitive } from "./tier-detection.js";
+import {
+  ANTIGRAVITY_DESCRIPTOR,
+  isTier1PlatformPrimitive,
+  type PlatformPrimitive,
+  probeMonitoringTier,
+} from "./tier-detection.js";
 
 /**
  * Durable host→CLI stamp on successful register so verify stays Tier 1 (#5229).
@@ -92,6 +97,8 @@ export interface RegisterReviewMonitorInput {
   readonly staleMinutes?: number;
   readonly force?: boolean;
   readonly seams?: ReviewOwnerGithubSeams;
+  /** Environment for the Antigravity register guard (#7547); defaults to process.env. */
+  readonly environ?: NodeJS.ProcessEnv;
 }
 
 /**
@@ -310,6 +317,25 @@ function verifyExclusiveActiveClaim(
 export function registerReviewMonitor(
   input: RegisterReviewMonitorInput,
 ): RegisterReviewMonitorResult {
+  // Antigravity has no Approach-1 primitive (#7547): refuse before any lease or stamp write.
+  if (
+    isTier1PlatformPrimitive(input.platformPrimitive) &&
+    probeMonitoringTier(input.environ ?? process.env, { projectRoot: input.projectRoot })
+      .descriptor === ANTIGRAVITY_DESCRIPTOR
+  ) {
+    return {
+      exitCode: EXIT_CONFIG_ERROR,
+      message:
+        `review_monitor_register: PR #${input.pr} refused: an Antigravity session has no Tier-1 ` +
+        "monitor primitive. Use Approach 3 (warn the person, get a yes, then blocking pr:watch) " +
+        "or hand the wait to a merge-path owner on another host; release a lease this session " +
+        `wrote earlier with review-monitor:release -- --pr ${input.pr}.`,
+      record: null,
+      commentId: null,
+      priorOwner: null,
+    };
+  }
+
   const repo = resolveRegisterRepo(input);
   if (repo === null) {
     return {

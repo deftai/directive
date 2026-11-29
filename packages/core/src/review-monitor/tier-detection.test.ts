@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { HostCapabilityStamp } from "./host-capability-stamp.js";
 import { probeMonitoringTier } from "./tier-detection.js";
 
 describe("tier-detection", () => {
@@ -159,5 +160,64 @@ describe("tier-detection", () => {
     expect(probe.tier).toBe(1);
     expect(probe.primitive).toBe("spawn_subagent");
     expect(probe.descriptor).toBe("grok-build");
+  });
+
+  describe("Antigravity-only probe (#7547)", () => {
+    const AGY = { ANTIGRAVITY_CONVERSATION_ID: "conv-1" };
+    const stamp = (
+      primitive: HostCapabilityStamp["primitive"],
+      hostSessionId: string | null,
+    ): HostCapabilityStamp => ({
+      schema_version: 1,
+      descriptor: "x",
+      primitive,
+      stamped_at: new Date().toISOString(),
+      source: "test",
+      host_session_id: hostSessionId,
+    });
+
+    it("probes Tier 3 antigravity, also with unbound stamps and Directive Tier-1 flags", () => {
+      const want = { tier: 3, primitive: null, descriptor: "antigravity" };
+      expect(probeMonitoringTier(AGY)).toEqual(want);
+      for (const primitive of ["spawn_subagent", "cursor-task"] as const) {
+        expect(
+          probeMonitoringTier(AGY, { hostCapabilityStamp: stamp(primitive, null) }),
+        ).toEqual(want);
+      }
+      expect(probeMonitoringTier({ ...AGY, DEFT_HAS_SPAWN_SUBAGENT: "1" })).toEqual(want);
+      expect(probeMonitoringTier({ ...AGY, DEFT_PROBE_GROK_BUILD: "1" })).toEqual(want);
+    });
+
+    it("keeps today's result when another host is also declared", () => {
+      const env = { ...AGY, GROK_SESSION_ID: "g1", DEFT_HAS_SPAWN_SUBAGENT: "1" };
+      expect(probeMonitoringTier(env)).toMatchObject({ tier: 1, primitive: "spawn_subagent" });
+      const plain = { ...AGY, GROK_SESSION_ID: "g1" };
+      expect(probeMonitoringTier(plain)).toMatchObject({ descriptor: "generic-terminal" });
+      expect(
+        probeMonitoringTier(plain, { hostCapabilityStamp: stamp("spawn_subagent", null) }),
+      ).toMatchObject({ tier: 1 });
+    });
+
+    it("keeps host markers, runtime, bound stamps, Tier 2 and raw override as today", () => {
+      expect(probeMonitoringTier({ ...AGY, GROK_BUILD: "1" }).tier).toBe(1);
+      expect(probeMonitoringTier({ ...AGY, DEFT_AGENT_RUNTIME: "claude-code" }).tier).toBe(1);
+      expect(
+        probeMonitoringTier(AGY, { hostCapabilityStamp: stamp("spawn_subagent", "s1") }),
+      ).toMatchObject({ tier: 1, primitive: "spawn_subagent" });
+      expect(
+        probeMonitoringTier(AGY, { hostCapabilityStamp: stamp("cursor-task", "s1") }),
+      ).toMatchObject({ tier: 1, primitive: "cursor-task" });
+      expect(probeMonitoringTier({ ...AGY, DEFT_HAS_AUTO_REINVOKE: "1" }).tier).toBe(2);
+      expect(probeMonitoringTier({ ...AGY, DEFT_MONITOR_TIER: "1" }).tier).toBe(1);
+    });
+
+    it("does not change a non-Antigravity session with raw Tier 3 override and a stamp", () => {
+      expect(
+        probeMonitoringTier(
+          { DEFT_MONITOR_TIER: "3" },
+          { hostCapabilityStamp: stamp("spawn_subagent", null) },
+        ),
+      ).toMatchObject({ tier: 1, primitive: "spawn_subagent" });
+    });
   });
 });
