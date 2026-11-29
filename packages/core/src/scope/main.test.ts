@@ -615,7 +615,9 @@ describe("strict-axis advisory at promote and activate (#6272)", () => {
   });
 });
 
-describe("slow-path scope:complete gate (#7252)", () => {
+describe("slow-path scope:complete advice (#7252 / #7571)", () => {
+  const ADVICE_PREFIX =
+    "slow-path advice: other merged active briefs can finish in one lifecycle PR: ";
   let root = "";
   afterEach(() => {
     if (root.length > 0) {
@@ -699,14 +701,12 @@ describe("slow-path scope:complete gate (#7252)", () => {
             }
           : null,
     });
-    expect(gate.refuse).toBe(true);
-    if (gate.refuse) {
-      expect(gate.merged.map((row) => row.prNumber).sort()).toEqual([21, 22]);
-      expect(gate.merged.map((row) => row.cohortId).sort()).toEqual(["1001", "1002"]);
-      expect(gate.message).toBe(
-        "slow-path: deft swarm:finalize-cohort -- --pr 21,22 --cohort 1001,1002 --repo acme/app",
-      );
-    }
+    expect(gate.refuse).toBe(false);
+    expect((gate.merged ?? []).map((row) => row.prNumber).sort()).toEqual([21, 22]);
+    expect((gate.merged ?? []).map((row) => row.cohortId).sort()).toEqual(["1001", "1002"]);
+    expect(gate.advice).toBe(
+      `${ADVICE_PREFIX}deft swarm:finalize-cohort -- --pr 21,22 --cohort 1001,1002 --repo acme/app`,
+    );
   });
 
   it("does not treat a related github-pr ref as a product PR", () => {
@@ -739,44 +739,45 @@ describe("slow-path scope:complete gate (#7252)", () => {
     expect(gate.refuse).toBe(false);
   });
 
-  it("allows complete when fewer than two merged product PRs are active", () => {
+  it("gives no advice when no other active brief has a merged product PR", () => {
     root = mkdtempSync(join(tmpdir(), "slow-path-one-"));
-    writeRunning("2026-01-01-a.xbrief.json", { id: "1001", productPr: 11 });
+    const a = writeRunning("2026-01-01-a.xbrief.json", { id: "1001", productPr: 11 });
     writeRunning("2026-01-01-b.xbrief.json", { id: "1002" });
     const gate = evaluateSlowPathCompleteGate({
       projectRoot: root,
+      targetPath: a,
       repository: "acme/app",
       fetchPrPayload: (pr) => (pr === 11 ? { merged_at: "2026-01-02T00:00:00Z" } : null),
     });
     expect(gate.refuse).toBe(false);
+    expect(gate.advice).toBeUndefined();
   });
 
-  it("refuses complete when two active briefs already have merged product PRs", () => {
+  it("completes the target and advises the other merged briefs, never the target (#7571)", () => {
     root = mkdtempSync(join(tmpdir(), "slow-path-two-"));
     // Non-numeric plan.id so the only --cohort selectors are brief paths (#7258 / #7252).
     const a = writeRunning("2026-01-01-a.xbrief.json", { id: "story-a", productPr: 11 });
     const b = writeRunning("2026-01-01-b.xbrief.json", { id: "story-b", productPr: 12 });
+    const c = writeRunning("2026-01-01-c.xbrief.json", { id: "story-c", productPr: 13 });
     const gate = evaluateSlowPathCompleteGate({
       projectRoot: root,
+      targetPath: a,
       repository: "acme/app",
       fetchPrPayload: (pr) =>
-        pr === 11 || pr === 12 ? { merged_at: "2026-01-02T00:00:00Z" } : null,
+        pr === 11 || pr === 12 || pr === 13 ? { merged_at: "2026-01-02T00:00:00Z" } : null,
     });
-    expect(gate.refuse).toBe(true);
-    if (gate.refuse) {
-      // Issue-less briefs use path selectors, not numeric plan.id (#7258 / #7252).
-      const cohortList = [a, b]
-        .map((p) => p.replace(/\\/g, "/"))
-        .sort()
-        .join(",");
-      expect(gate.message).toBe(
-        `slow-path: deft swarm:finalize-cohort -- --pr 11,12 --cohort ${cohortList} --repo acme/app`,
-      );
-      expect(gate.merged.map((row) => row.cohortId).sort()).toEqual(
-        [a, b].map((p) => p.replace(/\\/g, "/")).sort(),
-      );
-      expect(gate.merged.map((row) => row.repository)).toEqual(["acme/app", "acme/app"]);
-    }
+    expect(gate.refuse).toBe(false);
+    // Issue-less briefs use path selectors, not numeric plan.id (#7258 / #7252).
+    const cohortList = [b, c]
+      .map((p) => p.replace(/\\/g, "/"))
+      .sort()
+      .join(",");
+    expect(gate.advice).toBe(
+      `${ADVICE_PREFIX}deft swarm:finalize-cohort -- --pr 12,13 --cohort ${cohortList} --repo acme/app`,
+    );
+    expect(gate.advice).not.toContain(" 11");
+    expect((gate.merged ?? []).map((row) => row.prNumber).sort()).toEqual([12, 13]);
+    expect((gate.merged ?? []).map((row) => row.repository)).toEqual(["acme/app", "acme/app"]);
   });
 
   it("keeps repository names on mixed-repo finalize commands", () => {
@@ -801,19 +802,17 @@ describe("slow-path scope:complete gate (#7252)", () => {
       },
     });
     expect(seen.sort()).toEqual(["acme/app#11", "other/kit#11"]);
-    expect(gate.refuse).toBe(true);
-    if (gate.refuse) {
-      expect(gate.message).toBe(
-        [
-          "slow-path: mixed repositories — run separately:",
-          "  deft swarm:finalize-cohort -- --pr 11 --cohort 1001 --repo acme/app",
-          "  deft swarm:finalize-cohort -- --pr 11 --cohort 1002 --repo other/kit",
-        ].join("\n"),
-      );
-    }
+    expect(gate.refuse).toBe(false);
+    expect(gate.advice).toBe(
+      [
+        "slow-path advice: other merged active briefs (mixed repositories) can finish in one lifecycle PR each:",
+        "  deft swarm:finalize-cohort -- --pr 11 --cohort 1001 --repo acme/app",
+        "  deft swarm:finalize-cohort -- --pr 11 --cohort 1002 --repo other/kit",
+      ].join("\n"),
+    );
   });
 
-  it("refuses when unstamped delivery lookup returns unparseable JSON", () => {
+  it("does not refuse when unstamped delivery lookup returns unparseable JSON", () => {
     root = mkdtempSync(join(tmpdir(), "slow-path-unparseable-"));
     writeRunning("2026-01-01-a.xbrief.json", {
       id: "1001",
@@ -833,13 +832,12 @@ describe("slow-path scope:complete gate (#7252)", () => {
         message: "closing-PR discovery returned unparseable JSON for acme/app#1002",
       }),
     });
-    expect(gate.refuse).toBe(true);
-    if (gate.refuse) {
-      expect(gate.message).toMatch(/unparseable JSON/);
-    }
+    expect(gate.refuse).toBe(false);
+    // The unreadable sibling is left out; the readable merged brief is still advised.
+    expect(gate.advice).toContain("--pr 11 --cohort 1001");
   });
 
-  it("refuses when unstamped delivery lookup reports HTTP 502", () => {
+  it("does not refuse when unstamped delivery lookup reports HTTP 502", () => {
     root = mkdtempSync(join(tmpdir(), "slow-path-http502-"));
     writeRunning("2026-01-01-a.xbrief.json", {
       id: "1001",
@@ -859,10 +857,8 @@ describe("slow-path scope:complete gate (#7252)", () => {
         message: "closing-PR discovery failed for acme/app#1002: HTTP 502",
       }),
     });
-    expect(gate.refuse).toBe(true);
-    if (gate.refuse) {
-      expect(gate.message).toMatch(/HTTP 502/);
-    }
+    expect(gate.refuse).toBe(false);
+    expect(gate.advice).toContain("--pr 11 --cohort 1001");
   });
 
   it("continues past confirmed-missing delivery lookup on an unstamped sibling", () => {
@@ -889,12 +885,13 @@ describe("slow-path scope:complete gate (#7252)", () => {
     expect(gate.refuse).toBe(false);
   });
 
-  it("admits a solo eligible brief without merge-state lookup (#7252 Prefer-A P3)", () => {
+  it("makes no merge-state lookup when the target is the only active brief (#7252 Prefer-A P3)", () => {
     root = mkdtempSync(join(tmpdir(), "slow-path-solo-null-"));
-    writeRunning("2026-01-01-a.xbrief.json", { id: "1001", productPr: 11 });
+    const a = writeRunning("2026-01-01-a.xbrief.json", { id: "1001", productPr: 11 });
     let fetches = 0;
     const gate = evaluateSlowPathCompleteGate({
       projectRoot: root,
+      targetPath: a,
       repository: "acme/app",
       fetchPrPayload: () => {
         fetches += 1;
@@ -905,19 +902,18 @@ describe("slow-path scope:complete gate (#7252)", () => {
     expect(gate.refuse).toBe(false);
   });
 
-  it("refuses with retry text when ≥2 eligible and a stamped PR merge state cannot be read", () => {
+  it("does not refuse when a stamped PR merge state cannot be read", () => {
     root = mkdtempSync(join(tmpdir(), "slow-path-null-"));
-    writeRunning("2026-01-01-a.xbrief.json", { id: "1001", productPr: 11 });
+    const a = writeRunning("2026-01-01-a.xbrief.json", { id: "1001", productPr: 11 });
     writeRunning("2026-01-01-b.xbrief.json", { id: "1002", productPr: 12 });
     const gate = evaluateSlowPathCompleteGate({
       projectRoot: root,
+      targetPath: a,
       repository: "acme/app",
-      fetchPrPayload: (pr) => (pr === 11 ? { merged_at: "2026-01-02T00:00:00Z" } : null),
+      fetchPrPayload: () => null,
     });
-    expect(gate.refuse).toBe(true);
-    if (gate.refuse) {
-      expect(gate.message).toMatch(/could not read merge state for product PR #12/);
-    }
+    expect(gate.refuse).toBe(false);
+    expect(gate.advice).toBeUndefined();
   });
 
   it("admits two eligible when one is open and the other is unreadable", () => {
@@ -940,7 +936,7 @@ describe("slow-path scope:complete gate (#7252)", () => {
     expect(gate.refuse).toBe(false);
   });
 
-  it("finishes the ≥2-candidate loop before retry-refuse on later unreadable", () => {
+  it("advises the readable merged briefs when another one is unreadable", () => {
     root = mkdtempSync(join(tmpdir(), "slow-path-finish-loop-"));
     writeRunning("2026-01-01-a.xbrief.json", {
       id: "1001",
@@ -973,11 +969,9 @@ describe("slow-path scope:complete gate (#7252)", () => {
       },
     });
     expect(seen.sort((a, b) => a - b)).toEqual([11, 12, 13]);
-    expect(gate.refuse).toBe(true);
-    if (gate.refuse) {
-      expect(gate.merged.map((row) => row.prNumber).sort((a, b) => a - b)).toEqual([12, 13]);
-      expect(gate.message).toMatch(/finalize-cohort/);
-    }
+    expect(gate.refuse).toBe(false);
+    expect((gate.merged ?? []).map((row) => row.prNumber).sort((a, b) => a - b)).toEqual([12, 13]);
+    expect(gate.advice).toMatch(/finalize-cohort/);
   });
 
   it("keeps --in-pr admitted even with two merged actives", () => {
@@ -993,31 +987,34 @@ describe("slow-path scope:complete gate (#7252)", () => {
     expect(gate.refuse).toBe(false);
   });
 
-  it("lifecycleMain prints the slow-path line and exits 1", () => {
+  it("lifecycleMain passes the target, never refuses on the advice, and prints it only on success", () => {
     root = mkdtempSync(join(tmpdir(), "slow-path-cli-"));
     const file = writeRunning("2026-01-01-a.xbrief.json", { id: "1001", productPr: 11 });
     writeRunning("2026-01-01-b.xbrief.json", { id: "1002", productPr: 12 });
-    const err: string[] = [];
-    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
-      err.push(String(chunk));
+    const out: string[] = [];
+    const stdoutSpy = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      out.push(String(chunk));
       return true;
     });
-    const stdoutSpy = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockReturnValue(true);
     const previous = slowPathCompleteGateSeam.evaluate;
-    slowPathCompleteGateSeam.evaluate = () => ({
-      refuse: true,
-      merged: [
-        { prNumber: 11, cohortId: "1001", repository: "acme/app" },
-        { prNumber: 12, cohortId: "1002", repository: "acme/app" },
-      ],
-      message:
-        "slow-path: deft swarm:finalize-cohort -- --pr 11,12 --cohort 1001,1002 --repo acme/app",
-    });
+    let seenTarget: string | undefined;
+    const advice =
+      "slow-path advice: other merged active briefs can finish in one lifecycle PR: deft swarm:finalize-cohort -- --pr 12 --cohort 1002 --repo acme/app";
+    slowPathCompleteGateSeam.evaluate = (args) => {
+      seenTarget = args.targetPath;
+      return {
+        refuse: false,
+        merged: [{ prNumber: 12, cohortId: "1002", repository: "acme/app" }],
+        advice,
+      };
+    };
     try {
+      // The brief has no delivery evidence here, so the transition itself refuses (exit 1):
+      // that refusal stays, and the advice is not printed for a failed completion.
       expect(lifecycleMain(["complete", file, "--project-root", root])).toBe(1);
-      expect(err.join("")).toContain(
-        "slow-path: deft swarm:finalize-cohort -- --pr 11,12 --cohort 1001,1002 --repo acme/app",
-      );
+      expect(seenTarget).toBe(file);
+      expect(out.join("")).not.toContain("slow-path advice");
     } finally {
       slowPathCompleteGateSeam.evaluate = previous;
       stderrSpy.mockRestore();
