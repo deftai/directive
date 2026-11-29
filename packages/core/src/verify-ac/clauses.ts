@@ -176,7 +176,14 @@ export function isApostropheQuoteOpener(text: string, i: number): boolean {
   if (prev === ")") {
     return false;
   }
-  if (/[`*_]/.test(prev)) {
+  if (prev === "`") {
+    // A backtick closes a code span when an odd number of backticks precede it
+    // on the line, padded spans included.
+    const lineStart = text.lastIndexOf("\n", i - 2) + 1;
+    const before = text.slice(lineStart, i - 1).split("`").length - 1;
+    return before % 2 === 0;
+  }
+  if (/[*_]/.test(prev)) {
     // Only a CLOSING marker (text before the marker run); `*'req'*` opens a literal.
     let j = i - 1;
     while (j >= 0 && text[j] === prev) {
