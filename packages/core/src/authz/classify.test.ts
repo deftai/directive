@@ -3245,6 +3245,7 @@ describe("quoted regex glob is not a plant mention (#7567)", () => {
       `grep -rn "a|b.*c" src | head -n 5 || true`,
       "git diff | grep -E 'x.*y|z' | wc -l",
       "git log --oneline | grep -E '^(fix|feat).*'",
+      "sed -n '1p' f | grep -E 'a.*b|c'",
     ]) {
       expect(hasKillSwitchShellWrite(cmd), cmd).toBe(false);
     }
@@ -3279,6 +3280,9 @@ describe("quoted regex glob is not a plant mention (#7567)", () => {
       "grep -E 'BEGIN .*' f | xargs touch",
       `grep -E "BEGIN .*" "$(touch x)"`,
       "grep -E 'BEGIN .*' $(touch x)",
+      "sort '-o' .no-deft-directiv? input.txt",
+      "sort '-o' '.*' input.txt",
+      "sort '--output=.*' input.txt",
     ]) {
       expect(hasKillSwitchShellWrite(cmd), cmd).toBe(true);
     }

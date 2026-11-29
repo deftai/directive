@@ -4538,8 +4538,9 @@ function allSegmentsPlainRead(text: string): boolean {
  * could match a flag name once quotes are stripped, and a pipe inside the quotes makes the
  * split untrusted, so a read-only `git diff | grep -E '...|...' | head || true` was refused.
  * When no literal flag name appears and the quoting is simple (no backslash, no `$'`, no
- * `$` or backtick inside double quotes, every quote closed), replace each quoted region
- * with a plain word so the plain-read test runs on what the shell actually splits.
+ * `$` or backtick inside double quotes, every quote closed), strip the quotes and turn
+ * separator and redirect characters inside them into `_`, so the plain-read test runs on
+ * what the shell actually splits while quoted option words stay visible.
  * Returns null when this relaxation does not apply; the caller then keeps the strict rule.
  */
 function maskQuotedRegions(command: string, texts: readonly [string, string]): string | null {
@@ -4561,7 +4562,9 @@ function maskQuotedRegions(command: string, texts: readonly [string, string]): s
     const body = raw.slice(i + 1, close);
     if (ch === '"' && (body.includes("$") || body.includes("`"))) return null;
     sawQuote = true;
-    out += "Q";
+    // Keep the quoted text so option words (`'-o'`) stay visible to the read test; only
+    // neutralize characters that would split or redirect if they were unquoted.
+    out += body.replace(/[;&|<>\r\n]/g, "_");
     i = close;
   }
   return sawQuote ? out : null;
