@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7567",
+  "decision": "design-critique: not warranted, because the fix narrows one existing classifier rule so read-only pipelines that cannot write a flag file are not treated as plants; write paths stay denied and are pinned by tests; no new mechanism. Refs #7567.",
+  "governingRule": {
+    "description": "Two-pass triage then design critique (#3434)",
+    "path": null,
+    "rfc2119": null
+  },
+  "alternativesConsidered": [
+    {
+      "option": "Arc the issue"
+    }
+  ],
+  "whyWinner": "Narrow one existing rule; no design fork",
+  "confidence": "high",
+  "activeScopeRefs": [
+    "packages/core/src/authz/classify.ts"
+  ],
+  "timestamp": "2026-11-29T14:42:14Z",
+  "revisitTrigger": "A write path to a flag file is found that the narrowed rule admits"
+}
