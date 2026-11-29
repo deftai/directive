@@ -41,6 +41,11 @@
       "core-capabilities",
       "promise:lifecycle"
     ],
+    "x-directive/intentConstraint": {
+      "constraints": [
+        { "value": "200", "unit": "chars-live-probe-output-excerpt", "rejectionScope": "invocation" }
+      ]
+    },
     "references": [
       {
         "uri": "https://github.com/deftai/directive/issues/7501",
