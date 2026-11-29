@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-because-the-fix-is-narrow-an-apost",
+  "decision": "design-critique: not warranted, because the fix is narrow: an apostrophe that follows closing markdown (backtick, *, _ or )) and precedes a word character is a possessive, not a quote opener; plain possessives were already guarded by #4103; real single-quoted literals keep their meaning. Refs #7546.",
+  "governingRule": {
+    "description": "Two-pass triage then design critique (#3434)",
+    "path": null,
+    "rfc2119": null
+  },
+  "alternativesConsidered": [
+    {
+      "option": "Arc the issue"
+    }
+  ],
+  "whyWinner": "One-line guard in two regexes; no design fork",
+  "confidence": "high",
+  "activeScopeRefs": [
+    "packages/core/src/verify-ac/clauses.ts"
+  ],
+  "timestamp": "2026-11-29T02:21:36Z",
+  "revisitTrigger": "A real literal is dropped by the new guard"
+}
