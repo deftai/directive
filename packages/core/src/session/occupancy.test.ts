@@ -4422,6 +4422,145 @@ describe("applying-host record (#5676 Prefer-A)", () => {
     });
   });
 
+  describe("same-provider applying-host advisory (#7579)", () => {
+    const PARENT = canonicalHostSessionId("agy", "parent-conversation");
+    const CHILD = canonicalHostSessionId("agy", "research-child-conversation");
+    const OTHER = canonicalHostSessionId("agy", "unrelated-conversation");
+    const T0 = new Date("2026-10-16T12:00:00Z");
+    const T1 = new Date("2026-10-16T12:01:00Z");
+
+    function childRecordRoot(prefix: string): string {
+      const root = mkdtempSync(join(tmpdir(), prefix));
+      ephemeralTemps.push(root);
+      publishApplyingHost(root, {
+        provider: "agy",
+        rawSessionId: "research-child-conversation",
+        claimedAt: T0,
+      });
+      return root;
+    }
+
+    it("admits the same-provider caller as advisory-takeover when no lease is live", () => {
+      const root = childRecordRoot("applying-host-7579-adv-");
+      for (const named of [null, PARENT]) {
+        expect(
+          evaluateApplyingHostLifecycleAdmission({
+            projectRoot: root,
+            depositHost: "agy",
+            depositSessionId: PARENT,
+            namedSessionId: named,
+            now: T1,
+          }),
+        ).toMatchObject({ kind: "advisory-takeover", callerSessionId: PARENT });
+      }
+    });
+
+    it("still denies the same-provider caller when a live lease names the record's session", () => {
+      const root = mkdtempSync(join(tmpdir(), "applying-host-7579-live-"));
+      ephemeralTemps.push(root);
+      applyWorktreeOccupancy(root, { sessionId: CHILD, now: T0, intent: "mutation" });
+      publishApplyingHost(root, {
+        provider: "agy",
+        rawSessionId: "research-child-conversation",
+        claimedAt: T0,
+      });
+      const admission = evaluateApplyingHostLifecycleAdmission({
+        projectRoot: root,
+        depositHost: "agy",
+        depositSessionId: PARENT,
+        namedSessionId: null,
+        now: T1,
+      });
+      expect(admission.kind).toBe("repair");
+      const message = admission.kind === "repair" ? admission.message : "";
+      expect(message).toContain(CHILD);
+      expect(message).toContain("Live occupant");
+    });
+
+    it("keeps live-owner-cleanup when a live lease names the caller", () => {
+      const root = mkdtempSync(join(tmpdir(), "applying-host-7579-cleanup-"));
+      ephemeralTemps.push(root);
+      applyWorktreeOccupancy(root, { sessionId: PARENT, now: T0, intent: "mutation" });
+      const seed = mkdtempSync(join(tmpdir(), "applying-host-7579-seed-"));
+      ephemeralTemps.push(seed);
+      publishApplyingHost(seed, {
+        provider: "agy",
+        rawSessionId: "research-child-conversation",
+        claimedAt: T0,
+      });
+      mkdirSync(join(root, ".deft"), { recursive: true });
+      writeFileSync(applyingHostPath(root), readFileSync(applyingHostPath(seed), "utf8"));
+      expect(
+        evaluateApplyingHostLifecycleAdmission({
+          projectRoot: root,
+          depositHost: "agy",
+          depositSessionId: PARENT,
+          namedSessionId: null,
+          now: T1,
+        }),
+      ).toMatchObject({ kind: "live-owner-cleanup" });
+    });
+
+    it("keeps foreign-owner when argv names an id that is neither caller nor record", () => {
+      const root = childRecordRoot("applying-host-7579-foreign-");
+      const admission = evaluateApplyingHostLifecycleAdmission({
+        projectRoot: root,
+        depositHost: "agy",
+        depositSessionId: PARENT,
+        namedSessionId: OTHER,
+        now: T1,
+      });
+      expect(admission).toMatchObject({ kind: "foreign-owner", namedSessionId: OTHER });
+      const message = admission.kind === "foreign-owner" ? admission.message : "";
+      expect(message).toContain(PARENT);
+      expect(message).not.toContain(CHILD);
+    });
+
+    it("does not change other-provider behavior (advisory-takeover with no lease, foreign-owner with a lease)", () => {
+      const root = childRecordRoot("applying-host-7579-other-");
+      expect(
+        evaluateApplyingHostLifecycleAdmission({
+          projectRoot: root,
+          depositHost: "claude",
+          depositSessionId: CLAUDE_OWNER,
+          namedSessionId: null,
+          now: T1,
+        }),
+      ).toMatchObject({ kind: "advisory-takeover", callerSessionId: CLAUDE_OWNER });
+    });
+
+    it("keeps repair when the caller names the record's own id (impersonation) with no lease", () => {
+      const root = childRecordRoot("applying-host-7579-impersonate-");
+      const admission = evaluateApplyingHostLifecycleAdmission({
+        projectRoot: root,
+        depositHost: "agy",
+        depositSessionId: PARENT,
+        namedSessionId: CHILD,
+        now: T1,
+      });
+      expect(admission.kind).toBe("repair");
+      const message = admission.kind === "repair" ? admission.message : "";
+      expect(message).toContain(PARENT);
+      expect(message).toContain("applying-host:release");
+      expect(message).not.toContain(CHILD);
+      expect(message).not.toContain("<applyingHostSessionId>");
+    });
+
+    it("repair text names the caller and applying-host:release, never the record id or placeholder", () => {
+      const text = formatApplyingHostRepairDiagnostic("conflicting", {
+        liveSessionId: null,
+        callerSessionId: PARENT,
+      });
+      expect(text).toContain(`--session-id=${PARENT}`);
+      expect(text).toContain("applying-host:release");
+      expect(text).not.toContain(CHILD);
+      expect(text).not.toContain("<applyingHostSessionId>");
+      const anonymous = formatApplyingHostRepairDiagnostic("conflicting");
+      expect(anonymous).toContain("your own host session id");
+      expect(anonymous).not.toContain("<applyingHostSessionId>");
+    });
+  });
+
   it("refuses other-provider when a live lease backs applying-host and names the caller (#6143 P2)", () => {
     const root = mkdtempSync(join(tmpdir(), "applying-host-bare-live-"));
     ephemeralTemps.push(root);
