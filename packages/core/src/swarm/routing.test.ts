@@ -9,6 +9,7 @@ import {
   emptyHostDetectProbes,
   HOST_DETECT_PROBE_NAMES,
   loadRoutingFile,
+  ROUTING_GATED_DISPATCH_PROVIDERS,
   ROUTING_MODE_HARNESS_DEFAULT,
   ROUTING_MODE_PINNED,
   type RoutingFile,
@@ -143,6 +144,14 @@ describe("resolveDispatchProvider (#1877 / #2875)", () => {
   it("maps Cursor env signals to cursor even when runtime_mode would be cloud-headless", () => {
     expect(resolveDispatchProvider({ CURSOR_AGENT: "1", CI: "true" })).toBe("cursor");
     expect(resolveDispatchProvider({ CURSOR_COMPOSER: "1" })).toBe("cursor");
+  });
+
+  it("maps a sole agy host to antigravity, after Claude/Cursor (#7563)", () => {
+    const agy = { ANTIGRAVITY_CONVERSATION_ID: "5f0b7a3c-1d2e-4a6b-9c8d-0e1f2a3b4c5d" };
+    expect(resolveDispatchProvider(agy)).toBe("antigravity");
+    expect(resolveDispatchProvider({ ...agy, CLAUDECODE: "1" })).toBe("claude");
+    expect(resolveDispatchProvider({ ...agy, CURSOR_AGENT: "1" })).toBe("cursor");
+    expect(ROUTING_GATED_DISPATCH_PROVIDERS.has("antigravity")).toBe(false);
   });
 
   it("maps Claude Code signals to claude (#3134)", () => {

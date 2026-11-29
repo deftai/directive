@@ -4896,8 +4896,8 @@ function routeHookDecision(
     // #7346: native agy spawn tools carry no child checkout or process-only class; deny.
     // After the kill-switch stand-down above, so a disabled project is not blocked.
     const agyTool = hookToolName(input.payload, input.host);
-    // #7502: one exception, a read-only research child (TypeName "research", no
-    // Workspace). It takes the explore allow and the explore routing conjunct; the
+    // #7502: one exception, a read-only research child (TypeName "research",
+    // Workspace absent or "inherit", #7563). It takes the explore allow and the explore routing conjunct; the
     // child runs its own PreToolUse hooks, so its tool calls stay gated.
     if (agyTool !== null && isAgyResearchSubagent(agyTool, input.payload)) {
       return applyRoutingConjunct(
