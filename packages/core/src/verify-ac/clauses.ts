@@ -160,39 +160,112 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-/** An apostrophe that can open a quoted literal (#4103, #7546). */
-export function isApostropheQuoteOpener(text: string, i: number): boolean {
-  if (text[i] !== "'") {
-    return false;
+function maskMarkdownLine(line: string): string {
+  const out = line.split("");
+  const inCode: boolean[] = new Array<boolean>(line.length).fill(false);
+  const isBlank = (c: string): boolean => c === "" || /\s/.test(c);
+  const isWord = (c: string): boolean => /[A-Za-z0-9]/.test(c);
+  // Code spans: backtick runs of equal length pair left to right.
+  const runs = [...line.matchAll(/`+/g)].map((m) => ({
+    start: m.index ?? 0,
+    end: (m.index ?? 0) + m[0].length,
+  }));
+  let k = 0;
+  while (k < runs.length) {
+    const open = runs[k];
+    const closeIndex = runs.findIndex(
+      (run, idx) => idx > k && run.end - run.start === (open?.end ?? 0) - (open?.start ?? 0),
+    );
+    const close = closeIndex < 0 ? undefined : runs[closeIndex];
+    if (open === undefined || close === undefined) {
+      k += 1;
+      continue;
+    }
+    out.fill(" ", open.start, open.end);
+    out.fill("a", close.start, close.end);
+    inCode.fill(true, open.start, close.end);
+    k = closeIndex + 1;
   }
-  const prev = i === 0 ? "" : (text[i - 1] ?? "");
-  if (/[A-Za-z0-9]/.test(prev)) {
-    return false;
+  // Emphasis runs: a closing marker reads as a word character, an opening one
+  // as a space; an intraword or free-standing marker is left alone.
+  const pending = new Set<string>();
+  for (const m of line.matchAll(/\*+|_+/g)) {
+    const start = m.index ?? 0;
+    const end = start + m[0].length;
+    if (inCode[start] === true) {
+      continue;
+    }
+    const kind = m[0].charAt(0);
+    const before = line.charAt(start - 1);
+    const after = line.charAt(end);
+    const canOpen = !isBlank(after) && (isBlank(before) || !isWord(before));
+    const canClose = !isBlank(before) && (isBlank(after) || !isWord(after));
+    let closing = false;
+    if (canOpen && canClose) {
+      closing = pending.has(kind);
+    } else if (canClose) {
+      closing = true;
+    } else if (!canOpen) {
+      continue;
+    }
+    if (closing) {
+      pending.delete(kind);
+    } else {
+      pending.add(kind);
+    }
+    out.fill(closing ? "a" : " ", start, end);
   }
-  // After markdown (`code`'s, **bold**'s, _em_'s, (paren)'s) an apostrophe that
-  // starts a possessive or contraction suffix is no opener (#7546). A literal
-  // such as `'required'` is longer, so it still opens.
-  if (/[`*_)]/.test(prev) && /^(?:s|t|d|m|re|ve|ll)(?![A-Za-z0-9'-])/.test(text.slice(i + 1))) {
-    return false;
+  // A closing parenthesis that matches an earlier one reads as a word character.
+  let depth = 0;
+  for (let i = 0; i < line.length; i += 1) {
+    if (inCode[i] === true) {
+      continue;
+    }
+    if (line[i] === "(") {
+      depth += 1;
+    } else if (line[i] === ")" && depth > 0) {
+      depth -= 1;
+      out[i] = "a";
+    }
   }
-  return true;
+  return out.join("");
+}
+
+/**
+ * Same-length copy of `text` with markdown markers masked for the quote scan
+ * (#7546): a closing code-span delimiter, emphasis marker or matched `)` reads
+ * as a word character, an opening delimiter or marker as a space. Offsets stay
+ * aligned, so no map is needed.
+ */
+export function maskMarkdownMarkers(text: string): string {
+  return text.split("\n").map(maskMarkdownLine).join("\n");
+}
+
+/**
+ * An apostrophe that can open a quoted literal (#4103). Pass the text from
+ * `maskMarkdownMarkers` so a possessive after markdown is no opener (#7546).
+ */
+export function isApostropheQuoteOpener(masked: string, i: number): boolean {
+  return masked[i] === "'" && (i === 0 || !/[A-Za-z0-9]/.test(masked[i - 1] ?? ""));
 }
 
 /**
  * Quote pairs on one line, left to right (#6269). A quote pairs with the next
  * quote of the same kind; the other kind inside it is part of the literal,
  * and a closing quote never opens a new pair. An apostrophe right after a
- * letter or digit is a possessive or contraction, not an opener (#4103); so is
- * one after a closing backtick, `*`, `_` or `)` when a word follows (#7546).
+ * letter or digit is a possessive or contraction, not an opener (#4103); the
+ * check reads the text with markdown markers masked, so `code`'s and
+ * **bold**'s count as well (#7546).
  */
 function quotePairs(text: string): Array<{ readonly open: number; readonly close: number }> {
   const pairs: Array<{ readonly open: number; readonly close: number }> = [];
+  const masked = maskMarkdownMarkers(text);
   let cursor = 0;
   while (cursor < text.length) {
     let open = -1;
     for (let i = cursor; i < text.length; i += 1) {
       const ch = text[i];
-      if (ch === '"' || (ch === "'" && isApostropheQuoteOpener(text, i))) {
+      if (ch === '"' || (ch === "'" && isApostropheQuoteOpener(masked, i))) {
         open = i;
         break;
       }

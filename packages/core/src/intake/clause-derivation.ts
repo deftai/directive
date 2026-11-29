@@ -18,6 +18,7 @@ import {
   deriveAcceptanceClauses,
   formatZeroClauseAcceptanceShapedNotice,
   isApostropheQuoteOpener,
+  maskMarkdownMarkers,
   readAcceptanceClauses,
   serializeAcceptanceClauses,
   stripInlineMarkdownBold,
@@ -163,9 +164,10 @@ function extractClauseTokens(text: string): string[] {
   };
   // Same opener rule as the verify:ac quote walk: a possessive is no opener (#7546).
   const quoted = /([^"'`\n]{2,80})["'`]/y;
+  const masked = maskMarkdownMarkers(text);
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i];
-    if (ch !== '"' && ch !== "`" && !isApostropheQuoteOpener(text, i)) {
+    if (ch !== '"' && ch !== "`" && !isApostropheQuoteOpener(masked, i)) {
       continue;
     }
     quoted.lastIndex = i + 1;
