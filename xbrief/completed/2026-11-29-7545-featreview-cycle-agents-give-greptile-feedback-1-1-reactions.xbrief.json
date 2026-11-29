@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7545",
-    "updated": "2026-11-29T02:23:29Z"
+    "updated": "2026-11-29T03:37:21Z"
   },
   "plan": {
     "title": "feat(review-cycle): agents give Greptile feedback (+1/-1 reactions and a reason) on review comments they handle",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "Greptile learns from reactions and replies on its review comments, but agents open most PRs here and almost never give that feedback. This story adds one review-cycle skill section that tells the agent that classified a round's findings to give a +1 on valid fixed findings, a -1 with a confirmed reason reply in two narrow cases, and nothing otherwise. It is guidance only: no new verb, gate or code, and the read-only wait verbs stay read-only.",
       "UserStory": "As a PR review-cycle owner, I want a bounded rule for giving Greptile +1 and -1 feedback on the review comments I handled, so that Greptile learns which findings were right without a loose -1 teaching it to miss real defects.",
@@ -20,154 +20,287 @@
     "items": [
       {
         "title": "Actor. The feedback step is run by the agent that ran the Step 2 classification for the round, in the same unit of work as that round's push, or as its CLEAN report or handback when no push follows. It runs only on a pull request that agent owns. Approach 1 monitors, post-CLEAN closers, `pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` give no feedback and stay read-only.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.1",
         "narrative": {
           "Acceptance": "When the story ships, then the review-cycle skill names the agent that ran the Step 2 classification as the feedback actor, only on a PR it owns, and says monitors, closers and the read-only wait verbs give no feedback."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "492674adbad6d4e8bc4ff759ec66bc8c978d21e0",
+          "recorded_at": "2026-11-29T03:37:21Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Target. Reactions go only on Greptile-authored inline review comments (REST `pulls/{n}/comments`). Greptile's summary comment, and findings listed only there or under Comments Outside Diff, get no reaction. Comments from SLizard or any other bot get no feedback from this step.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.2",
         "narrative": {
           "Acceptance": "When the story ships, then the skill says reactions go only on Greptile inline review comments, never on the summary comment or Comments Outside Diff findings, and that SLizard and other bot comments get no feedback."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "492674adbad6d4e8bc4ff759ec66bc8c978d21e0",
+          "recorded_at": "2026-11-29T03:37:21Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "+1. A comment whose finding was valid and is fixed in a pushed commit, or is valid and filed as a follow-up issue named in a reply, gets a +1. A finding that was fixed after the commit it reviewed was valid: it gets a +1, never a -1.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.3",
         "narrative": {
           "Acceptance": "When the story ships, then the skill gives a +1 for a valid finding fixed in a pushed commit or filed as a named follow-up, including one fixed after the commit it reviewed, and never a -1 for that."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "492674adbad6d4e8bc4ff759ec66bc8c978d21e0",
+          "recorded_at": "2026-11-29T03:37:21Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "-1, two cases only. (a) The finding states a factual claim (a value, a missing check, a caller) that is false at the commit the finding reviewed; the reply names that claim and cites `path:lines` at that commit. (b) The finding asks for something a written project convention rejects; the reply cites the convention file as it is on the base branch, and this pull request does not add or change that file. In both cases the reply is posted and confirmed present before the -1. A disagreement of judgment, a finding the agent did not check, or a reviewed commit the agent cannot read gets no reaction; a reply is optional.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.4",
         "narrative": {
           "Acceptance": "When the story ships, then the skill allows a -1 in two cases only (false factual claim at the reviewed commit; written base-branch convention the PR does not change), each after a confirmed reply, and gives no reaction for judgment disagreements or unchecked findings."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "492674adbad6d4e8bc4ff759ec66bc8c978d21e0",
+          "recorded_at": "2026-11-29T03:37:21Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Accepted risk. A finding answered with a #3452 accepted-risk reply gets that reply and no reaction. Items 3 to 5 apply the same way to P0, P1 and P2 findings.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.5",
         "narrative": {
           "Acceptance": "When the story ships, then the skill says an accepted-risk finding gets its #3452 reply and no reaction, and that the rules apply alike to P0, P1 and P2 findings."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "492674adbad6d4e8bc4ff759ec66bc8c978d21e0",
+          "recorded_at": "2026-11-29T03:37:21Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Not a gate. A reaction or reply on a Greptile comment never clears a finding and never counts toward CLEAN or merge; Step 6 is unchanged. Feedback is one best-effort attempt: when a write fails or its result is unknown, the agent does not retry, gives no -1 without the confirmed reply, notes the failure in its handback, and continues.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.6",
         "narrative": {
           "Acceptance": "When the story ships, then the skill says a reaction or reply never clears a finding or counts toward CLEAN or merge, and that feedback is one best-effort attempt with failures noted in the handback."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "492674adbad6d4e8bc4ff759ec66bc8c978d21e0",
+          "recorded_at": "2026-11-29T03:37:21Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Once per comment. Before reacting, the agent reads the comment's reactions. When the authenticated login already has any reaction on that comment, the agent adds none and changes none. Comments carried over from earlier heads follow items 3 to 5 once.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.7",
         "narrative": {
           "Acceptance": "When the story ships, then the skill tells the agent to read a comment's reactions first and add or change none when the same login already reacted."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "492674adbad6d4e8bc4ff759ec66bc8c978d21e0",
+          "recorded_at": "2026-11-29T03:37:21Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Reply text. Each -1 reply starts with the fixed prefix `Agent feedback (-1):` and states the agent's own claim and citation. It does not copy the finding's text.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.8",
         "narrative": {
           "Acceptance": "When the story ships, then the skill requires each -1 reply to start with `Agent feedback (-1):` and state the agent's own claim and citation without copying the finding text."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "492674adbad6d4e8bc4ff759ec66bc8c978d21e0",
+          "recorded_at": "2026-11-29T03:37:21Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Audit. The skill documents a manual REST check: list the -1 reactions on a pull request's Greptile inline comments (`pulls/comments/{id}/reactions`) and report each -1 that has no prefixed reply from the same login, for a person to spot-check. The skill says this is a human spot-check and does not separate agent feedback from human feedback for Greptile.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.9",
         "narrative": {
           "Acceptance": "When the story ships, then the skill documents the manual REST audit of -1 reactions that have no prefixed reply and calls it a human spot-check."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "492674adbad6d4e8bc4ff759ec66bc8c978d21e0",
+          "recorded_at": "2026-11-29T03:37:21Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Surfaces. The review-cycle entry of `content/packs/skills/skills-pack-0.1.json`, the rendered `content/skills/deft-directive-review-cycle/SKILL.md` from `task packs:render`, and one content-contract test. No code change and no preamble change.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.10",
         "narrative": {
           "Acceptance": "When the story ships, then only the review-cycle pack entry, its rendered SKILL.md and one content-contract test change, with no code or preamble change."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "492674adbad6d4e8bc4ff759ec66bc8c978d21e0",
+          "recorded_at": "2026-11-29T03:37:21Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The review-cycle pack source and rendered skill name the agent that ran the Step 2 classification as the feedback actor, only on a pull request it owns, and say that monitors, closers and the read-only wait verbs give no feedback.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.11",
         "narrative": {
           "Acceptance": "When the story ships, then the pack source and rendered skill both name the Step 2 classifier as the owner-only feedback actor and exclude monitors, closers and wait verbs."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "492674adbad6d4e8bc4ff759ec66bc8c978d21e0",
+          "recorded_at": "2026-11-29T03:37:21Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The skill says reactions go only on Greptile inline review comments, never on Greptile's summary comment or Comments Outside Diff findings, and that SLizard and other bot comments get no feedback from this step.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.12",
         "narrative": {
           "Acceptance": "When the story ships, then the content-contract test asserts the inline-comment-only target and the SLizard and other-bot exclusion."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "492674adbad6d4e8bc4ff759ec66bc8c978d21e0",
+          "recorded_at": "2026-11-29T03:37:21Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The skill states the +1 rule, including that a finding fixed after the commit it reviewed gets a +1 and never a -1.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.13",
         "narrative": {
           "Acceptance": "When the story ships, then the content-contract test asserts the +1 rule and the fixed-after-reviewed-commit +1, never -1 sentence."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "492674adbad6d4e8bc4ff759ec66bc8c978d21e0",
+          "recorded_at": "2026-11-29T03:37:21Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The skill states the two -1 cases (factual claim false at the reviewed commit; written convention on the base branch that the pull request does not change), each with a confirmed `Agent feedback (-1):` reply first, and says that judgment disagreements and unchecked findings get no reaction.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.14",
         "narrative": {
           "Acceptance": "When the story ships, then the content-contract test asserts both -1 cases, the confirmed prefixed reply first, and the no-reaction rule for judgment and unchecked findings."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "492674adbad6d4e8bc4ff759ec66bc8c978d21e0",
+          "recorded_at": "2026-11-29T03:37:21Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The skill states that an accepted-risk finding gets its reply and no reaction, and that the rules apply the same way to P0, P1 and P2.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.15",
         "narrative": {
           "Acceptance": "When the story ships, then the content-contract test asserts the accepted-risk reply-no-reaction rule and the P0, P1 and P2 sentence."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "492674adbad6d4e8bc4ff759ec66bc8c978d21e0",
+          "recorded_at": "2026-11-29T03:37:21Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The skill states that a Greptile reaction or reply never clears a finding or counts toward CLEAN or merge, that feedback is one best-effort attempt with failures noted in the handback, and that an existing reaction from the same login means no new reaction.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.16",
         "narrative": {
           "Acceptance": "When the story ships, then the content-contract test asserts the not-a-gate, best-effort, handback-failure and same-login-already-reacted rules."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "492674adbad6d4e8bc4ff759ec66bc8c978d21e0",
+          "recorded_at": "2026-11-29T03:37:21Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The skill documents the manual REST audit of -1 reactions without a prefixed reply as a human spot-check.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.17",
         "narrative": {
           "Acceptance": "When the story ships, then the content-contract test asserts the manual REST audit is documented as a human spot-check."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "492674adbad6d4e8bc4ff759ec66bc8c978d21e0",
+          "recorded_at": "2026-11-29T03:37:21Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "`pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` sources are unchanged, and the skill keeps its read-only sentence for them.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.18",
         "narrative": {
           "Acceptance": "When the story ships, then the pr:watch, probeOnce, --one-shot and pr:wait-mergeable-and-merge sources are unchanged and the skill keeps its read-only sentence for them."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "492674adbad6d4e8bc4ff759ec66bc8c978d21e0",
+          "recorded_at": "2026-11-29T03:37:21Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "A content-contract test asserts the rules above, and the rendered skill matches `task packs:render` output from the pack source.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.19",
         "narrative": {
           "Acceptance": "When the story ships, then the content-contract test passes and the rendered skill matches task packs:render output from the pack source."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "492674adbad6d4e8bc4ff759ec66bc8c978d21e0",
+          "recorded_at": "2026-11-29T03:37:21Z",
+          "recorded_by": "scope:complete"
         }
       }
     ],
@@ -687,9 +820,38 @@
         "leanCommentId": 7249298413,
         "harvestDigest": "a0eb766a62c4cf17bc2cdf018dc052d99249b36867aab4ffc75d461694c80d80",
         "slice": null
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "63ae3c6cf406478377ccef273718f177b564f3a9",
+        "prNumber": 7553,
+        "prBase": "master",
+        "mergeCommit": "492674adbad6d4e8bc4ff759ec66bc8c978d21e0",
+        "deliveryBranch": "master",
+        "deliveryCommit": "8910f0c965a89a62a451d20da02e57002b1ab657",
+        "verifiedAt": "2026-11-29T03:37:21Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7549
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-29T03:37:21Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-29T03:37:21Z"
       }
     },
     "id": "github.issue.6673706264",
-    "updated": "2026-11-29T02:23:29Z"
+    "updated": "2026-11-29T03:37:21Z"
   }
 }
