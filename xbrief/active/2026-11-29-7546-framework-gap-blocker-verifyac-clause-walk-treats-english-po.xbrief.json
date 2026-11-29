@@ -1,0 +1,196 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7546",
+    "updated": "2026-11-29T02:32:48Z"
+  },
+  "plan": {
+    "title": "[framework-gap] BLOCKER verify:ac clause-walk treats English possessive apostrophes as a single-quoted literal token",
+    "status": "running",
+    "narratives": {
+      "Description": "The verify:ac clause walk pairs an apostrophe that follows closing markdown (a backtick, bold or parenthesis) with a later apostrophe, so a possessive becomes a required literal. This hard-fails verify:ac and scope:complete on correct work.",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7546",
+      "Overview": "## Summary\n\nverify:ac clause-walk treats English possessive apostrophes as a single-quoted literal token\n\n## Context\n\nDirective 0.132.2 consumer session running verify:ac and post-merge scope:complete on an issue-ingested active xBRIEF (internal benchmark evidence (private)).\n\n## Expected behavior\n\nEnglish possessive apostrophes such as 0.132.0's ... AGY's are not paired across a sentence as a single-quoted code literal requiring verbatim presence in the bound source file.\n\n## Actual behavior / gap\n\nverify:ac clause-walk paired the apostrophe in 0.132.0's with the apostrophe in AGY's across the sentence, extracted the span between them as a required literal token, and hard-failed both verify:ac and post-merge scope:complete with clause-walk-failed.\n\n## Acceptance Criteria\n\n- [ ] `quotePairs` in `packages/core/src/verify-ac/clauses.ts` does not treat an apostrophe as a quote opener when it follows a closing backtick, `*`, `_` or `)` and precedes a word character.\n- [ ] The quoted-token regex in `packages/core/src/intake/clause-derivation.ts` applies the same guard.\n- [ ] `packages/core/src/verify-ac/clauses.test.ts` covers a possessive after a backtick-wrapped version, after a bold-wrapped version, and after a parenthesized name, and each yields no quoted literal.\n- [ ] `packages/core/src/verify-ac/clauses.test.ts` covers a real single-quoted literal such as foo, which still pairs and is returned as a literal.\n- [ ] `packages/core/src/intake/clause-derivation.test.ts` covers the same possessive and real-literal cases.\n\n## Session notes\n\n_(not provided)_\n\n## Adoption impact\n\nThis report is a consumer hard-stop: the consumer cannot complete an intended Directive flow and has no reasonable workaround.\n\nTitle token: `BLOCKER`. This token does not apply the `adoption-blocker` ranking label. A privileged actor applies that label after the body-evidence test.\n\n### Affected consumer flow and version\n\nverify:ac, pre-pr:run --complete, and post-merge scope:complete on Directive 0.132.2\n\n### Documented alternatives attempted\n\nCannot embed bogus prose in source files without violating gate integrity (#3156); only workaround is minting an operator acceptance-disposition grant per affected clause.\n\n### Observed recovery cost\n\nBlocks verify:ac, pre-pr:run --complete, and post-merge scope:complete on any ingested issue clause containing two possessive apostrophes, leaving the merged story stranded in xbrief/active/.\n\n### Triage owner and date\n\n_(to be filled by a privileged actor when applying `adoption-blocker`)_\n\n---\n_Filed via `deft feedback:file` from a directive consumer project (Refs #1709 value-feedback gap escalation)._\n\n",
+      "UserStory": "As a Directive consumer, I want a possessive apostrophe after markdown not to start a quoted literal, so that verify:ac and scope:complete do not fail on correct work.",
+      "Traces": "Issue #7546",
+      "ImplementationPlan": "1. packages/core/src/verify-ac/clauses.ts quotePairs: an apostrophe is not an opener when the previous character is a closing backtick, asterisk, underscore or close parenthesis and the next character is a word character (alongside the existing letter-or-digit guard from #4103). 2. packages/core/src/intake/clause-derivation.ts extractClauseTokens: apply the same guard to the quoted-token regex. 3. Tests in both test files. Probe cases that must yield no literal: the version 0.132.0 in backticks then an apostrophe-s; the version 0.132.0 in bold then an apostrophe-s; the name AGY in parentheses then an apostrophe-s; a sentence holding two such possessives. A real single-quoted literal such as foo must still pair and be returned. 4. One changelog fragment, section Fixed. Out of scope: curly-apostrophe handling, double-quote pairing, the #7170 negated-literal set-aside, and any change to how spans are classified."
+    },
+    "items": [
+      {
+        "title": "`quotePairs` in `packages/core/src/verify-ac/clauses.ts` does not treat an apostrophe as a quote opener when it follows a closing backtick, `*`, `_` or `)` and precedes a word character.",
+        "status": "proposed",
+        "id": "clause.1",
+        "narrative": {
+          "Acceptance": "extractQuotedSpans returns no literal for a clause whose apostrophe follows a closing backtick, asterisk, underscore or parenthesis and precedes a word character"
+        }
+      },
+      {
+        "title": "The quoted-token regex in `packages/core/src/intake/clause-derivation.ts` applies the same guard.",
+        "status": "proposed",
+        "id": "clause.2",
+        "narrative": {
+          "Acceptance": "extractClauseTokens returns no quoted token for the same possessive clauses"
+        }
+      },
+      {
+        "title": "`packages/core/src/verify-ac/clauses.test.ts` covers a possessive after a backtick-wrapped version, after a bold-wrapped version, and after a parenthesized name, and each yields no quoted literal.",
+        "status": "proposed",
+        "id": "clause.3",
+        "narrative": {
+          "Acceptance": "the verify-ac tests assert that extractQuotedSpans returns no literal for the backtick, bold and parenthesis possessive probes and for a two-possessive sentence"
+        }
+      },
+      {
+        "title": "`packages/core/src/verify-ac/clauses.test.ts` covers a real single-quoted literal such as foo, which still pairs and is returned as a literal.",
+        "status": "proposed",
+        "id": "clause.4",
+        "narrative": {
+          "Acceptance": "the verify-ac tests assert that extractQuotedSpans still returns a real single-quoted literal"
+        }
+      },
+      {
+        "title": "`packages/core/src/intake/clause-derivation.test.ts` covers the same possessive and real-literal cases.",
+        "status": "proposed",
+        "id": "clause.5",
+        "narrative": {
+          "Acceptance": "the clause-derivation tests assert that extractClauseTokens returns no quoted token for the possessive probes and still returns one for a real single-quoted literal"
+        }
+      }
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7546",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7546: [framework-gap] BLOCKER verify:ac clause-walk treats English possessive apostrophes as a single-quoted literal token"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/1709",
+        "type": "x-xbrief/refs",
+        "title": "Issue #1709"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "ac clause-walk treats English possessive apostrophes as a single-quoted literal token",
+          "reason": "first token \"ac\" is not in the literal-AC allowlist (accepted: bun, deft, directive, node, npm, npx, pnpm, py, python, python3, task, vitest, yarn)",
+          "sourceSpan": "labeled@L5"
+        },
+        {
+          "command": "ac clause-walk paired the apostrophe in 0.132.0's with the apostrophe in AGY's across the sentence, extracted the span between them as a required literal token, and hard-failed both verify:ac and post-merge scope:complete with clause-walk-failed",
+          "reason": "first token \"ac\" is not in the literal-AC allowlist (accepted: bun, deft, directive, node, npm, npx, pnpm, py, python, python3, task, vitest, yarn)",
+          "sourceSpan": "labeled@L17"
+        },
+        {
+          "command": "ac, pre-pr:run --complete, and post-merge scope:complete on Directive 0.132.2",
+          "reason": "first token \"ac,\" is not in the literal-AC allowlist (accepted: bun, deft, directive, node, npm, npx, pnpm, py, python, python3, task, vitest, yarn)",
+          "sourceSpan": "labeled@L39"
+        }
+      ],
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "file_scope": [
+          "packages/core/src/verify-ac/clauses.ts",
+          "packages/core/src/verify-ac/clauses.test.ts",
+          "packages/core/src/intake/clause-derivation.ts",
+          "packages/core/src/intake/clause-derivation.test.ts",
+          "changelog.d/7546-quote-opener-markdown-possessive.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6673810084.json"
+        ],
+        "verify_commands": [
+          "npx vitest run packages/core/src/verify-ac/clauses.test.ts packages/core/src/intake/clause-derivation.test.ts"
+        ],
+        "size": "small",
+        "file_scope_confidence": "high",
+        "depends_on": [],
+        "conflict_group": "verify-ac-clause-walk",
+        "model_tier": "standard",
+        "expected_outputs": [
+          "extractQuotedSpans returns no literal for a possessive apostrophe that follows a closing backtick, asterisk, underscore or parenthesis",
+          "extractClauseTokens returns no quoted token for the same possessive clauses",
+          "a real single-quoted literal still pairs in both extractors"
+        ]
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6673810084,
+        "origin": "deftai/directive#7546",
+        "id": "github.issue.6673810084"
+      },
+      "kind": "story"
+    },
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (5), in order (#6333)",
+      "sentences": [
+        "`quotePairs` in `packages/core/src/verify-ac/clauses.ts` does not treat an apostrophe as a quote opener when it follows a closing backtick, `*`, `_` or `)` and precedes a word character.",
+        "The quoted-token regex in `packages/core/src/intake/clause-derivation.ts` applies the same guard.",
+        "`packages/core/src/verify-ac/clauses.test.ts` covers a possessive after a backtick-wrapped version, after a bold-wrapped version, and after a parenthesized name, and each yields no quoted literal.",
+        "`packages/core/src/verify-ac/clauses.test.ts` covers a real single-quoted literal such as foo, which still pairs and is returned as a literal.",
+        "`packages/core/src/intake/clause-derivation.test.ts` covers the same possessive and real-literal cases."
+      ],
+      "admitted_source_sentences": [
+        "`quotePairs` in `packages/core/src/verify-ac/clauses.ts` does not treat an apostrophe as a quote opener when it follows a closing backtick, `*`, `_` or `)` and precedes a word character.",
+        "The quoted-token regex in `packages/core/src/intake/clause-derivation.ts` applies the same guard.",
+        "`packages/core/src/verify-ac/clauses.test.ts` covers a possessive after a backtick-wrapped version, after a bold-wrapped version, and after a parenthesized name, and each yields no quoted literal.",
+        "`packages/core/src/verify-ac/clauses.test.ts` covers a real single-quoted literal such as foo, which still pairs and is returned as a literal.",
+        "`packages/core/src/intake/clause-derivation.test.ts` covers the same possessive and real-literal cases."
+      ],
+      "admitted_source_digest": "7bcb0ff501740f41fb27b299380847c194e5ab248fcc12511bcf3f3c95daec95",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "`quotePairs` in `packages/core/src/verify-ac/clauses.ts` does not treat an apostrophe as a quote opener when it follows a closing backtick, `*`, `_` or `)` and precedes a word character.",
+          "artifact_path": "packages/core/src/verify-ac/clauses.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "The quoted-token regex in `packages/core/src/intake/clause-derivation.ts` applies the same guard.",
+          "artifact_path": "packages/core/src/intake/clause-derivation.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "`packages/core/src/verify-ac/clauses.test.ts` covers a possessive after a backtick-wrapped version, after a bold-wrapped version, and after a parenthesized name, and each yields no quoted literal.",
+          "artifact_path": "packages/core/src/verify-ac/clauses.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "`packages/core/src/verify-ac/clauses.test.ts` covers a real single-quoted literal such as foo, which still pairs and is returned as a literal.",
+          "artifact_path": "packages/core/src/verify-ac/clauses.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "`packages/core/src/intake/clause-derivation.test.ts` covers the same possessive and real-literal cases.",
+          "artifact_path": "packages/core/src/intake/clause-derivation.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "id": "github.issue.6673810084",
+    "updated": "2026-11-29T02:32:48Z"
+  }
+}
