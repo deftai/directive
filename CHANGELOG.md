@@ -7,13 +7,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- [release-line] v0.132.1
+- [release-line] v0.132.2
 
 ### Added
 
 ### Changed
 
 ### Fixed
+
+### Removed
+
+## [0.132.2] - 2026-11-29
+
+> agy hook relief: live probe uses the wired hook, research subagents, lease marker, pin-mismatch install, #4007 relief text; Greptile merge-not-rebase guidance
+
+### Added
+
+### Changed
+
+- chore(dogfood): pin Directive to 0.132.1.
+- Recorded the decision that #7501 needs no design-critique arc, in `xbrief/decisions/` (#7501).
+- chore(xbrief): declare the intent-constraint record for the #7501 live-probe output excerpt length.
+- chore(decisions): record the no-arc decision for #7502 (agy invoke_subagent research admit).
+- Widen the #7502 story scope for the swarm skill pack source.
+- chore(decision): record why #7504 (pin-mismatch wording) needs no design-critique arc.
+- chore(decision): record no-arc decision for #7505.
+- chore(xbrief): record the no-arc decision for #7506 (message-only fix).
+- chore(xbrief): record the no-arc decision for #7507 (disable-host-hooks usage omits agy).
+- chore(decision): record that no arc is needed for #7508 (warn-only agy opt-out output).
+- docs(review-cycle): update open PRs by base merge, never rebase or force-push, because Greptile reviews only new pushes; the PR owner may post one SHA-named note and one plain `@greptileai review` for a rewritten head with no Greptile run (#7518).
+
+### Fixed
+
+- The agent-hooks live probe now runs the wired or pinned hook instead of a PATH deft-hook, names a shadowing PATH file, and failure messages include the command path and an output excerpt (#7501).
+- fix(hooks,agy): admit Antigravity `invoke_subagent` with `TypeName: "research"` and no `Workspace` as a read-only explore spawn; other spawns stay denied with a recovery that needs no `agy` CLI, and the swarm skill has an agy host row (#7502).
+- fix(hooks): the pin-mismatch message and the managed #3785 line now say an agent may run the exact lockfile install at the project root (#7504).
+- fix(hooks,agy): shell `session:start` on Antigravity now refuses to mint a UUID lease and prints the `--session-id=host:agy:v1:<id>` to use (#7505).
+- fix(scope): the multiple-active write denial now names the working route (write the new brief under `xbrief/proposed/`, then promote and activate) and the real relief for stale actives (`scope:cancel` or `scope:complete`), not demote (#7506).
+- `policy:disable-host-hooks` usage and `--host` errors, and the hook-runtime-unavailable doc, now list every deposited host including agy (#7507).
+- fix(hooks): `disable-host-hooks --host agy` warns that live agy sessions may cache the removed hook module and should be quit and respawned (#7508).
 
 ### Removed
 
@@ -8731,7 +8763,8 @@ If you have custom scripts or references to deft files, update these paths:
 
 
 
-[Unreleased]: https://github.com/deftai/directive/compare/v0.132.1...HEAD
+[Unreleased]: https://github.com/deftai/directive/compare/v0.132.2...HEAD
+[0.132.2]: https://github.com/deftai/directive/compare/v0.132.1...v0.132.2
 [0.132.1]: https://github.com/deftai/directive/compare/v0.132.0...v0.132.1
 [0.132.0]: https://github.com/deftai/directive/compare/v0.131.5...v0.132.0
 [0.131.5]: https://github.com/deftai/directive/compare/v0.131.4...v0.131.5
