@@ -20,6 +20,7 @@ import {
   readAdmittedSourceDigest,
   readAdmittedSourceSentences,
 } from "../product-first-done-gate/acceptance.js";
+import { acceptanceForSentenceFloor } from "../product-first-done-gate/sentence-floor-acceptance.js";
 import { evaluateStatementSentenceCoverage, readAcceptanceClauses } from "../verify-ac/clauses.js";
 import { atomicWriteBrief, readBriefForMutation } from "./brief-io.js";
 import { resolveProjectRoot } from "./project-context.js";
@@ -86,15 +87,18 @@ export function confessSentencesOnPlan(
     return refuse('name at least one --sentence "<text>" or pass --all-unmapped');
   }
   const acceptance = asRecord(plan.acceptance);
-  if (acceptance === null || !Array.isArray(acceptance.sentences)) {
+  // #7587: the same list the scope:complete floor checks (stored, else computed).
+  const resolved = asRecord(acceptanceForSentenceFloor(plan, acceptance));
+  if (acceptance === null || resolved === null || !Array.isArray(resolved.sentences)) {
     return refuse("plan.acceptance.sentences is missing; there is nothing to confess");
   }
+  const computed = !Array.isArray(acceptance.sentences);
   const planId = typeof plan.id === "string" && plan.id.trim().length > 0 ? plan.id.trim() : null;
-  const sentences = readStrings(acceptance.sentences);
+  const sentences = readStrings(resolved.sentences);
   const sentenceByKey = new Map(sentences.map((text) => [key(text), text] as const));
   const clauses = readAcceptanceClauses(acceptance);
   const clauseIdByKey = new Map(clauses.map((clause) => [key(clause.text), clause.id] as const));
-  const admittedList = readAdmittedSourceSentences(acceptance);
+  const admittedList = readAdmittedSourceSentences(resolved);
   if (admittedList === null && readAdmittedSourceDigest(acceptance) !== null) {
     return refuse(
       "the admitted-source pin is missing while its digest remains; restore it from git first (#5055)",
@@ -135,7 +139,7 @@ export function confessSentencesOnPlan(
 
   const skipped: string[] = [];
   if (allUnmapped) {
-    const coverage = evaluateStatementSentenceCoverage(acceptance, clauses);
+    const coverage = evaluateStatementSentenceCoverage(resolved, clauses);
     for (const text of coverage.unmapped) {
       const k = key(text);
       if (admitted.has(k)) {
@@ -160,6 +164,10 @@ export function confessSentencesOnPlan(
       confessed,
       message: [`${CONFESS_VERB}: unchanged (nothing to confess)`, ...lines].join("\n"),
     };
+  }
+  if (computed) {
+    // #7587: store the computed list so the stored list wins on later runs.
+    acceptance.sentences = [...sentences];
   }
   acceptance.confessions = [...existing, ...confessed];
   plan.acceptance = acceptance;
