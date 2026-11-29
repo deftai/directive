@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7571",
+  "decision": "design-critique: not warranted, because the operator chose the design (advise, not refuse) on 2026-11-29; the change downgrades one batching refusal to advice in evaluateSlowPathCompleteGate and its caller, with tests. Refs #7571.",
+  "governingRule": {
+    "description": "Two-pass triage then design critique (#3434)",
+    "path": null,
+    "rfc2119": null
+  },
+  "alternativesConsidered": [
+    {
+      "option": "Arc the issue",
+      "whyNot": null
+    }
+  ],
+  "whyWinner": "The operator decided the design; one gate result changes from refuse to advice",
+  "confidence": "high",
+  "activeScopeRefs": [
+    "packages/core/src/scope/main.ts"
+  ],
+  "timestamp": "2026-11-29T15:08:34Z",
+  "revisitTrigger": "A batching case is found where advising instead of refusing completes a story wrongly"
+}
