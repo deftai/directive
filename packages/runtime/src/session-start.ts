@@ -101,6 +101,12 @@ function parseCeremonyTier(raw: string): SessionCeremonyTier | null {
   return null;
 }
 
+const SESSION_START_USAGE =
+  "Usage: deft session:start [--read-only] [--rearm] [--json] [--no-history] [--with-network] " +
+  "[--session-id <id>] [--project-root <path>] [--tier <tier>] [--defer <step>] " +
+  "[--primary-claim-exception <kind>]\n" +
+  "--help / -h prints this usage and exits without writing occupancy, applying-host or ritual state.\n";
+
 const PRIMARY_CLAIM_EXCEPTION_HELP = PRIMARY_CLAIM_EXCEPTIONS.join("|");
 
 function parsePrimaryClaimException(raw: string): PrimaryClaimException | null {
@@ -513,6 +519,13 @@ export function parseArgs(argv: readonly string[]): ParsedSessionStartArgs {
 
 /** Native session:start handler (#2032 — replaces framework-commands Python bridge). */
 export function run(argv: readonly string[]): number {
+  // #7579: sole --help / -h prints usage and exits before any occupancy,
+  // applying-host or ritual write.
+  const helpArgs = argv.filter((token) => token !== "--");
+  if (helpArgs.length === 1 && (helpArgs[0] === "--help" || helpArgs[0] === "-h")) {
+    process.stdout.write(SESSION_START_USAGE);
+    return 0;
+  }
   const args = parseArgs(argv);
   if (args.error !== undefined) {
     process.stderr.write(`session_start: ${args.error}\n`);

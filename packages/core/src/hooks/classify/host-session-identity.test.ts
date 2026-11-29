@@ -356,6 +356,39 @@ describe("rewriteExactLifecycleCommand (#3611)", () => {
   });
 
   it.each([
+    "deft session:start --help",
+    "deft session:start -h",
+    "directive session:start --help",
+    "task session:start -- --help",
+    "task session:start -- -h",
+  ])("classifies sole-argument help as non-owning: %s (#7579)", (command) => {
+    expect(
+      inspectExactLifecycleCommand({ tool_name: "Bash", tool_input: { command } }),
+    ).toMatchObject({ verb: "session:start", requiresOwner: false, rewriteSafe: false });
+  });
+
+  it.each([
+    "deft session:start --help --read-only",
+    "deft session:start --read-only --help",
+    "deft session:start --help --json",
+    "deft session:start --helpme",
+    "deft session:start --help=1",
+    "deft session:start -- --help",
+    "deft session:ready --help",
+  ])("keeps today's classification when help is not the sole argument: %s (#7579)", (command) => {
+    const inspected = inspectExactLifecycleCommand({
+      tool_name: "Bash",
+      tool_input: { command },
+    });
+    expect(inspected).not.toBeNull();
+    if (command.includes("--read-only")) {
+      expect(inspected).toMatchObject({ requiresOwner: false });
+    } else {
+      expect(inspected).toMatchObject({ requiresOwner: true });
+    }
+  });
+
+  it.each([
     "deft session:start --read-only",
     "deft session:start -- --read-only",
     "directive session:start -- --read-only",

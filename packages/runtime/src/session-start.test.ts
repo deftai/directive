@@ -280,6 +280,35 @@ describe("session-start run", () => {
     }
   });
 
+  it("prints usage and exits 0 for a sole --help / -h before any write (#7579)", () => {
+    const prevStdout = process.stdout.write.bind(process.stdout);
+    let out = "";
+    process.stdout.write = ((chunk: string | Uint8Array) => {
+      out += String(chunk);
+      return true;
+    }) as typeof process.stdout.write;
+    try {
+      for (const argv of [["--help"], ["-h"], ["--", "--help"]]) {
+        out = "";
+        expect(run(argv)).toBe(0);
+        expect(out).toContain("Usage: deft session:start");
+        expect(out).toContain("without writing occupancy, applying-host or ritual state");
+      }
+    } finally {
+      process.stdout.write = prevStdout;
+    }
+  });
+
+  it("keeps help combined with another argument an unrecognized-argument error (#7579)", () => {
+    const prevStderr = process.stderr.write.bind(process.stderr);
+    process.stderr.write = (() => true) as typeof process.stderr.write;
+    try {
+      expect(run(["--help", "--read-only"])).toBe(2);
+    } finally {
+      process.stderr.write = prevStderr;
+    }
+  });
+
   it("returns 2 for invalid defer tokens", () => {
     const prevStderr = process.stderr.write.bind(process.stderr);
     let err = "";

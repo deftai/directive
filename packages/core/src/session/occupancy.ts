@@ -635,10 +635,15 @@ export function formatApplyingHostRepairDiagnostic(
       "Do not republish applying-host with another owner's session-id."
     );
   }
+  // #7579: never print the record's id or a placeholder; name only the caller's
+  // own id and the supported release exit.
+  const own = caller ?? "your own host session id";
   return (
     `${subject}. Republish via host SessionStart reconnect and/or ` +
-    "`deft session:start --read-only --session-id=<applyingHostSessionId>` " +
-    "before retrying mutation lifecycle. UUID / Harbor residuals stay under #5544."
+    `\`deft session:start --read-only --session-id=${own}\` ` +
+    "before retrying mutation lifecycle, or clear the claim with `deft applying-host:release`. " +
+    "Use only your own session id; do not use another session's id. " +
+    "UUID / Harbor residuals stay under #5544."
   );
 }
 
@@ -944,6 +949,30 @@ export function evaluateApplyingHostLifecycleAdmission(input: {
   ) {
     const depositParts = parseCanonicalHostSessionId(input.depositSessionId);
     if (depositParts === null || depositParts.rawSessionId !== record.rawSessionId) {
+      // #7579: same-provider fresh record with no live lease is advisory, as in
+      // #6143. A live lease keeps the repair deny (#5913 / #6101), and an argv id
+      // that is neither the caller nor the record stays foreign-owner.
+      if (liveId === null) {
+        if (named !== null && named !== deposit && named !== record.applyingHostSessionId) {
+          return {
+            kind: "foreign-owner",
+            record,
+            namedSessionId: named,
+            message: formatApplyingHostForeignOwnerDeny({
+              callerSessionId: deposit,
+              liveSessionId: null,
+              namedSessionId: named,
+            }),
+          };
+        }
+        if (named === null || named === deposit) {
+          return {
+            kind: "advisory-takeover",
+            record,
+            callerSessionId: deposit,
+          };
+        }
+      }
       return {
         kind: "repair",
         record,
