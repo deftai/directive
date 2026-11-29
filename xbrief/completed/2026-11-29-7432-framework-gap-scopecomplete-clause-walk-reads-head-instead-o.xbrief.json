@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7432",
-    "updated": "2026-11-29T22:00:19Z"
+    "updated": "2026-11-29T22:53:29Z"
   },
   "plan": {
     "title": "[framework-gap] scope:complete clause walk reads HEAD instead of --merge-commit, breaking close-out after later refactors",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "After a story's product PR merges, scope:complete re-reads each bound acceptance file from the current checkout, so a later refactor, rename or deletion stops a shipped story from closing without an operator grant. The clause walk must instead read the bound file's existence, type and content at the merge commit the delivery gate joined to the story's PR.",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7432",
@@ -20,114 +20,212 @@
     "items": [
       {
         "title": "Tree source. `scope:complete` passes the clause walk the merge commit from a successful delivery gate whose provenance disposition is `delivered` (supplied with `--merge-commit` or discovered from a `deft-story` PR, after the existing identity join and ancestry check). It never uses `smallChangeLane.deliveredCommit`, a raw CLI value, or brief text that did not pass that gate. With no such commit (`--in-pr`, non-delivery dispositions, standalone `verify:ac`, `deft check`), the walk reads the working tree as today.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.1",
         "narrative": {
           "Acceptance": "When the delivery gate joins a delivered merge commit, scope:complete passes that commit to the clause walk and never uses the lane deliveredCommit or raw input"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "134305df6f8e6fa548a3c291589f8da3089d8439",
+          "recorded_at": "2026-11-29T22:53:29Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "One tree for the whole static check. Existence, file type and quoted-token content are all read from the selected commit. Only regular blob entries (modes 100644 / 100755) count as a shipped file; a symlink or gitlink entry fails as \"not a shipped file\". Path containment refuses absolute paths and `..` segments before the tree read. The declared-scope check (#3835) still runs first, unchanged.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.2",
         "narrative": {
           "Acceptance": "Given a delivered merge commit, the walk returns existence, file type and quoted-token content from that commit, and a symlink or gitlink entry fails"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "134305df6f8e6fa548a3c291589f8da3089d8439",
+          "recorded_at": "2026-11-29T22:53:29Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Reader. Use one tree reader with `--no-replace-objects` and an injected `runGit`, reusing the pattern in `freshness/generation-gate.ts` (`ls-tree` probe then `show <oid>:<path>`). It separates absent, unreadable and present. An unreadable commit or object fails the clause closed with a remedy to fetch the commit; it never falls back to the working tree.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.3",
         "narrative": {
           "Acceptance": "When the tree reader runs it passes --no-replace-objects, and an unreadable commit or object fails the clause closed with a fetch remedy"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "134305df6f8e6fa548a3c291589f8da3089d8439",
+          "recorded_at": "2026-11-29T22:53:29Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Diagnostics. Each walked row names the tree it read (`merge <short sha>` or `working tree`).",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.4",
         "narrative": {
           "Acceptance": "When a clause row is walked, it shows merge <short sha> or working tree as the tree it read"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "134305df6f8e6fa548a3c291589f8da3089d8439",
+          "recorded_at": "2026-11-29T22:53:29Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Unchanged: executed acceptance commands and the #7047 declared-test floor run in the working tree; grant handling (#6644), token polarity (#7170 / #6269), the declared scope, the delivery identity join, and the `deft check` session-completed re-walk (#7596) do not change.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.5",
         "narrative": {
           "Acceptance": "Given acceptance commands, the declared test floor and the deft check re-walk, each then runs in the working tree exactly as today"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "134305df6f8e6fa548a3c291589f8da3089d8439",
+          "recorded_at": "2026-11-29T22:53:29Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Given a delivered merge commit whose bound file holds every quoted token and a working tree where a later commit moved one token to another file, `scope:complete` passes the clause.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.6",
         "narrative": {
           "Acceptance": "Given a token moved to another file after the merge commit, scope:complete passes the clause because the merge commit file holds every token"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "134305df6f8e6fa548a3c291589f8da3089d8439",
+          "recorded_at": "2026-11-29T22:53:29Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Given a delivered merge commit whose bound file lacks a token and a working tree whose file has it, `scope:complete` fails the clause.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.7",
         "narrative": {
           "Acceptance": "Given a token absent at the merge commit but present in the working tree, scope:complete fails the clause"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "134305df6f8e6fa548a3c291589f8da3089d8439",
+          "recorded_at": "2026-11-29T22:53:29Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Given a bound file renamed or deleted after the delivered merge commit, `scope:complete` checks it at that commit and does not report \"artifact missing\".",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.8",
         "narrative": {
           "Acceptance": "Given a bound file renamed or deleted after the merge commit, scope:complete reads it at that commit and returns no artifact-missing failure"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "134305df6f8e6fa548a3c291589f8da3089d8439",
+          "recorded_at": "2026-11-29T22:53:29Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Given a supplied `--merge-commit` and a discovered `deft-story` merge commit, both select the merge tree; a `smallChangeLane.deliveredCommit` alone does not.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.9",
         "narrative": {
           "Acceptance": "Given a supplied --merge-commit or a discovered deft-story merge commit, the walk selects that tree; a lane deliveredCommit alone selects nothing"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "134305df6f8e6fa548a3c291589f8da3089d8439",
+          "recorded_at": "2026-11-29T22:53:29Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Given `--in-pr` or a non-delivery disposition, the walk reads the working tree as today.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.10",
         "narrative": {
           "Acceptance": "Given --in-pr or a non-delivery disposition, the walk reads the working tree as it does today"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "134305df6f8e6fa548a3c291589f8da3089d8439",
+          "recorded_at": "2026-11-29T22:53:29Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Given a delivered merge commit whose object is not available locally, the clause fails closed with a fetch remedy and is not read from the working tree.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.11",
         "narrative": {
           "Acceptance": "Given a delivered merge commit whose object is missing locally, the clause fails closed with a fetch remedy and is not read from the working tree"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "134305df6f8e6fa548a3c291589f8da3089d8439",
+          "recorded_at": "2026-11-29T22:53:29Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "A bound path that is a symlink or gitlink entry at the merge commit fails as not a shipped file.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.12",
         "narrative": {
           "Acceptance": "Given a bound path that is a symlink or gitlink at the merge commit, the clause fails as not a shipped file"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "134305df6f8e6fa548a3c291589f8da3089d8439",
+          "recorded_at": "2026-11-29T22:53:29Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The tree reader passes `--no-replace-objects`.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.13",
         "narrative": {
           "Acceptance": "Given any tree read, the git invocation includes --no-replace-objects, and a test fails when the flag is absent"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "134305df6f8e6fa548a3c291589f8da3089d8439",
+          "recorded_at": "2026-11-29T22:53:29Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Walk diagnostics name the tree each row was read from.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.14",
         "narrative": {
           "Acceptance": "When the walk output renders, it shows for each row the tree it was read from"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "134305df6f8e6fa548a3c291589f8da3089d8439",
+          "recorded_at": "2026-11-29T22:53:29Z",
+          "recorded_by": "scope:complete"
         }
       }
     ],
@@ -596,7 +694,36 @@
         "harvestDigest": "ad4b5e72065b9b72c1646ef4a63bd9c671b569652d93bc458f8061d6435b3277",
         "slice": null
       },
-      "kind": "story"
+      "kind": "story",
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "7ce78441172232a2625c1131c887d724dfec721b",
+        "prNumber": 7598,
+        "prBase": "master",
+        "mergeCommit": "134305df6f8e6fa548a3c291589f8da3089d8439",
+        "deliveryBranch": "master",
+        "deliveryCommit": "134305df6f8e6fa548a3c291589f8da3089d8439",
+        "verifiedAt": "2026-11-29T22:53:29Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7597
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-29T22:53:29Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-29T22:53:29Z"
+      }
     },
     "acceptance": {
       "commands": [],
@@ -739,6 +866,6 @@
       "ambiguity_attestation": "none_found"
     },
     "id": "github.issue.6639034542",
-    "updated": "2026-11-29T22:00:19Z"
+    "updated": "2026-11-29T22:53:29Z"
   }
 }
