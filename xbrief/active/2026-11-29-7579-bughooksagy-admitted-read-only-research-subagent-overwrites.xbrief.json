@@ -289,7 +289,8 @@
       "intended_placement": {
         "schema": "deft.scope.intended_placement.v1",
         "files": [],
-        "module_boundary": ""
+        "module_boundary": "",
+        "cohesion_exemption": "These existing files are over the size trigger and are the single home of the behaviour this story narrows: packages/core/src/session/occupancy.ts (applying-host admission and its repair text), packages/core/src/hooks/dispatcher.ts (advisory-takeover handling) and the test file packages/core/src/session/occupancy.test.ts. Each change is a small edit in place; splitting them is out of scope, and the replay test goes in a new file, dispatcher-applying-host-7579.test.ts."
       },
       "issueCommentThread": [
         {
