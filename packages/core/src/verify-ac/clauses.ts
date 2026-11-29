@@ -177,10 +177,14 @@ export function isApostropheQuoteOpener(text: string, i: number): boolean {
     return false;
   }
   if (prev === "`") {
-    // A backtick closes a code span when an odd number of backticks precede it
-    // on the line, padded spans included.
-    const lineStart = text.lastIndexOf("\n", i - 2) + 1;
-    const before = text.slice(lineStart, i - 1).split("`").length - 1;
+    // A backtick run closes a code span when an odd number of runs precede it
+    // on the line, padded and double-backtick spans included.
+    let runStart = i - 1;
+    while (runStart > 0 && text[runStart - 1] === "`") {
+      runStart -= 1;
+    }
+    const lineStart = text.lastIndexOf("\n", runStart - 1) + 1;
+    const before = (text.slice(lineStart, runStart).match(/`+/g) ?? []).length;
     return before % 2 === 0;
   }
   if (/[*_]/.test(prev)) {
