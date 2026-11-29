@@ -127,10 +127,37 @@ describe("payload-host mint refusal (#4431)", () => {
     });
   });
 
+  it("agy shell refuses the mint and prints the host:agy session id (#7505)", () => {
+    const agyRaw = "5f0b7a3c-1d2e-4a6b-9c8d-0e1f2a3b4c5d";
+    const agyOwner = canonicalHostSessionId("agy", agyRaw);
+    const env = { ANTIGRAVITY_CONVERSATION_ID: agyRaw };
+    expect(detectDeclaredIdentityHosts(env)).toEqual(["agy"]);
+    expect(printCompanionHostOwner("agy", env)).toBe(agyOwner);
+    const claim = resolveOccupancySessionClaim({ env, newSessionId: () => "minted-uuid" });
+    expect(claim.status).toBe("refuse-mint");
+    if (claim.status !== "refuse-mint") return;
+    expect(claim.hosts).toEqual(["agy"]);
+    expect(claim.suggestedSessionId).toBe(agyOwner);
+    expect(claim.message).toContain(`--session-id=${agyOwner}`);
+    expect(() => resolveOccupancySessionId({ env, newSessionId: () => "minted-uuid" })).toThrow(
+      OccupancyMintRefusedError,
+    );
+  });
+
+  it("agy print companion is never an occupancy claim source (#7505)", () => {
+    expect(HOST_ENV_IDENTITY_VARIABLES).not.toContain("ANTIGRAVITY_CONVERSATION_ID");
+    const claim = resolveOccupancySessionClaim({
+      env: { ANTIGRAVITY_CONVERSATION_ID: "5f0b7a3c-1d2e-4a6b-9c8d-0e1f2a3b4c5d" },
+      newSessionId: () => "minted-uuid",
+    });
+    expect(claim.status).toBe("refuse-mint");
+  });
+
   it("detects declared hosts from presence markers", () => {
     expect(detectDeclaredIdentityHosts({ CLAUDECODE: "1" })).toEqual(["claude"]);
     expect(detectDeclaredIdentityHosts({ GROK_AGENT: "1" })).toEqual(["grok"]);
     expect(detectDeclaredIdentityHosts({ CODEX_CI: "1" })).toEqual(["codex"]);
+    expect(detectDeclaredIdentityHosts({ ANTIGRAVITY_CONVERSATION_ID: "x" })).toEqual(["agy"]);
     expect(detectDeclaredIdentityHosts({})).toEqual([]);
   });
 

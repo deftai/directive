@@ -6,8 +6,10 @@ import {
   ambientHostSessionOwner,
   canonicalHostSessionId,
   claimsHostSessionIdShape,
+  detectDeclaredIdentityHosts,
   HOST_ENV_IDENTITY_VARIABLES,
   parseCanonicalHostSessionId,
+  printCompanionHostOwner,
 } from "./host-session-owner.js";
 import {
   applyWorktreeOccupancy,
@@ -154,6 +156,23 @@ describe("canonical owner shape (#3954 item 3)", () => {
   it("separates claiming the host shape from being a valid one", () => {
     expect(claimsHostSessionIdShape("host:nosuchhost:v9:zzzz")).toBe(true);
     expect(claimsHostSessionIdShape("not-a-host-id-at-all")).toBe(false);
+  });
+});
+
+describe("agy presence marker and print companion (#7505)", () => {
+  const AGY_RAW = "5f0b7a3c-1d2e-4a6b-9c8d-0e1f2a3b4c5d";
+
+  it("detects agy from ANTIGRAVITY_CONVERSATION_ID and prints the host:agy owner", () => {
+    const env = { ANTIGRAVITY_CONVERSATION_ID: AGY_RAW };
+    expect(detectDeclaredIdentityHosts(env)).toEqual(["agy"]);
+    expect(printCompanionHostOwner("agy", env)).toBe(canonicalHostSessionId("agy", AGY_RAW));
+    expect(detectDeclaredIdentityHosts({})).toEqual([]);
+    expect(printCompanionHostOwner("agy", {})).toBeNull();
+  });
+
+  it("never selects the env twin as the occupancy owner", () => {
+    expect(HOST_ENV_IDENTITY_VARIABLES).not.toContain("ANTIGRAVITY_CONVERSATION_ID");
+    expect(ambientHostSessionOwner({ ANTIGRAVITY_CONVERSATION_ID: AGY_RAW })).toBeNull();
   });
 });
 

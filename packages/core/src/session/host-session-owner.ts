@@ -232,9 +232,9 @@ const DECLARED_IDENTITY_HOST_PRESENCE: Readonly<
   claude: ["CLAUDECODE", "CLAUDE_CODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SESSION_ID"],
   cursor: ["CURSOR_AGENT", "CURSOR_TRACE_ID", "CURSOR_SESSION_ID"],
   codex: ["CODEX_SANDBOX", "CODEX_CI", "OPENAI_CODEX"],
-  // No marker yet: with no deposited hook an agy shell has no PreToolUse rewrite to bind
-  // its claim, so a refuse-mint would strand it. The deposit-doctor slice decides (#7346).
-  agy: [],
+  // agy sets ANTIGRAVITY_CONVERSATION_ID in its shell; refuse-mint then prints the
+  // owner the deposited hook presents instead of minting a UUID lease (#7505).
+  agy: ["ANTIGRAVITY_CONVERSATION_ID"],
 };
 
 /**
@@ -247,6 +247,7 @@ const DECLARED_IDENTITY_HOST_PRESENCE: Readonly<
  */
 const PAYLOAD_HOST_PRINT_COMPANIONS: Readonly<Partial<Record<HookHostIdentityProvider, string>>> = {
   claude: "CLAUDE_CODE_SESSION_ID",
+  agy: "ANTIGRAVITY_CONVERSATION_ID",
   // grok is intentionally absent: GROK_SESSION_ID is the occupancy identity
   // source, not a print companion. uniquePrintCompanion must not treat Claude
   // as unopposed when grok is co-declared (#4565). Do not add grok here as
