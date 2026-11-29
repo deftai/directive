@@ -169,31 +169,11 @@ export function isApostropheQuoteOpener(text: string, i: number): boolean {
   if (/[A-Za-z0-9]/.test(prev)) {
     return false;
   }
-  if (!/[A-Za-z0-9]/.test(text[i + 1] ?? "")) {
-    return true;
-  }
-  // A possessive after markdown: `code`'s, **bold**'s, _em_'s, (paren)'s (#7546).
-  if (prev === ")") {
+  // After markdown (`code`'s, **bold**'s, _em_'s, (paren)'s) an apostrophe that
+  // starts a possessive or contraction suffix is no opener (#7546). A literal
+  // such as `'required'` is longer, so it still opens.
+  if (/[`*_)]/.test(prev) && /^(?:s|t|d|m|re|ve|ll)(?![A-Za-z0-9'])/.test(text.slice(i + 1))) {
     return false;
-  }
-  if (prev === "`") {
-    // A backtick run closes a code span when an odd number of runs precede it
-    // on the line, padded and double-backtick spans included.
-    let runStart = i - 1;
-    while (runStart > 0 && text[runStart - 1] === "`") {
-      runStart -= 1;
-    }
-    const lineStart = text.lastIndexOf("\n", runStart - 1) + 1;
-    const before = (text.slice(lineStart, runStart).match(/`+/g) ?? []).length;
-    return before % 2 === 0;
-  }
-  if (/[*_]/.test(prev)) {
-    // Only a CLOSING marker (text before the marker run); `*'req'*` opens a literal.
-    let j = i - 1;
-    while (j >= 0 && text[j] === prev) {
-      j -= 1;
-    }
-    return j < 0 || /\s/.test(text[j] ?? "");
   }
   return true;
 }
