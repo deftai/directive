@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
+import { HOOK_HOSTS } from "@deftai/directive-core/hooks";
 import { afterEach, describe, expect, it } from "vitest";
 import { initGitRepo, runDeftTs } from "./gates-cli/_helpers.js";
 import { parseArgs, parseShowArgs, run } from "./policy.js";
@@ -547,6 +548,20 @@ describe("run show + set integration", async () => {
 
   it("disable-host-hooks requires --host", async () => {
     expect(parseArgs(["disable-host-hooks", "--confirm"]).error).toContain("--host");
+  });
+
+  it("disable-host-hooks usage and --host errors list every HOOK_HOSTS entry (#7507)", async () => {
+    const messages = [
+      parseArgs(["disable-host-hooks", "--confirm"]).error,
+      parseArgs(["disable-host-hooks", "--host", "nope", "--confirm"]).error,
+      parseArgs(["disable-host-hooks", "--host=nope", "--confirm"]).error,
+    ];
+    for (const message of messages) {
+      expect(message).toBeDefined();
+      for (const host of HOOK_HOSTS) {
+        expect(message).toContain(host);
+      }
+    }
   });
 
   it("disable-host-hooks ignores a stray go-task -- separator", async () => {
