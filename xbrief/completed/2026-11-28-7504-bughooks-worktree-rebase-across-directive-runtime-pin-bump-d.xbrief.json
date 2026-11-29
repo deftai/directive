@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7504",
-    "updated": "2026-11-28T23:11:44Z"
+    "updated": "2026-11-29T01:57:00Z"
   },
   "plan": {
     "title": "bug(hooks): worktree rebase across directive-runtime pin bump deadlocks pre-commit with AC9.7",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "An agent that rebases a linked worktree across a runtime pin bump gets a fail-closed pin-mismatch message that says a person must run the install, and a managed AGENTS line that forbids installing anything itself. Reword both so an agent may run the exact lockfile install at the project root when the installed runtime is not the pin. Text only: no new gate, no new hook, no global-launcher fallback.",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7504",
@@ -19,18 +19,39 @@
     "items": [
       {
         "title": "`.githooks/pre-commit` and `directive` no longer brick a worktree rebase when only the worktree's local `node_modules` runtime lags the pin: the pin-mismatch message says an agent may run the exact lockfile install (`pnpm install --frozen-lockfile` / `npm ci` / `npm install`) at the project root, and the managed #3785 AGENTS line no longer reads as forbidding it",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "308deebd8f4461d020e2f674266f8c674c82952e",
+          "recorded_at": "2026-11-29T01:39:55Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "The #3785 \"install anything yourself\" ban applies only when the hook cannot run at all (hook errors instead of deciding, or `node --version` fails), not on a runtime/pin mismatch",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "308deebd8f4461d020e2f674266f8c674c82952e",
+          "recorded_at": "2026-11-29T01:39:55Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "No new gate, no new hook, and no fallback to the global launcher's version or to the primary checkout's `node_modules` (requirement: the project pin is the only version)",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "308deebd8f4461d020e2f674266f8c674c82952e",
+          "recorded_at": "2026-11-29T01:39:55Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -167,6 +188,35 @@
         "github_issue_id": 6665768568,
         "origin": "deftai/directive#7504",
         "id": "github.issue.6665768568"
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "4ca33024ebd84e622f8c17a61d7c9b66df3c1a4b",
+        "prNumber": 7524,
+        "prBase": "master",
+        "mergeCommit": "308deebd8f4461d020e2f674266f8c674c82952e",
+        "deliveryBranch": "master",
+        "deliveryCommit": "8352fe72bff771a5695ae127a1d929fa8db1c156",
+        "verifiedAt": "2026-11-29T01:57:00Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7511
+        ]
+      },
+      "completedAt": "2026-11-29T01:57:00Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-29T01:57:00Z"
       }
     },
     "acceptance": {
@@ -212,6 +262,6 @@
       "ambiguity_attestation": "none_found"
     },
     "id": "github.issue.6665768568",
-    "updated": "2026-11-28T23:11:44Z"
+    "updated": "2026-11-29T01:57:00Z"
   }
 }
