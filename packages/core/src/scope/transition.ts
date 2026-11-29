@@ -800,6 +800,12 @@ export function runTransition(
   // #3041: fail closed before mutating a code-bearing complete without delivery evidence.
   let reuseValidatedDeliveryAncestry = false;
   let laneDeliveredCommit: string | null = null;
+  /**
+   * #7432: the merge commit a successful delivery gate joined to the story's PR
+   * (provenance disposition `delivered`). Only this selects the clause walk's
+   * tree; never `smallChangeLane.deliveredCommit` or a raw caller value.
+   */
+  let gateMergeCommit: string | null = null;
   /** #6317: operator attestation grant whose use is recorded after the completed/ write. */
   let attestationGrantId: string | undefined;
   const inPr = act === "complete" && options.inPr === true;
@@ -916,6 +922,9 @@ export function runTransition(
           : gate.provenance,
       );
       reuseValidatedDeliveryAncestry = gate.provenance.disposition === "delivered";
+      const joined = gate.provenance.mergeCommit?.trim() ?? "";
+      gateMergeCommit =
+        gate.provenance.disposition === "delivered" && joined.length > 0 ? joined : null;
     }
     // #4544 residual after #5178: delivered / code-bearing product completion must
     // not leave scaffold edit-me; Prefer-A evaluator runs here so refuse does not
@@ -1002,6 +1011,9 @@ export function runTransition(
       runner: options.acceptanceRunner,
       xbriefPath: resolvedPath,
       smallChangeLane: { ...options.smallChangeLane, deliveredCommit: laneDeliveredCommit },
+      // #7432: bound files are read at the gate-joined merge commit, or the checkout when none.
+      clauseWalkMergeTree:
+        gateMergeCommit === null ? undefined : { commit: gateMergeCommit, runGit: options.runGit },
       // #6644: only the clauses a grant stamped in this run; never a disposition read from the brief.
       grantedClauses: granted.grantedClauses,
       // #7047: the declared test command is the completion floor's source.
