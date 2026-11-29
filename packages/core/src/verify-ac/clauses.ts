@@ -1662,7 +1662,11 @@ function viewMergeTreeFile(
   if (!MERGE_COMMIT_SHAPE.test(commit)) {
     return { state: "unreadable", detail: `delivered merge commit is not a commit id: ${commit}` };
   }
-  const path = artifactPath.replace(/\\/g, "/");
+  // One normalized path for the probe, the name match and the read (no `./`
+  // prefix, no doubled slash). `ls-tree` and `show <oid>:./<path>` both resolve
+  // relative to the project root, so a project nested in a larger repo reads
+  // the same file in both.
+  const path = normalizeScopePath(artifactPath);
   const listed = runGit(projectRoot, [
     "--no-optional-locks",
     "--no-replace-objects",
@@ -1697,7 +1701,7 @@ function viewMergeTreeFile(
         "--no-optional-locks",
         "--no-replace-objects",
         "show",
-        `${commit}:${path}`,
+        `${commit}:./${path}`,
       ]);
       return shown.code === 0
         ? { ok: true, body: shown.stdout }

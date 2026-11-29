@@ -2432,7 +2432,10 @@ describe("walkAcceptanceClauses reads the delivered merge commit (#7432)", () =>
             };
       }
       if (rest[0] === "show") {
-        const path = (rest[1] as string).slice(COMMIT.length + 1);
+        // `<commit>:./<path>` resolves relative to the project root, like ls-tree.
+        const spec = rest[1] as string;
+        expect(spec.startsWith(`${COMMIT}:./`)).toBe(true);
+        const path = spec.slice(COMMIT.length + 3);
         const entry = tree[path];
         return entry?.body === undefined
           ? { code: 128, stdout: "", stderr: "fatal: no path" }
@@ -2488,6 +2491,17 @@ describe("walkAcceptanceClauses reads the delivered merge commit (#7432)", () =>
     const report = walk(root, "shipped.ts", git);
     expect(report.ok).toBe(true);
     expect(JSON.stringify(report.clauses)).not.toContain("artifact missing");
+  });
+
+  it("reads a dot-prefixed binding at the normalized path", () => {
+    const root = checkout({});
+    const git = fakeGit({ "shipped.ts": { mode: "100644", body: 'const a = "alpha";\n' } });
+    const report = walkAcceptanceClauses([clauseFor("./shipped.ts")], root, {
+      declaredScope: ["shipped.ts"],
+      mergeTree: { commit: COMMIT, runGit: git.runGit },
+    });
+    expect(report.ok).toBe(true);
+    expect(report.verified).toHaveLength(1);
   });
 
   it("reports a path absent at the merge commit as missing even when the checkout has it", () => {
