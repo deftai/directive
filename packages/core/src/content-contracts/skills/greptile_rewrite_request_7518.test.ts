@@ -119,7 +119,9 @@ describe("greptile_rewrite_request_7518", () => {
   });
 
   it("watchers_stay_read_only_and_stall_clock_is_unchanged", () => {
-    expect(rewriteSection()).toMatch(/stay read-only: they make no GitHub writes/);
+    expect(rewriteSection()).toMatch(
+      /stay read-only \(no GitHub writes\); `pr:wait-mergeable-and-merge` posts no comments or review requests/,
+    );
     expect(rewriteSection()).toMatch(/sticky-sha clock and `GREPTILE_SHA_STALL` are unchanged/);
     for (const file of [...srcFiles("pr-watch"), ...srcFiles("pr-wait-mergeable")]) {
       const text = readFileSync(file, "utf8");

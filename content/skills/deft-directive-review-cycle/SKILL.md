@@ -617,7 +617,7 @@ Workflow failover arming (Blacksmith cancelled → GH-hosted lane) is sibling is
 
 ! **One request per head.** Before the trigger comment, the owner posts a note with the fixed text `Greptile review requested for head <full head SHA>: rewritten head, and Greptile reviews only new pushes (review-cycle rewrite request).` The note, keyed by the full SHA and not by any time or commit date, is the durable record of the attempt; condition (c) reads it on every check, so re-running `pr:watch` or a new agent never grants a second request on that head, and a note for another SHA does not count. If the note post fails or its result is unknown, the owner does not post the trigger and goes to the #564 ask. If the trigger post fails, it is not retried; the note stands and the next check goes to the #564 ask. After posting, the owner re-enters `pr:watch`; a second `GREPTILE_SHA_STALL` on the same head goes to the #564 ask.
 
-! `pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` stay read-only: they make no GitHub writes. The sticky-sha clock and `GREPTILE_SHA_STALL` are unchanged. Two agents or a late Greptile start can still cause one extra review.
+! `pr:watch`, `probeOnce` and `--one-shot` stay read-only (no GitHub writes); `pr:wait-mergeable-and-merge` posts no comments or review requests (its only write is the merge itself). The sticky-sha clock and `GREPTILE_SHA_STALL` are unchanged. Two agents or a late Greptile start can still cause one extra review.
 
 ⊗ Post the rewrite request from `pr:watch`, `probeOnce` or any shared wait, or by anyone other than the PR's owner or its review monitor.
 ⊗ Claim a head is history-only, or use a missing run, a force-push event or a tree comparison alone as the trigger.
