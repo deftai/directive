@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7518",
-    "updated": "2026-11-28T23:57:41Z"
+    "updated": "2026-11-29T01:43:48Z"
   },
   "plan": {
     "title": "bug(review-cycle): a rebased or amended PR head gets no Greptile review when Greptile only reviews new pushes, so pr:watch stalls",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "Since 2026-11-28 Greptile reviews only new pushes, so an open PR that is rebased, amended or force-pushed gets no review on its new head, and the required Greptile Review check stays pending until the pr:watch GREPTILE_SHA_STALL exit and an operator ask. The swarm merge cascade in core-phase-5-6.md and core-ops.md still tells the monitor to rebase and force-push each remaining PR and says that push triggers a full re-review, which is no longer true. This story changes guidance only: agents update an open PR by merging the base branch and pushing normally, and a PR's review-cycle owner may post a SHA-named note and one plain @greptileai review for a rewritten head that has no Greptile run, without asking.",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7518",
@@ -20,130 +20,242 @@
     "items": [
       {
         "title": "Update by merge. After a PR is open, an agent brings it up to date only by merging the base branch into the PR branch (conflicts are resolved in the merge commit) and pushing normally. It never rebases, amends or force-pushes an open PR's branch. The reason is stated with the rule: Greptile is configured to review only new pushes, so a rewritten head gets no review. The merge queue squashes, so merge commits do not reach the base branch.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.1",
         "narrative": {
           "Acceptance": "When the story ships, then the review-cycle skill says an open PR is brought up to date only by merging the base branch and pushing normally, never by rebase, amend or force push, and gives the reason."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54a825ab519eafa7418839248bea3153e3b5ee4e",
+          "recorded_at": "2026-11-29T01:43:48Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Where item 1 lands. `content/skills/deft-directive-review-cycle/SKILL.md` (a short rule near Batch discipline; \"riders on mechanical rebases\" becomes riders on base merges), `content/templates/agent-prompt-preamble.md` (one rule), and the swarm cascade in `content/skills/deft-directive-swarm/references/core-phase-5-6.md` and `core-ops.md`: every step that rebases or force-pushes an open PR becomes a base merge and a normal push, and the claims that a force push triggers a full re-review are replaced by item 1's reason. Conflict read-back checks and the current-head review gate stay.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.2",
         "narrative": {
           "Acceptance": "When the story ships, then the update-by-merge rule appears in the review-cycle skill, the preamble, core-phase-5-6.md and core-ops.md, and the cascade steps use a base merge and a normal push."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54a825ab519eafa7418839248bea3153e3b5ee4e",
+          "recorded_at": "2026-11-29T01:43:48Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Rewrite request. The PR's review-cycle owner (the worker that owns the PR, or its review monitor) may post one comment whose whole body is `@greptileai review`, without asking the operator, when all of these hold when it checks: (a) the head was rewritten: the owner rewrote it itself, or the REST compare of the last reviewed commit named in Greptile's summary against the head reports `diverged` or `behind`; (b) `commits/{head}/check-runs?check_name=Greptile Review` (REST) returns no run in any state, read at least one `pr:watch` poll interval (90 s) after the head was pushed; (c) no PR comment carries the request note for this head SHA (item 4). A failed or unreadable check means not eligible. The owner checks after its own rewrite, or when `pr:watch` exits `GREPTILE_SHA_STALL`.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.3",
         "narrative": {
           "Acceptance": "When the story ships, then the review-cycle skill states the rewrite request with conditions (a), (b), (c), owner-only posting, the plain @greptileai review body and not-eligible on a failed or unreadable check."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54a825ab519eafa7418839248bea3153e3b5ee4e",
+          "recorded_at": "2026-11-29T01:43:48Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "One request per head. Before the trigger comment, the owner posts a note with the fixed text `Greptile review requested for head <full head SHA>: rewritten head, and Greptile reviews only new pushes (review-cycle rewrite request).` The note, keyed by the full SHA and not by any time, is the durable record of the attempt; condition (c) reads it on every check, so re-running `pr:watch` or a new agent never grants a second request on that head, and a note for another SHA does not count. If the note post fails or its result is unknown, the owner does not post the trigger and goes to the #564 ask. If the trigger post fails, it is not retried; the note stands and the next check goes to the #564 ask. After posting, the owner re-enters `pr:watch`; a second `GREPTILE_SHA_STALL` on the same head goes to the #564 ask.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.4",
         "narrative": {
           "Acceptance": "When the story ships, then the SHA-named note is posted before the trigger and is the once-per-head record, and the skill says what happens when the note, the trigger or a second stall fails."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54a825ab519eafa7418839248bea3153e3b5ee4e",
+          "recorded_at": "2026-11-29T01:43:48Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Ask kept elsewhere. The #564 ask and the #5162 ask-first rule stay for every other stall cause. The review-cycle ⊗ lines against unasked re-triggers, the sticky tip-rot rule in `content/templates/agents-entry.md` (mirrored into `AGENTS.md` by `task agents:refresh`) and the `pr:watch` help text name item 3 as the one exception.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.5",
         "narrative": {
           "Acceptance": "When the story ships, then the review-cycle skill keeps the operator ask for every other stall cause and the Greptile ask lines name the rewrite request as the one exception."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54a825ab519eafa7418839248bea3153e3b5ee4e",
+          "recorded_at": "2026-11-29T01:43:48Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "No code path changes. `pr:watch`, `probeOnce`, `--one-shot` and `pr:wait-mergeable-and-merge` make no GitHub writes. The sticky-sha clock and `GREPTILE_SHA_STALL` are unchanged.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.6",
         "narrative": {
           "Acceptance": "When the story ships, then pr:watch, probeOnce, --one-shot and pr:wait-mergeable-and-merge make no GitHub writes."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54a825ab519eafa7418839248bea3153e3b5ee4e",
+          "recorded_at": "2026-11-29T01:43:48Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The review-cycle skill and the agent-prompt preamble state that an open PR is updated only by merging the base branch and pushing normally, never by rebase, amend or force push, and give the reason (Greptile reviews only new pushes).",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.7",
         "narrative": {
           "Acceptance": "When the story ships, then the review-cycle skill and the preamble both state the update-by-merge rule and its reason."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54a825ab519eafa7418839248bea3153e3b5ee4e",
+          "recorded_at": "2026-11-29T01:43:48Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "`core-phase-5-6.md` and `core-ops.md` contain no instruction to rebase or force-push an open PR, and no claim that a force push triggers a Greptile re-review; the merge cascade updates each remaining PR by a base merge.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.8",
         "narrative": {
           "Acceptance": "When the story ships, then core-phase-5-6.md and core-ops.md have no rebase or force-push instruction for an open PR and no force-push re-review claim."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54a825ab519eafa7418839248bea3153e3b5ee4e",
+          "recorded_at": "2026-11-29T01:43:48Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The review-cycle skill states the rewrite request with conditions (a), (b) and (c), the owner-only rule, the plain `@greptileai review` body, and that a failed or unreadable check means not eligible.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.9",
         "narrative": {
           "Acceptance": "When the story ships, then the review-cycle skill states conditions (a), (b) and (c), the owner-only rule, the plain body and the not-eligible rule."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54a825ab519eafa7418839248bea3153e3b5ee4e",
+          "recorded_at": "2026-11-29T01:43:48Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The review-cycle skill states the SHA-named note, posted before the trigger, as the once-per-head record; that a failed or unknown note post means no trigger; that a second `GREPTILE_SHA_STALL` on the same head and a failed trigger post both go to the #564 ask; and that a failed trigger post is not retried.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.10",
         "narrative": {
           "Acceptance": "When the story ships, then the skill states the SHA-named note before the trigger, no trigger on a failed note, the ask on a second stall or failed trigger, and no retry."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54a825ab519eafa7418839248bea3153e3b5ee4e",
+          "recorded_at": "2026-11-29T01:43:48Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Given a request note for an earlier head SHA and a rewritten head pushed later, the skill's rule finds no note for the new head, so condition (c) holds.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.11",
         "narrative": {
           "Acceptance": "When the story ships, then a note for an earlier head SHA does not count for a later rewritten head, so condition (c) holds there."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54a825ab519eafa7418839248bea3153e3b5ee4e",
+          "recorded_at": "2026-11-29T01:43:48Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Given a head whose commit date is later than its own request note, the skill's rule still finds that note by SHA, so no second request is made.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.12",
         "narrative": {
           "Acceptance": "When the story ships, then a head dated later than its own note is still matched to the note by SHA, so no second request is made."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54a825ab519eafa7418839248bea3153e3b5ee4e",
+          "recorded_at": "2026-11-29T01:43:48Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The review-cycle ⊗ lines against unasked re-triggers, `content/templates/agents-entry.md`, `AGENTS.md` and the `pr:watch` help text keep the ask for every other stall cause and name the rewrite request as the one exception.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.13",
         "narrative": {
           "Acceptance": "When the story ships, then the review-cycle unasked re-trigger lines, agents-entry, AGENTS.md and the pr:watch help text name the rewrite request as the one exception."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54a825ab519eafa7418839248bea3153e3b5ee4e",
+          "recorded_at": "2026-11-29T01:43:48Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Given a stall on a head that only added commits (compare `ahead`), the skill's rule leaves the #564 ask unchanged.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.14",
         "narrative": {
           "Acceptance": "When the story ships, then a stall on a head that only added commits (compare ahead) leaves the operator ask unchanged."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54a825ab519eafa7418839248bea3153e3b5ee4e",
+          "recorded_at": "2026-11-29T01:43:48Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "No file under `packages/core/src/pr-watch` or `packages/core/src/pr-wait-mergeable` gains a GitHub write.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.15",
         "narrative": {
           "Acceptance": "When the story ships, then no file under pr-watch or pr-wait-mergeable gains a GitHub write."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54a825ab519eafa7418839248bea3153e3b5ee4e",
+          "recorded_at": "2026-11-29T01:43:48Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Content-contract tests lock the statements above.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.16",
         "narrative": {
           "Acceptance": "When the story ships, then content-contract tests lock each statement above and pass."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54a825ab519eafa7418839248bea3153e3b5ee4e",
+          "recorded_at": "2026-11-29T01:43:48Z",
+          "recorded_by": "scope:complete"
         }
       }
     ],
@@ -622,7 +734,36 @@
         "harvestDigest": "80c817e8e9da80f5cb5da97d49e02c8354fda1d669a4bbd9049204656875ba63",
         "slice": null
       },
-      "kind": "story"
+      "kind": "story",
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "d12b52792f41fc5afa6c994df2b387d94168149d",
+        "prNumber": 7533,
+        "prBase": "master",
+        "mergeCommit": "54a825ab519eafa7418839248bea3153e3b5ee4e",
+        "deliveryBranch": "master",
+        "deliveryCommit": "2f5176fd1cfb90071dc7f9bc86b81641ff70a4a1",
+        "verifiedAt": "2026-11-29T01:43:48Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7528
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-29T01:43:48Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-29T01:43:48Z"
+      }
     },
     "acceptance": {
       "commands": [],
@@ -783,6 +924,6 @@
       "ambiguity_attestation": "none_found"
     },
     "id": "github.issue.6672349244",
-    "updated": "2026-11-28T23:57:41Z"
+    "updated": "2026-11-29T01:43:48Z"
   }
 }
