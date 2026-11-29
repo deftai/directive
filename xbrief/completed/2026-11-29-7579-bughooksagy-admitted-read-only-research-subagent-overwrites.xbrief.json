@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7579",
-    "updated": "2026-11-29T19:38:17Z"
+    "updated": "2026-11-29T20:49:20Z"
   },
   "plan": {
     "title": "bug(hooks,agy): admitted read-only research subagent overwrites .deft/applying-host.json and permanently locks parent out of mutation session:start",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "On agy, a read-only research child writes its own id into .deft/applying-host.json at SessionStart, before the parent holds a lease. The parent's mutation session:start is then denied as conflicting because the record names another session of the same provider, and the deny names the wrong id to use.",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7579",
@@ -20,98 +20,182 @@
     "items": [
       {
         "title": "Same-provider advisory. In `evaluateApplyingHostLifecycleAdmission`, when the deposit is the record's provider but a different session, the record is fresh, and no live occupancy lease exists, return `advisory-takeover` with the caller's id (the #6143 kind), not `repair`. When argv names an id that is neither the caller nor the record, keep `foreign-owner`. When a live lease exists, keep today's results (`live-owner-cleanup` for the lease holder, deny otherwise).",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.1",
         "narrative": {
           "Acceptance": "evaluateApplyingHostLifecycleAdmission returns advisory-takeover with the caller's id for a same-provider fresh record with no live lease, and unchanged foreign-owner and live-lease results"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "c2d1a53ee3e4e49e8b4d092dfef823dfbcde9a23",
+          "recorded_at": "2026-11-29T20:49:20Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "No new mechanism. The dispatcher's existing `advisory-takeover` handling keeps the caller as owner; the mutation command takes the lease under the occupancy lock, which still refuses a live foreign owner that appeared after the hook check, and `session:start` then republishes applying-host for the caller. SessionStart publishing is unchanged; no child detection, lineage record or time window.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.2",
         "narrative": {
           "Acceptance": "a dispatcher test shows advisory-takeover keeps the caller as owner and the mutation session:start republishes the record for the caller"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "c2d1a53ee3e4e49e8b4d092dfef823dfbcde9a23",
+          "recorded_at": "2026-11-29T20:49:20Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Recovery text. The no-live-owner branch of `formatApplyingHostRepairDiagnostic` names the caller's own canonical id when known (`deft session:start --read-only --session-id=<caller id>`) and `deft applying-host:release`; with no known caller it says \"your own host session id\". It never prints the record's id or the `<applyingHostSessionId>` placeholder, and says not to use another session's id.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.3",
         "narrative": {
           "Acceptance": "formatApplyingHostRepairDiagnostic returns text that names the caller's id and applying-host:release, and has neither the record's id nor the placeholder"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "c2d1a53ee3e4e49e8b4d092dfef823dfbcde9a23",
+          "recorded_at": "2026-11-29T20:49:20Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Exact help. `session:start` whose only forwarded argument is `--help` or `-h` (`deft`/`directive` form and `task session:start -- --help`) is classified non-owning and non-publishing: the hook returns its decision with no applying-host admission and no applying-host write. Any other argument list keeps today's classification.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.4",
         "narrative": {
           "Acceptance": "the lifecycle classifier returns non-owning and non-publishing for the sole-argument help forms, and every other argument list keeps its classification"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "c2d1a53ee3e4e49e8b4d092dfef823dfbcde9a23",
+          "recorded_at": "2026-11-29T20:49:20Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Given a fresh applying-host record naming session B of provider P and no live lease, mutation `session:start` from session A of provider P is admitted with A as owner, and after it succeeds the record names A.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.5",
         "narrative": {
           "Acceptance": "mutation session:start from A over a fresh same-provider record naming B with no lease returns an admission with A as owner, and the record names A afterwards"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "c2d1a53ee3e4e49e8b4d092dfef823dfbcde9a23",
+          "recorded_at": "2026-11-29T20:49:20Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Given the same record and a live lease naming B, mutation `session:start` from A is still denied.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.6",
         "narrative": {
           "Acceptance": "the caller is still denied when a live lease names the record's session, as before the change"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "c2d1a53ee3e4e49e8b4d092dfef823dfbcde9a23",
+          "recorded_at": "2026-11-29T20:49:20Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Given a live lease naming A and a record naming B, the result is still `live-owner-cleanup`.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.7",
         "narrative": {
           "Acceptance": "an occupancy test asserts live-owner-cleanup when a live lease names the caller and the record names another session"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "c2d1a53ee3e4e49e8b4d092dfef823dfbcde9a23",
+          "recorded_at": "2026-11-29T20:49:20Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Given a lifecycle command that names an id other than the caller and the record, the result is still `foreign-owner`.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.8",
         "narrative": {
           "Acceptance": "an occupancy test asserts foreign-owner when argv names an id that is neither the caller nor the record"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "c2d1a53ee3e4e49e8b4d092dfef823dfbcde9a23",
+          "recorded_at": "2026-11-29T20:49:20Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "An agy replay test: parent SessionStart, then a research child's SessionStart under a different conversation id, then the parent's mutation `session:start` is admitted and the record names the parent.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.9",
         "narrative": {
           "Acceptance": "a dispatcher replay of parent SessionStart, child SessionStart under another conversation id, then the parent's mutation session:start returns an admission and the record names the parent"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "c2d1a53ee3e4e49e8b4d092dfef823dfbcde9a23",
+          "recorded_at": "2026-11-29T20:49:20Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The repair deny with no live owner names the caller's id and `applying-host:release`, and contains neither the record's id nor `<applyingHostSessionId>`.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.10",
         "narrative": {
           "Acceptance": "the no-live-owner repair deny returns text that names the caller's id and applying-host:release and omits the record's id and the placeholder"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "c2d1a53ee3e4e49e8b4d092dfef823dfbcde9a23",
+          "recorded_at": "2026-11-29T20:49:20Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "`deft session:start --help` and `deft session:start -h` are allowed while the record conflicts, and the hook writes no applying-host record for them; `session:start --help` exits after printing usage with no occupancy or applying-host write.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.11",
         "narrative": {
           "Acceptance": "the hook returns allow for the help forms while the record conflicts and records no applying-host or occupancy state, and the verb itself shows usage and exits"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "c2d1a53ee3e4e49e8b4d092dfef823dfbcde9a23",
+          "recorded_at": "2026-11-29T20:49:20Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "`deft session:start --help --read-only` and other argument lists keep today's classification.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.12",
         "narrative": {
           "Acceptance": "the classifier returns today's classification when help is combined with another argument such as --read-only"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "c2d1a53ee3e4e49e8b4d092dfef823dfbcde9a23",
+          "recorded_at": "2026-11-29T20:49:20Z",
+          "recorded_by": "scope:complete"
         }
       }
     ],
@@ -517,9 +601,38 @@
         "leanCommentId": 7261281495,
         "harvestDigest": "9cc9644cf143e0850edb3a3c7d8a7ed8dcbf5d13d055725abf6366cebaf06fd8",
         "slice": null
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "288e0a6a5d18cdf98063c5cf1967920fb908b6a7",
+        "prNumber": 7591,
+        "prBase": "master",
+        "mergeCommit": "c2d1a53ee3e4e49e8b4d092dfef823dfbcde9a23",
+        "deliveryBranch": "master",
+        "deliveryCommit": "c2d1a53ee3e4e49e8b4d092dfef823dfbcde9a23",
+        "verifiedAt": "2026-11-29T20:49:20Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7586
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-29T20:49:20Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-29T20:49:20Z"
       }
     },
     "id": "github.issue.6681098121",
-    "updated": "2026-11-29T19:38:17Z"
+    "updated": "2026-11-29T20:49:20Z"
   }
 }
