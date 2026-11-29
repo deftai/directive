@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7564",
-    "updated": "2026-11-29T14:28:50Z"
+    "updated": "2026-11-29T15:28:25Z"
   },
   "plan": {
     "title": "fix(hooks,agy): pin/root-mismatch recovery admits pass host to hookShellCommand (#7561 part 1)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "fix(hooks,agy): pin/root-mismatch recovery admits pass host to hookShellCommand (#7561 part 1)",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7564",
@@ -17,28 +17,63 @@
     "items": [
       {
         "title": "On `--host agy`, a `run_command` payload whose `toolCall.args.CommandLine` is exactly `npm install`, `npm ci`, or `pnpm install --frozen-lockfile` at the project root is admitted during a pin mismatch.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "f3ded5dc4443362cea6ca1d04f4ec0a627aff885",
+          "recorded_at": "2026-11-29T15:28:25Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "On `--host agy`, the root-mismatch recovery admits its named diagnostic commands from a `run_command` payload.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "f3ded5dc4443362cea6ca1d04f4ec0a627aff885",
+          "recorded_at": "2026-11-29T15:28:25Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "The agy working directory used for the project-root check is read the same way the other agy hook paths read it.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "f3ded5dc4443362cea6ca1d04f4ec0a627aff885",
+          "recorded_at": "2026-11-29T15:28:25Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Negative cases on `--host agy` stay denied: a recovery command with extra package arguments, a chained command, and a run outside the project root.",
-        "status": "proposed",
-        "id": "clause.4"
+        "status": "completed",
+        "id": "clause.4",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "f3ded5dc4443362cea6ca1d04f4ec0a627aff885",
+          "recorded_at": "2026-11-29T15:28:25Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Hosts other than agy keep their current recovery behavior.",
-        "status": "proposed",
-        "id": "clause.5"
+        "status": "completed",
+        "id": "clause.5",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "f3ded5dc4443362cea6ca1d04f4ec0a627aff885",
+          "recorded_at": "2026-11-29T15:28:25Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -103,6 +138,35 @@
         "github_issue_id": 6679720591,
         "origin": "deftai/directive#7564",
         "id": "github.issue.6679720591"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "09617ea8a890d1ff16cef44b1507c29700d68677",
+        "prNumber": 7569,
+        "prBase": "master",
+        "mergeCommit": "f3ded5dc4443362cea6ca1d04f4ec0a627aff885",
+        "deliveryBranch": "master",
+        "deliveryCommit": "f3ded5dc4443362cea6ca1d04f4ec0a627aff885",
+        "verifiedAt": "2026-11-29T15:28:25Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7566
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-29T15:28:25Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-29T15:28:25Z"
       }
     },
     "acceptance": {
@@ -166,6 +230,6 @@
       "ambiguity_attestation": "none_found"
     },
     "id": "github.issue.6679720591",
-    "updated": "2026-11-29T14:28:50Z"
+    "updated": "2026-11-29T15:28:25Z"
   }
 }
