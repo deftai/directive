@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7563",
-    "updated": "2026-11-29T19:30:44Z"
+    "updated": "2026-11-29T20:44:29Z"
   },
   "plan": {
     "title": "[framework-gap] Antigravity (agy) hook denies isolated write-capable invoke_subagent (TypeName: \"self\", Workspace: \"share\"|\"branch\"), blocking parallel subagent fixes",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "On Antigravity, the PreToolUse hook denies a read-only research child that passes Workspace \"inherit\", and verify:routing does not recognize Antigravity. This story admits research children with Workspace absent or exactly \"inherit\", lets resolveDispatchProvider name Antigravity for recording only, and fixes the deny text and swarm agy row. Write-capable children stay denied and are tracked in #7580.",
       "UserStory": "As a developer running Directive under Antigravity, I want a research invoke_subagent with Workspace \"inherit\" to be admitted and verify:routing to name Antigravity, so that I can delegate research and record routing without write-capable children being admitted.",
@@ -21,98 +21,182 @@
     "items": [
       {
         "title": "Research inherit. `isAgyResearchSubagent` (`agy-wire.ts`) admits `TypeName` exactly `\"research\"` with `Workspace` absent or exactly the string `\"inherit\"` (case-sensitive). Any other `Workspace` value, including `\"Inherit\"`, `\"\"`, `null`, `\"share\"` and `\"branch\"`, still denies. Same explore allow and explore routing conjunct as today.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.1",
         "narrative": {
           "Acceptance": "Given an agy invoke_subagent with TypeName research, when Workspace is absent or exactly inherit, then isAgyResearchSubagent admits it as an explore spawn, and when Workspace is any other value then it is denied."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "53efc8c34ca685190d5df6d164d5385312ae3308",
+          "recorded_at": "2026-11-29T20:44:29Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Write-capable spawns stay denied. `invoke_subagent` with any other `TypeName` or `Workspace`, `run_workflow` and `swarm` keep the fail-closed deny. No dormant admission switch is added. `agy` is not added to `HOSTS_THAT_REROOT`, `invoke_subagent` is not added to the shared spawn tools, and `Workspace` is not mapped to `isolation`.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.2",
         "narrative": {
           "Acceptance": "Given an agy invoke_subagent with any other TypeName or Workspace, or run_workflow or swarm, when the hook runs, then it is denied, and HOSTS_THAT_REROOT and the shared spawn tools are unchanged."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "53efc8c34ca685190d5df6d164d5385312ae3308",
+          "recorded_at": "2026-11-29T20:44:29Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Routing recognition. `resolveDispatchProvider` (`swarm/routing.ts`) returns an Antigravity provider only when `detectDeclaredIdentityHosts(env)` returns exactly `[\"agy\"]`, after the existing Claude and Cursor checks. `verify:routing` and `swarm:routing-set` can then name and record Antigravity roles. Antigravity is not added to `ROUTING_GATED_DISPATCH_PROVIDERS`. On `agy` the routing conjunct is non-intercept: it never writes `updatedInput`, so a routing pin can never turn an admitted research spawn into a deny. Text calls this recognition and recording, not enforced model routing.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.3",
         "narrative": {
           "Acceptance": "Given only ANTIGRAVITY_CONVERSATION_ID declared, when resolveDispatchProvider runs, then it returns the Antigravity provider, and with another declared host it returns the existing result; the routing conjunct never writes updatedInput on agy."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "53efc8c34ca685190d5df6d164d5385312ae3308",
+          "recorded_at": "2026-11-29T20:44:29Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Text. The agy deny text names the person-opened Antigravity window on an allocated worktree first, then in-session work. The swarm agy row states: research children (`Workspace` absent or `\"inherit\"`) are admitted; research admission is not implementation dispatch; on Antigravity #3032 background worktree dispatch is not available, so implementation workers run in person-opened windows. No AGENTS.md change. The stale header comment in `agy-wire.ts` (says `DEFAULT_HOST_HOOKS_POLICY.agy` stays false) is corrected.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.4",
         "narrative": {
           "Acceptance": "Given a denied agy spawn, when the deny text is shown, then it names the person-opened Antigravity window first, and the swarm agy row states research admission and that #3032 background dispatch is not available on Antigravity."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "53efc8c34ca685190d5df6d164d5385312ae3308",
+          "recorded_at": "2026-11-29T20:44:29Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Surfaces. `packages/core/src/hooks/classify/agy-wire.ts`, the agy routing branch in `packages/core/src/hooks/dispatcher.ts` only if needed for item 3, `packages/core/src/swarm/routing.ts`, the swarm skill entry in `content/packs/skills/skills-pack-0.1.json` and its rendered `SKILL.md`, with unit tests. No change to the hook deposit, `.agents/hooks.json`, the outer shim, install or doctor.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.5",
         "narrative": {
           "Acceptance": "Given the finished change, when the diff is listed, then it touches only the agy-wire, routing and dispatcher sources, the swarm skill pack entry and render, and their tests, and no hook deposit, .agents/hooks.json, shim, install or doctor file."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "53efc8c34ca685190d5df6d164d5385312ae3308",
+          "recorded_at": "2026-11-29T20:44:29Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "`invoke_subagent` with `TypeName: \"research\"` and `Workspace` absent or exactly `\"inherit\"` is allowed as an explore spawn; with `Workspace` `\"Inherit\"`, `\"\"`, `null`, `\"share\"` or `\"branch\"` it is denied.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.6",
         "narrative": {
           "Acceptance": "Given invoke_subagent with TypeName research, when Workspace is absent or exactly inherit then the hook allows it as an explore spawn, and when Workspace is Inherit, empty, null, share or branch then it is denied."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "53efc8c34ca685190d5df6d164d5385312ae3308",
+          "recorded_at": "2026-11-29T20:44:29Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "`invoke_subagent` with `TypeName` `\"self\"`, `\"browser\"`, `\"image-generator\"` or a custom type is denied for every `Workspace` value; `run_workflow` and `swarm` are denied.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.7",
         "narrative": {
           "Acceptance": "Given invoke_subagent with TypeName self, browser, image-generator or a custom type, when the hook runs with any Workspace value then it is denied, and run_workflow and swarm are also denied."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "53efc8c34ca685190d5df6d164d5385312ae3308",
+          "recorded_at": "2026-11-29T20:44:29Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "`HOSTS_THAT_REROOT` and the shared spawn tool names are unchanged.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.8",
         "narrative": {
           "Acceptance": "Given the finished change, when the sources are compared with origin master, then the HOSTS_THAT_REROOT set and the shared spawn tool names are identical, which a unit test asserts."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "53efc8c34ca685190d5df6d164d5385312ae3308",
+          "recorded_at": "2026-11-29T20:44:29Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "With only `ANTIGRAVITY_CONVERSATION_ID` declared, `resolveDispatchProvider` returns the Antigravity provider; with Antigravity and another declared host, it returns today's result.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.9",
         "narrative": {
           "Acceptance": "Given only ANTIGRAVITY_CONVERSATION_ID declared, when resolveDispatchProvider runs then it returns the Antigravity provider, and given Antigravity plus another declared host then it returns today's result."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "53efc8c34ca685190d5df6d164d5385312ae3308",
+          "recorded_at": "2026-11-29T20:44:29Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "With an Antigravity routing pin recorded, an admitted research spawn is still allowed and the hook output carries no `updatedInput`.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.10",
         "narrative": {
           "Acceptance": "Given an Antigravity routing pin is recorded, when an admitted research spawn runs then it is still allowed and the hook output carries no updatedInput."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "53efc8c34ca685190d5df6d164d5385312ae3308",
+          "recorded_at": "2026-11-29T20:44:29Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The agy deny text names the person-opened window first; the swarm agy row (pack source and render) states research admission, that #3032 worktree dispatch is not available on Antigravity, and the person-opened window path; rendered skills match `task packs:render`.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.11",
         "narrative": {
           "Acceptance": "Given the agy deny text and the swarm agy row, when read then the deny text names the person-opened window first, the row states research admission and no #3032 dispatch, and the rendered skills match task packs:render."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "53efc8c34ca685190d5df6d164d5385312ae3308",
+          "recorded_at": "2026-11-29T20:44:29Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The `agy-wire.ts` header comment matches `DEFAULT_HOST_HOOKS_POLICY.agy`.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.12",
         "narrative": {
           "Acceptance": "Given the agy-wire.ts header comment, when read then it states the same DEFAULT_HOST_HOOKS_POLICY.agy value that the code holds."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "53efc8c34ca685190d5df6d164d5385312ae3308",
+          "recorded_at": "2026-11-29T20:44:29Z",
+          "recorded_by": "scope:complete"
         }
       }
     ],
@@ -535,6 +619,35 @@
         "leanCommentId": 7261214030,
         "harvestDigest": "36bec75b6655a76791ff8b707f8bd41624015e1b809aaaab7a510fcfb7a4b68e",
         "slice": null
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "811e1a399b02720ac29264bca6660792ecc7033a",
+        "prNumber": 7590,
+        "prBase": "master",
+        "mergeCommit": "53efc8c34ca685190d5df6d164d5385312ae3308",
+        "deliveryBranch": "master",
+        "deliveryCommit": "c2d1a53ee3e4e49e8b4d092dfef823dfbcde9a23",
+        "verifiedAt": "2026-11-29T20:44:29Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7585
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-29T20:44:29Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-29T20:44:29Z"
       }
     },
     "acceptance": {
@@ -660,6 +773,6 @@
       "ambiguity_attestation": "none_found"
     },
     "id": "github.issue.6676043075",
-    "updated": "2026-11-29T19:30:44Z"
+    "updated": "2026-11-29T20:44:29Z"
   }
 }
