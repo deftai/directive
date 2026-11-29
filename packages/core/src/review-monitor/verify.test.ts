@@ -283,6 +283,47 @@ describe("evaluateReviewMonitorGate", () => {
     expect(result.message).toContain("Approach 3 blocking poll is forbidden");
   });
 
+  it("admits Approach 3 on an Antigravity-only session, but a live foreign Tier-1 lease still elevates (#7547)", () => {
+    const root = mkdtempSync(join(tmpdir(), "rm-gate-agy-"));
+    const environ = { ANTIGRAVITY_CONVERSATION_ID: "conv-1", DEFT_HAS_SPAWN_SUBAGENT: "1" };
+    const ready = evaluateReviewMonitorGate({
+      pr: 7547,
+      projectRoot: root,
+      repo: "deftai/directive",
+      approach3: true,
+      approach3Warned: true,
+      now: NOW,
+      environ,
+      seams: { fetchComments: () => [] },
+    });
+    expect(ready.exitCode).toBe(0);
+    expect(ready.tier.descriptor).toBe("antigravity");
+    const elevated = evaluateReviewMonitorGate({
+      pr: 7547,
+      projectRoot: root,
+      repo: "deftai/directive",
+      headSha: "abc123",
+      approach3: true,
+      approach3Warned: true,
+      now: NOW,
+      environ,
+      seams: {
+        fetchComments: () => [
+          {
+            id: 7547,
+            body: activeLeaseComment("owner", "babysitter-7547", "spawn_subagent"),
+            htmlUrl: "",
+            updatedAt: "2026-07-24T12:00:00.000Z",
+            authorLogin: "owner",
+            authorAssociation: "MEMBER",
+          },
+        ],
+      },
+    });
+    expect(elevated.exitCode).toBe(1);
+    expect(elevated.tier.descriptor).toBe("lease-elevated");
+  });
+
   it("rejects Approach 3 on Tier 3 without warning ack", () => {
     const root = mkdtempSync(join(tmpdir(), "rm-gate-a3warn-"));
     const result = evaluateReviewMonitorGate({

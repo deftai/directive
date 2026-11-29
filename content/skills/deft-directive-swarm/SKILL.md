@@ -82,7 +82,7 @@ Large multi-host skills use a **host-neutral core** plus **one** per-host adapte
 | `openclaw` | `sessions_spawn` | [`references/host-openclaw.md`](references/host-openclaw.md) |
 | `grok-bot` | Task / executor / CloudAgent (`grok-bot-executor`) | [`references/host-grokbot.md`](references/host-grokbot.md) |
 | `grok-build` | `spawn_subagent` | [`references/host-grok-build.md`](references/host-grok-build.md) |
-| `agy` (Antigravity) | `invoke_subagent` only with `TypeName: "research"` and no `Workspace` (read-only research; other spawns denied, #7502); implementation workers: a person opens one Antigravity window per worktree, no `agy` CLI needed | [`references/host-generic.md`](references/host-generic.md) |
+| `agy` (Antigravity) | `invoke_subagent` only with `TypeName: "research"` and no `Workspace` (read-only research; other spawns denied, #7502); implementation workers: a person opens one Antigravity window per worktree, no `agy` CLI needed; babysitting is Approach 3 after a person's yes, or hand the wait to a merge-path owner on another host (`review-monitor:release` for a lease it wrote, #7547) | [`references/host-generic.md`](references/host-generic.md) |
 | `generic-terminal` (or explicit cloud) | serial / paste / `oz agent run-cloud` | [`references/host-generic.md`](references/host-generic.md) |
 
 ### Core reference index (host-neutral)

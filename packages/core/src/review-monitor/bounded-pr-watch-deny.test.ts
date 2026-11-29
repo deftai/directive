@@ -8,6 +8,7 @@ import {
   isApproach1CheapestVs,
   isDirectivePrWatchForm,
 } from "./bounded-pr-watch-deny.js";
+import { probeMonitoringTier } from "./tier-detection.js";
 
 const TIER1 = {
   tier: 1 as const,
@@ -333,5 +334,21 @@ describe("evaluateClaimedBabysitPathDeny (#5727 P4)", () => {
     });
     expect(result.deny).toBe(false);
     expect(result.reason).toBe("admitted");
+  });
+});
+
+describe("bounded pr:watch on an Antigravity-only session (#7547)", () => {
+  it("does not deny bare pr:watch when the probe is antigravity Tier 3", () => {
+    const tier = probeMonitoringTier({
+      ANTIGRAVITY_CONVERSATION_ID: "conv-1",
+      DEFT_HAS_SPAWN_SUBAGENT: "1",
+    });
+    const result = evaluateBoundedPrWatchDeny({
+      command: "task pr:watch -- 7547",
+      tier,
+      pr: 7547,
+    });
+    expect(tier.descriptor).toBe("antigravity");
+    expect(result.deny).toBe(false);
   });
 });

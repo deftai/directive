@@ -817,4 +817,11 @@ describe("test_swarm_skill", () => {
     expect(text).toContain("deft pr:watch");
     expect(text).toContain("task deft:pr:watch");
   });
+
+  it("names the Antigravity babysit path in the agy host row (#7547)", () => {
+    const text = readSwarmSkillSurface();
+    expect(text).toContain("babysitting is Approach 3 after a person's yes");
+    expect(text).toContain("merge-path owner on another host");
+    expect(text).toContain("review-monitor:release");
+  });
 });

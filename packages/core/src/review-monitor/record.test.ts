@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -435,5 +435,50 @@ describe("legacy local JSON helpers", () => {
   it("readReviewMonitorFile always returns empty records (#2814)", () => {
     const { data } = readReviewMonitorFile("/tmp/ignored.json");
     expect(data?.records).toEqual([]);
+  });
+});
+
+describe("Antigravity register guard (#7547)", () => {
+  it("refuses a Tier-1 primitive before any lease or stamp write", () => {
+    const root = mkdtempSync(join(tmpdir(), "rm-agy-7547-"));
+    let writes = 0;
+    const result = registerReviewMonitor({
+      pr: 7547,
+      repo: "deftai/directive",
+      owner: "alice",
+      platformPrimitive: "spawn_subagent",
+      monitorAgentId: "rm-7547",
+      projectRoot: root,
+      startedAt: NOW,
+      environ: { ANTIGRAVITY_CONVERSATION_ID: "conv-1" },
+      seams: {
+        fetchComments: () => [],
+        createComment: () => {
+          writes += 1;
+          return { id: 1 };
+        },
+      },
+    });
+    expect(result.exitCode).not.toBe(0);
+    expect(writes).toBe(0);
+    expect(result.message).toContain("Approach 3");
+    expect(result.message).toContain("review-monitor:release");
+    expect(existsSync(join(root, ".deft-scratch", "host-capability-stamp.json"))).toBe(false);
+  });
+
+  it("still registers on a session that does not declare Antigravity", () => {
+    const root = mkdtempSync(join(tmpdir(), "rm-agy-7547-ok-"));
+    const result = registerReviewMonitor({
+      pr: 7547,
+      repo: "deftai/directive",
+      owner: "alice",
+      platformPrimitive: "spawn_subagent",
+      monitorAgentId: "rm-7547",
+      projectRoot: root,
+      startedAt: NOW,
+      environ: {},
+      seams: { fetchComments: () => [], createComment: () => ({ id: 2 }) },
+    });
+    expect(result.exitCode).toBe(0);
   });
 });
