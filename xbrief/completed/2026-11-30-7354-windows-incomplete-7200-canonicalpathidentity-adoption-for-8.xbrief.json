@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7354",
-    "updated": "2026-11-30T19:42:21Z"
+    "updated": "2026-11-30T22:10:15Z"
   },
   "plan": {
     "title": "Windows: incomplete #7200 canonicalPathIdentity adoption for 8.3 paths",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "Adopt the #7200 canonicalPathIdentity and samePathIdentity helpers across the nine remaining Windows product call sites so 8.3 short paths and long paths for the same checkout match consistently without loosening containment. Also diagnose dispatch-pack-root.test.ts:130 and plan-sequence-bound-push.test.ts:273 in the same PR, fixing them if caused by 8.3 path identity or carving them out with cited evidence.",
       "UserStory": "As a Directive user on Windows, I want all remaining product path-identity sites to compare canonical Windows paths without loosening containment, so that fences, git memoization, own-git-root detection, candidate-scope, hooksPath, discover, tutorial, and uninstall work consistently across 8.3 short paths, long paths, and junctions.",
@@ -19,66 +19,122 @@
     "items": [
       {
         "title": "The nine product sites listed under Likely cause compare Windows paths with `canonicalPathIdentity` / `samePathIdentity` (or equivalent native identity), including missing-ancestor and junction cases. Both sides are compared in canonical form; containment is never loosened.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.1",
         "narrative": {
           "Acceptance": "When any of the nine listed Windows product sites compares paths, it validates canonical path identity (including missing-ancestor and junction cases) on both sides without loosening containment."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5afd42d0a3f2649f310bdd8989d70c81f5596031",
+          "recorded_at": "2026-11-30T22:10:15Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Junction, symlink, and `..` escapes still refuse. Existing `security-containment` negative tests keep passing.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.2",
         "narrative": {
           "Acceptance": "When a junction, symlink, or .. path escapes the project root, containment rejects the access and all existing security-containment negative tests pass."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5afd42d0a3f2649f310bdd8989d70c81f5596031",
+          "recorded_at": "2026-11-30T22:10:15Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The 12 confirmed product test files above pass on `windows-latest` when `os.tmpdir()` is an `8.3` short path and `git` reports the long path.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.3",
         "narrative": {
           "Acceptance": "When the 12 confirmed product test files run on Windows with 8.3 short paths against git long paths, every test validates successfully without path-spelling failures."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5afd42d0a3f2649f310bdd8989d70c81f5596031",
+          "recorded_at": "2026-11-30T22:10:15Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "`dispatch-pack-root.test.ts:130` and `plan-sequence-bound-push.test.ts:273` are either fixed in this change or explicitly carved out with a cited cause.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.4",
         "narrative": {
           "Acceptance": "When dispatch-pack-root.test.ts:130 and plan-sequence-bound-push.test.ts:273 are diagnosed, this change either fixes an 8.3 path-identity root cause or records a cited carve-out."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5afd42d0a3f2649f310bdd8989d70c81f5596031",
+          "recorded_at": "2026-11-30T22:10:15Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Write-fence admission no longer drops to an empty fence / `scope-not-ready` solely because `effectiveRoot` and `scopePath` differ by `8.3` vs long spelling.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.5",
         "narrative": {
           "Acceptance": "When effectiveRoot and scopePath differ only by 8.3 vs long spelling, loadStoryWriteFenceFromMergeBase returns the in-scope fence instead of failing with scope-not-ready."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5afd42d0a3f2649f310bdd8989d70c81f5596031",
+          "recorded_at": "2026-11-30T22:10:15Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "`payloadIsOwnGitRoot` still recognizes a checkout when toplevel and payload differ only by `8.3` vs long spelling.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.6",
         "narrative": {
           "Acceptance": "When git toplevel and payloadDir differ only by 8.3 vs long spelling, payloadIsOwnGitRoot returns true and resolves the checkout SHA/tag (absorbing #7201)."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5afd42d0a3f2649f310bdd8989d70c81f5596031",
+          "recorded_at": "2026-11-30T22:10:15Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "`memoizeGitRunner` does not double `rev-parse` solely because the cache key spelling changed from short to long for the same tree.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.7",
         "narrative": {
           "Acceptance": "When memoizeGitRunner receives short and long spellings for the same win32 tree, it returns the cached rev-parse entry without spawning a duplicate git call."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5afd42d0a3f2649f310bdd8989d70c81f5596031",
+          "recorded_at": "2026-11-30T22:10:15Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Nightly Windows full suite is no longer red for these 14 files for this reason.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.8",
         "narrative": {
           "Acceptance": "When the 14 listed test suites run on Windows with 8.3 short paths, they validate cleanly without #7200 path-identity failures."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5afd42d0a3f2649f310bdd8989d70c81f5596031",
+          "recorded_at": "2026-11-30T22:10:15Z",
+          "recorded_by": "scope:complete"
         }
       }
     ],
@@ -585,9 +641,38 @@
         "size": "medium",
         "file_scope_confidence": "high",
         "depends_on": []
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "8889a9f723c58599577ff2811d676f1efc450a9f",
+        "prNumber": 7696,
+        "prBase": "master",
+        "mergeCommit": "5afd42d0a3f2649f310bdd8989d70c81f5596031",
+        "deliveryBranch": "master",
+        "deliveryCommit": "d1981d47a67ff791c5b6353bc4562363f0385ba9",
+        "verifiedAt": "2026-11-30T22:10:15Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7692
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T22:10:15Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T22:10:15Z"
       }
     },
     "id": "github.issue.6611569847",
-    "updated": "2026-11-30T19:42:21Z"
+    "updated": "2026-11-30T22:10:15Z"
   }
 }
