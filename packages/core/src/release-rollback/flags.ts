@@ -1,3 +1,4 @@
+import { validateReleaseBaseBranch } from "../release/base-branch-grammar.js";
 import { DEFAULT_BASE_BRANCH } from "../release/constants.js";
 import { ROLLBACK_HELP } from "./constants.js";
 import type { RollbackFlags } from "./types.js";
@@ -54,13 +55,18 @@ export function parseRollbackFlags(args: readonly string[]): RollbackFlags {
     } else if (token === "--base-branch") {
       const v = takeValue(token, i);
       if (v !== null) {
-        baseBranch = v;
+        const safe = validateReleaseBaseBranch(v);
+        if (safe.ok) baseBranch = safe.branch;
+        else unknown.push(`--base-branch (${safe.error})`);
         i += 1;
       }
     } else if (token.startsWith("--base-branch=")) {
       const v = token.slice("--base-branch=".length);
-      if (v) baseBranch = v;
-      else unknown.push("--base-branch= (empty value)");
+      if (v) {
+        const safe = validateReleaseBaseBranch(v);
+        if (safe.ok) baseBranch = safe.branch;
+        else unknown.push(`--base-branch= (${safe.error})`);
+      } else unknown.push("--base-branch= (empty value)");
     } else if (token === "--project-root") {
       projectRoot = takeValue(token, i);
       if (projectRoot !== null) i += 1;

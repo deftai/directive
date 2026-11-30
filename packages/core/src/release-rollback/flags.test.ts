@@ -48,6 +48,17 @@ describe("parseRollbackFlags", () => {
     expect(flags.unknown).toContain("--project-root= (empty value)");
   });
 
+  it("refuses leading-dash and colon-shaped --base-branch values in both forms", () => {
+    for (const bad of ["--upload-pack=x", "-x", "a:b", "main:other"]) {
+      const spaced = parseRollbackFlags(["0.21.0", "--base-branch", bad]);
+      expect(spaced.baseBranch).toBe("master");
+      expect(spaced.unknown.some((u) => u.startsWith("--base-branch"))).toBe(true);
+      const equals = parseRollbackFlags(["0.21.0", `--base-branch=${bad}`]);
+      expect(equals.baseBranch).toBe("master");
+      expect(equals.unknown.some((u) => u.startsWith("--base-branch="))).toBe(true);
+    }
+  });
+
   it("records missing values as unknown", () => {
     const flags = parseRollbackFlags(["0.21.0", "--repo"]);
     expect(flags.unknown.some((u) => u.startsWith("--repo"))).toBe(true);
