@@ -730,15 +730,31 @@ export function resolveJustCompletedMergeTree(
   if (brief === "unreadable") {
     return refuse("brief-unreadable", "the brief cannot be read or parsed", rerun);
   }
-  if (brief === null) {
-    return { kind: "working-tree" };
-  }
   const { sessionId } = resolveSession({
     projectRoot,
     sessionId: input.sessionId,
     env: input.env,
   });
   const marker = readSessionCompletedMarker(projectRoot);
+  if (brief === null) {
+    // A brief edited to drop delivered provenance must not reach the working-tree
+    // walk when this session's marker says scope:complete proved a delivery for it.
+    if (
+      marker !== null &&
+      marker !== "invalid" &&
+      marker.delivery !== undefined &&
+      sessionId !== null &&
+      marker.sessionId === sessionId &&
+      samePath(marker.path, briefPath)
+    ) {
+      return refuse(
+        "brief-provenance",
+        "the brief no longer records delivered provenance, but scope:complete recorded a delivery for it in this session",
+        rerun,
+      );
+    }
+    return { kind: "working-tree" };
+  }
   if (marker === null || marker === "invalid") {
     return refuse("marker-missing", "no usable session-completed marker", rerun);
   }

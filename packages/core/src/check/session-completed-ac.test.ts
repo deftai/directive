@@ -627,6 +627,17 @@ describe("resolveJustCompletedMergeTree (#7596)", () => {
     expect(resolveTree(merged.root, merged.brief)).toEqual({ kind: "working-tree" });
   });
 
+  it("refuses a brief edited to drop delivered provenance when the marker recorded a delivery", () => {
+    const { root, brief } = setup();
+    for (const metadata of [
+      { completionProvenance: { disposition: "merged_to_integration" } },
+      {},
+    ]) {
+      writeFileSync(brief, JSON.stringify({ plan: { metadata } }), "utf8");
+      expectRefuse(resolveTree(root, brief), "brief-provenance");
+    }
+  });
+
   it("refuses when the marker is missing", () => {
     const { root, brief } = setup({ marker: null });
     expectRefuse(resolveTree(root, brief), "marker-missing");
