@@ -472,7 +472,24 @@ export function selectReleaseBumpGrant(input: {
     };
   }
   const active = new Set(listActiveHumanGrants(input.storeRoot, undefined, now).map((g) => g.id));
-  const live = named.filter((x) => active.has(x.grant.id));
+  // A sidecar that records a spend (or cannot be read) beats the grant file: a spend
+  // whose grant save did not land yet is still spent. Fail closed.
+  const sidecarSpent = named.filter((x) => {
+    if (!active.has(x.grant.id)) return false;
+    const state = readReleaseBumpState(input.storeRoot, x.grant.id);
+    return state === null || state.spent !== null;
+  });
+  const live = named.filter(
+    (x) => active.has(x.grant.id) && !sidecarSpent.some((s) => s.grant.id === x.grant.id),
+  );
+  if (live.length === 0 && sidecarSpent.length > 0) {
+    const id = (sidecarSpent[0] as { grant: HumanOriginGrant }).grant.id;
+    return {
+      ok: false,
+      code: "spent",
+      reason: `release-bump grant ${id} is spent (or its state is unreadable)`,
+    };
+  }
   if (live.length > 0) {
     live.sort((a, b) => b.grant.origin.mintedAt.localeCompare(a.grant.origin.mintedAt));
     const first = live[0] as { grant: HumanOriginGrant; binding: ReleaseBumpBinding };

@@ -238,13 +238,28 @@ describe("release-bump sidecar state (#6235 B3 / B4)", () => {
     const failed = markReleaseBumpSpent({ storeRoot: root, grantId: id, commit: "c".repeat(40) });
     expect(failed.ok).toBe(false);
     expect(loadGrant(root, id)?.semantics.usedAt).toBeNull();
+    // An unreadable sidecar fails closed in selection.
+    expect(
+      selectReleaseBumpGrant({ storeRoot: root, worktree: root, branch: "bump-branch" }),
+    ).toMatchObject({ ok: false, code: "spent" });
+    rmSync(releaseBumpStatePath(root, id), { recursive: true, force: true });
     expect(
       selectReleaseBumpGrant({ storeRoot: root, worktree: root, branch: "bump-branch" }).ok,
     ).toBe(true);
-    rmSync(releaseBumpStatePath(root, id), { recursive: true, force: true });
+    // A sidecar spend whose grant save has not landed is still spent in selection.
+    const half = mutateReleaseBumpState(root, id, (_g, s) => ({
+      state: { ...s, spent: { commit: "d".repeat(40), at: "2026-01-01T00:00:00Z" } },
+      value: true,
+    }));
+    expect(half.ok).toBe(true);
+    expect(loadGrant(root, id)?.semantics.usedAt).toBeNull();
+    expect(
+      selectReleaseBumpGrant({ storeRoot: root, worktree: root, branch: "bump-branch" }),
+    ).toMatchObject({ ok: false, code: "spent" });
+    // Settling repeats the grant save.
     const spent = markReleaseBumpSpent({ storeRoot: root, grantId: id, commit: "c".repeat(40) });
     expect(spent.ok).toBe(true);
-    expect(readReleaseBumpState(root, id)?.spent?.commit).toBe("c".repeat(40));
+    expect(readReleaseBumpState(root, id)?.spent?.commit).toBe("d".repeat(40));
     expect(loadGrant(root, id)?.semantics.usedAt).not.toBeNull();
   });
 
