@@ -1,0 +1,593 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7354",
+    "updated": "2026-11-30T19:42:21Z"
+  },
+  "plan": {
+    "title": "Windows: incomplete #7200 canonicalPathIdentity adoption for 8.3 paths",
+    "status": "running",
+    "narratives": {
+      "Description": "Adopt the #7200 canonicalPathIdentity and samePathIdentity helpers across the nine remaining Windows product call sites so 8.3 short paths and long paths for the same checkout match consistently without loosening containment. Also diagnose dispatch-pack-root.test.ts:130 and plan-sequence-bound-push.test.ts:273 in the same PR, fixing them if caused by 8.3 path identity or carving them out with cited evidence.",
+      "UserStory": "As a Directive user on Windows, I want all remaining product path-identity sites to compare canonical Windows paths without loosening containment, so that fences, git memoization, own-git-root detection, candidate-scope, hooksPath, discover, tutorial, and uninstall work consistently across 8.3 short paths, long paths, and junctions.",
+      "ImplementationPlan": "1. Adopt canonicalPathIdentity/samePathIdentity in write-fence.ts, session/git.ts (memoizeGitRunner), platform/resolve-version.ts (payloadIsOwnGitRoot, absorbing #7201), orphan-active/candidate-scope.ts (walk-up native realpath), runtime/setup-wiring.ts (samePath), and tutorial/cli.ts. 2. Add local native realpath + missing-ancestor walk-up path-identity helpers in packages/cli (staying free of core imports) and adopt them in discover.ts, uninstall-map.ts, and bookends.ts without loosening junction/symlink/.. containment refuses. 3. Add/tighten Windows 8.3 and junction tests for these sites. 4. Root-cause dispatch-pack-root.test.ts:130 and plan-sequence-bound-push.test.ts:273 and fix if 8.3 path-identity or carve with cited cause.",
+      "Traces": "GitHub issue #7354, accepted design-critique Prefer-A Bound comment 7172127526 and synthesis 7172224395; absorbs #7201; parent nightly tracker #7172.",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7354",
+      "Overview": "## Problem\n\n#7200 added `canonicalPathIdentity` so Windows treats `8.3` short paths and\nlong paths (and junctions) as the same checkout. Adoption is still incomplete.\nOn GitHub Actions `windows-latest`, `os.tmpdir()` often yields\n`C:\\Users\\RUNNER~1\\...` while `git rev-parse` / native realpath yield\n`C:\\Users\\runneradmin\\...`. Product code that still uses `resolve()`,\nnon-native `realpathSync()`, or `relative()` without path identity then\ndrops fences, misses cache keys, mis-detects git roots, or refuses valid\nsymlinks and worktrees.\n\nThis is the product split from #7172. It would ship in `0.131.6` (cut from\ncurrent `master`) and currently blocks that release. Test-only `tmpdir()`\nassertion mismatches, the `tsx` spawn, and the LF / `core.autocrlf` case\nbelong in a separate #7172 split, not this ticket. The\n`open-umbrella-warning.test.ts` failure belongs with the #7336 / #7252\n`--non-delivery` gate ticket, not here. #7265 remains the Linux\n`classify.test.ts` `#4188` flake.\n\n## Evidence\n\nNightly workflow run #6 (`6f55e91f4c`, started 2026-11-25 01:24 AM CT):\nhttps://github.com/deftai/directive/actions/runs/45567895904\n\n- Windows full suite (fail, 37.5m; 32 files, 84 failed tests, 2 unhandled\n  errors):\n  https://github.com/deftai/directive/actions/runs/45567895904/job/139047074017\n\nThis ticket covers 39 failed tests across 14 files from that log (37\nattributed product failures plus 2 to verify in the fix PR):\n\n| Area | Prod site | Failing tests | Count |\n| :--- | :--- | :--- | :--- |\n| Write fence | `write-fence.ts:777-786` | continue-checkpoint, extra-path, write-gate | 20 |\n| Git memo | `session/git.ts:191-194` | `dispatcher-write-gate.test.ts` (2 of 6) | 2 |\n| Own git root | `resolve-version.ts:86-94` | agents-md, session-start, branch-coverage | 6 |\n| Candidate | `candidate-scope.ts:43-63,172` | `orphan-active/candidate-scope.test.ts` | 4 |\n| Hooks path | `setup-wiring.ts:1443` | `setup-wiring-hookspath-worktree.test.ts` | 1 |\n| Discover | `discover.ts:38,140-149,182` | security-containment, hook-launcher | 2 |\n| Tutorial | `tutorial/cli.ts:94-111` | `tutorial/cli.test.ts:287` | 1 |\n| Uninstall | `uninstall-map.ts:239-242`, `bookends.ts:431` | `uninstall-bookend.test.ts` | 1 |\n| Verify | (confirm in the fix PR) | `dispatch-pack-root`, `plan-sequence-bound-push` | 2 |\n\nFailing test files (full paths):\n\n- `packages/core/src/hooks/dispatcher-continue-checkpoint.test.ts` (7)\n- `packages/core/src/hooks/dispatcher-extra-path-budget.test.ts` (9)\n- `packages/core/src/hooks/dispatcher-write-gate.test.ts` (6; 4 fence + 2 memo)\n- `packages/core/src/doctor/agents-md-branches.test.ts` (1)\n- `packages/runtime/src/session-start.test.ts` (2)\n- `packages/core/src/platform/branch-coverage.test.ts` (3)\n- `packages/core/src/orphan-active/candidate-scope.test.ts` (4)\n- `packages/runtime/src/setup-wiring-hookspath-worktree.test.ts` (1)\n- `packages/cli/src/security-containment.test.ts` (1)\n- `packages/cli/src/hook-launcher.test.ts` (1)\n- `packages/core/src/tutorial/cli.test.ts` (1, line 287)\n- `packages/cli/src/uninstall-bookend.test.ts` (1)\n- To verify: `packages/runtime/src/dispatch-pack-root.test.ts` (1, line 130;\n  `pack-migrate-skills` exit 1 reading `REFERENCES.md` in a linked worktree)\n- To verify: `packages/runtime/src/plan-sequence-bound-push.test.ts` (1, line\n  273; `evaluateEnrolledBoundPrePrPush` returns `push: 1` after\n  `runTransition`)\n\nTypical log shape: expected `C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\...`,\nreceived `C:\\Users\\runneradmin\\AppData\\Local\\Temp\\...`, or a deny such as\n`scope-not-ready` / `expected '0.0.0' to be '<short HEAD>'`.\n\n## Likely cause\n\nIncomplete #7200 adoption when an `8.3` short path mixes with a long path\nor a directory junction:\n\n1. `packages/core/src/policy/write-fence.ts:777-786`\n   (`loadStoryWriteFenceFromMergeBase`): `relative(resolve(projectRoot),\n   resolve(scopePath))`. After `admitEffectiveHookRoot` normalizes\n   `effectiveRoot` to `runneradmin` while `scopePath` stays `RUNNER~1`,\n   `relative()` starts with `..`, the fence is empty, and writes are denied\n   as `scope-not-ready`.\n2. `packages/core/src/session/git.ts:191-194` (`memoizeGitRunner`): cache\n   key is `resolve(projectRoot)`, so switching from `RUNNER~1`\n   (`payloadRoot`) to `runneradmin` (`effectiveRoot`) doubles `rev-parse`\n   spawns (`dispatcher-write-gate.test.ts` lines 128 and 168).\n3. `packages/core/src/platform/resolve-version.ts:86-94`\n   (`payloadIsOwnGitRoot`): `resolve(toplevel) === resolve(payloadDir)` is\n   false for the same checkout, so SHA/tag resolution falls back to\n   `0.0.0` / `0.0.0-dev`.\n4. `packages/core/src/orphan-active/candidate-scope.ts:43-63,172`\n   (`canonicalDir`): `realpathSync.native(activeDir)` does not walk up\n   missing ancestors. When `xbrief/active` is not on disk yet, `activeDir`\n   stays `RUNNER~1` while `gitRoot` becomes `runneradmin`, and the code\n   reports `\"active/ is outside the git worktree\"`.\n5. Non-native `realpathSync` / uncanonicalized `movedUp` compares:\n   - `packages/runtime/src/setup-wiring.ts:1443` (`samePath`): absolute\n     `core.hooksPath` is classified as `\"foreign\"`.\n   - `packages/cli/src/discover.ts:38,140-149,182`: `--root` symlink\n     refused; false `\"moved up from\"` notice on stderr.\n   - `packages/core/src/tutorial/cli.ts:94-111` (`physicalPath`): junction\n     equality fails (`tutorial/cli.test.ts:287`).\n   - `packages/cli/src/uninstall-map.ts:239-242` and\n     `packages/cli/src/bookends.ts:431`: `relative(root, wt)` escapes\n     `.deft-scratch/worktrees/wt1`.\n6. Two further Windows failures need a root-cause check in the fix PR\n   (short vs long path is the leading hypothesis, not yet proven at a\n   single product line): `dispatch-pack-root.test.ts:130` and\n   `plan-sequence-bound-push.test.ts:273`.\n\n## Proposed fix scope\n\n- Apply `canonicalPathIdentity` / `samePathIdentity` (or native realpath\n  with missing-ancestor walk-up, matching #7200) at the product sites\n  listed above.\n- Path-identity fixes compare the canonical forms of both sides and\n  never loosen containment. Junction, symlink, and `..` escapes still\n  refuse.\n- Add or tighten Windows `8.3` / junction assertions in the existing\n  suites for those sites.\n- Diagnose the two verify tests in the same PR: fix them here if they\n  share this cause, or record a follow-up with evidence if they do not.\n- Do not rewrite test fixtures solely to compare `realpathSync.native`\n  against `os.tmpdir()`; that is the test-harness split from #7172. Do\n  not change the #7336 / #7252 `--non-delivery` gate or #7265 classify\n  work.\n\n## Acceptance Criteria\n\n- The nine product sites listed under Likely cause compare Windows paths\n  with `canonicalPathIdentity` / `samePathIdentity` (or equivalent native\n  identity), including missing-ancestor and junction cases. Both sides\n  are compared in canonical form; containment is never loosened.\n- Junction, symlink, and `..` escapes still refuse. Existing\n  `security-containment` negative tests keep passing.\n- The 12 confirmed product test files above pass on `windows-latest`\n  when `os.tmpdir()` is an `8.3` short path and `git` reports the long\n  path.\n- `dispatch-pack-root.test.ts:130` and\n  `plan-sequence-bound-push.test.ts:273` are either fixed in this change\n  or explicitly carved out with a cited cause.\n- Write-fence admission no longer drops to an empty fence / \n  `scope-not-ready` solely because `effectiveRoot` and `scopePath` differ\n  by `8.3` vs long spelling.\n- `payloadIsOwnGitRoot` still recognizes a checkout when toplevel and\n  payload differ only by `8.3` vs long spelling.\n- `memoizeGitRunner` does not double `rev-parse` solely because the\n  cache key spelling changed from short to long for the same tree.\n- Nightly Windows full suite is no longer red for these 14 files for\n  this reason.\n\nFiled by Grok Bot.\nFiled for @MScottAdams\n\n",
+      "Labels": "bug, ci-cd, agent-experience, process, harness, source-of-truth, urgent, area:cli, dogfood, platform:windows, status:child, design-critique:ingest-ready, framework-gap, core-capabilities, promise:lifecycle, promise:gates"
+    },
+    "items": [
+      {
+        "title": "The nine product sites listed under Likely cause compare Windows paths with `canonicalPathIdentity` / `samePathIdentity` (or equivalent native identity), including missing-ancestor and junction cases. Both sides are compared in canonical form; containment is never loosened.",
+        "status": "proposed",
+        "id": "clause.1",
+        "narrative": {
+          "Acceptance": "When any of the nine listed Windows product sites compares paths, it validates canonical path identity (including missing-ancestor and junction cases) on both sides without loosening containment."
+        }
+      },
+      {
+        "title": "Junction, symlink, and `..` escapes still refuse. Existing `security-containment` negative tests keep passing.",
+        "status": "proposed",
+        "id": "clause.2",
+        "narrative": {
+          "Acceptance": "When a junction, symlink, or .. path escapes the project root, containment rejects the access and all existing security-containment negative tests pass."
+        }
+      },
+      {
+        "title": "The 12 confirmed product test files above pass on `windows-latest` when `os.tmpdir()` is an `8.3` short path and `git` reports the long path.",
+        "status": "proposed",
+        "id": "clause.3",
+        "narrative": {
+          "Acceptance": "When the 12 confirmed product test files run on Windows with 8.3 short paths against git long paths, every test validates successfully without path-spelling failures."
+        }
+      },
+      {
+        "title": "`dispatch-pack-root.test.ts:130` and `plan-sequence-bound-push.test.ts:273` are either fixed in this change or explicitly carved out with a cited cause.",
+        "status": "proposed",
+        "id": "clause.4",
+        "narrative": {
+          "Acceptance": "When dispatch-pack-root.test.ts:130 and plan-sequence-bound-push.test.ts:273 are diagnosed, this change either fixes an 8.3 path-identity root cause or records a cited carve-out."
+        }
+      },
+      {
+        "title": "Write-fence admission no longer drops to an empty fence / `scope-not-ready` solely because `effectiveRoot` and `scopePath` differ by `8.3` vs long spelling.",
+        "status": "proposed",
+        "id": "clause.5",
+        "narrative": {
+          "Acceptance": "When effectiveRoot and scopePath differ only by 8.3 vs long spelling, loadStoryWriteFenceFromMergeBase returns the in-scope fence instead of failing with scope-not-ready."
+        }
+      },
+      {
+        "title": "`payloadIsOwnGitRoot` still recognizes a checkout when toplevel and payload differ only by `8.3` vs long spelling.",
+        "status": "proposed",
+        "id": "clause.6",
+        "narrative": {
+          "Acceptance": "When git toplevel and payloadDir differ only by 8.3 vs long spelling, payloadIsOwnGitRoot returns true and resolves the checkout SHA/tag (absorbing #7201)."
+        }
+      },
+      {
+        "title": "`memoizeGitRunner` does not double `rev-parse` solely because the cache key spelling changed from short to long for the same tree.",
+        "status": "proposed",
+        "id": "clause.7",
+        "narrative": {
+          "Acceptance": "When memoizeGitRunner receives short and long spellings for the same win32 tree, it returns the cached rev-parse entry without spawning a duplicate git call."
+        }
+      },
+      {
+        "title": "Nightly Windows full suite is no longer red for these 14 files for this reason.",
+        "status": "proposed",
+        "id": "clause.8",
+        "narrative": {
+          "Acceptance": "When the 14 listed test suites run on Windows with 8.3 short paths, they validate cleanly without #7200 path-identity failures."
+        }
+      }
+    ],
+    "tags": [
+      "bug",
+      "ci-cd",
+      "agent-experience",
+      "process",
+      "harness",
+      "source-of-truth",
+      "urgent",
+      "area:cli",
+      "dogfood",
+      "platform:windows",
+      "status:child",
+      "design-critique:ingest-ready",
+      "framework-gap",
+      "core-capabilities",
+      "promise:lifecycle",
+      "promise:gates"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7354",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7354: Windows: incomplete #7200 canonicalPathIdentity adoption for 8.3 paths"
+      }
+    ],
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (8), in order (#6333)",
+      "sentences": [
+        "The nine product sites listed under Likely cause compare Windows paths with `canonicalPathIdentity` / `samePathIdentity` (or equivalent native identity), including missing-ancestor and junction cases. Both sides are compared in canonical form; containment is never loosened.",
+        "Junction, symlink, and `..` escapes still refuse. Existing `security-containment` negative tests keep passing.",
+        "The 12 confirmed product test files above pass on `windows-latest` when `os.tmpdir()` is an `8.3` short path and `git` reports the long path.",
+        "`dispatch-pack-root.test.ts:130` and `plan-sequence-bound-push.test.ts:273` are either fixed in this change or explicitly carved out with a cited cause.",
+        "Write-fence admission no longer drops to an empty fence / `scope-not-ready` solely because `effectiveRoot` and `scopePath` differ by `8.3` vs long spelling.",
+        "`payloadIsOwnGitRoot` still recognizes a checkout when toplevel and payload differ only by `8.3` vs long spelling.",
+        "`memoizeGitRunner` does not double `rev-parse` solely because the cache key spelling changed from short to long for the same tree.",
+        "Nightly Windows full suite is no longer red for these 14 files for this reason."
+      ],
+      "admitted_source_sentences": [
+        "The nine product sites listed under Likely cause compare Windows paths with `canonicalPathIdentity` / `samePathIdentity` (or equivalent native identity), including missing-ancestor and junction cases. Both sides are compared in canonical form; containment is never loosened.",
+        "Junction, symlink, and `..` escapes still refuse. Existing `security-containment` negative tests keep passing.",
+        "The 12 confirmed product test files above pass on `windows-latest` when `os.tmpdir()` is an `8.3` short path and `git` reports the long path.",
+        "`dispatch-pack-root.test.ts:130` and `plan-sequence-bound-push.test.ts:273` are either fixed in this change or explicitly carved out with a cited cause.",
+        "Write-fence admission no longer drops to an empty fence / `scope-not-ready` solely because `effectiveRoot` and `scopePath` differ by `8.3` vs long spelling.",
+        "`payloadIsOwnGitRoot` still recognizes a checkout when toplevel and payload differ only by `8.3` vs long spelling.",
+        "`memoizeGitRunner` does not double `rev-parse` solely because the cache key spelling changed from short to long for the same tree.",
+        "Nightly Windows full suite is no longer red for these 14 files for this reason."
+      ],
+      "admitted_source_digest": "574a82c30cd57b8d260038b039ae5ec67f33c5364405a51d7f0ce46ac800cc6a",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "The nine product sites listed under Likely cause compare Windows paths with `canonicalPathIdentity` / `samePathIdentity` (or equivalent native identity), including missing-ancestor and junction cases. Both sides are compared in canonical form; containment is never loosened.",
+          "artifact_path": "packages/core/src/policy/write-fence.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Junction, symlink, and `..` escapes still refuse. Existing `security-containment` negative tests keep passing.",
+          "artifact_path": "packages/cli/src/security-containment.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "The 12 confirmed product test files above pass on `windows-latest` when `os.tmpdir()` is an `8.3` short path and `git` reports the long path.",
+          "artifact_path": "packages/core/src/hooks/dispatcher-write-gate.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "`dispatch-pack-root.test.ts:130` and `plan-sequence-bound-push.test.ts:273` are either fixed in this change or explicitly carved out with a cited cause.",
+          "artifact_path": "packages/runtime/src/dispatch-pack-root.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "Write-fence admission no longer drops to an empty fence / `scope-not-ready` solely because `effectiveRoot` and `scopePath` differ by `8.3` vs long spelling.",
+          "artifact_path": "packages/core/src/policy/write-fence.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 6,
+          "text": "`payloadIsOwnGitRoot` still recognizes a checkout when toplevel and payload differ only by `8.3` vs long spelling.",
+          "artifact_path": "packages/core/src/platform/resolve-version.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 7,
+          "text": "`memoizeGitRunner` does not double `rev-parse` solely because the cache key spelling changed from short to long for the same tree.",
+          "artifact_path": "packages/core/src/session/git.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 8,
+          "text": "Nightly Windows full suite is no longer red for these 14 files for this reason.",
+          "artifact_path": "packages/core/src/orphan-active/candidate-scope.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "issueCommentThread": [
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: parent\n```\n\nLean: Prefer-A draft (not Bound)\n\n## In plain English\nNightly windows-latest still mixes 8.3 short paths (os.tmpdir RUNNER~1) with long paths (git/realpath runneradmin). #7200 shipped canonicalPathIdentity / samePathIdentity, but nine product call sites still use resolve(), non-native realpathSync, or relative() without that identity, so fences empty, git memo doubles, own-git-root falls back to 0.0.0, candidate-scope claims outside-worktree, and hooksPath/discover/tutorial/uninstall mis-classify the same tree. Prefer-A adopts the shared helpers at those sites only, keeps containment refuse for junction/symlink/.. escapes, absorbs open #7201 into the payloadIsOwnGitRoot limb, and diagnoses the two verify failures in the same PR (fix here or carve with cited cause). Keep-outs: #7172 test-harness tmpdir asserts, #7336/#7252 non-delivery gate, #7265 classify flake.\n\nconflict_group: windows-canonical-path-identity-product-adoption-8-3\nTarget-digest: sha256:12d57cc485f5f5f9d7d2b0f9984854bd76991b693d7ee7417dfffe6ba18172ca\n\nFiled for @MScottAdams",
+          "id": 7171815815,
+          "html_url": "https://github.com/deftai/directive/issues/7354#issuecomment-7171815815",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:05:54Z",
+          "updated_at": "2026-11-25T19:05:54Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: triage\n```\n\ndesign-critique: warranted, because tip still compares Windows paths with resolve()/non-native realpath at write-fence, git memo, payloadIsOwnGitRoot, candidate-scope, hooksPath, discover, tutorial, and uninstall after #7200 shipped the shared helpers, so nightly windows-latest stays red on 14 files / 39 tests and blocks the 0.131.6 cut.\n\nrefutation-target: Product sites may keep resolve()/non-native realpath compares even when effectiveRoot and scopePath (or toplevel and payloadDir) differ only by 8.3 vs long spelling, and the nightly Windows red for those 14 files may be accepted as test-only.\n\npain: P1, P2, P3, P4\n- P1: Write-fence loadStoryWriteFenceFromMergeBase uses relative(resolve(projectRoot), resolve(scopePath)); after admitEffectiveHookRoot normalizes to runneradmin while scopePath stays RUNNER~1, relative starts with .., fence empties, writes deny as scope-not-ready (~20 tests).\n- P2: memoizeGitRunner keys on resolve(projectRoot) so short→long doubles rev-parse; payloadIsOwnGitRoot uses resolve equality and misses own checkout (open #7201); candidate-scope canonicalDir realpathSync.native without missing-ancestor walk-up reports active/ outside the worktree.\n- P3: Non-native realpath / uncanonicalized relative at setup-wiring samePath (hooksPath foreign), discover symlink/moved-up, tutorial physicalPath junction equality, and uninstall-map/bookends relative(root, wt) escape.\n- P4: dispatch-pack-root.test.ts:130 and plan-sequence-bound-push.test.ts:273 still need root-cause proof in the fix PR (fix under this conflict_group if 8.3 identity, else carve with cited cause).\n\nKeep-outs: #7172 test-harness tmpdir asserts / tsx / autocrlf; #7336/#7252 open-umbrella --non-delivery; #7265 Linux classify flake.\n\nFiled for @MScottAdams",
+          "id": 7171816256,
+          "html_url": "https://github.com/deftai/directive/issues/7354#issuecomment-7171816256",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:05:55Z",
+          "updated_at": "2026-11-25T19:05:55Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: parent\n```\n\npanel-deposit\nround: 1\nsiblings: 3\ninput-ceiling: 7171820450\nseat-families: claude, codex, grok\nspend: N≥3\ndispatch-sha: 36da82a1c48cf66d3791c71a3a9a50e9298d54c4\nverification-path: pin-read git show 36da82a1c48cf66d3791c71a3a9a50e9298d54c4:\narc-mode: no-ingest\nPrefer-A draft: 7171815815\nStop 1: 7171816256\n\nFiled for @MScottAdams",
+          "id": 7171820450,
+          "html_url": "https://github.com/deftai/directive/issues/7354#issuecomment-7171820450",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:06:07Z",
+          "updated_at": "2026-11-25T19:06:08Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: parent\n```\n\nnative spawn_subagent deny (Round-1 seating): Multiple active xBRIEF artifacts eligible on primary; PreToolUse refused spawn_subagent for claude/codex/grok Round-1 critics on arc-7354.\nrecovery: dest-rooted family CLIs (claude -p / codex exec -C / grok --cwd --prompt-file) against .deft-scratch/worktrees/arc-7354; parent will POST paste-ready bodies if dest Shell/gh denied.\npanel-deposit: 7171820450; Prefer-A draft: 7171815815; Stop 1: 7171816256; dispatch-sha: 36da82a1c48cf66d3791c71a3a9a50e9298d54c4\n\nFiled for @MScottAdams",
+          "id": 7171862551,
+          "html_url": "https://github.com/deftai/directive/issues/7354#issuecomment-7171862551",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:07:59Z",
+          "updated_at": "2026-11-25T19:07:59Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: parent\n```\n\nspend-amend: N≥3 → N=1\nseat-families: grok\nreason: After recorded native spawn_subagent deny (multi-active xBRIEF; comment 7171862551), host sticky critic-recovery admits only dest-rooted grok --cwd --prompt-file. Claude CLI relaunch was refused with that recovery card. Codex Node-spawn remains alive but is outside the sticky-admitted seat; Round-1 collapses to N=1 / grok only for this arc (same class as #7331).\npanel-deposit: 7171820450 claimed claude,codex,grok; this amend collapses seat-families to grok.\n\nFiled for @MScottAdams",
+          "id": 7171914674,
+          "html_url": "https://github.com/deftai/directive/issues/7354#issuecomment-7171914674",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:10:18Z",
+          "updated_at": "2026-11-25T19:10:18Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: critic\n```\naudit-targets: none\n\nCharter: refutation against Stop 1 refutation-target (7171816256).\nPrefer-A draft under review: 7171815815.\nVerification: pin-read git show 36da82a1c48cf66d3791c71a3a9a50e9298d54c4: on the named product sites.\n\n## Verdict on the refutation-target\n\nCannot refute. At dispatch SHA 36da82a1c48cf66d3791c71a3a9a50e9298d54c4 the presumption holds: the nine named product sites still compare with resolve() / non-native realpathSync / bare relative(), while #7200 helpers (canonicalPathIdentity / samePathIdentity in packages/core/src/session/git.ts:241-284) already exist and are adopted elsewhere (e.g. outside-project-root.ts). Nightly windows-latest red on the Prefer-A 14-file product split is therefore not lawfully test-only under the stated keep-outs.\n\nPin-read evidence:\n\n- P1 write-fence: loadStoryWriteFenceFromMergeBase (write-fence.ts:777-786) does relative(resolve(projectRoot), resolve(scopePath)) and returns empty fence when rel starts with ..; session/git.ts:239 still documents that the write fence does not use canonicalPathIdentity (#4023). Same-checkout 8.3 vs long therefore empties the fence (scope-not-ready class).\n- P2 git memo: memoizeGitRunner (session/git.ts:191-194) keys cache/probe on resolve(projectRoot) only, so RUNNER~1 vs runneradmin doubles coalesced rev-parse.\n- P2 own-git-root: payloadIsOwnGitRoot (resolve-version.ts:86-94) uses resolve(toplevel) === resolve(payloadDir); open #7201 tracks the miss. Same checkout via 8.3 falls through to 0.0.0 / 0.0.0-dev.\n- P2 candidate-scope: canonicalDir (candidate-scope.ts:43-63,172) uses realpathSync.native with catch→realpathSync→raw path and no missing-ancestor walk-up; when active/ is absent, activeDir stays short while gitRoot expands, and relative reports \"active/ is outside the git worktree\".\n- P3 hooksPath: setup-wiring.ts:1438-1447 samePath uses non-native realpathSync (case-fold only before that); absolute core.hooksPath can classify as foreign across 8.3/long.\n- P3 discover: discover.ts:35-41 realpathOrResolve uses non-native realpathSync; :140-155 / :182 compare toplevel/root/cwd without native 8.3 identity (sameRootPath is case/separator only). CLI is dependency-free from core.\n- P3 tutorial: tutorial/cli.ts:94-111 physicalPath / samePath / pathIsInside use non-native realpathSync (junction/8.3 equality gap).\n- P3 uninstall: uninstall-map.ts:232-256 isPathInsideProjectRoot uses resolve+relative then non-native realpathSync; bookends.ts:428-434 samePath likewise. Containment must stay refuse on junction/symlink/.. escapes after identity adoption.\n- P4: dispatch-pack-root.test.ts:130 and plan-sequence-bound-push.test.ts:273 remain diagnose-in-PR (fix under this conflict_group if 8.3 identity, else carve with cited cause).\n\n## Proposed Prefer-A Bound remedy limbs\n\n- Write-fence scope membership — loadStoryWriteFenceFromMergeBase compares projectRoot and scopePath via canonicalPathIdentity (or samePathIdentity-backed relative membership) so 8.3 vs long same-checkout stays inside the fence; keep empty-fence refuse for true .. / absolute escapes. relieves: P1\n- Git memo cache key — memoizeGitRunner keys probe/cache on canonicalPathIdentity(projectRoot) on win32 (resolve fallback when null) so short and long spellings share one memo. relieves: P2\n- Own-git-root identity — payloadIsOwnGitRoot uses samePathIdentity(toplevel, payloadDir); absorb open #7201 into this limb. relieves: P2\n- Candidate-scope walk-up — replace canonicalDir/realpathOrSelf with canonicalPathIdentity-style native realpath plus missing-ancestor walk-up before the activeRel relative. relieves: P2\n- HooksPath samePath — setup-wiring samePath adopts samePathIdentity / native identity so absolute core.hooksPath matching .githooks is ours across 8.3/long. relieves: P3\n- Discover root identity — discover realpathOrResolve / movedUp / --root toplevel checks use realpathSync.native with #7200 walk-up semantics locally (CLI stays free of core imports) or an equivalent tiny shared helper. relieves: P3\n- Tutorial physicalPath — tutorial physicalPath/samePath/pathIsInside adopt native identity (canonicalPathIdentity or realpathSync.native+walk-up) for junction/8.3 equality without loosening pathIsInside containment. relieves: P3\n- Uninstall/bookends containment — uninstall-map isPathInsideProjectRoot and bookends samePath compare canonical forms of both sides; keep strict-descendant refuse for junction/symlink/.. escapes. relieves: P3\n- P4 diagnose/carve — in the same fix PR, root-cause dispatch-pack-root.test.ts:130 and plan-sequence-bound-push.test.ts:273; fix here if 8.3 identity, else carve with cited cause outside this conflict_group. relieves: P4\n\nReject list:\n- #7172 test-harness tmpdir asserts / tsx spawn / autocrlf fixture rewrites as the product fix.\n- #7336 / #7252 open-umbrella --non-delivery gate work.\n- #7265 Linux classify flake.\n- Repo-wide resolve() rewrite or a new path library beyond adopting #7200 helpers at the named sites.\n- Loosening junction / symlink / .. containment refuses.\n- Case-fold-only identity as a substitute for native 8.3 expansion.\n\nFiled for @MScottAdams",
+          "id": 7172084982,
+          "html_url": "https://github.com/deftai/directive/issues/7354#issuecomment-7172084982",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:17:09Z",
+          "updated_at": "2026-11-25T19:17:09Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: parent\n```\n\nLean: Prefer-A Bound\n\n## In plain English\nShip one product PR that adopts the already-shipped #7200 canonicalPathIdentity / samePathIdentity helpers at the nine named Windows call sites so nightly windows-latest stops treating the same checkout as two trees when os.tmpdir is RUNNER~1 and git reports runneradmin. Write-fence, git memo, own-git-root (absorbs #7201), candidate-scope, hooksPath, discover, tutorial, and uninstall/bookends all compare canonical forms; junction/symlink/.. escapes still refuse. Diagnose the two verify failures in that PR. Leave #7172 test-harness, #7336/#7252 non-delivery, and #7265 classify alone.\n\nconflict_group: windows-canonical-path-identity-product-adoption-8-3\nRound-1 critic: 7172084982\nStop 1: 7171816256\nPrefer-A draft: 7171815815\ndispatch-sha: 36da82a1c48cf66d3791c71a3a9a50e9298d54c4\narc-mode: no-ingest\nTarget-digest: sha256:12d57cc485f5f5f9d7d2b0f9984854bd76991b693d7ee7417dfffe6ba18172ca\nBound-harvest-digest: sha256:10bf8afa9c6743b7e6c2312947f56e42b7f0cef18c22aa1a0b08fa219654f778\n\n## Bound remedy\n- relieves: P1 — Write-fence scope membership: loadStoryWriteFenceFromMergeBase compares projectRoot and scopePath via canonicalPathIdentity (or samePathIdentity-backed relative membership) so 8.3 vs long same-checkout stays inside the fence; keep empty-fence refuse for true .. / absolute escapes.\n- relieves: P2 — Git memo cache key: memoizeGitRunner keys probe/cache on canonicalPathIdentity(projectRoot) on win32 (resolve fallback when null) so short and long spellings share one memo.\n- relieves: P2 — Own-git-root identity: payloadIsOwnGitRoot uses samePathIdentity(toplevel, payloadDir); absorb open #7201 into this limb.\n- relieves: P2 — Candidate-scope walk-up: replace canonicalDir/realpathOrSelf with canonicalPathIdentity-style native realpath plus missing-ancestor walk-up before the activeRel relative.\n- relieves: P3 — HooksPath samePath: setup-wiring samePath adopts samePathIdentity / native identity so absolute core.hooksPath matching .githooks is ours across 8.3/long.\n- relieves: P3 — Discover root identity: discover realpathOrResolve / movedUp / --root toplevel checks use realpathSync.native with #7200 walk-up semantics locally (CLI stays free of core imports) or an equivalent tiny shared helper.\n- relieves: P3 — Tutorial physicalPath: tutorial physicalPath/samePath/pathIsInside adopt native identity (canonicalPathIdentity or realpathSync.native+walk-up) for junction/8.3 equality without loosening pathIsInside containment.\n- relieves: P3 — Uninstall/bookends containment: uninstall-map isPathInsideProjectRoot and bookends samePath compare canonical forms of both sides; keep strict-descendant refuse for junction/symlink/.. escapes.\n- relieves: P4 — P4 diagnose/carve: in the same fix PR, root-cause dispatch-pack-root.test.ts:130 and plan-sequence-bound-push.test.ts:273; fix here if 8.3 identity, else carve with cited cause outside this conflict_group.\n\nReject:\n- #7172 test-harness tmpdir asserts / tsx spawn / autocrlf fixture rewrites as the product fix.\n- #7336 / #7252 open-umbrella --non-delivery gate work.\n- #7265 Linux classify flake.\n- Repo-wide resolve() rewrite or a new path library beyond adopting #7200 helpers at the named sites.\n- Loosening junction / symlink / .. containment refuses.\n- Case-fold-only identity as a substitute for native 8.3 expansion.\n\nFiled for @MScottAdams",
+          "id": 7172127526,
+          "html_url": "https://github.com/deftai/directive/issues/7354#issuecomment-7172127526",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:18:58Z",
+          "updated_at": "2026-11-25T19:18:58Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "finding-classes: none\nharvest-changed: false\nmodel: grok-4.5\n```quarantined\nrole: critic\n```\naudit-targets: pain-P1, pain-P2, pain-P3, pain-P4\nharvest-digest: sha256:10bf8afa9c6743b7e6c2312947f56e42b7f0cef18c22aa1a0b08fa219654f778\n\nCharter: pain-audit Prefer-A Bound 7172127526 against Stop 1 pains P1-P4 (7171816256).\ndispatch-sha: 36da82a1c48cf66d3791c71a3a9a50e9298d54c4\nRound-1: 7172084982\nPrefer-A Bound: 7172127526\n\n## Verdict\nClear. Prefer-A Bound limbs pin-read against the named product sites at the dispatch SHA and cover Stop 1 P1-P4 with reachable fail-closed relief. No blocking, sharpening, or footnote findings. Harvest identity unchanged.\n\n## Pin-read (Bound limbs vs product sites)\n- P1 Write-fence: loadStoryWriteFenceFromMergeBase (packages/core/src/policy/write-fence.ts:778-786) still does relative(resolve(projectRoot), resolve(scopePath)) and returns empty fence when rel starts with .. / is absolute. Bound limb adopts canonicalPathIdentity (or samePathIdentity-backed relative membership) and keeps empty-fence refuse for true escapes. session/git.ts:239 still documents the fence not using #7200 helpers yet — Bound is the adoption. Live path after ship: same-checkout 8.3 vs long no longer empties the fence.\n- P2 Git memo: memoizeGitRunner (packages/core/src/session/git.ts:191-194) keys probe/cache on resolve(projectRoot) only. Bound keys on canonicalPathIdentity(projectRoot) on win32 with resolve fallback when null — short/long share one memo.\n- P2 Own-git-root: payloadIsOwnGitRoot (packages/core/src/platform/resolve-version.ts:86-94) uses resolve(toplevel) === resolve(payloadDir). Bound switches to samePathIdentity; open #7201 (state:open) is absorbed. Own checkout via 8.3 admits as own-git-root.\n- P2 Candidate-scope: canonicalDir/realpathOrSelf (packages/core/src/orphan-active/candidate-scope.ts:43-63,172) use realpathSync.native without missing-ancestor walk-up; absent active/ can leave activeDir short while gitRoot expands, so relative reports outside. Bound requires canonicalPathIdentity-style native realpath plus walk-up before activeRel — same admit path as #7200 helpers.\n- P3 HooksPath: setup-wiring samePath (packages/runtime/src/setup-wiring.ts:1438-1447) is case-fold + non-native realpathSync. Bound adopts samePathIdentity / native identity so absolute core.hooksPath matching .githooks stays ours across 8.3/long.\n- P3 Discover: discover realpathOrResolve (packages/cli/src/discover.ts:35-41) is non-native realpathSync; sameRootPath (:49-60) is case/separator only. Bound requires realpathSync.native + #7200 walk-up locally (CLI stays free of core imports) or an equivalent tiny shared helper — reachability named.\n- P3 Tutorial: tutorial physicalPath/samePath/pathIsInside (packages/core/src/tutorial/cli.ts:94-111) use non-native realpathSync. Bound adopts native identity without loosening pathIsInside containment.\n- P3 Uninstall/bookends: uninstall-map isPathInsideProjectRoot (packages/cli/src/uninstall-map.ts:232-256) and bookends samePath (packages/cli/src/bookends.ts:428-434) use non-native realpathSync. Bound compares canonical forms and keeps strict-descendant refuse for junction/symlink/.. escapes.\n- P4: packages/runtime/src/dispatch-pack-root.test.ts:130 and packages/runtime/src/plan-sequence-bound-push.test.ts:273 exist at the cited lines. Bound requires root-cause in the same fix PR (fix under this conflict_group if 8.3 identity, else carve with cited cause) — not false relief.\n\n## Reject / keep-outs\nBound Reject list matches Stop 1 keep-outs (#7172 harness, #7336/#7252 non-delivery, #7265 classify) and refuses repo-wide resolve rewrite, new path library, loosened containment, and case-fold-only identity. No harvest change.\n\nFiled for @MScottAdams",
+          "id": 7172196615,
+          "html_url": "https://github.com/deftai/directive/issues/7354#issuecomment-7172196615",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:22:05Z",
+          "updated_at": "2026-11-25T19:22:05Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: parent\n```\n\nrecorded takes for audit 7172196615\ntakes: clear PA-1 (finding-classes: none; harvest-changed: false) against Prefer-A Bound 7172127526; proceed to verified-claims table + completed-arc.\n\nFiled for @MScottAdams",
+          "id": 7172223530,
+          "html_url": "https://github.com/deftai/directive/issues/7354#issuecomment-7172223530",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:23:19Z",
+          "updated_at": "2026-11-25T19:23:19Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: parent\n```\n\n## Verified-claims table\n\n| Claim | Evidence |\n| --- | --- |\n| Prefer-A Bound 7172127526 relieves Stop 1 P1-P4 via nine #7200 adoption limbs + P4 diagnose/carve | Bound body; Round-1 7172084982 cannot-refute; PA-1 7172196615 finding-classes: none harvest-changed: false |\n| Tip still lacks adoption at named sites at dispatch SHA 36da82a1c48cf66d3791c71a3a9a50e9298d54c4 | pin-read write-fence:777, git.ts:192, resolve-version:93, candidate-scope:43-63, setup-wiring:1438, discover:35-41, tutorial:94-111, uninstall-map/bookends |\n| Open #7201 absorbed into own-git-root limb | Bound limb Own-git-root identity; #7201 still open tracking same site |\n| Keep-outs hold (#7172 / #7336/#7252 / #7265 / no loosened containment) | Bound Reject list; Stop 1 Keep-outs |\n| Arc-mode remains no-ingest | panel-deposit 7171820450; spend-amend 7171914674 N=1 grok |\n\nFiled for @MScottAdams",
+          "id": 7172223978,
+          "html_url": "https://github.com/deftai/directive/issues/7354#issuecomment-7172223978",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:23:20Z",
+          "updated_at": "2026-11-25T19:23:20Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: parent\n```\n\ndesign-critique: synthesis accepted, because Prefer-A Bound 7172127526 clears Stop 1 P1-P4 under PA-1 7172196615 (finding-classes: none; harvest-changed: false) after Round-1 7172084982 could not refute, and the Bound names reachable #7200 adoption limbs without loosening containment.\n\nsuccessor lean: 7172127526\nverified-claims table: 7172223978\n\n## In plain English\nThe accepted next-build contract is to adopt canonicalPathIdentity / samePathIdentity at the nine Windows product sites so short and long path spellings of the same checkout stop breaking fences, git memo, version root detection, candidate-scope, hooksPath, discover, tutorial, and uninstall containment. Diagnose the two verify failures in that PR. Do not touch the #7172 test harness or the unrelated gate/flake tickets. Ingest remains a separate operator verb.\n\nFiled for @MScottAdams",
+          "id": 7172224395,
+          "html_url": "https://github.com/deftai/directive/issues/7354#issuecomment-7172224395",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:23:21Z",
+          "updated_at": "2026-11-25T19:23:21Z",
+          "author_association": "MEMBER"
+        }
+      ],
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6611569847,
+        "origin": "deftai/directive#7354",
+        "id": "github.issue.6611569847"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "12d57cc485f5f5f9d7d2b0f9984854bd76991b693d7ee7417dfffe6ba18172ca"
+      },
+      "kind": "story",
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "windows-canonical-path-identity-product-adoption-8-3",
+        "model_tier": "standard",
+        "expected_outputs": [
+          "Canonical path identity adoption across write-fence, session/git, resolve-version, candidate-scope, setup-wiring, tutorial/cli, discover, uninstall-map, and bookends",
+          "packages/cli/src/path-identity.ts and path-identity.test.ts keeping CLI free of core imports",
+          "Windows 8.3 / junction regression tests and P4 diagnosis for dispatch-pack-root and plan-sequence-bound-push",
+          "changelog.d/7354-windows-canonical-path-identity-adoption.md"
+        ],
+        "cohesion_exemption": "All 8 clauses trace directly to accepted design-critique Prefer-A Bound (comment 7172127526) for the single #7354 Windows #7200 path-identity product adoption split of #7172 and ship together in one cohesive PR.",
+        "acceptance_criteria_justification": "All 8 clauses trace directly to accepted design-critique Prefer-A Bound (comment 7172127526) for the single #7354 Windows #7200 path-identity product adoption split of #7172 and ship together in one cohesive PR.",
+        "file_scope": [
+          "packages/core/src/policy/write-fence.ts",
+          "packages/core/src/session/git.ts",
+          "packages/core/src/platform/resolve-version.ts",
+          "packages/core/src/orphan-active/candidate-scope.ts",
+          "packages/runtime/src/setup-wiring.ts",
+          "packages/cli/src/discover.ts",
+          "packages/core/src/tutorial/cli.ts",
+          "packages/cli/src/uninstall-map.ts",
+          "packages/cli/src/bookends.ts",
+          "packages/cli/src/path-identity.ts",
+          "packages/cli/src/path-identity.test.ts",
+          "packages/runtime/src/dispatch.ts",
+          "packages/core/src/preflight-gh/pre-push.ts",
+          "packages/core/src/scope/transition.ts",
+          "packages/core/src/hooks/dispatcher-write-gate.test.ts",
+          "packages/core/src/hooks/dispatcher-continue-checkpoint.test.ts",
+          "packages/core/src/hooks/dispatcher-extra-path-budget.test.ts",
+          "packages/core/src/doctor/agents-md-branches.test.ts",
+          "packages/runtime/src/session-start.test.ts",
+          "packages/core/src/platform/branch-coverage.test.ts",
+          "packages/core/src/orphan-active/candidate-scope.test.ts",
+          "packages/runtime/src/setup-wiring-hookspath-worktree.test.ts",
+          "packages/cli/src/security-containment.test.ts",
+          "packages/cli/src/hook-launcher.test.ts",
+          "packages/core/src/tutorial/cli.test.ts",
+          "packages/cli/src/uninstall-bookend.test.ts",
+          "packages/runtime/src/dispatch-pack-root.test.ts",
+          "packages/runtime/src/plan-sequence-bound-push.test.ts",
+          "changelog.d/7354-windows-canonical-path-identity-adoption.md"
+        ],
+        "verify_commands": [
+          "pnpm exec vitest run packages/core/src/hooks/dispatcher-write-gate.test.ts packages/core/src/hooks/dispatcher-continue-checkpoint.test.ts packages/core/src/hooks/dispatcher-extra-path-budget.test.ts packages/core/src/doctor/agents-md-branches.test.ts packages/runtime/src/session-start.test.ts packages/core/src/platform/branch-coverage.test.ts packages/core/src/orphan-active/candidate-scope.test.ts",
+          "pnpm exec vitest run packages/runtime/src/setup-wiring-hookspath-worktree.test.ts packages/cli/src/security-containment.test.ts packages/cli/src/hook-launcher.test.ts packages/core/src/tutorial/cli.test.ts packages/cli/src/uninstall-bookend.test.ts packages/cli/src/path-identity.test.ts packages/runtime/src/dispatch-pack-root.test.ts packages/runtime/src/plan-sequence-bound-push.test.ts"
+        ],
+        "size": "medium",
+        "file_scope_confidence": "high",
+        "depends_on": []
+      }
+    },
+    "id": "github.issue.6611569847",
+    "updated": "2026-11-30T19:42:21Z"
+  }
+}
