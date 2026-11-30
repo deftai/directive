@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7609",
-    "updated": "2026-11-30T05:41:38Z"
+    "updated": "2026-11-30T08:10:12Z"
   },
   "plan": {
     "title": "s4-admit-claim: spawn admission, admitted stories and helper claim (#7580)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "s4-admit-claim: spawn admission, admitted stories and helper claim (#7580)",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7609",
@@ -18,48 +18,111 @@
     "items": [
       {
         "title": "Admitted stories and spawn admission. The parent records the stories it admits for helpers in a record in the git common dir, keyed by the parent conversation id, with an agent command (no operator approval per spawn). `invoke_subagent` with exactly `TypeName: \"self\"` and `Workspace: \"share\"` is allowed only when the parent has a ready gated ritual, a live occupancy lease and at least one admitted, unclaimed story. It uses its own agy destination kind, not `host-isolation`. `HOSTS_THAT_REROOT` is unchanged.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "c8a342fec131c5d43f9c522f175da9e32eaff993",
+          "recorded_at": "2026-11-30T08:10:12Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Helper claim and helper session state. The helper's first `session:start` claims exactly one admitted, unclaimed story from that record, atomically, and writes the story binding for its own worktree path in the git common dir. The claim is the only helper write into the git common dir other than git's own writes for its branch: one atomic step that writes only its claim entry in the admitted-story record and the binding record for its own worktree path, Before the helper's ritual is ready, the only gated writes allowed are the helper's own `session:start` setup: this claim, and the helper's own ritual state, occupancy lease and applying-host record in its own worktree. Every other helper write stays denied until that setup succeeds. A story already claimed is refused. A claim is not rewritten by later parent changes; the parent may revoke it, and then the helper's writes deny. The helper's ritual, occupancy lease and applying-host are written only in its own worktree, under its own id; it never renews, releases or overwrites the parent's lease or applying-host. A helper's lease does not block its parent's claim through the #4445 sibling fence. Before a claim, every gated write by the helper is denied. Each helper write re-checks its own lease, its ritual and its claim.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "c8a342fec131c5d43f9c522f175da9e32eaff993",
+          "recorded_at": "2026-11-30T08:10:12Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Still denied. `Workspace: \"branch\"`; every `TypeName` other than `\"self\"`; `TypeName: \"self\"` with `Workspace` absent or `\"inherit\"`; any spawn from inside a helper; `run_workflow` and `swarm`. The research admission from #7563 is unchanged.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "c8a342fec131c5d43f9c522f175da9e32eaff993",
+          "recorded_at": "2026-11-30T08:10:12Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "`invoke_subagent` with exactly `TypeName: \"self\"` and `Workspace: \"share\"` is allowed only with a ready gated ritual, a live lease and an admitted, unclaimed story; it uses the agy destination kind; `HOSTS_THAT_REROOT` is unchanged.",
-        "status": "proposed",
-        "id": "clause.4"
+        "status": "completed",
+        "id": "clause.4",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "c8a342fec131c5d43f9c522f175da9e32eaff993",
+          "recorded_at": "2026-11-30T08:10:12Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "`Workspace: \"branch\"`, `TypeName` values other than `\"self\"` (except the existing `\"research\"` admission from #7563, unchanged), `self` with `Workspace` absent or `\"inherit\"`, a spawn from inside a helper, `run_workflow` and `swarm` are denied.",
-        "status": "proposed",
-        "id": "clause.5"
+        "status": "completed",
+        "id": "clause.5",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "c8a342fec131c5d43f9c522f175da9e32eaff993",
+          "recorded_at": "2026-11-30T08:10:12Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "A helper's first `session:start` claims exactly one story atomically and writes only its claim entry and its own binding record in the git common dir; a second claim of the same story is refused; a revoked claim denies the helper's writes; other writes before a claim are denied.",
-        "status": "proposed",
-        "id": "clause.6"
+        "status": "completed",
+        "id": "clause.6",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "c8a342fec131c5d43f9c522f175da9e32eaff993",
+          "recorded_at": "2026-11-30T08:10:12Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "A helper's `session:start` leaves the parent's lease and applying-host record unchanged, and the parent can claim again on its checkout while a helper holds a lease.",
-        "status": "proposed",
-        "id": "clause.7"
+        "status": "completed",
+        "id": "clause.7",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "c8a342fec131c5d43f9c522f175da9e32eaff993",
+          "recorded_at": "2026-11-30T08:10:12Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "An end-to-end test takes an unclaimed, unready helper through its first `session:start` (claim, ritual state, occupancy lease, applying-host) to its first allowed write inside its story's `file_scope`; any other helper write before that setup succeeds is denied.",
-        "status": "proposed",
-        "id": "clause.8"
+        "status": "completed",
+        "id": "clause.8",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "c8a342fec131c5d43f9c522f175da9e32eaff993",
+          "recorded_at": "2026-11-30T08:10:12Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Spawn admission tests run with the helper fences active, and `self` + `share` stays denied in every build that does not contain them.",
-        "status": "proposed",
-        "id": "clause.9"
+        "status": "completed",
+        "id": "clause.9",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "c8a342fec131c5d43f9c522f175da9e32eaff993",
+          "recorded_at": "2026-11-30T08:10:12Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -244,9 +307,38 @@
         "leanCommentId": 7266140498,
         "harvestDigest": "555a1ea82f8fbf4d856c7302ff0ef0098799d1ec9ceafe667f82b9d5bb26b405",
         "slice": "s4-admit-claim"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "5b3ee9721843c2a430ac2607444486866751b28c",
+        "prNumber": 7654,
+        "prBase": "master",
+        "mergeCommit": "c8a342fec131c5d43f9c522f175da9e32eaff993",
+        "deliveryBranch": "master",
+        "deliveryCommit": "c8a342fec131c5d43f9c522f175da9e32eaff993",
+        "verifiedAt": "2026-11-30T08:10:12Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7652
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T08:10:12Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "agentic-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T08:10:12Z"
       }
     },
     "id": "github.issue.6686912696",
-    "updated": "2026-11-30T05:41:38Z"
+    "updated": "2026-11-30T08:10:12Z"
   }
 }
