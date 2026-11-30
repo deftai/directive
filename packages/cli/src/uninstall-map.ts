@@ -294,18 +294,22 @@ function isPathInsideProjectRoot(projectRoot: string, absCandidate: string): boo
   const candAbs = resolve(absCandidate);
   const rootReal = canonicalPathIdentity(rootAbs);
   const candReal = canonicalPathIdentity(candAbs);
-  if (rootReal !== null && candReal !== null) {
-    const relReal = relative(rootReal, candReal);
-    if (relReal === "" || relReal === "." || relReal.startsWith("..") || isAbsolute(relReal)) {
-      return false;
-    }
-    const rootPrefix = rootReal.endsWith(sep) ? rootReal : rootReal + sep;
-    return candReal.startsWith(rootPrefix);
+  if (rootReal === null || candReal === null) {
+    // Refuse cleanup when physical containment cannot be established.
+    return false;
   }
-  // Fail-closed lexical fallback when canonicalization fails.
-  const rel = relative(rootAbs, candAbs);
-  if (rel === "" || rel === "." || rel.startsWith("..") || isAbsolute(rel)) return false;
-  return true;
+  const relReal = relative(rootReal, candReal);
+  if (
+    relReal === "" ||
+    relReal === "." ||
+    relReal === ".." ||
+    relReal.startsWith(`..${sep}`) ||
+    isAbsolute(relReal)
+  ) {
+    return false;
+  }
+  const rootPrefix = rootReal.endsWith(sep) ? rootReal : rootReal + sep;
+  return candReal.startsWith(rootPrefix);
 }
 
 /** Contained write for cleanup mutations (same root check as deletes). */
