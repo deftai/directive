@@ -203,7 +203,9 @@ export function runReleaseBump(input: RunReleaseBumpInput): RunReleaseBumpResult
   const dirtySet = new Set(dirtyBefore.stdout.split(/\r?\n/).filter((l) => l.length > 0));
   // The lockfile run reads every workspace manifest and the package-manager config; uncommitted
   // edits there would land in the lockfile without being committed with it.
-  const dirtyInputs = [...dirtySet].filter(
+  const untracked = runGit(root, ["ls-files", "--others", "--exclude-standard"]);
+  if (untracked.code !== 0) return refuse("git-failure", "git ls-files failed", grant);
+  const dirtyInputs = [...dirtySet, ...untracked.stdout.split(/\r?\n/)].filter(
     (rel) => /(^|\/)package\.json$/.test(rel) || /(^|\/)\.npmrc$/.test(rel),
   );
   if (dirtyInputs.length > 0) {
@@ -293,11 +295,12 @@ export function runReleaseBump(input: RunReleaseBumpInput): RunReleaseBumpResult
     .split(/\r?\n/)
     .filter((l) => l.length > 0 && !allowed.has(l) && !dirtySet.has(l));
   if (dirtyAfter.code !== 0 || stray.length > 0) {
+    // Undo only what the verb wrote. A stray file may be the package manager's work or someone's
+    // save during the run; it is named and left alone, never reverted.
     restore();
-    for (const rel of stray) runGit(root, ["checkout", "HEAD", "--", rel]);
     return refuse(
       "stray-change",
-      `the lockfile run changed other files: ${stray.join(", ") || "(unreadable)"}`,
+      `other files changed during the lockfile run and were left as they are: ${stray.join(", ") || "(unreadable)"}`,
       grant,
     );
   }

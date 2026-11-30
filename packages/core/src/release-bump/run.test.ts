@@ -394,8 +394,23 @@ describe("release:bump verb (#6235 B1 / B2 / B3)", () => {
       runPackageManager: stray,
     });
     expect(out).toMatchObject({ ok: false, code: "stray-change" });
+    // The verb's own files are restored; the stray file is named and left alone, not reverted.
     expect(snapshot(root)).toEqual(before);
-    expect(git(root, ["status", "--porcelain"]).trim()).toBe("");
+    expect(git(root, ["status", "--porcelain"])).toContain("M .gitignore");
+    expect((out as { reason: string }).reason).toMatch(/\.gitignore/);
+  });
+
+  it("refuses an untracked workspace manifest", () => {
+    const root = makeRepo();
+    mint(root, "0.1.0");
+    write(root, "packages/new/package.json", '{ "name": "new" }\n');
+    const out = runReleaseBump({
+      projectRoot: root,
+      mode: "version",
+      version: "0.1.0",
+      runPackageManager: noPm,
+    });
+    expect(out).toMatchObject({ ok: false, code: "dirty-input" });
   });
 
   it("refuses a manifest the verb cannot bump in place (no runtime entry)", () => {
