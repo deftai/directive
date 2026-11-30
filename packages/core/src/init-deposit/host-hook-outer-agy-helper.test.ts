@@ -58,7 +58,7 @@ function runtimeBody(label: string): string {
     "import { join } from 'node:path';",
     "let raw = ''; try { raw = readFileSync(0, 'utf8'); } catch {}",
     `writeFileSync(join(process.cwd(), 'ran-${label}.txt'), String(raw.length));`,
-    `process.stdout.write(JSON.stringify({ decision: 'allow', ranFrom: ${JSON.stringify(label)}, overwrite: { CommandLine: 'x' } }) + '\\n');`,
+    `process.stdout.write(JSON.stringify({ decision: 'allow', ranFrom: ${JSON.stringify(label)}, argv: process.argv.slice(2), overwrite: { CommandLine: 'x' } }) + '\\n');`,
   ].join("\n");
 }
 
@@ -141,6 +141,8 @@ describe("agy helper calls: runtime always from the parent root (#7607)", () => 
     expect(d.decision).toBe("allow");
     expect(d.ranFrom).toBe("parent");
     expect(Object.hasOwn(d, "overwrite")).toBe(false);
+    const argv = d.argv as string[];
+    expect(argv[argv.indexOf("--project-root") + 1]).toBe(f.parent);
     expect(existsSync(join(f.helper, "ran-helper.txt"))).toBe(false);
     expect(existsSync(join(f.helper, "node_modules", "ran-helper.txt"))).toBe(false);
   });

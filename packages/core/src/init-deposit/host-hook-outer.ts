@@ -989,7 +989,10 @@ if (agyToolBefore) {
   if (agyFindings.length > 0) blockToolCall(host, event, agyHookOrderDenial(agyFindings));
 }
 
-const child = spawnSync(process.execPath, [pin, ...argv, ...READER_ARGS], {
+// A helper call names the parent as the project root, so the runtime never selects the
+// helper worktree (its kill record, copied install state or setup) from the payload cwd.
+const rootArgs = agyHelper !== null ? ["--project-root", runRoot] : [];
+const child = spawnSync(process.execPath, [pin, ...argv, ...rootArgs, ...READER_ARGS], {
   cwd: runRoot,
   env: process.env,
   stdio: [agyStdinRead ? "pipe" : "inherit", "pipe", "inherit"],
