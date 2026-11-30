@@ -151,6 +151,7 @@ import {
   type RoutingSpawnClass,
 } from "../swarm/routing-honor.js";
 import type { ReadWorkerAuthAssignmentResult } from "../swarm/worker-auth-assignment.js";
+import { agyHelperDirDenial, readAgyHelperShape } from "./classify/agy-helper-shape.js";
 import {
   agyUnsupportedSpawnDenialMessage,
   isAgyResearchSubagent,
@@ -4896,6 +4897,12 @@ function routeHookDecision(
     // #7346: native agy spawn tools carry no child checkout or process-only class; deny.
     // After the kill-switch stand-down above, so a disabled project is not blocked.
     const agyTool = hookToolName(input.payload, input.host);
+    // #7606: under the agy worktrees folder the call is a helper or an unknown shape;
+    // every gated write and spawn is denied, never judged as an ordinary session.
+    const helperDenial = agyHelperDirDenial(agyTool, readAgyHelperShape(input.payload));
+    if (helperDenial !== null) {
+      return deny(input, "spawn-not-ready", agyTool, helperDenial);
+    }
     // #7502: one exception, a read-only research child (TypeName "research",
     // Workspace absent or "inherit", #7563). It takes the explore allow and the explore routing conjunct; the
     // child runs its own PreToolUse hooks, so its tool calls stay gated.
