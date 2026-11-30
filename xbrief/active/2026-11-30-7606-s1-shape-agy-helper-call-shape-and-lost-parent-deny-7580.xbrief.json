@@ -1,0 +1,165 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7606",
+    "updated": "2026-11-30T01:35:48Z"
+  },
+  "plan": {
+    "title": "s1-shape: agy helper call shape and lost-parent deny (#7580)",
+    "status": "running",
+    "narratives": {
+      "Description": "s1-shape: agy helper call shape and lost-parent deny (#7580)",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7606",
+      "Overview": "- Child-call shape. A call is an agy helper call only when all of these hold, after paths are normalised for the platform (case, separators, links and junctions): the host is agy; the payload root lies at `<home>/.gemini/antigravity-cli/worktrees/<id>/<leaf>`, where `<id>` is a plain conversation id and `<leaf>` matches `subagent-<Role>-self-<hex>`; `workspacePaths` is exactly `[payload root, parent root]`; the parent root exists and is a checkout; the payload root and the parent root share one git common dir.\n- Unknown shape and lost parent deny. When the payload root is under `<home>/.gemini/antigravity-cli/worktrees/` and item 1 does not fully hold, including a deleted or moved parent repo, every gated write and spawn is denied. It is never judged as an ordinary session. State copied into the helper worktree's `.deft/` (ritual, occupancy, applying-host, bindings) never counts as ready or as a claim.\n- The shape reader accepts the observed macOS and win32 helper shapes and rejects each single mismatch (path prefix, leaf name, conversation id, `workspacePaths` length or order, missing parent root, different git common dir).\n- Under the agy worktrees folder, an unmatched shape or a deleted parent repo denies gated writes and spawns, and copied `.deft/` state in the helper worktree never makes the helper ready or claimed.\n\n",
+      "Constraint": "- A user-level `~/.gemini/config/hooks.json` deposit in this arc (operator decision (a), comment 7265796654; 7265712333 answer 1 and 7265712589 answer 1 asked for a backstop, met by item 4).\n- Trusting a workspace `zzzz-directive` entry by its name alone (all three critics, finding 1).\n- Judging an unmatched shape as an ordinary session (7265712333 finding 3; 7265712589 finding 2).\n- One parent-keyed record that binds every child to one story (7265712047 finding 3; 7265712333 finding 4).\n- Mapping `share` to `host-isolation` or adding `agy` to `HOSTS_THAT_REROOT` (#7563 record 7261259796).\n- Admitting `branch`, or any `TypeName` other than exactly `\"self\"`.",
+      "Labels": "swarm, agent-experience, framework-gap",
+      "ImplementationPlan": "Shape reader only plus a fail-closed deny; no helper admission. New pure module packages/core/src/hooks/classify/agy-helper-shape.ts: readAgyHelperShape(payload, {home, platform, fs}) returns not-helper (nothing under <home>/.gemini/antigravity-cli/worktrees/), helper (shape fully holds: host agy, payload root at <worktrees>/<id>/<leaf> with plain id and subagent-<Role>-self-<hex> leaf, workspacePaths exactly [payload root, parent root], parent exists and is a checkout, one shared git common dir resolved from .git files without spawning git), or unknown-helper-dir (any mismatch, deleted or moved parent). Paths normalised per platform (separators, case fold on win32 and darwin, realpath for links and junctions). agyHelperDirDenial returns a deny message for every gated write or spawn (any tool whose disposition mutates, or an uncatalogued tool) when the shape is helper or unknown-helper-dir; reads, send_message and ask_question stay allowed. Until the claim slice lands a valid helper cannot be ready, so it is denied the same way; state copied into the helper .deft/ is never read. Wire one block into routeHookDecision in packages/core/src/hooks/dispatcher.ts (agy, tool.before, after the kill-switch stand-down, before the research exception). Tests: agy-helper-shape.test.ts (macOS and win32 shapes, each single mismatch, deleted parent, links) and dispatcher-agy-helper-shape.test.ts (deny for write, shell and spawn, allow for read, copied ready state ignored, non-helper agy sessions unchanged). OUT OF SCOPE: spawn admission, admitted-story record and claim, helper fences, outer-hook byte checks, runtime resolution from the parent root, delivery, docs and skill text (slices s2 to s5), any change to HOSTS_THAT_REROOT.",
+      "Traces": "clause.1 -> agy-helper-shape.ts; clause.2 -> agy-helper-shape.ts and dispatcher.ts; clause.3 -> agy-helper-shape.test.ts; clause.4 -> dispatcher-agy-helper-shape.test.ts"
+    },
+    "items": [
+      {
+        "title": "Child-call shape. A call is an agy helper call only when all of these hold, after paths are normalised for the platform (case, separators, links and junctions): the host is agy; the payload root lies at `<home>/.gemini/antigravity-cli/worktrees/<id>/<leaf>`, where `<id>` is a plain conversation id and `<leaf>` matches `subagent-<Role>-self-<hex>`; `workspacePaths` is exactly `[payload root, parent root]`; the parent root exists and is a checkout; the payload root and the parent root share one git common dir.",
+        "status": "proposed",
+        "id": "clause.1"
+      },
+      {
+        "title": "Unknown shape and lost parent deny. When the payload root is under `<home>/.gemini/antigravity-cli/worktrees/` and item 1 does not fully hold, including a deleted or moved parent repo, every gated write and spawn is denied. It is never judged as an ordinary session. State copied into the helper worktree's `.deft/` (ritual, occupancy, applying-host, bindings) never counts as ready or as a claim.",
+        "status": "proposed",
+        "id": "clause.2"
+      },
+      {
+        "title": "The shape reader accepts the observed macOS and win32 helper shapes and rejects each single mismatch (path prefix, leaf name, conversation id, `workspacePaths` length or order, missing parent root, different git common dir).",
+        "status": "proposed",
+        "id": "clause.3"
+      },
+      {
+        "title": "Under the agy worktrees folder, an unmatched shape or a deleted parent repo denies gated writes and spawns, and copied `.deft/` state in the helper worktree never makes the helper ready or claimed.",
+        "status": "proposed",
+        "id": "clause.4"
+      }
+    ],
+    "tags": [
+      "swarm",
+      "agent-experience",
+      "framework-gap"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7606",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7606: s1-shape: agy helper call shape and lost-parent deny (#7580)"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/7580",
+        "type": "x-xbrief/refs",
+        "title": "Issue #7580"
+      }
+    ],
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per harvested lean item (4), in list order (#6333)",
+      "sentences": [
+        "Child-call shape. A call is an agy helper call only when all of these hold, after paths are normalised for the platform (case, separators, links and junctions): the host is agy; the payload root lies at `<home>/.gemini/antigravity-cli/worktrees/<id>/<leaf>`, where `<id>` is a plain conversation id and `<leaf>` matches `subagent-<Role>-self-<hex>`; `workspacePaths` is exactly `[payload root, parent root]`; the parent root exists and is a checkout; the payload root and the parent root share one git common dir.",
+        "Unknown shape and lost parent deny. When the payload root is under `<home>/.gemini/antigravity-cli/worktrees/` and item 1 does not fully hold, including a deleted or moved parent repo, every gated write and spawn is denied. It is never judged as an ordinary session. State copied into the helper worktree's `.deft/` (ritual, occupancy, applying-host, bindings) never counts as ready or as a claim.",
+        "The shape reader accepts the observed macOS and win32 helper shapes and rejects each single mismatch (path prefix, leaf name, conversation id, `workspacePaths` length or order, missing parent root, different git common dir).",
+        "Under the agy worktrees folder, an unmatched shape or a deleted parent repo denies gated writes and spawns, and copied `.deft/` state in the helper worktree never makes the helper ready or claimed."
+      ],
+      "admitted_source_sentences": [
+        "Child-call shape. A call is an agy helper call only when all of these hold, after paths are normalised for the platform (case, separators, links and junctions): the host is agy; the payload root lies at `<home>/.gemini/antigravity-cli/worktrees/<id>/<leaf>`, where `<id>` is a plain conversation id and `<leaf>` matches `subagent-<Role>-self-<hex>`; `workspacePaths` is exactly `[payload root, parent root]`; the parent root exists and is a checkout; the payload root and the parent root share one git common dir.",
+        "Unknown shape and lost parent deny. When the payload root is under `<home>/.gemini/antigravity-cli/worktrees/` and item 1 does not fully hold, including a deleted or moved parent repo, every gated write and spawn is denied. It is never judged as an ordinary session. State copied into the helper worktree's `.deft/` (ritual, occupancy, applying-host, bindings) never counts as ready or as a claim.",
+        "The shape reader accepts the observed macOS and win32 helper shapes and rejects each single mismatch (path prefix, leaf name, conversation id, `workspacePaths` length or order, missing parent root, different git common dir).",
+        "Under the agy worktrees folder, an unmatched shape or a deleted parent repo denies gated writes and spawns, and copied `.deft/` state in the helper worktree never makes the helper ready or claimed."
+      ],
+      "admitted_source_digest": "8208d4b265de5250d5b713d80b75cea476e112f5cd5b03e0898eb6c0da55d4c3",
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Child-call shape. A call is an agy helper call only when all of these hold, after paths are normalised for the platform (case, separators, links and junctions): the host is agy; the payload root lies at `<home>/.gemini/antigravity-cli/worktrees/<id>/<leaf>`, where `<id>` is a plain conversation id and `<leaf>` matches `subagent-<Role>-self-<hex>`; `workspacePaths` is exactly `[payload root, parent root]`; the parent root exists and is a checkout; the payload root and the parent root share one git common dir.",
+          "artifact_path": "packages/core/src/hooks/classify/agy-helper-shape.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Unknown shape and lost parent deny. When the payload root is under `<home>/.gemini/antigravity-cli/worktrees/` and item 1 does not fully hold, including a deleted or moved parent repo, every gated write and spawn is denied. It is never judged as an ordinary session. State copied into the helper worktree's `.deft/` (ritual, occupancy, applying-host, bindings) never counts as ready or as a claim.",
+          "artifact_path": "packages/core/src/hooks/classify/agy-helper-shape.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "The shape reader accepts the observed macOS and win32 helper shapes and rejects each single mismatch (path prefix, leaf name, conversation id, `workspacePaths` length or order, missing parent root, different git common dir).",
+          "artifact_path": "packages/core/src/hooks/classify/agy-helper-shape.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "Under the agy worktrees folder, an unmatched shape or a deleted parent repo denies gated writes and spawns, and copied `.deft/` state in the helper worktree never makes the helper ready or claimed.",
+          "artifact_path": "packages/core/src/hooks/classify/agy-helper-shape.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "agy-helper-7580",
+        "size": "small",
+        "file_scope": [
+          "packages/core/src/hooks/classify/agy-helper-shape.ts",
+          "packages/core/src/hooks/classify/agy-helper-shape.test.ts",
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/hooks/dispatcher-agy-helper-shape.test.ts",
+          "changelog.d/7606-agy-helper-shape.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6686911880.json"
+        ],
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "verify_commands": [
+          "pnpm exec vitest run --reporter=dot packages/core/src/hooks/classify/agy-helper-shape.test.ts packages/core/src/hooks/dispatcher-agy-helper-shape.test.ts"
+        ],
+        "expected_outputs": [
+          "an agy call under the antigravity worktrees folder is judged by the helper shape reader, and any gated write or spawn from an unmatched or valid-but-unclaimed helper shape is denied"
+        ],
+        "model_tier": "standard"
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "issueBody": "Slice s1-shape of #7580. Bound lean: comment 7266140498 (record 7266184267).\r\n\r\nRefs #7580\r\n\r\ndeft-slice: #7580 s1-shape\r\n\r\n## Bound remedy items\r\n\r\n1. Child-call shape. A call is an agy helper call only when all of these hold, after paths are normalised for the platform (case, separators, links and junctions): the host is agy; the payload root lies at `<home>/.gemini/antigravity-cli/worktrees/<id>/<leaf>`, where `<id>` is a plain conversation id and `<leaf>` matches `subagent-<Role>-self-<hex>`; `workspacePaths` is exactly `[payload root, parent root]`; the parent root exists and is a checkout; the payload root and the parent root share one git common dir.\r\n\r\n2. Unknown shape and lost parent deny. When the payload root is under `<home>/.gemini/antigravity-cli/worktrees/` and item 1 does not fully hold, including a deleted or moved parent repo, every gated write and spawn is denied. It is never judged as an ordinary session. State copied into the helper worktree's `.deft/` (ritual, occupancy, applying-host, bindings) never counts as ready or as a claim.\r\n\r\n## Acceptance Criteria\r\n\r\n- [ ] The shape reader accepts the observed macOS and win32 helper shapes and rejects each single mismatch (path prefix, leaf name, conversation id, `workspacePaths` length or order, missing parent root, different git common dir).\r\n- [ ] Under the agy worktrees folder, an unmatched shape or a deleted parent repo denies gated writes and spawns, and copied `.deft/` state in the helper worktree never makes the helper ready or claimed.\r\n\n",
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6686911880,
+        "origin": "deftai/directive#7606",
+        "id": "github.issue.6686911880"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "544fc3d12e0ad46fc9dfa0697e79b440fae03c1c3162cc62d2289c7062724c85"
+      },
+      "x-directive/spec-path-source": {
+        "schema": "deft.scope.spec-path-source.v1",
+        "repo": "deftai/directive",
+        "issue": 7580,
+        "leanCommentId": 7266140498,
+        "harvestDigest": "555a1ea82f8fbf4d856c7302ff0ef0098799d1ec9ceafe667f82b9d5bb26b405",
+        "slice": "s1-shape"
+      }
+    },
+    "id": "github.issue.6686911880",
+    "updated": "2026-11-30T01:35:48Z"
+  }
+}
