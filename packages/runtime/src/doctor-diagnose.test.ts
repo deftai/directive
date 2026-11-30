@@ -25,6 +25,7 @@ import {
   type DoctorDiagnosis,
   directiveFilesToCheck,
   FORBIDDEN_DOCTOR_REMEDY_PATTERNS,
+  findUntrackedAgyHookFiles,
   formatDoctorReport,
   runDoctorDiagnosis,
 } from "./doctor-diagnose.js";
@@ -434,6 +435,55 @@ describe("AC12.7 dual remedy exclusion", () => {
       const hasAc97 = text.includes(INSTALLATION_RECOVERY_GUIDANCE);
       expect(hasUpgrade && hasAc97, text).toBe(false);
       if (diag.remedy === INSTALLATION_RECOVERY_GUIDANCE) expect(diag.schemaRemedy).toBeNull();
+    }
+  });
+});
+
+describe("untracked agy hook files (#7700)", () => {
+  const agyHooks = JSON.stringify({
+    "zzzz-directive": {
+      PreToolUse: [
+        {
+          matcher: "*",
+          hooks: [{ command: "node deft-hook-aee61ba9.mjs --host agy --event tool.before" }],
+        },
+      ],
+    },
+  });
+
+  it("names untracked agy hook files, stops naming them once tracked, and writes nothing", () => {
+    const root = mkdtempSync(join(tmpdir(), "doctor-agy-untracked-"));
+    try {
+      const git = (args: string[]) =>
+        execFileSync("git", args, { cwd: root, stdio: "pipe", env: { ...process.env } });
+      git(["init", "-q"]);
+      mkdirSync(join(root, ".agents"), { recursive: true });
+      writeFileSync(join(root, ".agents/hooks.json"), agyHooks);
+      writeFileSync(join(root, ".agents/deft-hook-aee61ba9.mjs"), "// outer\n");
+      expect(findUntrackedAgyHookFiles(root)).toEqual([
+        ".agents/deft-hook-aee61ba9.mjs",
+        ".agents/hooks.json",
+      ]);
+      const diag = runDoctorDiagnosis(root, { probeHooks: false, findHiddenFiles: () => [] });
+      const text = formatDoctorReport(diag);
+      expect(text).toContain("warning: agy hook file .agents/hooks.json is not tracked by git");
+      git(["add", ".agents/hooks.json", ".agents/deft-hook-aee61ba9.mjs"]);
+      expect(findUntrackedAgyHookFiles(root)).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("ignores a user's own agy hooks and a folder that is not a git checkout", () => {
+    const root = mkdtempSync(join(tmpdir(), "doctor-agy-user-"));
+    try {
+      mkdirSync(join(root, ".agents"), { recursive: true });
+      writeFileSync(join(root, ".agents/hooks.json"), "{}\n");
+      expect(findUntrackedAgyHookFiles(root)).toBeNull();
+      execFileSync("git", ["init", "-q"], { cwd: root });
+      expect(findUntrackedAgyHookFiles(root)).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });
