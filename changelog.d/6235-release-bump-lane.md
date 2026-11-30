@@ -1,2 +1,2 @@
 section: Added
-- Add `deft release:bump` and the operator-minted `release-bump` grant, so an agent can bump only the project version or the Directive runtime pin, regenerate the lockfile, and commit that exact output in a project with active stories; the commit spends the grant (#6235).
+- Add the `release-bump` grant template: an operator-minted, single-use grant that names one version, one worktree and one branch, with its use record, reservation and spend kept in the authz store (#6235).
