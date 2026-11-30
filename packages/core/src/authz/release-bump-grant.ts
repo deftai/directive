@@ -58,13 +58,14 @@ export interface ReleaseBumpBinding {
 
 /**
  * Binding of a release-bump grant, or null when the grant is not one. A grant
- * counts only when it is human-origin, single-use, carries exactly the one
- * operation and exactly the one version surface, and names a worktree and a
- * branch without glob characters. Delegated origin never counts (the
- * `delegate` slice is separate).
+ * counts only when it is operator-cli origin (the mint is a terminal act),
+ * single-use, carries exactly the one operation and exactly the one version
+ * surface, and names a worktree and a branch without glob characters.
+ * Delegated and session origins never count (the `delegate` slice is separate).
  */
 export function parseReleaseBumpBinding(grant: HumanOriginGrant): ReleaseBumpBinding | null {
   if (!isHumanOrigin(grant.origin)) return null;
+  if (grant.origin.kind.trim().toLowerCase() !== "operator-cli") return null;
   if (!grant.semantics.singleUse) return null;
   const ops = grant.scope.operations;
   if (ops.length !== 1 || ops[0] !== "release-bump") return null;

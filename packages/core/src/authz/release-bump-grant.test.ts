@@ -141,6 +141,12 @@ describe("release-bump binding (#6235 B2)", () => {
     expect(parseReleaseBumpBinding(agent)).toBeNull();
     const delegated = { ...ok, origin: { ...ok.origin, kind: "operator-delegated" } };
     expect(parseReleaseBumpBinding(delegated)).toBeNull();
+    // Only a terminal operator-cli mint counts; session and event origins do not.
+    for (const kind of ["operator-session", "human-event"]) {
+      const other = { ...ok, origin: { ...ok.origin, kind } };
+      expect(parseReleaseBumpBinding(other)).toBeNull();
+    }
+    expect(parseReleaseBumpBinding(ok)).not.toBeNull();
   });
 });
 
