@@ -17,6 +17,8 @@
  *       [--disposition deferred|not_applicable|waived] [--deferred-to <issue>] --reason <text> [--confirm]
  *   deft authz:grant -- --template gate-override --target <refuseCode> --plan-ref <attemptId> \\
  *       --base-sha <sha> --head-sha <sha> --tree-hash <hash> [--confirm]
+ *   deft authz:grant -- --template release-bump --target <version> --worktree <abs path> --branch <name> \\
+ *       [--expires ISO] [--confirm]
  *   deft authz:grant -- --parent <parent.xbrief.json> --draft <draft.json> [--repo owner/name] [--confirm]
  *   deft authz:revoke -- <grant-id> [--confirm]
  *
@@ -48,10 +50,13 @@ import {
   isClosedVerbTemplateName,
   isFinishLoopTemplateName,
   isGateOverrideTemplateName,
+  isReleaseBumpTemplateName,
   mintAfkTemplateGrant,
   mintDecomposeStructuralApplyGrant,
   mintGateOverrideTemplateGrant,
   mintHumanOriginGrant,
+  mintReleaseBumpTemplateGrant,
+  RELEASE_BUMP_TEMPLATE_NAME,
   revokeGrant,
   showAuthzSnapshot,
   startUatLease,
@@ -409,6 +414,7 @@ function helpText(): string {
     "      [--stories 2944] [--plan-ref <id>] [--repo owner/name] [--branch <b>] [--expires ISO] [--confirm]",
     "  deft authz:grant -- --template release-publish --target 0.30.0 [--actor <name>] [--expires ISO] [--confirm]",
     "  deft authz:grant -- --template finish-loop [--actor <name>] [--expires ISO] [--confirm]",
+    "  deft authz:grant -- --template release-bump --target <version> --worktree <abs path> --branch <name> [--expires ISO] [--confirm]",
     "  deft authz:grant -- --template delivery-identity-attest \\",
     "      --target <owner>/<repo>#<pr>@<merge_commit_sha> --plan-ref <scopeId> [--confirm]",
     "  deft authz:grant -- --template acceptance-disposition --plan-ref <scopeId> \\",
@@ -823,6 +829,53 @@ export function main(
           );
           process.stdout.write(
             "  Authorization SoT: Wave 1 grant store (.deft/authz/grants) — not session-auth / chat.\n",
+          );
+          return 0;
+        }
+        // Release-bump lane (#6235): one version, one worktree, one branch; no path list.
+        if (args.template !== null && isReleaseBumpTemplateName(args.template)) {
+          if (args.target === null || args.target.trim().length === 0) {
+            process.stderr.write(
+              "authz:grant --template release-bump requires --target <version>\n",
+            );
+            return 2;
+          }
+          if (args.worktree === null || args.worktree.trim().length === 0) {
+            process.stderr.write(
+              "authz:grant --template release-bump requires --worktree <absolute path>\n",
+            );
+            return 2;
+          }
+          if (args.branch === null || args.branch.trim().length === 0) {
+            process.stderr.write("authz:grant --template release-bump requires --branch <name>\n");
+            return 2;
+          }
+          const blockedBump = gateConfirm();
+          if (blockedBump !== null) return blockedBump;
+          const mintedBump = mintReleaseBumpTemplateGrant({
+            projectRoot: args.projectRoot,
+            target: args.target,
+            worktree: args.worktree,
+            branch: args.branch,
+            actor: args.actor,
+            expiresAt: args.expiresAt,
+          });
+          if (!mintedBump.ok) {
+            process.stderr.write(`authz:grant: ${mintedBump.reason}\n`);
+            return 2;
+          }
+          const bumpGrant = mintedBump.grant;
+          process.stdout.write(
+            `✓ human-origin grant minted id=${bumpGrant.id} origin=${bumpGrant.origin.kind} ` +
+              `template=${RELEASE_BUMP_TEMPLATE_NAME}\n`,
+          );
+          process.stdout.write(
+            `  version=${args.target} worktree=${bumpGrant.scope.worktree} branch=${bumpGrant.scope.branch} ` +
+              `single-use store=${mintedBump.storeRoot}\n`,
+          );
+          process.stdout.write(
+            "  Lane: lets `deft release:bump` change only the version (or the runtime pin) and admits " +
+              "that exact commit once; the commit spends the grant.\n",
           );
           return 0;
         }

@@ -71,6 +71,7 @@ import {
 } from "../policy/write-fence.js";
 import { resolveStoryWriteAllow } from "../policy/write-fence-budget.js";
 import type { RunGhFn } from "../pr-merge-readiness/types.js";
+import { evaluateReleaseBumpAdmission } from "../release-bump/admission.js";
 import { HOOK_COMPACT_HEAL_TRIGGER } from "../run-summary/types.js";
 import { SCOPE_NOT_READY_PROMOTE_THEN_ACTIVATE } from "../scope/transition-hint.js";
 import {
@@ -5833,6 +5834,8 @@ export interface ProspectiveScopeCoverInput {
   readonly readHeadBlob?: BlobReader;
   /** Merge-commit excuse (#6379 item 6); defaults to {@link excuseMergeArrivals}. */
   readonly excuseMergeArrivals?: typeof excuseMergeArrivals;
+  /** Release-bump lane admission (#6235); defaults to {@link evaluateReleaseBumpAdmission}. */
+  readonly evaluateReleaseBumpAdmission?: typeof evaluateReleaseBumpAdmission;
 }
 
 export interface ProspectiveScopeCoverResult {
@@ -5895,6 +5898,24 @@ export function evaluateProspectiveScopeCover(
       uncovered: [],
       scopePath: null,
     };
+  }
+  // Release-bump lane (#6235 B4): a staged set that matches a live release-bump
+  // grant's use record is admitted before the story binding and the ready-scope
+  // check. Reserves under the authz store lock and spends nothing; any other
+  // set (and every refusal) falls through to the rails below unchanged.
+  if (input.stagedEntries !== undefined) {
+    const bump = (input.evaluateReleaseBumpAdmission ?? evaluateReleaseBumpAdmission)({
+      projectRoot,
+      entries: input.stagedEntries.map((entry) => ({
+        path: entry.path,
+        kind: entry.kind,
+        mode: entry.mode,
+        blob: entry.blob,
+      })),
+    });
+    if (bump.admitted) {
+      return { ok: true, message: bump.message, uncovered: [], scopePath: null };
+    }
   }
   let productStaged = staged.filter((rel) => !isLifecycleOrInstallerRelPath(rel));
   if (productStaged.length === 0) {
