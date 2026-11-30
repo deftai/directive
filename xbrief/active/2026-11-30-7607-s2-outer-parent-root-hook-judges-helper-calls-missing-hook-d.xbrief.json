@@ -1,0 +1,214 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7607",
+    "updated": "2026-11-30T02:17:53Z"
+  },
+  "plan": {
+    "title": "s2-outer: parent-root hook judges helper calls, missing hook denies (#7580)",
+    "status": "running",
+    "narratives": {
+      "Description": "Slice s2-outer of #7580. The deposited agy outer hook judges helper calls from the parent root. It denies a call when the helper's copied hook entry or outer file differs from the parent's, or when the parent's hook or runtime is missing or broken.",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7607",
+      "Overview": "- The parent-root hook decides. For a helper call, the outer launched from the parent root resolves the runtime from the parent root. It denies when any other workspace's `zzzz-directive` entry, or the outer file that entry runs, is not byte-identical to its own deposit. The outer launched from the helper root, on a helper call, also resolves the runtime from the parent root and emits no `overwrite`; its deny still blocks. A runtime or `node_modules/` copied into the helper worktree is never run.\n- Missing or broken parent hook denies. On a helper call, when the parent root's Directive hook registration or outer file is missing, unparseable or not Directive's, the call is denied. No user-level `~/.gemini/config/hooks.json` deposit is made. The guarantee is a chain and is stated as one: while the parent root's hook is present, item 7 denies every helper write to the helper's copied hook files and item 3 denies any call once that copy differs from the parent's deposit; so when the parent registration later disappears or the parent repo is deleted, the helper root's copy is still the parent's bytes and denies the call under this item. Directive does not claim enforcement when no Directive registration runs at all (agy runs nothing without a registered hook). A host-level test on a real agy build covers removal of the parent registration.\n- On a helper call, the parent-root run denies when the helper root's `zzzz-directive` entry or its outer file differs from the parent's deposit by any byte.\n- On a helper call, both runs resolve the runtime from the parent root, even when the helper worktree has its own `node_modules/`, and the helper-root run emits no `overwrite`.\n- On a helper call, a missing, unparseable or foreign parent hook registration or outer file denies the call.\n- Host-level tests on a real agy build show that a helper's attempt to delete or alter the parent root's Directive hook files is denied, that a helper's attempt to edit its own copied hook files is denied, and that after the parent registration is removed outside the helper, a helper call is denied by the helper root's unchanged copy.\n\n",
+      "Constraint": "- A user-level `~/.gemini/config/hooks.json` deposit in this arc (operator decision (a), comment 7265796654; 7265712333 answer 1 and 7265712589 answer 1 asked for a backstop, met by item 4).\n- Trusting a workspace `zzzz-directive` entry by its name alone (all three critics, finding 1).\n- Judging an unmatched shape as an ordinary session (7265712333 finding 3; 7265712589 finding 2).\n- One parent-keyed record that binds every child to one story (7265712047 finding 3; 7265712333 finding 4).\n- Mapping `share` to `host-isolation` or adding `agy` to `HOSTS_THAT_REROOT` (#7563 record 7261259796).\n- Admitting `branch`, or any `TypeName` other than exactly `\"self\"`.",
+      "Labels": "swarm, agent-experience, area:installer, framework-gap",
+      "ImplementationPlan": "Outer-side judgement of agy helper calls; build on s1 (agy-helper-shape.ts, merged as #7617), do not duplicate it. Keep the AC9.1 hashed .mjs outer form: node only, entry guards unchanged, runtime stays the pin hook-bin.js. New module packages/core/src/hooks/classify/agy-helper-outer.ts exports agyHelperOuterSource(): a plain-JavaScript block embedded in the deposited outer (same pattern as agy-hook-order.ts). On agy, when the outer's own location or any payload cwd/workspacePaths entry lies under <home>/.gemini/antigravity-cli/worktrees/, the call is a helper candidate: the outer takes the parent root from workspacePaths (exactly [helper root, parent root], parent not under the folder and an existing directory) or denies; resolves the kill record, the pin runtime and the spawn cwd from the PARENT root only, so a node_modules or runtime copied into the helper worktree is never run; denies when the parent's .agents/hooks.json is missing, unparseable, has no zzzz-directive entry, or the entry is not a whole Directive agy outer command, or the outer file it names is missing or its bytes do not hash to its sha8 name; denies when any helper-side workspace's zzzz-directive entry or the outer file it names differs from the parent's by any byte; never admits the missing-pin install exception on a helper call; and, when the outer runs from the helper root, strips any overwrite from the pin decision (deny still blocks). Ordinary (non-helper) sessions take the unchanged path. host-hook-outer.ts wires the block in (the sha8 of the outer changes, as for any outer edit; deposits refresh through install --repair). Tests: new host-hook-outer-agy-helper.test.ts runs the real outer source in temp dirs: one-byte copy difference denies, copy entry differs denies, parent hook file missing denies, parent registration missing/unparseable/foreign denies, parent runtime missing denies, helper node_modules runtime never run, helper-root run emits no overwrite, and non-helper sessions unchanged. OUT OF SCOPE: spawn admission, admitted-story record and claim, helper fences and the writes-to-hook-files deny (s3), delivery, docs and skill text (s4, s5), any user-level hook deposit, any change to AC9.1 requirements or to install/doctor behaviour, the s1 review notes (helper-shaped workspacePaths with cwd outside the helper root; text-substring fallback on ordinary checkouts). The real-agy host-level criterion (clause 6) cannot be run by a build worker; the tests cover the same deny paths with the real outer under Node.",
+      "Traces": "clause.1 -> agy-helper-outer.ts and host-hook-outer.ts; clause.2 -> agy-helper-outer.ts; clause.3 -> host-hook-outer-agy-helper.test.ts; clause.4 -> host-hook-outer-agy-helper.test.ts; clause.5 -> host-hook-outer-agy-helper.test.ts; clause.6 -> host-hook-outer-agy-helper.test.ts (Node-level; real-agy run still owed)",
+      "UserStory": "As a repo operator, I want the outer agy hook to judge helper calls from the parent root, so that a helper cannot run on its own copied hook or runtime."
+    },
+    "items": [
+      {
+        "title": "The parent-root hook decides. For a helper call, the outer launched from the parent root resolves the runtime from the parent root. It denies when any other workspace's `zzzz-directive` entry, or the outer file that entry runs, is not byte-identical to its own deposit. The outer launched from the helper root, on a helper call, also resolves the runtime from the parent root and emits no `overwrite`; its deny still blocks. A runtime or `node_modules/` copied into the helper worktree is never run.",
+        "status": "proposed",
+        "id": "clause.1",
+        "narrative": {
+          "Acceptance": "Given a helper call, the outer runs the parent runtime and denies when the helper entry or outer file differs."
+        }
+      },
+      {
+        "title": "Missing or broken parent hook denies. On a helper call, when the parent root's Directive hook registration or outer file is missing, unparseable or not Directive's, the call is denied. No user-level `~/.gemini/config/hooks.json` deposit is made. The guarantee is a chain and is stated as one: while the parent root's hook is present, item 7 denies every helper write to the helper's copied hook files and item 3 denies any call once that copy differs from the parent's deposit; so when the parent registration later disappears or the parent repo is deleted, the helper root's copy is still the parent's bytes and denies the call under this item. Directive does not claim enforcement when no Directive registration runs at all (agy runs nothing without a registered hook). A host-level test on a real agy build covers removal of the parent registration.",
+        "status": "proposed",
+        "id": "clause.2",
+        "narrative": {
+          "Acceptance": "Given a missing or broken parent hook registration, outer file or runtime, the outer denies the helper call."
+        }
+      },
+      {
+        "title": "On a helper call, the parent-root run denies when the helper root's `zzzz-directive` entry or its outer file differs from the parent's deposit by any byte.",
+        "status": "proposed",
+        "id": "clause.3",
+        "narrative": {
+          "Acceptance": "Given a helper outer copy that differs by one byte, the parent-root run denies the call."
+        }
+      },
+      {
+        "title": "On a helper call, both runs resolve the runtime from the parent root, even when the helper worktree has its own `node_modules/`, and the helper-root run emits no `overwrite`.",
+        "status": "proposed",
+        "id": "clause.4",
+        "narrative": {
+          "Acceptance": "Given a helper node_modules runtime, both runs use the parent runtime and the helper-root run emits no overwrite."
+        }
+      },
+      {
+        "title": "On a helper call, a missing, unparseable or foreign parent hook registration or outer file denies the call.",
+        "status": "proposed",
+        "id": "clause.5",
+        "narrative": {
+          "Acceptance": "Given an unparseable or foreign parent hook file, the outer denies the helper call."
+        }
+      },
+      {
+        "title": "Host-level tests on a real agy build show that a helper's attempt to delete or alter the parent root's Directive hook files is denied, that a helper's attempt to edit its own copied hook files is denied, and that after the parent registration is removed outside the helper, a helper call is denied by the helper root's unchanged copy.",
+        "status": "proposed",
+        "id": "clause.6",
+        "narrative": {
+          "Acceptance": "Given the parent registration removed, the helper's unchanged copy denies the call; the real-agy run is owed."
+        }
+      }
+    ],
+    "tags": [
+      "swarm",
+      "agent-experience",
+      "area:installer",
+      "framework-gap"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7607",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7607: s2-outer: parent-root hook judges helper calls, missing hook denies (#7580)"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/7580",
+        "type": "x-xbrief/refs",
+        "title": "Issue #7580"
+      }
+    ],
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per harvested lean item (6), in list order (#6333)",
+      "sentences": [
+        "The parent-root hook decides. For a helper call, the outer launched from the parent root resolves the runtime from the parent root. It denies when any other workspace's `zzzz-directive` entry, or the outer file that entry runs, is not byte-identical to its own deposit. The outer launched from the helper root, on a helper call, also resolves the runtime from the parent root and emits no `overwrite`; its deny still blocks. A runtime or `node_modules/` copied into the helper worktree is never run.",
+        "Missing or broken parent hook denies. On a helper call, when the parent root's Directive hook registration or outer file is missing, unparseable or not Directive's, the call is denied. No user-level `~/.gemini/config/hooks.json` deposit is made. The guarantee is a chain and is stated as one: while the parent root's hook is present, item 7 denies every helper write to the helper's copied hook files and item 3 denies any call once that copy differs from the parent's deposit; so when the parent registration later disappears or the parent repo is deleted, the helper root's copy is still the parent's bytes and denies the call under this item. Directive does not claim enforcement when no Directive registration runs at all (agy runs nothing without a registered hook). A host-level test on a real agy build covers removal of the parent registration.",
+        "On a helper call, the parent-root run denies when the helper root's `zzzz-directive` entry or its outer file differs from the parent's deposit by any byte.",
+        "On a helper call, both runs resolve the runtime from the parent root, even when the helper worktree has its own `node_modules/`, and the helper-root run emits no `overwrite`.",
+        "On a helper call, a missing, unparseable or foreign parent hook registration or outer file denies the call.",
+        "Host-level tests on a real agy build show that a helper's attempt to delete or alter the parent root's Directive hook files is denied, that a helper's attempt to edit its own copied hook files is denied, and that after the parent registration is removed outside the helper, a helper call is denied by the helper root's unchanged copy."
+      ],
+      "admitted_source_sentences": [
+        "The parent-root hook decides. For a helper call, the outer launched from the parent root resolves the runtime from the parent root. It denies when any other workspace's `zzzz-directive` entry, or the outer file that entry runs, is not byte-identical to its own deposit. The outer launched from the helper root, on a helper call, also resolves the runtime from the parent root and emits no `overwrite`; its deny still blocks. A runtime or `node_modules/` copied into the helper worktree is never run.",
+        "Missing or broken parent hook denies. On a helper call, when the parent root's Directive hook registration or outer file is missing, unparseable or not Directive's, the call is denied. No user-level `~/.gemini/config/hooks.json` deposit is made. The guarantee is a chain and is stated as one: while the parent root's hook is present, item 7 denies every helper write to the helper's copied hook files and item 3 denies any call once that copy differs from the parent's deposit; so when the parent registration later disappears or the parent repo is deleted, the helper root's copy is still the parent's bytes and denies the call under this item. Directive does not claim enforcement when no Directive registration runs at all (agy runs nothing without a registered hook). A host-level test on a real agy build covers removal of the parent registration.",
+        "On a helper call, the parent-root run denies when the helper root's `zzzz-directive` entry or its outer file differs from the parent's deposit by any byte.",
+        "On a helper call, both runs resolve the runtime from the parent root, even when the helper worktree has its own `node_modules/`, and the helper-root run emits no `overwrite`.",
+        "On a helper call, a missing, unparseable or foreign parent hook registration or outer file denies the call.",
+        "Host-level tests on a real agy build show that a helper's attempt to delete or alter the parent root's Directive hook files is denied, that a helper's attempt to edit its own copied hook files is denied, and that after the parent registration is removed outside the helper, a helper call is denied by the helper root's unchanged copy."
+      ],
+      "admitted_source_digest": "57cc62c74c89730fade8424d6e2d5851e62e8a5ab58b709f9f75697f8ef60337",
+      "clauses": [
+        {
+          "id": 1,
+          "text": "The parent-root hook decides. For a helper call, the outer launched from the parent root resolves the runtime from the parent root. It denies when any other workspace's `zzzz-directive` entry, or the outer file that entry runs, is not byte-identical to its own deposit. The outer launched from the helper root, on a helper call, also resolves the runtime from the parent root and emits no `overwrite`; its deny still blocks. A runtime or `node_modules/` copied into the helper worktree is never run.",
+          "artifact_path": "packages/core/src/hooks/classify/agy-helper-outer.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Missing or broken parent hook denies. On a helper call, when the parent root's Directive hook registration or outer file is missing, unparseable or not Directive's, the call is denied. No user-level `~/.gemini/config/hooks.json` deposit is made. The guarantee is a chain and is stated as one: while the parent root's hook is present, item 7 denies every helper write to the helper's copied hook files and item 3 denies any call once that copy differs from the parent's deposit; so when the parent registration later disappears or the parent repo is deleted, the helper root's copy is still the parent's bytes and denies the call under this item. Directive does not claim enforcement when no Directive registration runs at all (agy runs nothing without a registered hook). A host-level test on a real agy build covers removal of the parent registration.",
+          "artifact_path": "packages/core/src/hooks/classify/agy-helper-outer.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "On a helper call, the parent-root run denies when the helper root's `zzzz-directive` entry or its outer file differs from the parent's deposit by any byte.",
+          "artifact_path": "packages/core/src/init-deposit/host-hook-outer-agy-helper.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "On a helper call, both runs resolve the runtime from the parent root, even when the helper worktree has its own `node_modules/`, and the helper-root run emits no `overwrite`.",
+          "artifact_path": "packages/core/src/init-deposit/host-hook-outer-agy-helper.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "On a helper call, a missing, unparseable or foreign parent hook registration or outer file denies the call.",
+          "artifact_path": "packages/core/src/init-deposit/host-hook-outer-agy-helper.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 6,
+          "text": "Host-level tests on a real agy build show that a helper's attempt to delete or alter the parent root's Directive hook files is denied, that a helper's attempt to edit its own copied hook files is denied, and that after the parent registration is removed outside the helper, a helper call is denied by the helper root's unchanged copy.",
+          "artifact_path": "packages/core/src/init-deposit/host-hook-outer-agy-helper.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "agy-helper-7580",
+        "size": "medium",
+        "file_scope": [
+          "packages/core/src/hooks/classify/agy-helper-outer.ts",
+          "packages/core/src/init-deposit/host-hook-outer.ts",
+          "packages/core/src/init-deposit/host-hook-outer-agy-helper.test.ts",
+          "packages/core/src/init-deposit/host-hook-outer.test.ts",
+          "changelog.d/7607-agy-helper-outer.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6686912095.json"
+        ],
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "verify_commands": [
+          "pnpm exec vitest run --reporter=dot packages/core/src/init-deposit/host-hook-outer-agy-helper.test.ts packages/core/src/init-deposit/host-hook-outer.test.ts"
+        ],
+        "expected_outputs": [
+          "on an agy helper call the deposited outer takes the runtime from the parent root and denies when the helper's copied hook entry or outer file differs from the parent's by any byte, or when the parent's hook registration, outer file or runtime is missing or broken"
+        ],
+        "model_tier": "standard"
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "issueBody": "Slice s2-outer of #7580. Bound lean: comment 7266140498 (record 7266184267).\r\n\r\nRefs #7580\r\n\r\ndeft-slice: #7580 s2-outer\r\n\r\n## Bound remedy items\r\n\r\n3. The parent-root hook decides. For a helper call, the outer launched from the parent root resolves the runtime from the parent root. It denies when any other workspace's `zzzz-directive` entry, or the outer file that entry runs, is not byte-identical to its own deposit. The outer launched from the helper root, on a helper call, also resolves the runtime from the parent root and emits no `overwrite`; its deny still blocks. A runtime or `node_modules/` copied into the helper worktree is never run.\r\n\r\n4. Missing or broken parent hook denies. On a helper call, when the parent root's Directive hook registration or outer file is missing, unparseable or not Directive's, the call is denied. No user-level `~/.gemini/config/hooks.json` deposit is made. The guarantee is a chain and is stated as one: while the parent root's hook is present, item 7 denies every helper write to the helper's copied hook files and item 3 denies any call once that copy differs from the parent's deposit; so when the parent registration later disappears or the parent repo is deleted, the helper root's copy is still the parent's bytes and denies the call under this item. Directive does not claim enforcement when no Directive registration runs at all (agy runs nothing without a registered hook). A host-level test on a real agy build covers removal of the parent registration.\r\n\r\n## Acceptance Criteria\r\n\r\n- [ ] On a helper call, the parent-root run denies when the helper root's `zzzz-directive` entry or its outer file differs from the parent's deposit by any byte.\r\n- [ ] On a helper call, both runs resolve the runtime from the parent root, even when the helper worktree has its own `node_modules/`, and the helper-root run emits no `overwrite`.\r\n- [ ] On a helper call, a missing, unparseable or foreign parent hook registration or outer file denies the call.\r\n- [ ] Host-level tests on a real agy build show that a helper's attempt to delete or alter the parent root's Directive hook files is denied, that a helper's attempt to edit its own copied hook files is denied, and that after the parent registration is removed outside the helper, a helper call is denied by the helper root's unchanged copy.\r\n\n",
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6686912095,
+        "origin": "deftai/directive#7607",
+        "id": "github.issue.6686912095"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "544fc3d12e0ad46fc9dfa0697e79b440fae03c1c3162cc62d2289c7062724c85"
+      },
+      "x-directive/spec-path-source": {
+        "schema": "deft.scope.spec-path-source.v1",
+        "repo": "deftai/directive",
+        "issue": 7580,
+        "leanCommentId": 7266140498,
+        "harvestDigest": "555a1ea82f8fbf4d856c7302ff0ef0098799d1ec9ceafe667f82b9d5bb26b405",
+        "slice": "s2-outer"
+      },
+      "kind": "story"
+    },
+    "id": "github.issue.6686912095",
+    "updated": "2026-11-30T02:17:53Z"
+  }
+}
