@@ -93,6 +93,26 @@ export function isAgyResearchSubagent(toolName: string | null, payload: unknown)
   return toolInput.TypeName === AGY_RESEARCH_SUBAGENT_TYPE;
 }
 
+/** The write-capable agy helper spawn pair (#7609): exactly `self` + `share`. */
+export const AGY_HELPER_SUBAGENT_TYPE = "self";
+export const AGY_HELPER_WORKSPACE = "share";
+
+/**
+ * True only for `invoke_subagent` with `TypeName` exactly `"self"` and `Workspace`
+ * exactly `"share"` (case-sensitive), read from a payload already passed through
+ * `normalizeAgyHookPayload`. Any other TypeName, and `Workspace` absent, `"inherit"`,
+ * `"branch"` or any other value, is not the pair (#7609). A true result only names the
+ * shape; admission needs the parent's ready ritual, live lease and an admitted story.
+ */
+export function isAgyHelperSpawnPair(toolName: string | null, payload: unknown): boolean {
+  if (toolName !== "invoke_subagent") return false;
+  const toolInput = record(record(payload)?.tool_input);
+  if (toolInput === null) return false;
+  return (
+    toolInput.TypeName === AGY_HELPER_SUBAGENT_TYPE && toolInput.Workspace === AGY_HELPER_WORKSPACE
+  );
+}
+
 /**
  * Fail-closed deny for a native agy spawn tool that is not a read-only research
  * child. The tool's `Workspace` mode does not name a child checkout and `Role` /

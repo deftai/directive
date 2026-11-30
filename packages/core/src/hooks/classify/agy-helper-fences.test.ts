@@ -4,6 +4,7 @@ import {
   type AgyHelperRecognised,
   type AgyHelperState,
   evaluateAgyHelperFence,
+  isAgyHelperSetupCommand,
   NO_CLAIM_HELPER_STATE,
 } from "./agy-helper-fences.js";
 
@@ -285,5 +286,104 @@ describe("agy helper fences (#7608)", () => {
     ).toBe("allow");
     expect(denied(w("C:\\Users\\dev\\other.txt"))).toBe(true);
     expect(denied(w("C:\\src\\repo\\.agents\\hooks.json"))).toBe(true);
+  });
+});
+
+describe("helper setup command exception (#7609)", () => {
+  const noState: AgyHelperState = {
+    claim: null,
+    ritualReady: false,
+    currentBranch: null,
+    isProtectedBranch: () => true,
+  };
+  const run = (command: string, state: AgyHelperState = noState) =>
+    evaluateAgyHelperFence(
+      "run_command",
+      { toolCall: { name: "run_command", args: { CommandLine: command } } },
+      shape,
+      state,
+      opts,
+    );
+
+  it("accepts one plain session:start / session:ready with the few allowed flags", () => {
+    for (const c of [
+      "deft session:start",
+      "deft session:ready",
+      "directive session:start --rearm",
+      "deft session:ready --session-id=host:agy:v1:abc",
+      "deft session:start --session-id host:agy:v1:abc --posture mutation",
+      "deft session:start --json --quiet --defer-owed",
+    ]) {
+      expect(isAgyHelperSetupCommand(c), c).toBe(true);
+    }
+  });
+
+  it("refuses everything outside that narrow set", () => {
+    for (const c of [
+      "deft session:start --project-root C:/x",
+      "deft session:start --project-root=C:/x",
+      "deft session:start --out-file x",
+      "deft session:start --session-id",
+      "deft session:start --session-id ;rm",
+      "deft session:start > x",
+      "deft session:start 2>&1",
+      "deft session:start | tee x",
+      "deft session:start && rm -rf .",
+      "deft session:start; rm x",
+      "deft session:start $(whoami)",
+      "FOO=1 deft session:start",
+      "sudo deft session:start",
+      "node deft session:start",
+      "deft session:startx",
+      "deft session:start extra",
+      "deft swarm:pre-dispatch --scope-id x",
+      "deft agy:admit-story --scope-id 1 --branch b",
+      "deft",
+      "",
+    ]) {
+      expect(isAgyHelperSetupCommand(c), c).toBe(false);
+    }
+  });
+
+  it("lets an unclaimed, unready helper run only its own setup", () => {
+    expect(run("deft session:start").verdict).toBe("allow");
+    expect(run("deft session:ready --rearm").verdict).toBe("allow");
+    for (const c of [
+      "deft session:start --project-root C:/x",
+      "git commit -m x",
+      "echo hi > a.txt",
+      "deft agy:admit-story --scope-id 1 --branch b",
+    ]) {
+      expect(run(c).verdict, c).toBe("deny");
+    }
+  });
+
+  it("still denies a file write and any spawn before the setup", () => {
+    for (const name of ["write_file", "edit_file"]) {
+      expect(
+        evaluateAgyHelperFence(
+          name,
+          { toolCall: { name, args: { Path: `${HELPER}/a.ts`, Content: "x" } } },
+          shape,
+          noState,
+          opts,
+        ).verdict,
+      ).toBe("deny");
+    }
+    expect(
+      evaluateAgyHelperFence(
+        "invoke_subagent",
+        { toolCall: { name: "invoke_subagent", args: { TypeName: "self", Workspace: "share" } } },
+        shape,
+        ready,
+        opts,
+      ).verdict,
+    ).toBe("deny");
+  });
+
+  it("denies a claimed helper that runs agy:admit-story", () => {
+    for (const c of ["deft agy:admit-story --scope-id 1 --branch b", "task agy:admit-story"]) {
+      expect(run(c, ready).verdict, c).toBe("deny");
+    }
   });
 });

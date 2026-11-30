@@ -262,6 +262,7 @@ export const CORE_MODULE_VERBS = [
   "swarm-complete-cohort",
   "swarm-finalize-cohort",
   "swarm-finalize-owed",
+  "agy-admit-story",
   "swarm-pre-dispatch",
   "swarm-readiness",
   "swarm-routing-verify",
@@ -2956,6 +2957,12 @@ async function loadCoreModuleHandler(verb: string, io: DispatchIo): Promise<Comm
         "@deftai/directive-core/dist/swarm/finalize-owed-cli.js"
       );
       return finalizeOwedMain;
+    }
+    case "agy-admit-story": {
+      const { agyAdmitStoryMain } = await import(
+        "@deftai/directive-core/dist/swarm/agy-helper-claim-cli.js"
+      );
+      return agyAdmitStoryMain;
     }
     case "swarm-pre-dispatch": {
       const { preDispatchMain } = await import(

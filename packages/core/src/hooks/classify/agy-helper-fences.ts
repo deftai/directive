@@ -3,8 +3,11 @@
  *
  * Given a call already classified as a helper call (agy-helper-shape.ts), decide
  * whether one gated tool call may run. Pure given its state and file system seams.
- * The claim record is not written yet (slice s4-admit-claim): with no claim every
- * helper write is denied (fail closed), and the spawn stays denied until s4 merges.
+ * The claim comes from the admitted-story record (agy-helper-record.ts, read by
+ * agy-helper-state.ts). With no claim, a revoked claim or an unready ritual every
+ * helper write is denied (fail closed), except the helper's own `session:start` /
+ * `session:ready` setup command (#7609): Directive's own process then writes the
+ * claim and the helper's ritual, lease and applying-host record in its own worktree.
  *
  * A helper call is denied when:
  * - it is a spawn (a helper never spawns);
@@ -52,7 +55,42 @@ export interface AgyHelperState {
   readonly isProtectedBranch: (branch: string) => boolean;
 }
 
-/** State used until s4 writes claims: nothing is claimed, nothing is ready. */
+const SETUP_VERBS = new Set(["session:start", "session:ready"]);
+const SETUP_PLAIN_FLAGS = /^--(rearm|json|quiet|defer-owed)$/;
+const SETUP_VALUE_FLAGS = /^--(session-id|posture)$/;
+const SETUP_EQ_FLAGS = /^--(session-id|posture)=[A-Za-z0-9:_.@-]+$/;
+const SETUP_VALUE = /^[A-Za-z0-9:_.@-]+$/;
+
+/**
+ * True only for one plain `deft|directive session:start|session:ready` command with
+ * the few flags a helper's setup needs: no other flag (so no `--project-root`), no
+ * redirect, substitution, chaining or environment prefix. It names Directive's own
+ * process, which writes the claim and the helper's own worktree state; it is not a
+ * path write the fence would otherwise judge.
+ */
+export function isAgyHelperSetupCommand(command: string): boolean {
+  if (/[<>`$]/.test(command)) return false;
+  const segments = splitSegments(command);
+  if (segments.length !== 1) return false;
+  const tokens = tokenize(segments[0] as string);
+  if (tokens === null || tokens.length < 2) return false;
+  const head = (tokens[0] as string).toLowerCase();
+  if (head !== "deft" && head !== "directive") return false;
+  if (!SETUP_VERBS.has(tokens[1] as string)) return false;
+  const rest = tokens.slice(2);
+  for (let i = 0; i < rest.length; i += 1) {
+    const t = rest[i] as string;
+    if (SETUP_PLAIN_FLAGS.test(t) || SETUP_EQ_FLAGS.test(t)) continue;
+    if (SETUP_VALUE_FLAGS.test(t) && SETUP_VALUE.test(rest[i + 1] ?? "")) {
+      i += 1;
+      continue;
+    }
+    return false;
+  }
+  return true;
+}
+
+/** State used when the claim record cannot be read: nothing is claimed, nothing is ready. */
 export const NO_CLAIM_HELPER_STATE: AgyHelperState = {
   claim: null,
   ritualReady: false,
@@ -487,6 +525,9 @@ function judgeShell(command: string, ctx: PathContext, current: string): string 
     while (tokens.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[0] as string))
       tokens.shift();
     if (tokens.length === 0) continue;
+    if (tokens.some((t) => /(^|\s|=)(deft:)?agy[:-]admit-story$/.test(t))) {
+      return "a helper never admits stories (agy:admit-story)";
+    }
     const head = (tokens[0] as string).toLowerCase();
     if (CHDIR_VERBS.has(head)) return `${head} changes the directory the fence checks from`;
     const targets: string[] = redirectTargets(seg);
@@ -529,6 +570,10 @@ export function evaluateAgyHelperFence(
   const name = toolName ?? "this tool";
   if (toolName === "invoke_subagent" || toolName === "run_workflow" || toolName === "swarm") {
     return deny(`a helper never spawns (${name})`);
+  }
+  if (toolName === "run_command") {
+    const setup = hookShellCommand(normalizeAgyHookPayload(payload), "agy");
+    if (setup !== null && isAgyHelperSetupCommand(setup)) return ALLOW;
   }
   const claim = state.claim;
   if (claim === null) return deny("the helper has no claimed story");

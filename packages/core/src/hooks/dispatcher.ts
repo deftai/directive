@@ -122,6 +122,7 @@ import { markRitualStaleAfterCompact } from "../session/ritual-sentinel.js";
 import { formatSessionStartRecoveryCommand } from "../session/session-start.js";
 import { runSessionStartHookWrite } from "../session/session-start-hook.js";
 import {
+  AGY_HELPER_DESTINATION_KIND,
   allocatedWorktreeMatches,
   applyCursorNurseryOccupancy,
   consultImplementSpawnOccupancy,
@@ -162,7 +163,6 @@ import {
   type AgyHelperState,
   agyHelperFenceDenialMessage,
   evaluateAgyHelperFence,
-  NO_CLAIM_HELPER_STATE,
 } from "./classify/agy-helper-fences.js";
 import {
   agyHelperDirDenial,
@@ -170,7 +170,14 @@ import {
   readAgyHelperShape,
 } from "./classify/agy-helper-shape.js";
 import {
+  type AgyHelperSpawnAdmissionInput,
+  evaluateAgyHelperSpawnAdmission,
+  hasUnclaimedAdmittedStory,
+  readAgyHelperState,
+} from "./classify/agy-helper-state.js";
+import {
   agyUnsupportedSpawnDenialMessage,
+  isAgyHelperSpawnPair,
   isAgyResearchSubagent,
   isAgyUnsupportedSpawnTool,
   normalizeAgyHookPayload,
@@ -4807,6 +4814,97 @@ function applyRoutingConjunct(
   return next;
 }
 
+/**
+ * #7609: admission of the agy write-capable helper spawn (`self` + `share`). Allowed
+ * only with the parent's ready gated ritual (bound to its own id), a live occupancy
+ * lease it owns, and at least one admitted, unclaimed story. The spawn has its own
+ * destination kind; no reservation is minted (agy creates the worktree).
+ */
+function decideAgyHelperSpawn(
+  input: HookDispatchInput,
+  toolName: string,
+  seams: HookPolicySeams,
+): HookDecision {
+  const environ = input.environ ?? process.env;
+  const root = resolve(input.projectRoot);
+  const runGit = memoizeGitRunner(seams.ritualRunGit ?? defaultGitRunner);
+  const refuse = (why: string): HookDecision =>
+    deny(
+      input,
+      "spawn-not-ready",
+      toolName,
+      `Directive denied agy ${toolName} (self + share): ${why}.`,
+    );
+  const consult = consultImplementSpawnOccupancy({
+    payload: input.payload,
+    payloadRoot: root,
+    host: input.host,
+    environ,
+    runGit,
+  });
+  if (!consult.allow || consult.destination.kind !== AGY_HELPER_DESTINATION_KIND) {
+    return refuse("the spawn destination consult did not name the agy helper kind");
+  }
+  const intent = evaluateIntentCeilingFromEnv("implement", environ);
+  if (!intent.allowed) return deny(input, "intent-ceiling-deny", toolName, intent.reason);
+  const actor = resolveMutationActor(input, environ);
+  if (actor.issue !== null)
+    return refuse(actor.message ?? "the parent session identity is unusable");
+  let ritual: VerifyResult;
+  try {
+    ritual = (
+      seams.verifyRitual ??
+      seams.inspectRitual ??
+      ((r) =>
+        verifySessionRitual(
+          r,
+          writeGateRitualOptions({
+            bypass: false,
+            runner: seams.ritualRunner,
+            detectWorkSelection: seams.detectWorkSelection,
+            runGit,
+            applyingHost: input.host,
+          }),
+        ))
+    )(root);
+  } catch {
+    return refuse("the parent's gated ritual could not be inspected");
+  }
+  const lease = evaluateOccupancyWriteGate(root, {
+    sessionId: actor.sessionId,
+    env: actor.hostAuthoritative ? {} : environ,
+    leaseRoot: root,
+  });
+  const identity = resolveHookHostIdentity(input.host, input.payload, environ);
+  const admission: AgyHelperSpawnAdmissionInput = {
+    ritualCode: ritual.code,
+    ritualBoundSessionId: ritual.boundSessionId,
+    actorSessionId: actor.sessionId ?? null,
+    liveLeaseOwner: lease.allow && lease.admitted === "owner" && lease.occupant !== null,
+    parentConversationId: identity.status === "ok" ? identity.rawSessionId : null,
+    commonDir: gitCommonDir(root, runGit),
+  };
+  const verdict = evaluateAgyHelperSpawnAdmission(admission, hasUnclaimedAdmittedStory);
+  if (!verdict.ok) return refuse(verdict.reason);
+  return applyRoutingConjunct(
+    input,
+    toolName,
+    {
+      verdict: "allow",
+      code: "spawn-ready",
+      event: input.event,
+      host: input.host,
+      toolName,
+      projectRoot: root,
+      message:
+        "Directive admitted the agy helper spawn (self + share): the parent has a ready gated " +
+        "ritual, a live lease and an admitted, unclaimed story.",
+      scopePath: null,
+    },
+    "implement",
+  );
+}
+
 function decideLauncherFamilyArgv(
   input: HookDispatchInput,
   toolName: string,
@@ -4991,7 +5089,15 @@ function routeHookDecision(
         agyTool,
         input.payload,
         helperShape,
-        (seams.agyHelperState ?? (() => NO_CLAIM_HELPER_STATE))(helperShape),
+        (
+          seams.agyHelperState ??
+          ((shape) =>
+            readAgyHelperState(shape, input.payload, {
+              environ: input.environ ?? process.env,
+              runGit: seams.ritualRunGit ?? defaultGitRunner,
+              ...(seams.inspectRitual !== undefined ? { inspectRitual: seams.inspectRitual } : {}),
+            }))
+        )(helperShape),
       );
       if (fence.verdict === "deny") {
         return deny(
@@ -5026,6 +5132,12 @@ function routeHookDecision(
         },
         "explore",
       );
+    }
+    // #7609: the one write-capable admission, exactly `self` + `share`. A helper or an
+    // unknown shape under the worktrees folder was denied above, so only the parent
+    // session reaches here.
+    if (agyTool !== null && isAgyHelperSpawnPair(agyTool, input.payload)) {
+      return decideAgyHelperSpawn(input, agyTool, seams);
     }
     if (agyTool !== null && isAgyUnsupportedSpawnTool(agyTool)) {
       return deny(input, "spawn-not-ready", agyTool, agyUnsupportedSpawnDenialMessage(agyTool));
