@@ -13,6 +13,7 @@ import {
 import { createRequire } from "node:module";
 import { platform } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 import { NON_PRODUCT_DIRS } from "../fs/non-product-dirs.js";
 import { SUBPROCESS_MAX_BUFFER } from "../subprocess/max-buffer.js";
 
@@ -44,7 +45,40 @@ type ArchiverModule = {
   TarArchive: new (options?: object) => ArchiverInstance;
 };
 
-const { ZipArchive, TarArchive } = createRequire(import.meta.url)("archiver") as ArchiverModule;
+// archiver is a devDependency used only by the release build (#7629): the
+// published runtime must not install it, so it is loaded lazily when an archive
+// is packed and importing this module never requires it.
+// The release may run from an installed runtime (no archiver beside it), so
+// archiver is also resolved from the framework checkout being released, where
+// the workspace devDependencies are installed.
+let archiverRequire: NodeJS.Require | null = null;
+
+function resolveArchiverRequire(root?: string): NodeJS.Require {
+  const anchors = [import.meta.url];
+  if (root) {
+    anchors.push(
+      pathToFileURL(join(resolve(root), "packages", "core", "package.json")).href,
+      pathToFileURL(join(resolve(root), "package.json")).href,
+    );
+  }
+  for (const anchor of anchors) {
+    const req = createRequire(anchor);
+    try {
+      req.resolve("archiver");
+      return req;
+    } catch {
+      // try the next anchor
+    }
+  }
+  // Not found anywhere: fall back to the module-relative require so Node reports
+  // its own "Cannot find module 'archiver'" (run `pnpm install` in the checkout).
+  return createRequire(import.meta.url);
+}
+
+function loadArchiver(root?: string): ArchiverModule {
+  archiverRequire = resolveArchiverRequire(root);
+  return archiverRequire("archiver") as ArchiverModule;
+}
 
 /**
  * Shared "not product source" core (#3487) plus the coverage artifacts only the
@@ -172,7 +206,7 @@ function paxRawRecord(key: string, value: Buffer): Buffer {
 }
 
 function loadZipArchiveEntry(): ZipArchiveEntryCtor {
-  const archiverReq = createRequire(import.meta.url);
+  const archiverReq = archiverRequire ?? resolveArchiverRequire();
   const zipReq = createRequire(archiverReq.resolve("archiver"));
   const commons = createRequire(zipReq.resolve("zip-stream"))("compress-commons") as {
     ZipArchiveEntry?: ZipArchiveEntryCtor;
@@ -184,7 +218,7 @@ function loadZipArchiveEntry(): ZipArchiveEntryCtor {
 }
 
 function loadTarHeaders(): TarHeaders {
-  const archiverReq = createRequire(import.meta.url);
+  const archiverReq = archiverRequire ?? resolveArchiverRequire();
   const zipReq = createRequire(archiverReq.resolve("archiver"));
   const tarMain = zipReq.resolve("tar-stream");
   const loaded = createRequire(tarMain)("./headers.js") as TarHeaders;
@@ -701,10 +735,12 @@ export async function buildArchive(
   const total = entries.length;
   onProgress({ stage: "scan", detail: `found ${total} files`, current: total, total });
 
+  const archiver = loadArchiver(root);
   const uninstallNameHook = installBytePreservingMemberNames();
   try {
     await new Promise<void>((resolvePromise, reject) => {
       const out = createWriteStream(output);
+      const { ZipArchive, TarArchive } = archiver;
       const archive =
         fmt === "zip"
           ? new ZipArchive({ zlib: { level: 9 } })

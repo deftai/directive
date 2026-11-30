@@ -449,7 +449,6 @@
   "dependencies": {
     "@deftai/directive-content": "workspace:*",
     "@deftai/directive-types": "workspace:*",
-    "archiver": "^8.0.0",
     "minimatch": "^11.0.1",
     "parse5": "^7.3.0",
     "typescript": "^5.9.3"
@@ -459,6 +458,7 @@
     "test": "pnpm -w exec vitest run --coverage packages/core/src"
   },
   "devDependencies": {
-    "@types/archiver": "^8.0.0"
+    "@types/archiver": "^8.0.0",
+    "archiver": "^8.0.0"
   }
 }
