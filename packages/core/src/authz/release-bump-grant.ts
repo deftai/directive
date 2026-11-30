@@ -43,7 +43,9 @@ export const RELEASE_BUMP_VERSION_PREFIX = "release-bump:version:";
 /** Sidecar directory under `.deft/authz/`. */
 export const RELEASE_BUMP_STATE_DIR = "release-bump";
 
-const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+// Strict semver 2.0: no leading zeros in numeric parts, no empty prerelease or build identifiers.
+const SEMVER_RE =
+  /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 const GLOB_CHARS_RE = /[*?[\]{}!]/;
 
 export function isReleaseBumpTemplateName(name: string): boolean {
@@ -373,11 +375,9 @@ export function mutateReleaseBumpState<T>(
       return { ok: false, reason: `release-bump state of ${grantId} is unreadable` };
     const next = fn(grant, state);
     if ("refuse" in next) return { ok: false, reason: next.refuse };
-    if (seams.saveGrantToo !== undefined) {
-      const updated = seams.saveGrantToo(grant);
-      const saved = saveGrantUnderStoreLock(storeRoot, updated);
-      if (!saved.ok) return { ok: false, reason: saved.reason };
-    }
+    // Sidecar first: a failed sidecar write leaves the grant unspent and untouched. A
+    // failed grant save after it leaves the sidecar spent, which every consumer reads
+    // as spent (fail closed), and the next settle repeats the grant save.
     try {
       writeJsonContained(storeRoot, releaseBumpStatePath(storeRoot, grantId), next.state);
     } catch (err) {
@@ -385,6 +385,11 @@ export function mutateReleaseBumpState<T>(
         ok: false,
         reason: `release-bump state write failed: ${err instanceof Error ? err.message : String(err)}`,
       };
+    }
+    if (seams.saveGrantToo !== undefined) {
+      const updated = seams.saveGrantToo(grant);
+      const saved = saveGrantUnderStoreLock(storeRoot, updated);
+      if (!saved.ok) return { ok: false, reason: saved.reason };
     }
     return { ok: true, value: next.value };
   });

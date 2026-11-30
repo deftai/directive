@@ -12,6 +12,7 @@ import { mintHumanOriginGrant } from "./actions.js";
 import { authzAuditPath } from "./paths.js";
 import {
   isReleaseBumpTemplateName,
+  markReleaseBumpSpent,
   mintReleaseBumpTemplateGrant,
   mutateReleaseBumpState,
   parseReleaseBumpBinding,
@@ -65,6 +66,24 @@ describe("release-bump template mint (#6235 B2)", () => {
     });
     expect(AUTHZ_OPERATIONS).toContain("release-bump");
     expect(readFileSync(authzAuditPath(root), "utf8")).toMatch(/release-bump:mint/);
+  });
+
+  it("refuses malformed versions: leading zeros and empty prerelease identifiers", () => {
+    const root = makeRepo();
+    for (const target of [
+      "01.2.3",
+      "1.02.3",
+      "1.2.3-.",
+      "1.2.3-a..b",
+      "1.2.3-01",
+      "1.2.3+",
+      "1.2",
+    ]) {
+      expect(mintReleaseBumpTemplateGrant({ ...base(root), target }).ok, target).toBe(false);
+    }
+    for (const target of ["0.0.0", "1.2.3", "1.2.3-rc.1", "1.2.3-0a.b-c+build.5"]) {
+      expect(mintReleaseBumpTemplateGrant({ ...base(root), target }).ok, target).toBe(true);
+    }
   });
 
   it("refuses a glob, a range, a missing worktree or branch and a bad expiry", () => {
@@ -209,6 +228,26 @@ describe("release-bump grant selection (#6235 B2)", () => {
 });
 
 describe("release-bump sidecar state (#6235 B3 / B4)", () => {
+  it("a failed sidecar write leaves the grant unspent; a spend that lands is read as spent", () => {
+    const root = makeRepo();
+    const minted = mintReleaseBumpTemplateGrant(base(root));
+    if (!minted.ok) throw new Error(minted.reason);
+    const id = minted.grant.id;
+    // A directory where the sidecar file belongs makes the sidecar publish fail.
+    mkdirSync(releaseBumpStatePath(root, id), { recursive: true });
+    const failed = markReleaseBumpSpent({ storeRoot: root, grantId: id, commit: "c".repeat(40) });
+    expect(failed.ok).toBe(false);
+    expect(loadGrant(root, id)?.semantics.usedAt).toBeNull();
+    expect(
+      selectReleaseBumpGrant({ storeRoot: root, worktree: root, branch: "bump-branch" }).ok,
+    ).toBe(true);
+    rmSync(releaseBumpStatePath(root, id), { recursive: true, force: true });
+    const spent = markReleaseBumpSpent({ storeRoot: root, grantId: id, commit: "c".repeat(40) });
+    expect(spent.ok).toBe(true);
+    expect(readReleaseBumpState(root, id)?.spent?.commit).toBe("c".repeat(40));
+    expect(loadGrant(root, id)?.semantics.usedAt).not.toBeNull();
+  });
+
   it("serializes writers under the store lock and refuses an unreadable state", () => {
     const root = makeRepo();
     const minted = mintReleaseBumpTemplateGrant(base(root));
