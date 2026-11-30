@@ -762,6 +762,8 @@ export interface MergeTimeForge {
     after: string | null,
   ) => ForgePage<PrFileEntry>;
   readonly probeRateLimit: () => RateLimitSnapshot | null;
+  /** Last probe failure detail (null after a success), for the refusal text (#7581). */
+  readonly probeRateLimitError?: () => string | null;
   readonly nowMs: () => number;
   /**
    * One REST page of open PRs whose base is this repository, fork heads
@@ -839,7 +841,13 @@ export function makeScanBudget(forge: MergeTimeForge): ScanBudget {
     const clock = wallClock();
     if (clock !== null) return clock;
     const rate = forge.probeRateLimit();
-    if (rate === null) return "scan budget unknown: live rate-limit probe failed";
+    if (rate === null) {
+      const detail = forge.probeRateLimitError?.() ?? null;
+      return (
+        `scan budget unknown: live rate-limit probe failed${detail ? `: ${detail}` : ""}; ` +
+        "the failure is often transient, so re-run the same `deft scope:complete` command"
+      );
+    }
     return rate[bucket] < floor
       ? `scan budget exhausted: ${label} remaining ${rate[bucket]} < ${floor}`
       : null;
@@ -1836,31 +1844,74 @@ export function liveRunGh(runGh: RunGhFn): RunGhFn {
   return runGh === defaultRunGh ? (cmd) => defaultRunGh(cmd, "gh") : runGh;
 }
 
-function probeLiveRateLimit(runGh: RunGhFn): RateLimitSnapshot | null {
-  const cmd = ["gh", "api", "rate_limit"];
+/** Probe attempts before the budget is treated as unknown (#7581). */
+export const RATE_LIMIT_PROBE_ATTEMPTS = 3;
+/** Backoff before each retry of the probe, in ms. */
+const RATE_LIMIT_PROBE_BACKOFF_MS: readonly number[] = [500, 1500];
+
+function blockingSleep(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function probeLiveRateLimitOnce(
+  runGh: RunGhFn,
+): { snapshot: RateLimitSnapshot } | { error: string } {
   let result: RunGhResult;
   try {
-    result = liveRunGh(runGh)(cmd);
-  } catch {
-    return null;
+    result = liveRunGh(runGh)(["gh", "api", "rate_limit"]);
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
   }
-  if (result.returncode !== 0) return null;
+  if (result.returncode !== 0) {
+    const detail = (result.stderr ?? "").trim().slice(-300);
+    return { error: `gh exited ${result.returncode}${detail ? `: ${detail}` : ""}` };
+  }
   try {
     const resources = asRecord(asRecord(JSON.parse(result.stdout))?.resources);
     const graphql = asRecord(resources?.graphql)?.remaining;
     const core = asRecord(resources?.core)?.remaining;
-    if (typeof graphql !== "number" || typeof core !== "number") return null;
-    return { graphqlRemaining: graphql, coreRemaining: core };
+    if (typeof graphql !== "number" || typeof core !== "number") {
+      return { error: "rate_limit payload missing graphql/core remaining" };
+    }
+    return { snapshot: { graphqlRemaining: graphql, coreRemaining: core } };
   } catch {
-    return null;
+    return { error: "rate_limit payload is not valid JSON" };
   }
+}
+
+/**
+ * Probe `gh api rate_limit`, retrying a transient failure a fixed number of
+ * times with short backoff (#7581). Still null (fail closed) when every
+ * attempt fails; `onError` receives the last failure detail (null on success).
+ */
+function probeLiveRateLimit(
+  runGh: RunGhFn,
+  sleep: (ms: number) => void,
+  onError: (detail: string | null) => void,
+): RateLimitSnapshot | null {
+  let last = "";
+  for (let attempt = 0; attempt < RATE_LIMIT_PROBE_ATTEMPTS; attempt += 1) {
+    if (attempt > 0) sleep(RATE_LIMIT_PROBE_BACKOFF_MS[attempt - 1] ?? 1500);
+    const outcome = probeLiveRateLimitOnce(runGh);
+    if ("snapshot" in outcome) {
+      onError(null);
+      return outcome.snapshot;
+    }
+    last = outcome.error;
+  }
+  onError(`${last} (after ${RATE_LIMIT_PROBE_ATTEMPTS} attempts)`);
+  return null;
 }
 
 /**
  * Live forge reads for merge-time association (#5710): GraphQL pages, REST
  * changed files with rename sources, and the uncached `gh api rate_limit`.
  */
-export function defaultMergeTimeForge(runGh: RunGhFn = defaultRunGh): MergeTimeForge {
+export function defaultMergeTimeForge(
+  runGh: RunGhFn = defaultRunGh,
+  sleep: (ms: number) => void = blockingSleep,
+): MergeTimeForge {
+  let probeError: string | null = null;
   const prVars = (repository: string, prNumber: number, after: string | null) => {
     const parsed = parseOwnerRepo(repository);
     return parsed === null
@@ -1907,7 +1958,11 @@ export function defaultMergeTimeForge(runGh: RunGhFn = defaultRunGh): MergeTimeF
     fetchPrFilesPage: (repository, prNumber, after) =>
       fetchPrFilesPageLive(runGh, repository, prNumber, after),
     listOpenPrsPage: (repository, after) => fetchOpenPrsPageLive(runGh, repository, after),
-    probeRateLimit: () => probeLiveRateLimit(runGh),
+    probeRateLimit: () =>
+      probeLiveRateLimit(runGh, sleep, (detail) => {
+        probeError = detail;
+      }),
+    probeRateLimitError: () => probeError,
     nowMs: () => Date.now(),
   };
 }
