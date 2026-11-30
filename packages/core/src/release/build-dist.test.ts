@@ -298,9 +298,11 @@ describe("build-dist helpers", () => {
   // #7629: archiver is a devDependency, so importing the module must not require it.
   it("loads archiver lazily, never at module load", () => {
     const src = readFileSync(new URL("./build-dist.ts", import.meta.url), "utf8");
-    const requires = src.split("\n").filter((l) => /\)\("archiver"\)/.test(l));
-    expect(requires).toHaveLength(1);
-    expect(requires[0]).toMatch(/^\s+return /);
+    const lines = src.split("\n");
+    // No import of archiver, and no module-level (unindented) require of it.
+    expect(lines.filter((l) => /from "archiver"/.test(l))).toEqual([]);
+    expect(lines.filter((l) => /^\S.*require.*"archiver"/.test(l))).toEqual([]);
+    expect(lines.filter((l) => /^(const|let|var) .*\("archiver"\)/.test(l))).toEqual([]);
   });
 
   // Regression guard for the archiver v8 class-API migration: archiver v8 dropped the

@@ -19,11 +19,14 @@ function readPkg(name: "core" | "runtime"): Pkg {
 
 const BUILD_ONLY = ["archiver", "readdir-glob"] as const;
 
+/** Every `||` alternative of the range must start at a patched version. */
 function minimatchLowerBoundIsPatched(range: string): boolean {
-  const m = /(\d+)\.(\d+)\.(\d+)/.exec(range);
-  if (!m) return false;
-  const [major, minor, patch] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  return major > 11 || (major === 11 && (minor > 0 || patch >= 1));
+  return range.split("||").every((alt) => {
+    const m = /(\d+)\.(\d+)\.(\d+)/.exec(alt);
+    if (!m) return false;
+    const [major, minor, patch] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    return major > 11 || (major === 11 && (minor > 0 || patch >= 1));
+  });
 }
 
 describe("published runtime dependency list (#7629)", () => {
