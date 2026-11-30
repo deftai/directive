@@ -125,6 +125,25 @@ describe.each([
     );
   });
 
+  it("rejects a cwd outside the helper root before trusting the shape (#7608)", () => {
+    const b = build(w);
+    expect(read(b.payload({ cwd: w.parent }), b.fs).kind).toBe("unknown-helper-dir");
+    expect(read(b.payload({ cwd: "relative/dir" }), b.fs).kind).toBe("unknown-helper-dir");
+    expect(read(b.payload({ cwd: `${b.payloadRoot}${w.sep}sub` }), b.fs).kind).toBe("helper");
+  });
+
+  it("matches the worktrees folder by path segments, not text (#7608)", () => {
+    const b = build(w);
+    // A look-alike name containing the text as a substring is an ordinary session.
+    const fake = `${w.parent}${w.sep}x.gemini${w.sep}antigravity-cli${w.sep}worktrees-old`;
+    expect(read({ cwd: fake, workspacePaths: [fake] }, b.fs).kind).toBe("not-helper");
+    // A relative entry with the real segments is judged as a helper-looking path.
+    const rel = `.gemini${w.sep}antigravity-cli${w.sep}worktrees${w.sep}x`;
+    expect(read({ cwd: rel, workspacePaths: [rel, w.parent] }, b.fs).kind).toBe(
+      "unknown-helper-dir",
+    );
+  });
+
   it("rejects workspacePaths of the wrong length or order", () => {
     const b = build(w);
     for (const workspacePaths of [
