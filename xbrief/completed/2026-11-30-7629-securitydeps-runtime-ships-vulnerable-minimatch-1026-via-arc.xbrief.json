@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7629",
-    "updated": "2026-11-30T03:14:03Z"
+    "updated": "2026-11-30T04:39:09Z"
   },
   "plan": {
     "title": "security(deps): runtime ships vulnerable minimatch 10.2.6 via archiver -> readdir-glob 3 (GHSA-g3hv-75wg-m249)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "security(deps): runtime ships vulnerable minimatch 10.2.6 via archiver -> readdir-glob 3 (GHSA-g3hv-75wg-m249)",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7629",
@@ -18,23 +18,51 @@
     "items": [
       {
         "title": "`archiver` is not a runtime dependency of `@deftai/directive-core` or of the staged `@deftai/directive-runtime` package; it is a devDependency used only by the release build.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ebbe99110723948e4f4e76de2167ac36b7bc0e40",
+          "recorded_at": "2026-11-30T04:39:09Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Importing the release module never requires `archiver`; the release build loads it lazily when it packs an archive.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ebbe99110723948e4f4e76de2167ac36b7bc0e40",
+          "recorded_at": "2026-11-30T04:39:09Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "A regression test asserts the runtime package's declared dependencies contain no `archiver`, `readdir-glob`, or `minimatch` below 11.0.1.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ebbe99110723948e4f4e76de2167ac36b7bc0e40",
+          "recorded_at": "2026-11-30T04:39:09Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "The build-dist tests still pass and the release archive still builds.",
-        "status": "proposed",
-        "id": "clause.4"
+        "status": "completed",
+        "id": "clause.4",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ebbe99110723948e4f4e76de2167ac36b7bc0e40",
+          "recorded_at": "2026-11-30T04:39:09Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -139,9 +167,38 @@
         "github_issue_id": 6687461693,
         "origin": "deftai/directive#7629",
         "id": "github.issue.6687461693"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "0d3895bd5f5a210ac1df92e4098ce4c383ac2de1",
+        "prNumber": 7640,
+        "prBase": "master",
+        "mergeCommit": "ebbe99110723948e4f4e76de2167ac36b7bc0e40",
+        "deliveryBranch": "master",
+        "deliveryCommit": "74a1b67985d8a11a616dbc41768e23fcf300418f",
+        "verifiedAt": "2026-11-30T04:39:09Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7634
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T04:39:09Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T04:39:09Z"
       }
     },
     "id": "github.issue.6687461693",
-    "updated": "2026-11-30T03:14:03Z"
+    "updated": "2026-11-30T04:39:09Z"
   }
 }
