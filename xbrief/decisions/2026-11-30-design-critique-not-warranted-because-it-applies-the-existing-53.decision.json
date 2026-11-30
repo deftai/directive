@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-because-it-applies-the-existing-53",
+  "decision": "design-critique: not warranted, because it applies the existing #5364 branch-name grammar and tracking fetch argv to release inputs (fail closed on invalid names); no new policy, gate or authority.",
+  "governingRule": {
+    "description": "Release base-branch input uses the closed branch-name grammar before any git fetch or push",
+    "path": "packages/core/src/policy/delivery-branch.ts",
+    "rfc2119": "MUST"
+  },
+  "alternativesConsidered": [
+    {
+      "option": "arc with design critique"
+    },
+    {
+      "option": "validate only at git call sites"
+    }
+  ],
+  "whyWinner": "Reuses the existing grammar at the input boundary; no new policy or authority",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-11-30T09:41:09Z",
+  "revisitTrigger": "If release inputs gain new ref-valued flags",
+  "tags": [
+    "security"
+  ],
+  "relatedIssues": [
+    7659
+  ]
+}
