@@ -126,6 +126,52 @@ describe("runDecisionWrite", () => {
     expect(scopeDoc.plan.narratives.Decisions).toContain(result.path);
   });
 
+  it("treats a #N scope ref as an issue ref: writes the decision, parses nothing (#7582)", () => {
+    const root = makeProject();
+    const result = runDecisionWrite({ ...baseInput, scope: "#7582", projectRoot: root });
+    expect(result.exitCode).toBe(0);
+    expect(result.scopePath).toBeNull();
+    expect(existsSync(join(root, result.path as string))).toBe(true);
+    expect(result.message).toContain("issue ref");
+  });
+
+  it("names the file and parse error when a scope file is not JSON, and says the decision was written (#7582)", () => {
+    const root = makeProject();
+    const scope = "xbrief/active/notes.xbrief.json";
+    writeFileSync(join(root, scope), "# 7582 notes\nnot json\n", "utf8");
+    const result = runDecisionWrite({ ...baseInput, scope, projectRoot: root });
+    expect(result.exitCode).toBe(2);
+    expect(result.message).toContain("WAS written");
+    expect(result.message).toContain(scope);
+    expect(result.message).toContain("could not parse");
+    expect(result.message).toContain("Unexpected token");
+    expect(result.message).toContain("--force");
+    expect(existsSync(join(root, result.path as string))).toBe(true);
+  });
+
+  it("does not treat a #-prefixed file name as an issue ref (#7582)", () => {
+    const root = makeProject();
+    const scope = "xbrief/active/#7582.xbrief.json";
+    writeFileSync(
+      join(root, scope),
+      JSON.stringify({ xBRIEFInfo: { version: "0.8" }, plan: { id: "x", narratives: {} } }),
+      "utf8",
+    );
+    const result = runDecisionWrite({ ...baseInput, scope, projectRoot: root });
+    expect(result.exitCode).toBe(0);
+    expect(result.scopePath).toBe(scope);
+  });
+
+  it("refuses a non-.json scope file without JSON-parsing it (#7582)", () => {
+    const root = makeProject();
+    const scope = "xbrief/active/#7582.md";
+    writeFileSync(join(root, scope), "# heading\n", "utf8");
+    const result = runDecisionWrite({ ...baseInput, scope, projectRoot: root });
+    expect(result.exitCode).toBe(2);
+    expect(result.message).toContain("not a JSON file");
+    expect(result.message).not.toContain("Unexpected token");
+  });
+
   it("supports body-file input", () => {
     const root = makeProject();
     const bodyPath = join(root, "body.json");
