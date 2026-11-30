@@ -12,6 +12,7 @@ import {
   isOutsideProjectRootWrite,
 } from "../hooks/outside-project-root.js";
 import { destLiteralIsRelativeProtected, harvestDestsOfWriteForRealpath } from "./classify.js";
+import { pathIsSpawnSeatStoreDir } from "./protected-store-dirs.js";
 
 function posixRelative(fromAbs: string, toAbs: string): string {
   return relative(fromAbs, toAbs).split(sep).join("/").replace(/\\/g, "/");
@@ -19,6 +20,7 @@ function posixRelative(fromAbs: string, toAbs: string): string {
 
 function relIsProtectedDirectiveDest(relPosix: string): boolean {
   const p = relPosix.replace(/\\/g, "/").toLowerCase();
+  if (pathIsSpawnSeatStoreDir(p)) return true;
   if (p === ".deft/authz" || p.startsWith(".deft/authz/")) return true;
   if (p === ".deft/approved-scope" || p.startsWith(".deft/approved-scope/")) return true;
   const segments = p.split("/").filter((s) => s.length > 0);
@@ -32,6 +34,24 @@ function relIsProtectedDirectiveDest(relPosix: string): boolean {
 }
 
 export function resolvedDestIsPayloadRootProtected(projectRoot: string, dest: string): boolean {
+  return resolvedDestRelMatches(projectRoot, dest, relIsProtectedDirectiveDest);
+}
+
+/**
+ * True when a dest realpath-resolves into the spawn-seat store under the payload
+ * root, including through a flag-named symlink. Store-only: unlike
+ * {@link resolvedDestIsPayloadRootProtected} it does not treat the flag basenames
+ * themselves as protected (#7411).
+ */
+export function resolvedDestIsInSpawnSeatStore(projectRoot: string, dest: string): boolean {
+  return resolvedDestRelMatches(projectRoot, dest, pathIsSpawnSeatStoreDir);
+}
+
+function resolvedDestRelMatches(
+  projectRoot: string,
+  dest: string,
+  matches: (relPosix: string) => boolean,
+): boolean {
   const trimmed = dest.trim();
   if (trimmed.length === 0) return false;
   if (isOutsideProjectRootWrite(projectRoot, trimmed)) return false;
@@ -68,7 +88,7 @@ export function resolvedDestIsPayloadRootProtected(projectRoot: string, dest: st
   }
   const rel = posixRelative(projectReal, resolved);
   if (rel === "" || isLexicalOutsideProjectRoot(rel)) return false;
-  return relIsProtectedDirectiveDest(rel);
+  return matches(rel);
 }
 
 /**
