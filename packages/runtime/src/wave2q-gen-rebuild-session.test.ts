@@ -18,7 +18,7 @@ import { runSetup } from "./setup.js";
 const TEMPS: string[] = [];
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(HERE, "..", "..", "..");
-const TSX = join(REPO_ROOT, "node_modules", ".bin", "tsx");
+const TSX_CLI = fileURLToPath(import.meta.resolve("tsx/cli"));
 const SELF_COMPLETE_TS = join(HERE, "self-complete.ts");
 
 beforeAll(() => {
@@ -79,7 +79,7 @@ function readinessPath(root: string, version: string): string {
 
 /** Spawn a child that runs maybeSelfCompleteSetup(fromHook) against root. */
 function spawnSelfComplete(root: string): Promise<{ code: number | null; stderr: string }> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const script = `
       import { maybeSelfCompleteSetup } from ${JSON.stringify(SELF_COMPLETE_TS)};
       const r = maybeSelfCompleteSetup(${JSON.stringify(root)}, { fromHook: true });
@@ -92,7 +92,7 @@ function spawnSelfComplete(root: string): Promise<{ code: number | null; stderr:
       }
       process.exit(0);
     `;
-    const child = spawn(TSX, ["--eval", script], {
+    const child = spawn(process.execPath, [TSX_CLI, "--eval", script], {
       stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env, NO_COLOR: "1" },
     });
@@ -100,6 +100,7 @@ function spawnSelfComplete(root: string): Promise<{ code: number | null; stderr:
     child.stderr?.on("data", (c: Buffer) => {
       stderr += c.toString();
     });
+    child.once("error", reject);
     child.on("close", (code) => resolve({ code, stderr }));
   });
 }

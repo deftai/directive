@@ -1,0 +1,1 @@
+- Canonicalize Windows `TEMP`/`TMP` in `vitest.config.ts` with a fail-closed worker guard test, harden `occupancy.test.ts` `pruneExtraWorktrees` against alias spellings, spawn `tsx/cli` via `process.execPath` with error rejection in `wave2q-gen-rebuild-session.test.ts`, and pin `core.autocrlf false` in `dispatcher-story-binding.test.ts` (#7355, absorbs #7202).

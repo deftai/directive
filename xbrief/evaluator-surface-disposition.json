@@ -1,10 +1,10 @@
 {
   "schema": "deft.evaluator-surface-disposition.v1",
   "kind": "disclosure",
-  "issue": 7614,
+  "issue": 7355,
   "surfaces": [
-    "Taskfile.yml",
+    "vitest.config.ts",
     "xbrief/evaluator-surface-disposition.json"
   ],
-  "note": "Disclosure for #7614: Taskfile.yml release:pin-pr names its changelog fragment <release-pr-number>-pin-directive-<version>.md and resolves that number before any write. No evaluator semantics change. Disclosure only; not #3164 authorization."
+  "note": "Disclosure for #7355: vitest.config.ts adds a win32 branch to testEnvironment setting TEMP and TMP to realpathSync.native(tmpdir()), mirroring the existing darwin TMPDIR canonicalization (#2526). No coverage floor, gate threshold, or evaluator semantics change. Disclosure only; not #3164 authorization."
 }
