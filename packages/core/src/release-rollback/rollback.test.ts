@@ -541,6 +541,26 @@ describe("git helpers", () => {
     const [ok] = gitPushBase(".", "master", seams);
     expect(ok).toBe(false);
   });
+
+  it("gitPushBase separates the ref with -- and refuses unsafe names before any spawn", () => {
+    const calls: string[][] = [];
+    const seams: RollbackSeams = {
+      spawnText: (_cmd: string, argv: readonly string[]) => {
+        calls.push([...argv]);
+        return { status: 0, stdout: "", stderr: "" };
+      },
+    };
+    expect(gitPushBase(".", "release/v1", seams)[0]).toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain("--");
+    const argv = calls[0] ?? [];
+    expect(argv.indexOf("--")).toBeLessThan(argv.indexOf("release/v1"));
+    calls.length = 0;
+    for (const bad of ["-x", "--upload-pack=x", "a:b"]) {
+      expect(gitPushBase(".", bad, seams)[0]).toBe(false);
+    }
+    expect(calls).toHaveLength(0);
+  });
 });
 
 describe("gh helpers", () => {
