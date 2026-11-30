@@ -169,6 +169,52 @@ describe("SEC-ESC ownership path escape (AC3.4 / AC11.10 / D4.15)", () => {
     expect(existsSync(join(project, "keep.txt"))).toBe(true);
     expect(existsSync(join(project, "package.json"))).toBe(true);
   });
+
+  it.skipIf(process.platform !== "win32")(
+    "refuses a Windows junction escaping outside the project root while admitting in-project files via a root junction (#7354)",
+    () => {
+      const project = tempGitProject("sec-win-junc");
+      const outside = tempDir("sec-win-junc-victim");
+      const victim = join(outside, "victim.txt");
+      writeFileSync(victim, "must survive\n");
+
+      // In-project junction pointing outside the checkout must be refused.
+      const escapeLink = join(project, "escape-link");
+      symlinkSync(outside, escapeLink, "junction");
+      mkdirSync(join(project, ".deft"), { recursive: true });
+      mkdirSync(join(project, ".githooks"), { recursive: true });
+      const owned = join(project, ".githooks", "_directive-run.sh");
+      writeFileSync(owned, "#!/bin/sh\n");
+      writeFileSync(
+        join(project, ".deft", "GENERATION.json"),
+        `${JSON.stringify(
+          {
+            schemaVersion: 1,
+            runtimeVersion: "0.0.0-yolo.test",
+            packageManager: "npm",
+            ownership: [
+              { path: "escape-link/victim.txt", kind: "whole-file" },
+              { path: ".githooks/_directive-run.sh", kind: "whole-file" },
+            ],
+          },
+          null,
+          2,
+        )}\n`,
+      );
+
+      // Access the checkout itself through a root junction (same class as an 8.3 alias).
+      const aliasHost = tempDir("sec-win-junc-alias");
+      const rootAlias = join(aliasHost, "proj-alias");
+      symlinkSync(project, rootAlias, "junction");
+
+      const discovery = discoverUninstallFootprint(rootAlias);
+      expect(discovery.rejectedOwnershipPaths).toContain("escape-link/victim.txt");
+      expect(discovery.artifacts.some((a) => a.path === ".githooks/_directive-run.sh")).toBe(true);
+      applyLauncherCleanup(rootAlias, discovery);
+      expect(existsSync(victim)).toBe(true);
+      expect(existsSync(owned)).toBe(false);
+    },
+  );
 });
 
 describe("SEC-ROOT --root symlink refuse (AC3.8 / AC14.43)", () => {

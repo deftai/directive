@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -1063,4 +1063,18 @@ describe("resolveFrameworkSha inventory identity on writable states (#4246)", ()
       expect(plan.sha).not.toBe("9.9.9");
     });
   });
+
+  it.skipIf(process.platform !== "win32")(
+    "payloadIsOwnGitRoot recognizes a Windows junction/8.3 alias of the same checkout (#7354 / #7201)",
+    () => {
+      withTempDir((dir) => {
+        const repo = join(dir, "real-checkout");
+        const alias = join(dir, "alias-checkout");
+        mkdirSync(repo);
+        execFileSync("git", ["init", "-q"], { cwd: repo, stdio: "ignore", timeout: 10_000 });
+        symlinkSync(realpathSync.native(repo), alias, "junction");
+        expect(payloadIsOwnGitRoot(alias)).toBe(true);
+      });
+    },
+  );
 });

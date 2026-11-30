@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync } fr
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { canonicalPathIdentity } from "../session/git.js";
 import { fillBeat, loadTutorial, projectFields, renderBeat, type TutorialBeat } from "./render.js";
 import {
   type AdvanceAction,
@@ -90,8 +91,10 @@ function hasFlag(argv: readonly string[], name: string): boolean {
   return argv.includes(name);
 }
 
-/** Physical path when the entry exists (macOS `/tmp` → `/private/tmp`); else resolve. */
+/** Physical path via native realpath + missing-ancestor walk-up (#7354); else resolve. */
 function physicalPath(path: string): string {
+  const canonical = canonicalPathIdentity(path);
+  if (canonical !== null) return canonical;
   try {
     if (existsSync(path)) return realpathSync(path);
   } catch {

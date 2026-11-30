@@ -1,14 +1,17 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { clearWriteFenceMemosForTests } from "../policy/write-fence.js";
+import {
+  clearWriteFenceMemosForTests,
+  loadStoryWriteFenceFromMergeBase,
+} from "../policy/write-fence.js";
 import { buildApprovedScopeRecord } from "../scope-provenance/digest.js";
 import { extractIntentFromRaw } from "../scope-provenance/extract-intent.js";
 import { computeAuthHashV1 } from "../scope-provenance/forge-approval.js";
 import { computeIntentDigest } from "../scope-provenance/intent-digest.js";
-import type { GitRunner } from "../session/git.js";
+import { type GitRunner, memoizeGitRunner } from "../session/git.js";
 import {
   DRIFT_PROBE_SKIPPED_NO_WORK_SELECTION,
   newRitualStatePayload,
@@ -309,4 +312,32 @@ describe("write gate on a one-PR mint brief through the real fence loader (#6361
     expect(decision.message).toContain("scope:record-approved-scope");
     expect(decision.message).not.toMatch(/scope:promote|scope:activate/);
   });
+
+  it.skipIf(process.platform !== "win32")(
+    "admits write-fence and coalesces memoizeGitRunner across Windows junction/8.3 aliases without loosening escapes (#7354)",
+    () => {
+      const root = mintRepo();
+      const canonicalRoot = realpathSync.native(root);
+      const aliasHost = tempRoot();
+      const aliasRoot = join(aliasHost, "repo-junction");
+      symlinkSync(canonicalRoot, aliasRoot, "junction");
+
+      // Scope path arrives via junction alias while projectRoot is canonical (same class as 8.3 vs long).
+      const aliasScopePath = join(aliasRoot, ...BRIEF_REL.split("/"));
+      const fence = loadStoryWriteFenceFromMergeBase(canonicalRoot, aliasScopePath);
+      expect(fence.fileScope).toContain("src/a.ts");
+
+      // True outside-root scopePath still refuses with empty fence.
+      const outsideScopePath = join(aliasHost, "outside.xbrief.json");
+      const escapedFence = loadStoryWriteFenceFromMergeBase(canonicalRoot, outsideScopePath);
+      expect(escapedFence.fileScope).toEqual([]);
+
+      // memoizeGitRunner shares one rev-parse across canonical and alias spellings.
+      const gitCalls: string[][] = [];
+      const memoized = memoizeGitRunner(fakeGit(canonicalRoot, HEAD, gitCalls));
+      expect(memoized(aliasRoot, ["rev-parse", "HEAD"]).stdout).toBe(HEAD);
+      expect(memoized(canonicalRoot, ["rev-parse", "HEAD"]).stdout).toBe(HEAD);
+      expect(gitCalls).toHaveLength(1);
+    },
+  );
 });

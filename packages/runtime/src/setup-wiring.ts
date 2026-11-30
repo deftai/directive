@@ -75,6 +75,7 @@ import {
   KILL_SWITCH_RECORD_SCHEMA_LINE,
   type KillSwitchRecordInvalidReason,
 } from "@deftai/directive-core/dist/policy/kill-switch-record.js";
+import { samePathIdentity } from "@deftai/directive-core/dist/session/git.js";
 import { depositOpenClawSoftRebindSkill } from "@deftai/directive-core/dist/session/openclaw-soft-rebind-deposit.js";
 import {
   emitHostCommandFiles,
@@ -1567,14 +1568,16 @@ const HOOKS_PATH_SCOPES: ReadonlySet<string> = new Set([
 ]);
 
 function samePath(a: string, b: string): boolean {
-  if (a === b) return true;
-  // Windows paths are case-insensitive; Git may print another drive-letter case.
-  if (process.platform === "win32" && a.toLowerCase() === b.toLowerCase()) return true;
-  try {
-    return realpathSync(a) === realpathSync(b);
-  } catch {
-    return false;
-  }
+  return samePathIdentity(a, b, (left, right) => {
+    if (left === right) return true;
+    // Windows paths are case-insensitive; Git may print another drive-letter case.
+    if (process.platform === "win32" && left.toLowerCase() === right.toLowerCase()) return true;
+    try {
+      return realpathSync(left) === realpathSync(right);
+    } catch {
+      return false;
+    }
+  });
 }
 
 function isRelativeGithooksValue(value: string): boolean {
