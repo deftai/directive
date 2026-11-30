@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7615",
-    "updated": "2026-11-30T02:20:14Z"
+    "updated": "2026-11-30T03:50:53Z"
   },
   "plan": {
     "title": "pr:watch: report required workflows that never run in the merge queue, and show remediation text (#7601 follow-up)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "A queued PR whose required workflows rule has no run on the merge-group head (the workflow lacks a merge_group trigger) waits forever while pr:watch and pr:merge-ready stay silent. They should report ci_never_scheduled, name the workflow path and the missing merge_group trigger, and pr:watch should print the remediation text for ci_absent_required and ci_never_scheduled in text and --json output.",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7615",
@@ -19,26 +19,47 @@
     "items": [
       {
         "title": "For a queued PR whose required `workflows` rule has no run on the merge-group head, `pr:merge-ready` and `pr:watch` report `ci_never_scheduled`, naming the workflow path and the missing `merge_group` trigger.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.1",
         "narrative": {
           "Acceptance": "When a queued PR has a workflows rule with no run on the merge-group sha, the CI gate returns ready_state ci_never_scheduled and a failure naming the workflow path and merge_group."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8249f09814a3e201d63b8f0aeec6fced2bb73c0f",
+          "recorded_at": "2026-11-30T03:46:22Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "`pr:watch` output (text and `--json`) includes the remediation text for `ci_absent_required` and `ci_never_scheduled`.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.2",
         "narrative": {
           "Acceptance": "When the state is ci_absent_required or ci_never_scheduled, the pr:watch text output shows a Remediation line and the --json payload returns ci_remediation."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8249f09814a3e201d63b8f0aeec6fced2bb73c0f",
+          "recorded_at": "2026-11-30T03:46:22Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "`pr:watch` never returns CLEAN while either condition holds.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.3",
         "narrative": {
           "Acceptance": "When the state is ci_absent_required or ci_never_scheduled, the pr:watch probe returns is_clean false and the verdict is never CLEAN."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8249f09814a3e201d63b8f0aeec6fced2bb73c0f",
+          "recorded_at": "2026-11-30T03:46:22Z",
+          "recorded_by": "scope:complete"
         }
       }
     ],
@@ -145,9 +166,38 @@
         "github_issue_id": 6687145026,
         "origin": "deftai/directive#7615",
         "id": "github.issue.6687145026"
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "dd0ecfb53b01e86203e54a96f79b47207dbfc340",
+        "prNumber": 7639,
+        "prBase": "master",
+        "mergeCommit": "8249f09814a3e201d63b8f0aeec6fced2bb73c0f",
+        "deliveryBranch": "master",
+        "deliveryCommit": "7fde01d2392de1137d14299c4ca2b19f710b0841",
+        "verifiedAt": "2026-11-30T03:50:53Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7627
+        ]
+      },
+      "completedAt": "2026-11-30T03:50:53Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T03:50:53Z"
       }
     },
     "id": "github.issue.6687145026",
-    "updated": "2026-11-30T02:20:14Z"
+    "updated": "2026-11-30T03:50:53Z"
   }
 }
