@@ -3,6 +3,26 @@ import { classifyHookAuthzOps } from "./classify.js";
 import { resolvedDestIsPayloadRootProtected } from "./protected-dest-realpath.js";
 import { pathIsSpawnSeatStoreDir, SPAWN_SEAT_STORE_DIR } from "./protected-store-dirs.js";
 
+describe("flag-named paths in the seat store get no settings route (#7411)", () => {
+  it("keeps a flag-named Write inside the store as edit, not settings", () => {
+    const flag = ".no-deft-directive";
+    const inStore = classifyHookAuthzOps({
+      toolName: "Write",
+      shellCommand: null,
+      isDirectWrite: true,
+      writePath: `.deft/spawn-seats/seat-1/${flag}`,
+    });
+    expect(inStore).toEqual(["edit"]);
+    const elsewhere = classifyHookAuthzOps({
+      toolName: "Write",
+      shellCommand: null,
+      isDirectWrite: true,
+      writePath: flag,
+    });
+    expect(elsewhere).toEqual(["settings"]);
+  });
+});
+
 describe("spawn-seat store joins the inventoried protected set (#7411)", () => {
   it("protects the store through the realpath guard that Write and Edit use", () => {
     const root = process.cwd();

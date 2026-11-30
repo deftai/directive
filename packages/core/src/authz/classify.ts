@@ -6021,7 +6021,15 @@ export function classifyHookAuthzOps(input: {
     // Symlink plants into `.deft/authz/` are denied in dispatcher via realpath
     // (not this op class alone).
     const writePath = (input.writePath ?? "").trim();
-    if (writePath.length > 0 && isKillSwitchPlantPath(writePath)) return ["settings"];
+    // #7411: a flag-named path inside the spawn-seat store stays `edit`, so the
+    // inventoried-store deny applies and no settings grant can authorize it.
+    if (
+      writePath.length > 0 &&
+      isKillSwitchPlantPath(writePath) &&
+      !pathIsSpawnSeatStoreDir(writePath)
+    ) {
+      return ["settings"];
+    }
     return ["edit"];
   }
 
