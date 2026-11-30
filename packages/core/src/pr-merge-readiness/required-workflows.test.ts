@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { evaluateCiGate } from "./ci-gate.js";
 import {
   fetchRequiredWorkflowAbsences,
+  MERGE_GROUP_PENDING_REMEDIATION,
   MERGE_GROUP_REMEDIATION,
   REQUIRED_WORKFLOW_REMEDIATION,
   runPathMatchesWorkflow,
@@ -41,7 +42,9 @@ function fakeGh(rules: RunGhResult, runs: RunGhResult, calls: string[] = []): Ru
 
 describe("workflowsFromBranchRules (#7601)", () => {
   it("reads only workflows rules and keeps the ruleset id", () => {
-    expect(workflowsFromBranchRules(RULES)).toEqual([{ path: WF, rulesetId: 4242 }]);
+    expect(workflowsFromBranchRules(RULES)).toEqual([
+      { path: WF, rulesetId: 4242, repositoryId: 1, ref: "refs/heads/main" },
+    ]);
   });
 
   it("ignores malformed payloads", () => {
@@ -199,11 +202,21 @@ describe("fetchRequiredWorkflowAbsences in the merge queue (#7615)", () => {
   const MG = "c".repeat(40);
   const QUEUE = [{ ref: `refs/heads/gh-readonly-queue/main/pr-9-${MG}`, object: { sha: MG } }];
 
-  function queueGh(queue: RunGhResult, mergeGroupRuns: unknown[], calls: string[] = []): RunGhFn {
+  const b64 = (text: string): RunGhResult =>
+    ok({ encoding: "base64", content: Buffer.from(text, "utf8").toString("base64") });
+  const NO_TRIGGER = b64("on:\n  pull_request:\n");
+
+  function queueGh(
+    queue: RunGhResult,
+    mergeGroupRuns: unknown[],
+    calls: string[] = [],
+    contents: RunGhResult = NO_TRIGGER,
+  ): RunGhFn {
     return (cmd) => {
       const joined = cmd.join(" ");
       calls.push(joined);
       if (joined.includes("/rules/branches/")) return ok(RULES);
+      if (joined.includes("repositories/1/contents/")) return contents;
       if (joined.includes("/git/matching-refs/")) return queue;
       if (joined.includes("/actions/runs")) {
         // The PR head ran the workflow; only the merge-group head is judged when queued.
@@ -233,6 +246,21 @@ describe("fetchRequiredWorkflowAbsences in the merge queue (#7615)", () => {
     ).toBe(true);
     for (const call of calls) {
       expect(call).not.toContain("graphql");
+    }
+  });
+
+  it("keeps waiting, not terminal, when the workflow has a merge_group trigger or is unreadable", () => {
+    for (const contents of [b64("on:\n  merge_group:\n"), fail("HTTP 403")]) {
+      const result = fetchRequiredWorkflowAbsences(
+        "o/r",
+        "main",
+        "abc",
+        queueGh(ok(QUEUE), [], [], contents),
+        9,
+      );
+      expect(result.absences).toHaveLength(1);
+      expect(result.absences[0]?.kind).toBeUndefined();
+      expect(result.absences[0]?.remediation).toBe(MERGE_GROUP_PENDING_REMEDIATION);
     }
   });
 

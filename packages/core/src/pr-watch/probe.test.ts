@@ -930,9 +930,21 @@ describe("pr:watch names the CI cause (#6336)", () => {
       const joined = cmd.join(" ");
       if (joined.includes("/rules/branches/")) {
         const rules = [
-          { type: "workflows", ruleset_id: 9, parameters: { workflows: [{ path: wf }] } },
+          {
+            type: "workflows",
+            ruleset_id: 9,
+            parameters: { workflows: [{ path: wf, repository_id: 5 }] },
+          },
         ];
         return { returncode: 0, stdout: JSON.stringify(rules), stderr: "" };
+      }
+      if (joined.includes("repositories/5/contents/")) {
+        const content = Buffer.from("on:\n  pull_request:\n", "utf8").toString("base64");
+        return {
+          returncode: 0,
+          stdout: JSON.stringify({ encoding: "base64", content }),
+          stderr: "",
+        };
       }
       if (joined.includes("/git/matching-refs/")) {
         const queue = [
