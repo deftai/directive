@@ -26,6 +26,8 @@ export interface WatchProbe {
   readonly ciCapacityStalledChecks: readonly string[];
   /** Base-branch required contexts with no check-run on HEAD (#6336 item 3). */
   readonly ciAbsentRequired?: readonly string[];
+  /** Remediation text for `ci_absent_required` / `ci_never_scheduled` workflows (#7615). */
+  readonly ciRemediation?: readonly string[];
   /** Red bot review checks: printed as advisory, never counted (#6336 item 3). */
   readonly ciAdvisoryChecks?: readonly string[];
   /** All required CI check-runs have a terminal conclusion (none pending). */
