@@ -17,7 +17,7 @@
 import { realpathSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { resolveDeliveryBranch } from "../policy/delivery-branch.js";
-import { defaultGitRunner, type GitRunner } from "../session/git.js";
+import { canonicalPathIdentity, defaultGitRunner, type GitRunner } from "../session/git.js";
 
 export type CandidateScope =
   | {
@@ -39,16 +39,15 @@ export interface CandidateScopeOptions {
   readonly runGit?: GitRunner;
 }
 
-/** Symlink-resolved path, or the input when it cannot be resolved. */
+/** Symlink/8.3-resolved path with missing-ancestor walk-up (#7354), or input on failure. */
 function realpathOrSelf(path: string): string {
+  const resolved = resolve(path);
+  const canonical = canonicalPathIdentity(resolved);
+  if (canonical !== null) return canonical;
   try {
-    return realpathSync.native(path);
+    return realpathSync(resolved);
   } catch {
-    try {
-      return realpathSync(path);
-    } catch {
-      return path;
-    }
+    return resolved;
   }
 }
 

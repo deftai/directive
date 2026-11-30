@@ -26,6 +26,7 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 import { LAUNCHER_PACKAGE_NAME, RUNTIME_PACKAGE_NAME } from "./constants.js";
+import { canonicalPathIdentity, samePathIdentity } from "./path-identity.js";
 import { filesWithDirectiveLines, removeDirectiveWrittenLines } from "./retired-lines.js";
 
 export type UninstallOwnershipKind =
@@ -285,32 +286,26 @@ export function isSafeOwnershipRelPath(rel: string): boolean {
 /**
  * True when `absCandidate` is a strict descendant of `projectRoot`.
  * The project root itself is refused (never delete/rewrite the checkout).
+ * Compares canonical forms of both sides so 8.3 short vs long spellings of the
+ * same root match without loosening junction/symlink/.. escape refuses (#7354).
  */
 function isPathInsideProjectRoot(projectRoot: string, absCandidate: string): boolean {
   const rootAbs = resolve(projectRoot);
   const candAbs = resolve(absCandidate);
-  const rel = relative(rootAbs, candAbs);
-  // Empty rel → candidate IS the root; refuse. `..` / absolute → escape.
-  if (rel === "" || rel === "." || rel.startsWith("..") || isAbsolute(rel)) return false;
-  try {
-    const rootReal = realpathSync(rootAbs);
-    let candReal: string;
-    try {
-      candReal = realpathSync(candAbs);
-    } catch {
-      // Target may not exist yet — fall back to lexical strict-descendant check.
-      return true;
-    }
+  const rootReal = canonicalPathIdentity(rootAbs);
+  const candReal = canonicalPathIdentity(candAbs);
+  if (rootReal !== null && candReal !== null) {
     const relReal = relative(rootReal, candReal);
     if (relReal === "" || relReal === "." || relReal.startsWith("..") || isAbsolute(relReal)) {
       return false;
     }
     const rootPrefix = rootReal.endsWith(sep) ? rootReal : rootReal + sep;
-    if (!candReal.startsWith(rootPrefix)) return false;
-    return true;
-  } catch {
-    return false;
+    return candReal.startsWith(rootPrefix);
   }
+  // Fail-closed lexical fallback when canonicalization fails.
+  const rel = relative(rootAbs, candAbs);
+  if (rel === "" || rel === "." || rel.startsWith("..") || isAbsolute(rel)) return false;
+  return true;
 }
 
 /** Contained write for cleanup mutations (same root check as deletes). */
@@ -362,7 +357,10 @@ function parseOwnershipArtifacts(projectRoot: string): {
       continue;
     }
     const normalized = rec.path.replace(/\\/g, "/").replace(/^\.\//, "");
-    if (!isSafeOwnershipRelPath(normalized)) {
+    if (
+      !isSafeOwnershipRelPath(normalized) ||
+      !isPathInsideProjectRoot(projectRoot, resolve(projectRoot, normalized))
+    ) {
       rejected.push(normalized);
       continue;
     }
@@ -1046,6 +1044,8 @@ function listLinkedWorktreePaths(projectRoot: string): string[] {
 }
 
 function realOrResolved(path: string): string {
+  const canonical = canonicalPathIdentity(path);
+  if (canonical !== null) return canonical;
   try {
     return realpathSync(path);
   } catch {
@@ -1053,9 +1053,13 @@ function realOrResolved(path: string): string {
   }
 }
 
-/** True when two paths name the same folder (symlinks and `C:/` vs `C:\\` resolved). */
+/** True when two paths name the same folder (symlinks, 8.3 short paths, and `C:/` vs `C:\\` resolved). */
 function samePath(a: string, b: string): boolean {
-  return relative(realOrResolved(a), realOrResolved(b)) === "";
+  return samePathIdentity(
+    a,
+    b,
+    (left, right) => relative(realOrResolved(left), realOrResolved(right)) === "",
+  );
 }
 
 /**

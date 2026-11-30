@@ -8,7 +8,7 @@ import {
   NonPublishableVersionError,
   toPep440,
 } from "../release/version.js";
-import { type GitRunner, timedGitRunner } from "../session/git.js";
+import { type GitRunner, samePathIdentity, timedGitRunner } from "../session/git.js";
 import { DEV_FALLBACK, ENV_VAR } from "./constants.js";
 
 export { DEV_FALLBACK, ENV_VAR, isPublishable, NonPublishableVersionError, toPep440 };
@@ -90,7 +90,7 @@ export function payloadIsOwnGitRoot(
   const { code, stdout } = runGit(payloadDir, ["rev-parse", "--show-toplevel"]);
   const toplevel = stdout.trim();
   if (code !== 0 || !toplevel) return false;
-  return resolve(toplevel) === resolve(payloadDir);
+  return samePathIdentity(toplevel, payloadDir, (a, b) => resolve(a) === resolve(b));
 }
 
 function fromEnv(): string | null {

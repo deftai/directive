@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -293,4 +293,31 @@ describe("resolveCandidateScope (#3893)", () => {
     if (scope.kind !== "sweep") throw new Error("expected sweep");
     expect(scope.reason).toContain("worktree root");
   });
+
+  it.skipIf(process.platform !== "win32")(
+    "keeps candidate diff when missing xbrief/active arrives via Windows junction alias (#7354)",
+    () => {
+      const root = makeRoot();
+      const canonicalRoot = realpathSync.native(root);
+      const aliasParent = makeRoot();
+      const aliasRoot = join(aliasParent, "wt-junction");
+      symlinkSync(canonicalRoot, aliasRoot, "junction");
+      // xbrief/active does not exist on disk yet; walk-up must expand aliasRoot -> canonicalRoot.
+      const missingActiveDir = join(aliasRoot, "xbrief", "active");
+      const scope = resolveCandidateScope(aliasRoot, missingActiveDir, {
+        baseRef: "origin/master",
+        runGit: gitStub({
+          ...baseRoutes(canonicalRoot),
+          "diff --name-only -z basesha": nulPaths("xbrief/active/story.xbrief.json"),
+        }),
+      });
+      expect(scope.kind).toBe("diff");
+      if (scope.kind !== "diff") throw new Error("expected diff");
+      expect(
+        scope.paths.has(
+          normalizeScopePath(join(canonicalRoot, "xbrief", "active", "story.xbrief.json")),
+        ),
+      ).toBe(true);
+    },
+  );
 });

@@ -19,7 +19,7 @@ import {
   extractPlanId,
   readApprovedScopeRecord,
 } from "../scope-provenance/digest.js";
-import { defaultGitRunner, type GitRunner } from "../session/git.js";
+import { canonicalPathIdentity, defaultGitRunner, type GitRunner } from "../session/git.js";
 import { SUBPROCESS_MAX_BUFFER } from "../subprocess/max-buffer.js";
 import { resolveDeliveryBranch } from "./delivery-branch.js";
 import { evaluateMintLevelRecord, evaluateOnePrScopeProofGate } from "./one-pr-scope-proof.js";
@@ -777,6 +777,21 @@ export function loadStoryWriteFenceFromMergeBase(
   const root = resolve(projectRoot);
   const abs = resolve(scopePath);
   let rel = relative(root, abs).replace(/\\/g, "/");
+  if (
+    (rel.length === 0 || rel.startsWith("..") || isAbsolute(rel)) &&
+    process.platform === "win32"
+  ) {
+    // Compare canonical forms on win32 so 8.3 short vs long spelling of the same
+    // checkout stays inside the fence without loosening .. / escape refuses (#7354).
+    const canonRoot = canonicalPathIdentity(root);
+    const canonAbs = canonicalPathIdentity(abs);
+    if (canonRoot !== null && canonAbs !== null) {
+      const canonRel = relative(canonRoot, canonAbs).replace(/\\/g, "/");
+      if (canonRel.length > 0 && !canonRel.startsWith("..") && !isAbsolute(canonRel)) {
+        rel = canonRel;
+      }
+    }
+  }
   if (rel.length === 0 || rel.startsWith("..") || isAbsolute(rel)) {
     rel = scopePath.replace(/\\/g, "/").replace(/^\.\//, "");
   }

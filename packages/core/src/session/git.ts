@@ -218,7 +218,12 @@ export function memoizeGitRunner(runGit: GitRunner = defaultGitRunner): GitRunne
   };
 
   return (projectRoot, args) => {
-    const root = resolve(projectRoot);
+    // Key on win32 canonical path identity so 8.3 short and long spellings of
+    // the same checkout share one memo and rev-parse probe (#7354).
+    const root =
+      process.platform === "win32"
+        ? (canonicalPathIdentity(projectRoot) ?? resolve(projectRoot))
+        : resolve(projectRoot);
     const key = keyFor(root, args);
     const cached = cache.get(key);
     if (cached !== undefined) return cached;
@@ -265,7 +270,8 @@ export type NativeRealpath = (path: string) => string;
  * never folded, so two case-distinct folders stay distinct.
  *
  * Sites call this on win32 only; POSIX paths keep the compare they use today.
- * Write-target containment and the write fence do not use it (#4023).
+ * Write-target containment refuses symlink/junction/.. escapes independently (#4023);
+ * write-fence scope-path membership compares canonical forms of both sides on win32 (#7354).
  */
 export function canonicalPathIdentity(
   path: string,
