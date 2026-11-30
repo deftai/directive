@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7610",
-    "updated": "2026-11-30T08:11:09Z"
+    "updated": "2026-11-30T08:50:55Z"
   },
   "plan": {
     "title": "s5-delivery: helper branch rename, PR delivery and docs (#7580)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "s5-delivery: helper branch rename, PR delivery and docs (#7580)",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7610",
@@ -18,23 +18,51 @@
     "items": [
       {
         "title": "Delivery. The helper renames its own generated branch to the claimed story's normal branch name (it moves only its own ref, and refuses when that name exists), pushes, opens the PR with `deft-story: N`, and drives it to merge-ready under #3032 worker-owns-lifecycle. `scope:complete` follows the existing rules.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "b04f96202956a0f96159c42b38603efd9e27a827",
+          "recorded_at": "2026-11-30T08:50:55Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Text. The agy deny text, the swarm agy row (pack source and render) and the agy host docs describe the helper path, the admitted-story record, the claim, the delivery path, and that each helper adds a worktree to the repo's count.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "b04f96202956a0f96159c42b38603efd9e27a827",
+          "recorded_at": "2026-11-30T08:50:55Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "A helper renames only its own branch to the story's branch name (refusing an existing name), pushes, and opens a PR carrying `deft-story: N`.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "b04f96202956a0f96159c42b38603efd9e27a827",
+          "recorded_at": "2026-11-30T08:50:55Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "The agy deny text, the swarm agy row and the agy host docs describe the helper path; rendered skills match `task packs:render`.",
-        "status": "proposed",
-        "id": "clause.4"
+        "status": "completed",
+        "id": "clause.4",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "b04f96202956a0f96159c42b38603efd9e27a827",
+          "recorded_at": "2026-11-30T08:50:55Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -165,9 +193,38 @@
         "leanCommentId": 7266140498,
         "harvestDigest": "555a1ea82f8fbf4d856c7302ff0ef0098799d1ec9ceafe667f82b9d5bb26b405",
         "slice": "s5-delivery"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "09a249247aaffeefae7d8aeb32ab25ac979dc8d1",
+        "prNumber": 7657,
+        "prBase": "master",
+        "mergeCommit": "b04f96202956a0f96159c42b38603efd9e27a827",
+        "deliveryBranch": "master",
+        "deliveryCommit": "b04f96202956a0f96159c42b38603efd9e27a827",
+        "verifiedAt": "2026-11-30T08:50:55Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7655
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T08:50:55Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "agentic-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T08:50:55Z"
       }
     },
     "id": "github.issue.6686913007",
-    "updated": "2026-11-30T08:11:09Z"
+    "updated": "2026-11-30T08:50:55Z"
   }
 }
