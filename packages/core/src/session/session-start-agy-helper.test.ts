@@ -238,6 +238,13 @@ describe("agy helper first session:start (#7609)", () => {
       helperCall("run_command", { CommandLine: `deft session:start --session-id=${HELPER_ID}` }, {})
         .code,
     ).not.toBe("spawn-not-ready");
+    // So is the ritual verification that finishes the gated ritual after session:start.
+    const verify = helperCall(
+      "run_command",
+      { CommandLine: "deft verify:session-ritual -- --tier=gated" },
+      {},
+    );
+    expect(verify.message).not.toMatch(/helper fence/);
     // Run the setup, then the first write inside file_scope passes the fence.
     admit();
     const started = runSessionStart(helper, startOptions(helper, HELPER_ID));

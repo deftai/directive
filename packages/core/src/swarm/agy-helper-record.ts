@@ -363,8 +363,18 @@ export function claimAgyHelperStory(input: {
       ...base,
     });
     if (mine !== true) {
-      removeQuiet(input.commonDir, storeRel(input.parentId, `claim-${story.storyId}.json`));
-      return failed("this helper worktree already holds a claim");
+      // An overlapping setup of the same helper may have finished this very claim (the
+      // recovery path above): then the claim is ours and must stay. Only a helper file
+      // that names another story means this story claim was taken in vain.
+      const theirs = mine === false ? readJson(input.commonDir, helperRel) : null;
+      const sameClaim =
+        theirs?.story_id === story.storyId &&
+        theirs?.helper_root === input.helperRoot &&
+        theirs?.helper_leaf === input.helperLeaf;
+      if (!sameClaim) {
+        removeQuiet(input.commonDir, storeRel(input.parentId, `claim-${story.storyId}.json`));
+        return failed("this helper worktree already holds a claim");
+      }
     }
     // The claim files stay if the binding fails: the next session:start restores it.
     const bound = bind(story.storyId);
