@@ -144,14 +144,31 @@ export function spawnSeatStoreRoot(
   return join(main, ...SPAWN_SEAT_STORE_DIR.split("/"));
 }
 
+/**
+ * Main worktree root read from the `.git` entry, with no git process. The write
+ * gate calls this on every direct write, and its git-call budget is a locked
+ * invariant (#3736), so it must not spawn git. A linked worktree's `.git` file
+ * names `<main>/.git/worktrees/<name>`.
+ */
+function mainRootWithoutGit(projectRoot: string): string {
+  const root = resolve(projectRoot);
+  try {
+    const gitPath = join(root, ".git");
+    if (statSync(gitPath).isDirectory()) return root;
+    const match = /^gitdir:\s*(.+)$/m.exec(readFileSync(gitPath, "utf8"));
+    if (match?.[1] !== undefined) {
+      return dirname(resolve(root, match[1].trim(), "..", ".."));
+    }
+  } catch {
+    // No readable .git entry: the payload root is the only store candidate.
+  }
+  return root;
+}
+
 /** True when `target` resolves inside the seat store of `projectRoot`'s repo. */
-export function pathIsInsideSpawnSeatStore(
-  projectRoot: string,
-  target: string,
-  runGit: GitRunner = defaultGitRunner,
-): boolean {
+export function pathIsInsideSpawnSeatStore(projectRoot: string, target: string): boolean {
   const abs = isAbsolute(target) ? resolve(target) : resolve(projectRoot, target);
-  const store = spawnSeatStoreRoot(projectRoot, null, runGit);
+  const store = join(mainRootWithoutGit(projectRoot), ...SPAWN_SEAT_STORE_DIR.split("/"));
   const a = canonicalSeatDest(abs);
   const s = canonicalSeatDest(store);
   return a === s || a.startsWith(`${s}/`);

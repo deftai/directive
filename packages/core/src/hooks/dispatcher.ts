@@ -1086,7 +1086,7 @@ function authzForMutationTargets(
     for (const target of targets) {
       let inside = false;
       try {
-        inside = pathIsInsideSpawnSeatStore(options.projectRoot, target, options.runGit);
+        inside = pathIsInsideSpawnSeatStore(options.projectRoot, target);
       } catch {
         inside = false;
       }
