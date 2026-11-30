@@ -23,6 +23,7 @@ import {
   resolvedDestIsPayloadRootProtected,
   shellCommandHasPayloadRootProtectedDestAfterRealpath,
 } from "./protected-dest-realpath.js";
+import { pathIsSpawnSeatStoreDir } from "./protected-store-dirs.js";
 import type { AuthzOperation } from "./types.js";
 
 export type AuthzClassifiedOp =
@@ -1362,6 +1363,7 @@ function pathishIsProtectedDest(pathish: string): boolean {
   return (
     pathishIsAuthzDir(pathish) ||
     pathishIsApprovedScopeDir(pathish) ||
+    pathIsSpawnSeatStoreDir(pathish) ||
     pathishMentionsKillSwitch(pathish)
   );
 }
@@ -2083,7 +2085,8 @@ function zipLiteralIsProtectedDest(word: string, windowsSeparators = false): boo
   if (literal.startsWith("~/")) return false;
   if (
     zipLiteralHasDirSegment(literal, ".deft/authz") ||
-    zipLiteralHasDirSegment(literal, ".deft/approved-scope")
+    zipLiteralHasDirSegment(literal, ".deft/approved-scope") ||
+    pathIsSpawnSeatStoreDir(literal)
   ) {
     return true;
   }
@@ -5135,7 +5138,11 @@ function pathishIsApprovedScopeDir(pathish: string): boolean {
 }
 
 function pathishIsSettingsStoreDir(pathish: string): boolean {
-  return pathishIsAuthzDir(pathish) || pathishIsApprovedScopeDir(pathish);
+  return (
+    pathishIsAuthzDir(pathish) ||
+    pathishIsApprovedScopeDir(pathish) ||
+    pathIsSpawnSeatStoreDir(pathish)
+  );
 }
 
 /** After `>` at `gtIndex`, skip the rest of the redirect operator and return dest. */
@@ -6014,7 +6021,15 @@ export function classifyHookAuthzOps(input: {
     // Symlink plants into `.deft/authz/` are denied in dispatcher via realpath
     // (not this op class alone).
     const writePath = (input.writePath ?? "").trim();
-    if (writePath.length > 0 && isKillSwitchPlantPath(writePath)) return ["settings"];
+    // #7411: a flag-named path inside the spawn-seat store stays `edit`, so the
+    // inventoried-store deny applies and no settings grant can authorize it.
+    if (
+      writePath.length > 0 &&
+      isKillSwitchPlantPath(writePath) &&
+      !pathIsSpawnSeatStoreDir(writePath)
+    ) {
+      return ["settings"];
+    }
     return ["edit"];
   }
 
