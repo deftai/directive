@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7608",
-    "updated": "2026-11-30T03:47:10Z"
+    "updated": "2026-11-30T05:17:07Z"
   },
   "plan": {
     "title": "s3-fences: helper write fences and double-run outcome (#7580)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "s3-fences: helper write fences and double-run outcome (#7580)",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7608",
@@ -18,28 +18,63 @@
     "items": [
       {
         "title": "Helper fences. A helper write is denied outside its own worktree, outside its claimed story's `file_scope`, into Directive's hook files (`.agents/hooks.json`, `.agents/deft-hook-*`) in either root, and into the git common dir except git's own writes for the helper's own branch and the item 6 claim. A ref update to any branch other than the helper's own branch is denied, and protected-branch rules apply. These denies are never downgraded to a warning (including the merge-gate warner path).",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "acc329b956bbd5f17b44b89bc715b572e6da971c",
+          "recorded_at": "2026-11-30T05:17:07Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Double run. A deny from either run is final. A lifecycle rewrite that sees its own earlier `overwrite` leaves it unchanged, so the two runs reach the same outcome in either order.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "acc329b956bbd5f17b44b89bc715b572e6da971c",
+          "recorded_at": "2026-11-30T05:17:07Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "A helper write outside its worktree, outside its story's `file_scope`, into Directive's hook files, or into the git common dir (other than the claim and git's own writes for the helper's own branch), and a ref update to another branch, are denied and not downgraded to a warning; git's own writes for the helper's own branch, including the delivery rename and push, are allowed.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "acc329b956bbd5f17b44b89bc715b572e6da971c",
+          "recorded_at": "2026-11-30T05:17:07Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "A helper write other than its own `session:start` setup is denied while the helper's ritual is not ready, and while the helper's current branch is a protected branch.",
-        "status": "proposed",
-        "id": "clause.4"
+        "status": "completed",
+        "id": "clause.4",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "acc329b956bbd5f17b44b89bc715b572e6da971c",
+          "recorded_at": "2026-11-30T05:17:07Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Double-run tests cover both run orders and a lifecycle rewrite applied first, and reach the same outcome.",
-        "status": "proposed",
-        "id": "clause.5"
+        "status": "completed",
+        "id": "clause.5",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "acc329b956bbd5f17b44b89bc715b572e6da971c",
+          "recorded_at": "2026-11-30T05:17:07Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -174,9 +209,38 @@
           "a recognised agy helper call is allowed only inside its own worktree and claimed file_scope with a claim, a ready ritual and an unprotected branch; with no claim every helper write is denied"
         ],
         "model_tier": "standard"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "bddf94f59f5f3e08ee4148a4914e471ba6cdce3e",
+        "prNumber": 7646,
+        "prBase": "master",
+        "mergeCommit": "acc329b956bbd5f17b44b89bc715b572e6da971c",
+        "deliveryBranch": "master",
+        "deliveryCommit": "acc329b956bbd5f17b44b89bc715b572e6da971c",
+        "verifiedAt": "2026-11-30T05:17:07Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7643
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T05:17:07Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "agentic-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T05:17:07Z"
       }
     },
     "id": "github.issue.6686912409",
-    "updated": "2026-11-30T03:47:10Z"
+    "updated": "2026-11-30T05:17:07Z"
   }
 }
