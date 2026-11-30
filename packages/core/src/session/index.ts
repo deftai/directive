@@ -24,6 +24,7 @@ export * from "./session-ready.js";
 export * from "./session-start.js";
 export * from "./session-start-hook.js";
 export * from "./spawn-occupancy.js";
+export * from "./spawn-seat.js";
 export * from "./time.js";
 export * from "./toolchain-preflight.js";
 export * from "./verify-ac-session-cache.js";

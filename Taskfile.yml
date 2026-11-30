@@ -109,6 +109,9 @@ includes:
   subagent:
     taskfile: ./tasks/subagent.yml
     optional: true
+  spawn-seat:
+    taskfile: ./tasks/spawn-seat.yml
+    optional: true
   architecture:
     taskfile: ./tasks/architecture.yml
     optional: true

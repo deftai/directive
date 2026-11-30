@@ -26,8 +26,9 @@ describe("approach1 babysitter one-liner (#5219)", () => {
   it("lists the same commands for swarm card dispatch", () => {
     const cmds = approach1BabysitterCommands(12, "monitor-12");
     expect(cmds).toHaveLength(4);
-    expect(cmds[0]).toContain("process_only+cwd");
-    expect(cmds[0]).toContain('worker_role: "review-monitor"');
+    expect(cmds[0]).toContain("mint-then-spawn");
+    expect(cmds[0]).toContain("spawn-seat:mint -- --kind review-monitor");
+    expect(cmds[0]).not.toContain("process_only: true");
     expect(cmds[1]).toContain("review-monitor:register");
     expect(cmds[2]).toContain("DEFT_MONITOR_AGENT_ID=monitor-12");
     expect(cmds[2]).toContain("pr:watch -- 12");
@@ -35,8 +36,8 @@ describe("approach1 babysitter one-liner (#5219)", () => {
     const card = formatApproach1BabysitterCard(12, "monitor-12");
     expect(card).toContain("exclusive lawful waits");
     expect(card).toContain("cheapest admitted path");
-    expect(card).toContain("process_only+cwd");
-    expect(card).toContain("Monitor-only seat (#4781)");
+    expect(card).toContain("mint-then-spawn");
+    expect(card).toContain("Monitor-only seat (#4781 / #7411)");
     expect(card).toContain("writeHostCapabilityStamp");
     expect(card).toContain("forge-poll");
     expect(card).toContain("%TEMP%");
@@ -44,9 +45,11 @@ describe("approach1 babysitter one-liner (#5219)", () => {
     expect(card).toContain("admitClaimedBabysitPath");
   });
 
-  it("names process_only+cwd spawn shape for monitor-only seats (#4781)", () => {
-    expect(formatApproach1ProcessOnlySpawnShape("/wt/babysit-12")).toContain("process_only: true");
-    expect(formatApproach1ProcessOnlySpawnShape("/wt/babysit-12")).toContain("/wt/babysit-12");
+  it("names the mint-then-spawn shape for monitor-only seats (#4781 / #7411)", () => {
+    const shape = formatApproach1ProcessOnlySpawnShape("/wt/babysit-12");
+    expect(shape).toContain("mint-then-spawn");
+    expect(shape).toContain("/wt/babysit-12");
+    expect(shape).toContain("no process_only and no worker_role");
     expect(isApproach1MonitorOnlySeat({ stopAt: "pr-open", workerRole: "review-monitor" })).toBe(
       true,
     );
@@ -63,8 +66,8 @@ describe("approach1 babysitter one-liner (#5219)", () => {
     expect(cmds).toHaveLength(8);
     expect(cmds[1]).toContain("--pr 7");
     expect(cmds[5]).toContain("--pr 8");
-    expect(cmds[0]).toContain("process_only+cwd");
-    expect(cmds[4]).toContain("process_only+cwd");
+    expect(cmds[0]).toContain("mint-then-spawn");
+    expect(cmds[4]).toContain("mint-then-spawn");
   });
 });
 

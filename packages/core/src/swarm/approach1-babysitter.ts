@@ -30,8 +30,9 @@ export {
  * Do not blanket-flag the fix-capable greptile poller — hand fixes to an authorized implement owner.
  */
 export const APPROACH1_PROCESS_ONLY_SPAWN_SHAPE =
-  "spawn_subagent process_only=true cwd=<linked-dest> worker_role=review-monitor stop-at=pr-open " +
-  "(watch/report seats only; implement-class never sets process_only; dest-path is not skip class)";
+  "deft spawn-seat:mint --kind review-monitor --dest <linked-dest> --envelope <envelope.md>, then " +
+  "spawn_subagent cwd=<linked-dest> prompt=<printed prompt> (watch/report seats only; no " +
+  "process_only or worker_role on the Grok shape; dest-path is not skip class; #7411)";
 
 /** True when the envelope is a monitor-only watch/report seat (#4781). */
 export function isApproach1MonitorOnlySeat(input: {
@@ -46,9 +47,12 @@ export function isApproach1MonitorOnlySeat(input: {
 /** Named spawn shape string for cards / recipes before register/pr:watch (#4781). */
 export function formatApproach1ProcessOnlySpawnShape(destCwd: string = "<linked-dest>"): string {
   return (
-    `Approach 1 spawn shape (#4781): process_only+cwd before register/pr:watch — ` +
-    `spawn_subagent({ process_only: true, cwd: "${destCwd}", worker_role: "review-monitor", ` +
-    `/* stop-at: pr-open watch/report only */ })`
+    `Approach 1 spawn shape (#7411 mint-then-spawn): the process_only+cwd flag shape is not ` +
+    `sendable on Grok's native spawn_subagent (no process_only or worker_role), so mint a seat first — ` +
+    `\`deft spawn-seat:mint -- --kind review-monitor --dest "${destCwd}" --envelope <envelope.md>\` ` +
+    `(a fresh process-only dest, not the PR's implement dest; envelope is stop-at: pr-open ` +
+    `watch/report only) — then spawn_subagent({ cwd: "${destCwd}", prompt: <the printed prompt, ` +
+    `unchanged> }) with no process_only and no worker_role`
   );
 }
 
@@ -97,8 +101,8 @@ export function formatApproach1CheapestAdmissionCard(
     `(cheaperThanShell=${vsShell}, cheaperThanHostMonitor=${vsHost}, cheaperThanForgePoll=${vsForge})\n` +
     `${formatApproach1BabysitterOneLiner(pr, monitorAgentId, platformPrimitive)}\n` +
     `${formatApproach1ProcessOnlySpawnShape()}\n` +
-    "Monitor-only seat (#4781): emit process_only+cwd for stop-at:pr-open + worker_role:review-monitor " +
-    "watch/report seats only; do not blanket-flag the fix-capable greptile poller.\n" +
+    "Monitor-only seat (#4781 / #7411): mint a seat, then spawn with its dest cwd and printed prompt for " +
+    "stop-at:pr-open watch/report seats only; do not blanket-flag the fix-capable greptile poller.\n" +
     "Before CLI verify/subprocess: writeHostCapabilityStamp(projectRoot) so Tier probe stays spawn_subagent.\n" +
     "Bounded deny: Directive pr:watch / task deft:pr:watch without --monitor-agent-id when Tier 1 is provable.\n" +
     "Claimed-wait deny: admitClaimedBabysitPath / evaluateClaimedBabysitPathDeny (#5727).\n" +
