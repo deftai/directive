@@ -133,6 +133,11 @@ import {
   type SpawnOccupancyConsultAllow,
 } from "../session/spawn-occupancy.js";
 import {
+  type MatchSpawnSeatResult,
+  matchSpawnSeat,
+  pathIsInsideSpawnSeatStore,
+} from "../session/spawn-seat.js";
+import {
   type DetectWorkSelection,
   healCompactMarkForOwnerWrite,
   inspectSessionRitual,
@@ -272,6 +277,7 @@ import {
   isAssistPosture,
   isEphemeralSpawn,
   isExploreSpawn,
+  isGrokSpawnToolName,
   isProcessOnlyCriticSpawn,
   isReadOnlyHookContext,
   processOnlyCriticRequiresDest,
@@ -601,7 +607,9 @@ function fieldTruthy4781(input: Record<string, unknown>, key: string): boolean {
 }
 
 /** Prefer-A #4781: process_only/plan marker present before implement-conflict gate. */
-function hasProcessOnlySkipMarker4781(payload: unknown): boolean {
+function hasProcessOnlySkipMarker4781(payload: unknown, seatAdmitted = false): boolean {
+  // #7411: a seat match is the same skip class (marker is on the dispatch input).
+  if (seatAdmitted) return true;
   const input = recordPayload4781(payload);
   if (input === null) return false;
   const toolInput = toolInput4781(input);
@@ -670,8 +678,11 @@ function namedImplementConflictSuppressor4781(payload: unknown): string | null {
   return null;
 }
 
-function processOnlyImplementConflictSuppressor4781(payload: unknown): string | null {
-  if (!hasProcessOnlySkipMarker4781(payload)) return null;
+function processOnlyImplementConflictSuppressor4781(
+  payload: unknown,
+  seatAdmitted = false,
+): string | null {
+  if (!hasProcessOnlySkipMarker4781(payload, seatAdmitted)) return null;
   return namedImplementConflictSuppressor4781(payload);
 }
 
@@ -681,7 +692,10 @@ function overlayProcessOnlyImplementConflictSuppressor(
   decision: HookDecision,
 ): HookDecision {
   if (decision.verdict !== "deny") return decision;
-  const field = processOnlyImplementConflictSuppressor4781(input.payload);
+  const field = processOnlyImplementConflictSuppressor4781(
+    input.payload,
+    typeof input.spawnSeatId === "string" && input.spawnSeatId.length > 0,
+  );
   if (field === null) return decision;
   const note = `process_only was suppressed by ${field} (implement conflict wins; not bare #2885).`;
   if (decision.message.includes(note)) return decision;
@@ -715,6 +729,7 @@ function overlayGrokCriticSpawnNotReadyRecovery(
     host: input.host,
     toolName,
     environ: input.environ,
+    spawnSeatId: input.spawnSeatId,
   });
   if (!criticClass && !isLauncherFamilySpawnNotReady(input, toolName)) {
     return decision;
@@ -756,6 +771,13 @@ export interface HookDispatchInput {
   readonly payloadContext?: HookPayloadContext;
   /** Injected for tests; defaults to `process.env`. */
   readonly environ?: NodeJS.ProcessEnv;
+  /**
+   * Internal spawn-seat marker (#7411): set by the dispatcher after a minted seat
+   * matched this native spawn. Never read from, or written onto, the host payload,
+   * so `applyRoutingConjunct` (which builds `updatedInput` from `payload`) cannot
+   * copy it out to the host.
+   */
+  readonly spawnSeatId?: string | null;
 }
 
 export interface HookPolicySeams {
@@ -1074,6 +1096,30 @@ function authzForMutationTargets(
     );
   }
   const targets = normalized.paths;
+  // #7411: the spawn-seat store sits under the main worktree root, so a linked
+  // worktree's absolute target reaches it without a payload-root-relative path.
+  // Direct writes into it are denied here, ahead of the assist-scratch allow.
+  if (options.isDirectWrite) {
+    for (const target of targets) {
+      let inside = false;
+      try {
+        inside = pathIsInsideSpawnSeatStore(options.projectRoot, target);
+      } catch {
+        inside = false;
+      }
+      if (inside) {
+        return deny(
+          input,
+          "authz-uat-deny",
+          toolName,
+          `Directive denied ${toolName}: ${target} is inside the spawn-seat store ` +
+            "(`.deft/spawn-seats/`). Seat records are hook-trusted state; only " +
+            "`deft spawn-seat:mint` writes them.",
+          options.scopePath,
+        );
+      }
+    }
+  }
   const paths: readonly (string | null)[] = targets.length > 0 ? targets : [null];
   const pendingConsume: string[] = [];
   for (const target of paths) {
@@ -4665,6 +4711,27 @@ function prepareProcessOnlyDestPath(
   }
 }
 
+/**
+ * #7411: match a native spawn against minted seats. Fail-safe: any unexpected
+ * error reads as no seat, so today's verdict stands.
+ */
+function evaluateNativeSpawnSeat(
+  input: HookDispatchInput,
+  projectRoot: string,
+  environ: NodeJS.ProcessEnv,
+): MatchSpawnSeatResult {
+  try {
+    return matchSpawnSeat({
+      projectRoot,
+      host: input.host,
+      payload: input.payload,
+      environ,
+    });
+  } catch {
+    return { kind: "none" };
+  }
+}
+
 function prepareProcessOnlyCriticDest(
   payload: unknown,
   projectRoot: string,
@@ -5137,6 +5204,27 @@ function routeHookDecision(
   }
 
   if (isSpawnTool(toolName)) {
+    // #7411: parent-minted native spawn seat. Evaluated once here, after kill-switch
+    // and tool-name resolution and before the read-only spawn deny. The result is
+    // carried as an internal marker on the dispatch input (never on the payload);
+    // any caller-supplied marker is overwritten.
+    const seatDecision =
+      isGrokSpawnToolName(toolName) && !isExploreSpawn(input.payload)
+        ? evaluateNativeSpawnSeat(input, projectRoot, environ)
+        : ({ kind: "none" } as const);
+    // The mismatch deny never blocks a call the flag or `plan` path already admits.
+    if (
+      seatDecision.kind === "deny" &&
+      !isProcessOnlyCriticSpawn(input.payload, { host: input.host, toolName, environ })
+    ) {
+      return overlayGrokCriticSpawnNotReadyRecovery(
+        input,
+        toolName,
+        deny(input, "spawn-not-ready", toolName, seatDecision.message),
+      );
+    }
+    const seatId = seatDecision.kind === "match" ? seatDecision.seatId : null;
+    const seatInput: HookDispatchInput = { ...input, spawnSeatId: seatId };
     if (
       readOnly &&
       !isExploreSpawn(input.payload) &&
@@ -5144,6 +5232,7 @@ function routeHookDecision(
         host: input.host,
         toolName,
         environ,
+        spawnSeatId: seatId,
       })
     ) {
       return deny(
@@ -5179,12 +5268,13 @@ function routeHookDecision(
         host: input.host,
         toolName,
         environ,
+        spawnSeatId: seatId,
       })
     ) {
       const destNote = prepareProcessOnlyCriticDest(input.payload, projectRoot, seams);
       if (destNote !== null && destNote.ok === false) {
         return overlayGrokCriticSpawnNotReadyRecovery(
-          input,
+          seatInput,
           toolName,
           deny(input, "spawn-not-ready", toolName, destNote.message),
         );
@@ -5195,10 +5285,11 @@ function routeHookDecision(
           host: input.host,
           toolName,
           environ,
+          spawnSeatId: seatId,
         })
       ) {
         return overlayGrokCriticSpawnNotReadyRecovery(
-          input,
+          seatInput,
           toolName,
           deny(
             input,
@@ -5211,6 +5302,7 @@ function routeHookDecision(
         );
       }
       const pin = destNote?.ok ? ` ${destNote.record}` : "";
+      const seatNote = seatId !== null ? ` Admitted by minted spawn seat ${seatId}.` : "";
       return applyRoutingConjunct(
         input,
         toolName,
@@ -5223,7 +5315,7 @@ function routeHookDecision(
           projectRoot,
           message:
             `Directive allowed process-only critic ${toolName} spawn without dest occupancy ` +
-            `or implementation gates (subagent_type plan or process_only).${pin}`,
+            `or implementation gates (subagent_type plan or process_only).${seatNote}${pin}`,
           scopePath: null,
         },
         "process-only",

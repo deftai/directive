@@ -572,6 +572,8 @@ export type ConsultImplementSpawnOccupancyInput = {
   readonly runGit?: GitRunner;
   readonly now?: Date;
   readonly parentId?: string;
+  /** Internal spawn-seat marker (#7411); see ProcessOnlyCriticSpawnContext. */
+  readonly spawnSeatId?: string | null;
 };
 
 function consultDeny(
@@ -661,7 +663,13 @@ export function consultImplementSpawnOccupancy(
     environ: input.environ,
   });
   const hostCanReroot = HOSTS_THAT_REROOT.has(input.host) && !grokHost;
-  if (isProcessOnlyCriticSpawn(input.payload, { host: input.host, environ: input.environ })) {
+  if (
+    isProcessOnlyCriticSpawn(input.payload, {
+      host: input.host,
+      environ: input.environ,
+      spawnSeatId: input.spawnSeatId,
+    })
+  ) {
     return {
       allow: true,
       destProven: false,
@@ -932,7 +940,13 @@ export function evaluateImplementSpawnOccupancy(
       message: consult.message,
     };
   }
-  if (isProcessOnlyCriticSpawn(input.payload, { host: input.host, environ: input.environ })) {
+  if (
+    isProcessOnlyCriticSpawn(input.payload, {
+      host: input.host,
+      environ: input.environ,
+      spawnSeatId: input.spawnSeatId,
+    })
+  ) {
     return {
       allow: true,
       destination: consult.destination,
