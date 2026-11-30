@@ -1,0 +1,147 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7629",
+    "updated": "2026-11-30T03:14:03Z"
+  },
+  "plan": {
+    "title": "security(deps): runtime ships vulnerable minimatch 10.2.6 via archiver -> readdir-glob 3 (GHSA-g3hv-75wg-m249)",
+    "status": "running",
+    "narratives": {
+      "Description": "security(deps): runtime ships vulnerable minimatch 10.2.6 via archiver -> readdir-glob 3 (GHSA-g3hv-75wg-m249)",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7629",
+      "Overview": "## Problem\n\nThe published `@deftai/directive-runtime@0.132.3` installs a vulnerable `minimatch` in consumer projects:\n\n```\n@deftai/directive-runtime@0.132.3\n└─ archiver@8.0.0          (requires readdir-glob ^3.0.0)\n   └─ readdir-glob@3.0.0   (requires minimatch ^10.2.2)\n      └─ minimatch@10.2.6  ← vulnerable\n```\n\nAdvisory: GHSA-g3hv-75wg-m249 (medium). minimatch `>=7.0.0 <11.0.1` has a potential denial of service via globparts amplification. Patched in 11.0.1.\n\nEvery consumer gets a Dependabot alert for this, and `npm audit` reports 4 moderate findings (the same issue at each level of the chain). `npm audit fix` cannot fix it, because `archiver@8.0.0` (still the latest) requires `readdir-glob ^3.0.0`.\n\ndeftai/directive#6758 fixed minimatch in this repo's own dependency tree. It did not cover the chain that the published runtime package ships.\n\n## Proposed fix\n\n`readdir-glob@4.0.0` requires `minimatch ^11.0.1`. Options:\n\n1. Add an `overrides` entry for `readdir-glob` `^4.0.0` in the runtime package, check that archiver still works with it, and publish. Consumers using npm or pnpm get the fixed tree on their next install.\n2. Or wait for an archiver release that requires readdir-glob 4, or replace archiver.\n\n## Seen in\n\nAn internal benchmark repo (private), Dependabot alert, pinned at 0.132.3. That repo benchmarks Directive exactly as published, so it will not override Directive's dependencies itself.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n\n## Acceptance Criteria\n\n- [ ] `archiver` is not a runtime dependency of `@deftai/directive-core` or of the staged `@deftai/directive-runtime` package; it is a devDependency used only by the release build.\n- [ ] Importing the release module never requires `archiver`; the release build loads it lazily when it packs an archive.\n- [ ] A regression test asserts the runtime package's declared dependencies contain no `archiver`, `readdir-glob`, or `minimatch` below 11.0.1.\n- [ ] The build-dist tests still pass and the release archive still builds.\n\n",
+      "Labels": "bug, security",
+      "ImplementationPlan": "Move archiver (and @types/archiver) out of packages/core runtime dependencies into core devDependencies; the staged runtime package takes its dependencies from core (stage-bundle publicDepsFromCore), so consumers no longer install archiver, readdir-glob or the vulnerable minimatch. In packages/core/src/release/build-dist.ts, drop the module-load createRequire('archiver') and load archiver lazily inside buildArchive, loadZipArchiveEntry and loadTarHeaders, so importing the release module never needs it. Regression tests: build-dist.test.ts asserts importing the module does not resolve archiver; a new packages/runtime/src/runtime-deps-no-build-only.test.ts asserts core and runtime declared dependencies contain no archiver, readdir-glob or minimatch below 11.0.1. Update the stale CI comment in .github/workflows/ci.yml. OUT OF SCOPE: replacing archiver, npm overrides in the published package, any change to what the release archive contains.",
+      "Traces": "clause.1 -> packages/core/package.json; clause.2 -> packages/core/src/release/build-dist.ts; clause.3 -> packages/runtime/src/runtime-deps-no-build-only.test.ts; clause.4 -> packages/core/src/release/build-dist.test.ts"
+    },
+    "items": [
+      {
+        "title": "`archiver` is not a runtime dependency of `@deftai/directive-core` or of the staged `@deftai/directive-runtime` package; it is a devDependency used only by the release build.",
+        "status": "proposed",
+        "id": "clause.1"
+      },
+      {
+        "title": "Importing the release module never requires `archiver`; the release build loads it lazily when it packs an archive.",
+        "status": "proposed",
+        "id": "clause.2"
+      },
+      {
+        "title": "A regression test asserts the runtime package's declared dependencies contain no `archiver`, `readdir-glob`, or `minimatch` below 11.0.1.",
+        "status": "proposed",
+        "id": "clause.3"
+      },
+      {
+        "title": "The build-dist tests still pass and the release archive still builds.",
+        "status": "proposed",
+        "id": "clause.4"
+      }
+    ],
+    "tags": [
+      "bug",
+      "security"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7629",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7629: security(deps): runtime ships vulnerable minimatch 10.2.6 via archiver -> readdir-glob 3 (GHSA-g3hv-75wg-m249)"
+      }
+    ],
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (4), in order (#6333)",
+      "sentences": [
+        "`archiver` is not a runtime dependency of `@deftai/directive-core` or of the staged `@deftai/directive-runtime` package; it is a devDependency used only by the release build.",
+        "Importing the release module never requires `archiver`; the release build loads it lazily when it packs an archive.",
+        "A regression test asserts the runtime package's declared dependencies contain no `archiver`, `readdir-glob`, or `minimatch` below 11.0.1.",
+        "The build-dist tests still pass and the release archive still builds."
+      ],
+      "admitted_source_sentences": [
+        "`archiver` is not a runtime dependency of `@deftai/directive-core` or of the staged `@deftai/directive-runtime` package; it is a devDependency used only by the release build.",
+        "Importing the release module never requires `archiver`; the release build loads it lazily when it packs an archive.",
+        "A regression test asserts the runtime package's declared dependencies contain no `archiver`, `readdir-glob`, or `minimatch` below 11.0.1.",
+        "The build-dist tests still pass and the release archive still builds."
+      ],
+      "admitted_source_digest": "1f08ea51d788a42f8fa921895aa39a20d34198a7d770f45510a8b2d20fd7838e",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "`archiver` is not a runtime dependency of `@deftai/directive-core` or of the staged `@deftai/directive-runtime` package; it is a devDependency used only by the release build.",
+          "artifact_path": "packages/core/package.json",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Importing the release module never requires `archiver`; the release build loads it lazily when it packs an archive.",
+          "artifact_path": "packages/core/src/release/build-dist.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "A regression test asserts the runtime package's declared dependencies contain no `archiver`, `readdir-glob`, or `minimatch` below 11.0.1.",
+          "artifact_path": "packages/runtime/src/runtime-deps-no-build-only.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "The build-dist tests still pass and the release archive still builds.",
+          "artifact_path": "packages/core/src/release/build-dist.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "runtime-deps-7629",
+        "size": "small",
+        "file_scope": [
+          "packages/core/package.json",
+          "pnpm-lock.yaml",
+          "packages/core/src/release/build-dist.ts",
+          "packages/core/src/release/build-dist.test.ts",
+          "packages/runtime/src/runtime-deps-no-build-only.test.ts",
+          ".github/workflows/ci.yml",
+          "changelog.d/7629-runtime-drops-archiver.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6687461693.json"
+        ],
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "verify_commands": [
+          "pnpm exec vitest run --reporter=dot packages/core/src/release/build-dist.test.ts packages/runtime/src/runtime-deps-no-build-only.test.ts"
+        ],
+        "expected_outputs": [
+          "the published runtime package declares no archiver, readdir-glob or vulnerable minimatch dependency, and the release archive still builds with archiver loaded lazily from devDependencies"
+        ],
+        "model_tier": "standard"
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6687461693,
+        "origin": "deftai/directive#7629",
+        "id": "github.issue.6687461693"
+      }
+    },
+    "id": "github.issue.6687461693",
+    "updated": "2026-11-30T03:14:03Z"
+  }
+}
