@@ -1,0 +1,150 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7615",
+    "updated": "2026-11-30T02:20:14Z"
+  },
+  "plan": {
+    "title": "pr:watch: report required workflows that never run in the merge queue, and show remediation text (#7601 follow-up)",
+    "status": "running",
+    "narratives": {
+      "Description": "pr:watch: report required workflows that never run in the merge queue, and show remediation text (#7601 follow-up)",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7615",
+      "Overview": "Follow-up to #7601 (shipped in #7611: `pr:watch` and `pr:merge-ready` report `ci_absent_required` naming the workflow path when a required `workflows` rule has no run on HEAD).\n\nTwo gaps were left out of #7611's file scope:\n\n1. **Merge queue case.** A PR in the merge queue whose required workflow has no `merge_group` trigger never gets a run, so it waits forever in AWAITING_CHECKS with every other check green. Seen on 2026-11-29 with an org required workflow. `pr:watch` / `pr:merge-ready` should classify this as `ci_never_scheduled` and say the workflow lacks a `merge_group` trigger (fix the workflow, or exclude the repo from the ruleset).\n2. **Remediation text.** `pr:watch` output does not show the remediation text for `ci_absent_required` (for a PR opened before the rule went live: push a new commit to trigger it).\n\n## Acceptance Criteria\n- [ ] For a queued PR whose required `workflows` rule has no run on the merge-group head, `pr:merge-ready` and `pr:watch` report `ci_never_scheduled`, naming the workflow path and the missing `merge_group` trigger.\n- [ ] `pr:watch` output (text and `--json`) includes the remediation text for `ci_absent_required` and `ci_never_scheduled`.\n- [ ] `pr:watch` never returns CLEAN while either condition holds.\n\n",
+      "Labels": "bug, agent-experience, framework-gap",
+      "ImplementationPlan": "Read-only REST, no arc (decision record merged in #7621). In required-workflows.ts, when a `workflows` rule exists and the PR sits in the merge queue, find the merge-group head via REST `git/matching-refs/heads/gh-readonly-queue/<base>/pr-<N>-` (no GraphQL), read actions/runs for that sha, and report each required workflow with no run as a never-scheduled absence (kind merge_group) with remediation: the workflow lacks a merge_group trigger; fix the workflow or exclude the repo from the ruleset. evaluateCiGate maps that absence to ready_state ci_never_scheduled and names the workflow path. Thread the PR number from compute.ts and pr-watch/probe.ts. pr:watch carries the remediation text into text output (a `Remediation:` line) and --json (`ci_remediation`). The existing CLEAN holdout for ci_absent_required and ci_never_scheduled stays. OUT OF SCOPE: GraphQL, merge authority, mergeable_state handling, required_status_checks logic, ruleset writes.",
+      "Traces": "clause.1 -> required-workflows.ts and ci-gate.ts; clause.2 -> main.ts and probe.ts; clause.3 -> probe.ts",
+      "UserStory": "As an agent shepherding a queued PR, I want pr:watch and pr:merge-ready to say a required workflow never ran on the merge-group head and what to do about it, so that I stop waiting on a PR that can never merge."
+    },
+    "items": [
+      {
+        "title": "For a queued PR whose required `workflows` rule has no run on the merge-group head, `pr:merge-ready` and `pr:watch` report `ci_never_scheduled`, naming the workflow path and the missing `merge_group` trigger.",
+        "status": "proposed",
+        "id": "clause.1",
+        "narrative": {
+          "Acceptance": "A test with a queued PR and a workflows rule with no run on the merge-group sha asserts ready_state ci_never_scheduled and a failure naming the workflow path and merge_group."
+        }
+      },
+      {
+        "title": "`pr:watch` output (text and `--json`) includes the remediation text for `ci_absent_required` and `ci_never_scheduled`.",
+        "status": "proposed",
+        "id": "clause.2",
+        "narrative": {
+          "Acceptance": "A test asserts the pr:watch text output has a Remediation line and the --json payload has ci_remediation for both states."
+        }
+      },
+      {
+        "title": "`pr:watch` never returns CLEAN while either condition holds.",
+        "status": "proposed",
+        "id": "clause.3",
+        "narrative": {
+          "Acceptance": "A test asserts the probe is not clean and the verdict is not CLEAN with ci_absent_required and with ci_never_scheduled."
+        }
+      }
+    ],
+    "tags": [
+      "bug",
+      "agent-experience",
+      "framework-gap"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7615",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7615: pr:watch: report required workflows that never run in the merge queue, and show remediation text (#7601 follow-up)"
+      }
+    ],
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (3), in order (#6333)",
+      "sentences": [
+        "For a queued PR whose required `workflows` rule has no run on the merge-group head, `pr:merge-ready` and `pr:watch` report `ci_never_scheduled`, naming the workflow path and the missing `merge_group` trigger.",
+        "`pr:watch` output (text and `--json`) includes the remediation text for `ci_absent_required` and `ci_never_scheduled`.",
+        "`pr:watch` never returns CLEAN while either condition holds."
+      ],
+      "admitted_source_sentences": [
+        "For a queued PR whose required `workflows` rule has no run on the merge-group head, `pr:merge-ready` and `pr:watch` report `ci_never_scheduled`, naming the workflow path and the missing `merge_group` trigger.",
+        "`pr:watch` output (text and `--json`) includes the remediation text for `ci_absent_required` and `ci_never_scheduled`.",
+        "`pr:watch` never returns CLEAN while either condition holds."
+      ],
+      "admitted_source_digest": "a5fef0411ae63ff20dfd76d0671edd4e42bed9ac824f899e4178f3bd2dde8666",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "For a queued PR whose required `workflows` rule has no run on the merge-group head, `pr:merge-ready` and `pr:watch` report `ci_never_scheduled`, naming the workflow path and the missing `merge_group` trigger.",
+          "artifact_path": "packages/core/src/pr-merge-readiness/required-workflows.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "`pr:watch` output (text and `--json`) includes the remediation text for `ci_absent_required` and `ci_never_scheduled`.",
+          "artifact_path": "packages/core/src/pr-watch/main.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "`pr:watch` never returns CLEAN while either condition holds.",
+          "artifact_path": "packages/core/src/pr-watch/probe.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "pr-readiness-ci-gate",
+        "size": "small",
+        "file_scope": [
+          "packages/core/src/pr-merge-readiness/required-workflows.ts",
+          "packages/core/src/pr-merge-readiness/required-workflows.test.ts",
+          "packages/core/src/pr-merge-readiness/ci-gate.ts",
+          "packages/core/src/pr-merge-readiness/ci-gate.test.ts",
+          "packages/core/src/pr-merge-readiness/compute.ts",
+          "packages/core/src/pr-merge-readiness/compute.test.ts",
+          "packages/core/src/pr-watch/probe.ts",
+          "packages/core/src/pr-watch/probe.test.ts",
+          "packages/core/src/pr-watch/types.ts",
+          "packages/core/src/pr-watch/main.ts",
+          "packages/core/src/pr-watch/main.test.ts",
+          "changelog.d/7615-required-workflow-merge-queue.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6687145026.json"
+        ],
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "verify_commands": [
+          "pnpm exec vitest run --reporter=dot packages/core/src/pr-merge-readiness/required-workflows.test.ts packages/core/src/pr-merge-readiness/ci-gate.test.ts",
+          "pnpm exec vitest run --reporter=dot packages/core/src/pr-merge-readiness/compute.test.ts packages/core/src/pr-watch/probe.test.ts packages/core/src/pr-watch/main.test.ts"
+        ],
+        "expected_outputs": [
+          "pr:watch and pr:merge-ready report ci_never_scheduled naming the workflow path and the missing merge_group trigger for a queued PR, and pr:watch prints remediation text in text and --json"
+        ],
+        "model_tier": "standard"
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6687145026,
+        "origin": "deftai/directive#7615",
+        "id": "github.issue.6687145026"
+      }
+    },
+    "id": "github.issue.6687145026",
+    "updated": "2026-11-30T02:20:14Z"
+  }
+}
