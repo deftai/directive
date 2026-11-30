@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7556",
-    "updated": "2026-11-30T18:26:19Z"
+    "updated": "2026-11-30T19:55:35Z"
   },
   "plan": {
     "title": "bug(cache): SOURCE_TTL_SECONDS (168h) mismatches verify:cache-fresh max-age (24h), forcing full --force re-downloads",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "bug(cache): SOURCE_TTL_SECONDS (168h) mismatches verify:cache-fresh max-age (24h), forcing full --force re-downloads",
       "UserStory": "As a Directive operator or agent recovering a stale cache, I want fetch-all to refresh only the entries the cache gate calls stale, so that recovery does not re-download roughly a thousand fresh issues.",
@@ -19,27 +19,48 @@
     "items": [
       {
         "title": "`deft cache fetch-all` supports refreshing entries stale relative to the `verify:cache-fresh` max-age window (default 24h) while skipping entries already fresh within that window (without requiring `--force` to rewrite fresh entries).",
-        "status": "proposed",
+        "status": "completed",
         "narrative": {
           "Acceptance": "Given cache entries fetched 1h, 25h and 167h ago, when fetch-all runs without --force, then the 1h entry is skipped as fresh and the 25h and 167h entries are rewritten."
         },
-        "id": "clause.1"
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d93daaf031fa8e5b7aa71bc2ace964c318b0938f",
+          "recorded_at": "2026-11-30T19:55:35Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "`deft verify:cache-fresh` recovery guidance uses the targeted stale-refresh path rather than forcing a full rewrite of already-fresh (<24h) entries.",
-        "status": "proposed",
+        "status": "completed",
         "narrative": {
           "Acceptance": "Given an age-stale cache failure, when the recovery hint is built, then it names plain cache fetch-all without --force."
         },
-        "id": "clause.2"
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d93daaf031fa8e5b7aa71bc2ace964c318b0938f",
+          "recorded_at": "2026-11-30T19:55:35Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Regression test verifies entries <24h old are skipped as fresh while entries aged 25h-167h are refreshed so `verify:cache-fresh` passes.",
-        "status": "proposed",
+        "status": "completed",
         "narrative": {
           "Acceptance": "Given the fetch-all vitest file, when it runs, then the test with 1h, 25h and 167h entries passes."
         },
-        "id": "clause.3"
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d93daaf031fa8e5b7aa71bc2ace964c318b0938f",
+          "recorded_at": "2026-11-30T19:55:35Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -114,6 +135,35 @@
         "github_issue_id": 6674105481,
         "origin": "deftai/directive#7556",
         "id": "github.issue.6674105481"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "72f0fd85d25e7ea96adc4530ffff4f597d4d6de9",
+        "prNumber": 7686,
+        "prBase": "master",
+        "mergeCommit": "d93daaf031fa8e5b7aa71bc2ace964c318b0938f",
+        "deliveryBranch": "master",
+        "deliveryCommit": "d93daaf031fa8e5b7aa71bc2ace964c318b0938f",
+        "verifiedAt": "2026-11-30T19:55:35Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7683
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T19:55:35Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T19:55:35Z"
       }
     },
     "acceptance": {
@@ -159,6 +209,6 @@
       "ambiguity_attestation": "none_found"
     },
     "id": "github.issue.6674105481",
-    "updated": "2026-11-30T18:26:19Z"
+    "updated": "2026-11-30T19:55:35Z"
   }
 }
