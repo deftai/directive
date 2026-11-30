@@ -8,7 +8,7 @@
     "title": "[AppSec] HIGH subprocess-scm-02",
     "status": "running",
     "narratives": {
-      "Description": "[AppSec] HIGH subprocess-scm-02",
+      "Description": "AppSec finding subprocess-scm-02 (high). The release CLI copies --base-branch into config without the #5364 branch-name grammar check, and the value is later used as a git fetch and push argument. This story validates the value at the release and release:run entry points and routes the fetch and push argv through the existing tracking-fetch helper and a `--` separator.",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7659",
       "UserStory": "As a Directive operator, I want release --base-branch checked against the branch-name grammar before any git fetch or push, so that release verbs only act on valid branch names.",
       "Traces": "#7659",
@@ -20,17 +20,26 @@
       {
         "title": "`release --base-branch` (both `--base-branch v` and `--base-branch=v`) and `release:run` refuse a value that fails the #5364 branch-name grammar (`assertSafeBranchName`) before any git argv is built. Artifact: packages/core/src/release/flags.ts",
         "status": "proposed",
-        "id": "clause.1"
+        "id": "clause.1",
+        "narrative": {
+          "Acceptance": "Given a --base-branch value that fails the branch-name grammar (leading dash or colon), when release or release:run parses flags, then it exits with a config error and no git command is spawned."
+        }
       },
       {
         "title": "Release fetch sites (run, run-readiness, ci-reuse, finish, release-pr) use `trackingFetchArgv`, and the release push places `--` before the ref names. Artifact: packages/core/src/release/git.ts",
         "status": "proposed",
-        "id": "clause.2"
+        "id": "clause.2",
+        "narrative": {
+          "Acceptance": "Given a valid base branch, when release fetches it, then the git argv comes from trackingFetchArgv; and pushRelease passes `--` before the ref names."
+        }
       },
       {
         "title": "Tests show leading-dash and colon-shaped names are refused before any spawn, and normal names (master, main, release/vX) still work. Artifact: packages/core/src/release/flags.test.ts",
         "status": "proposed",
-        "id": "clause.3"
+        "id": "clause.3",
+        "narrative": {
+          "Acceptance": "Given leading-dash and colon-shaped names, when parsed, then they are refused before any spawn; given master, main or release/vX, then release flags and fetch argv still work."
+        }
       }
     ],
     "tags": [
@@ -100,7 +109,8 @@
       "intended_placement": {
         "schema": "deft.scope.intended_placement.v1",
         "files": [],
-        "module_boundary": ""
+        "module_boundary": "",
+        "cohesion_exemption": "packages/core/src/release/run.ts is over the size trigger and is the single home of the release:run phaseSetup fetch and its flag parser; xbrief/PROJECT-DEFINITION.xbrief.json is a generated disclosure file. Each change is a small edit in place; splitting them is out of scope."
       },
       "x-directive/plan-id": {
         "version": 1,
