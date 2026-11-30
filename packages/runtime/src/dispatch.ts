@@ -2960,7 +2960,7 @@ async function loadCoreModuleHandler(verb: string, io: DispatchIo): Promise<Comm
     }
     case "agy-admit-story": {
       const { agyAdmitStoryMain } = await import(
-        "@deftai/directive-core/dist/swarm/agy-helper-claim-cli.js"
+        "@deftai/directive-core/dist/swarm/agy-helper-record.js"
       );
       return agyAdmitStoryMain;
     }

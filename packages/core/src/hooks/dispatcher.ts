@@ -148,6 +148,7 @@ import {
   WRITE_GATED_REQUIRED_STEPS,
   writeGateRitualOptions,
 } from "../session/verify-session-ritual.js";
+import { hasUnclaimedAdmittedStory } from "../swarm/agy-helper-record.js";
 import {
   countModelFlagsInLauncherArgv,
   evaluateSpawnRoutingHonor,
@@ -160,21 +161,18 @@ import {
 import type { ReadWorkerAuthAssignmentResult } from "../swarm/worker-auth-assignment.js";
 import {
   type AgyHelperRecognised,
+  type AgyHelperSpawnAdmissionInput,
   type AgyHelperState,
   agyHelperFenceDenialMessage,
   evaluateAgyHelperFence,
+  evaluateAgyHelperSpawnAdmission,
+  readAgyHelperState,
 } from "./classify/agy-helper-fences.js";
 import {
   agyHelperDirDenial,
   agyToolIsGated,
   readAgyHelperShape,
 } from "./classify/agy-helper-shape.js";
-import {
-  type AgyHelperSpawnAdmissionInput,
-  evaluateAgyHelperSpawnAdmission,
-  hasUnclaimedAdmittedStory,
-  readAgyHelperState,
-} from "./classify/agy-helper-state.js";
 import {
   agyUnsupportedSpawnDenialMessage,
   isAgyHelperSpawnPair,

@@ -8,17 +8,17 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { evaluateAgyHelperFence } from "../hooks/classify/agy-helper-fences.js";
 import {
+  evaluateAgyHelperFence,
   evaluateAgyHelperSpawnAdmission,
   isAgyHelperProtectedBranch,
   readAgyHelperState,
-} from "../hooks/classify/agy-helper-state.js";
+} from "../hooks/classify/agy-helper-fences.js";
 import { canonicalHostSessionId } from "../session/host-session-owner.js";
-import { agyAdmitStoryMain } from "./agy-helper-claim-cli.js";
 import {
   AGY_HELPER_STORE_DIR,
   admitAgyHelperStory,
+  agyAdmitStoryMain,
   claimAgyHelperStory,
   hasUnclaimedAdmittedStory,
   listAgyHelperAdmissions,
