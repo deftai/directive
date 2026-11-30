@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7601",
-    "updated": "2026-11-30T01:09:38Z"
+    "updated": "2026-11-30T01:55:51Z"
   },
   "plan": {
     "title": "[framework-gap] pr:watch and pr:merge-ready do not inspect GitHub org rulesets of type=workflows, reporting CI ready while mergeable_state=blocked",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "pr:watch and pr:merge-ready ignore GitHub rulesets of type workflows. They report CI ready while the merge is blocked by a required workflow that never ran.",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7601",
@@ -19,42 +19,77 @@
     "items": [
       {
         "title": "pr:watch and pr:merge-ready read the active branch rules and, for each `workflows` rule, check whether a workflow run for that workflow path exists on the head SHA.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.1",
         "narrative": {
           "Acceptance": "A test with a workflows rule and no matching run on the head SHA asserts the check returns the workflow path as absent; a matching run asserts it returns none."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "7cc7d244cad8249d9130c552a7fd89955e7c43d6",
+          "recorded_at": "2026-11-30T01:55:51Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "A required workflow with no run on the head SHA is reported as ci_absent_required, naming the workflow path, with a remediation (push a new commit if the PR predates the rule; the workflow needs a merge_group trigger when the PR is queued).",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.2",
         "narrative": {
           "Acceptance": "A test asserts the CI gate returns ready_state ci_absent_required, lists the workflow path in absent_required, and the failure text carries the remediation."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "7cc7d244cad8249d9130c552a7fd89955e7c43d6",
+          "recorded_at": "2026-11-30T01:55:51Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "pr:watch does not return CLEAN and pr:merge-ready does not report ready while a required workflow has no run on the head SHA.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.3",
         "narrative": {
           "Acceptance": "A test asserts the pr:watch verdict is not CLEAN and merge-ready returns merge_ready false when a required workflow has no run on the head SHA."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "7cc7d244cad8249d9130c552a7fd89955e7c43d6",
+          "recorded_at": "2026-11-30T01:55:51Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "A 403 or other unreadable rules or runs response reports unknown and not ready; a 404 on the rules endpoint means no required workflows.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.4",
         "narrative": {
           "Acceptance": "A test asserts a 404 on rules returns no absences, and a 403 on rules or on runs returns unknown with ready_state not ready."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "7cc7d244cad8249d9130c552a7fd89955e7c43d6",
+          "recorded_at": "2026-11-30T01:55:51Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The change uses REST only and adds no GraphQL call.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.5",
         "narrative": {
           "Acceptance": "A test asserts every runGh call is gh api with a REST path, and a graphql call fails the test."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "7cc7d244cad8249d9130c552a7fd89955e7c43d6",
+          "recorded_at": "2026-11-30T01:55:51Z",
+          "recorded_by": "scope:complete"
         }
       }
     ],
@@ -179,9 +214,39 @@
         "origin": "deftai/directive#7601",
         "id": "github.issue.6685817713"
       },
-      "kind": "story"
+      "kind": "story",
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "b10a87746c8465c7f35f4b54f0ae1c0661b246bc",
+        "prNumber": 7611,
+        "prBase": "master",
+        "mergeCommit": "7cc7d244cad8249d9130c552a7fd89955e7c43d6",
+        "deliveryBranch": "master",
+        "deliveryCommit": "7cc7d244cad8249d9130c552a7fd89955e7c43d6",
+        "verifiedAt": "2026-11-30T01:55:51Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7602,
+          7604
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T01:55:51Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T01:55:51Z"
+      }
     },
     "id": "github.issue.6685817713",
-    "updated": "2026-11-30T01:09:38Z"
+    "updated": "2026-11-30T01:55:51Z"
   }
 }
