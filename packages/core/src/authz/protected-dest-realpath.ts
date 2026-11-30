@@ -34,6 +34,24 @@ function relIsProtectedDirectiveDest(relPosix: string): boolean {
 }
 
 export function resolvedDestIsPayloadRootProtected(projectRoot: string, dest: string): boolean {
+  return resolvedDestRelMatches(projectRoot, dest, relIsProtectedDirectiveDest);
+}
+
+/**
+ * True when a dest realpath-resolves into the spawn-seat store under the payload
+ * root, including through a flag-named symlink. Store-only: unlike
+ * {@link resolvedDestIsPayloadRootProtected} it does not treat the flag basenames
+ * themselves as protected (#7411).
+ */
+export function resolvedDestIsInSpawnSeatStore(projectRoot: string, dest: string): boolean {
+  return resolvedDestRelMatches(projectRoot, dest, pathIsSpawnSeatStoreDir);
+}
+
+function resolvedDestRelMatches(
+  projectRoot: string,
+  dest: string,
+  matches: (relPosix: string) => boolean,
+): boolean {
   const trimmed = dest.trim();
   if (trimmed.length === 0) return false;
   if (isOutsideProjectRootWrite(projectRoot, trimmed)) return false;
@@ -70,7 +88,7 @@ export function resolvedDestIsPayloadRootProtected(projectRoot: string, dest: st
   }
   const rel = posixRelative(projectReal, resolved);
   if (rel === "" || isLexicalOutsideProjectRoot(rel)) return false;
-  return relIsProtectedDirectiveDest(rel);
+  return matches(rel);
 }
 
 /**

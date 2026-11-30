@@ -1,7 +1,64 @@
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { classifyHookAuthzOps } from "./classify.js";
-import { resolvedDestIsPayloadRootProtected } from "./protected-dest-realpath.js";
+import { evaluateAuthzMutation } from "./evaluate.js";
+import {
+  resolvedDestIsInSpawnSeatStore,
+  resolvedDestIsPayloadRootProtected,
+} from "./protected-dest-realpath.js";
 import { pathIsSpawnSeatStoreDir, SPAWN_SEAT_STORE_DIR } from "./protected-store-dirs.js";
+import type { AuthzState } from "./types.js";
+
+const INACTIVE = { uat: null } as unknown as AuthzState;
+
+describe("no settings grant authorizes a write into the seat store (#7411)", () => {
+  it("denies a settings op that resolves into the store, lexically and through a symlink", () => {
+    const root = mkdtempSync(join(tmpdir(), "seatstore-"));
+    try {
+      mkdirSync(join(root, ".deft", "spawn-seats", "seat-1"), { recursive: true });
+      const flag = ".no-deft-directive";
+      const lexical = evaluateAuthzMutation({
+        state: INACTIVE,
+        grants: [],
+        op: "settings",
+        path: `.deft/spawn-seats/seat-1/${flag}`,
+        worktree: root,
+      });
+      expect(lexical.allowed).toBe(false);
+      expect(lexical.code).toBe("authz-uat-deny");
+      let linked = false;
+      try {
+        symlinkSync(join(root, ".deft", "spawn-seats"), join(root, "alias"), "junction");
+        linked = true;
+      } catch {
+        linked = false;
+      }
+      if (linked) {
+        expect(resolvedDestIsInSpawnSeatStore(root, `alias/seat-1/${flag}`)).toBe(true);
+        const viaLink = evaluateAuthzMutation({
+          state: INACTIVE,
+          grants: [],
+          op: "settings",
+          path: `alias/seat-1/${flag}`,
+          worktree: root,
+        });
+        expect(viaLink.allowed).toBe(false);
+      }
+      const ordinary = evaluateAuthzMutation({
+        state: INACTIVE,
+        grants: [],
+        op: "settings",
+        path: flag,
+        worktree: root,
+      });
+      expect(ordinary.allowed).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
 
 describe("flag-named paths in the seat store get no settings route (#7411)", () => {
   it("keeps a flag-named Write inside the store as edit, not settings", () => {

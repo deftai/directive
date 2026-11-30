@@ -12,7 +12,10 @@ import {
   isHumanOriginGrant,
   isRejectedOriginKind,
 } from "./origin.js";
-import { resolvedDestIsPayloadRootProtected } from "./protected-dest-realpath.js";
+import {
+  resolvedDestIsInSpawnSeatStore,
+  resolvedDestIsPayloadRootProtected,
+} from "./protected-dest-realpath.js";
 import type {
   AuthzDecision,
   AuthzDecisionCode,
@@ -327,11 +330,16 @@ function protectedStoreExternalDeny(matchedDest?: string | null): string {
  * Does not use harvestDestsOfWriteForRealpath (Shell-only).
  */
 function isProtectedStoreEditDest(input: EvaluateAuthzInput): boolean {
-  if (input.op !== "edit") return false;
+  if (input.op !== "edit" && input.op !== "settings") return false;
   const dest = input.path;
   if (dest === null || dest.trim().length === 0) return false;
   const root = input.worktree ?? input.projectRoot;
   if (root === null || root === undefined || root.trim().length === 0) return false;
+  // A flag-named Write is `settings` and the flag basenames are themselves
+  // "protected" (#6136), so `settings` checks the spawn-seat store only (#7411):
+  // no settings grant authorizes a write that resolves into that store, including
+  // through a flag-named symlink.
+  if (input.op === "settings") return resolvedDestIsInSpawnSeatStore(root, dest);
   return resolvedDestIsPayloadRootProtected(root, dest);
 }
 
