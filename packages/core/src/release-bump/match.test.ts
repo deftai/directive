@@ -77,6 +77,14 @@ describe("matchReleaseBumpSet (#6235 B4 one rule)", () => {
     expect(run(entries([del])).ok).toBe(false);
   });
 
+  it("refuses a use record that names one path twice", () => {
+    const twice = [...recorded, recorded[0] as RecordedBumpPath];
+    expect(
+      matchReleaseBumpSet({ baseSha: BASE, parentSha: BASE, recorded: twice, entries: entries() })
+        .ok,
+    ).toBe(false);
+  });
+
   it("refuses an empty record", () => {
     expect(
       matchReleaseBumpSet({ baseSha: BASE, parentSha: BASE, recorded: [], entries: [] }).ok,

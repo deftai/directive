@@ -299,6 +299,27 @@ describe("release:bump verb (#6235 B1 / B2 / B3)", () => {
     rmSync(outside, { force: true });
   });
 
+  it("refuses when a workspace manifest or .npmrc has uncommitted changes", () => {
+    const root = makeRepo();
+    write(root, "packages/a/package.json", '{ "name": "a", "version": "1.0.0" }\n');
+    git(root, ["add", "-A"]);
+    git(root, ["commit", "-q", "-m", "add child"]);
+    mint(root, "0.1.0");
+    write(
+      root,
+      "packages/a/package.json",
+      '{ "name": "a", "version": "1.0.0", "dependencies": { "x": "1" } }\n',
+    );
+    const out = runReleaseBump({
+      projectRoot: root,
+      mode: "version",
+      version: "0.1.0",
+      runPackageManager: noPm,
+    });
+    expect(out).toMatchObject({ ok: false, code: "dirty-input" });
+    expect(readFileSync(join(root, "package.json"), "utf8")).toBe(PKG);
+  });
+
   it("refuses a target file with uncommitted changes", () => {
     const root = makeRepo();
     mint(root, "0.1.0");

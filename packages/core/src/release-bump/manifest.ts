@@ -124,6 +124,12 @@ function parseObjectMembers(text: string, span: Span): ParseResult<ObjectMembers
 }
 
 function rootObject(text: string): ParseResult<{ span: Span; members: ObjectMembers }> {
+  // Valid JSON first: every later slice parse then succeeds, and a malformed escape is a refusal.
+  try {
+    JSON.parse(text);
+  } catch {
+    return { ok: false };
+  }
   const start = skipWs(text, 0);
   const end = valueEnd(text, start);
   if (end < 0 || skipWs(text, end) !== text.length) return { ok: false };

@@ -201,6 +201,18 @@ export function runReleaseBump(input: RunReleaseBumpInput): RunReleaseBumpResult
   const dirtyBefore = runGit(root, ["diff", "--name-only", "HEAD"]);
   if (dirtyBefore.code !== 0) return refuse("git-failure", "git diff failed", grant);
   const dirtySet = new Set(dirtyBefore.stdout.split(/\r?\n/).filter((l) => l.length > 0));
+  // The lockfile run reads every workspace manifest and the package-manager config; uncommitted
+  // edits there would land in the lockfile without being committed with it.
+  const dirtyInputs = [...dirtySet].filter(
+    (rel) => /(^|\/)package\.json$/.test(rel) || /(^|\/)\.npmrc$/.test(rel),
+  );
+  if (dirtyInputs.length > 0) {
+    return refuse(
+      "dirty-input",
+      `uncommitted changes in files the lockfile run reads: ${dirtyInputs.join(", ")}; commit or revert them first`,
+      grant,
+    );
+  }
 
   const manifestPath = join(root, PACKAGE_FILE);
   const manifestText = readText(manifestPath);

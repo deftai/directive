@@ -56,7 +56,10 @@ export function matchReleaseBumpSet(input: MatchReleaseBumpInput): MatchReleaseB
   }
   if (input.recorded.length === 0) return refuse("the use record names no written path");
   const byPath = new Map<string, RecordedBumpPath>();
-  for (const rec of input.recorded) byPath.set(rec.path, rec);
+  for (const rec of input.recorded) {
+    if (byPath.has(rec.path)) return refuse(`the use record names ${rec.path} twice`);
+    byPath.set(rec.path, rec);
+  }
   const seen = new Set<string>();
   let freeEntry: string | null = null;
   for (const entry of input.entries) {

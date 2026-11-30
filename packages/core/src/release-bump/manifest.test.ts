@@ -37,6 +37,13 @@ describe("bumpPackageVersion (#6235 B1 version mode)", () => {
     expect(bumpPackageVersion(PKG, "*").ok).toBe(false);
   });
 
+  it("refuses a malformed escape in a key or value instead of throwing", () => {
+    expect(bumpPackageVersion('{"ke\\xy":1,"version":"1.0.0"}', "1.0.1").ok).toBe(false);
+    expect(
+      bumpRuntimePin('{"devDependencies":{"@deftai/directive-runtime":"1.0.0\\q"}}', "1.0.1").ok,
+    ).toBe(false);
+  });
+
   it("refuses a missing, duplicated or non-string version and malformed JSON", () => {
     expect(bumpPackageVersion('{"name":"x"}', "1.0.0").ok).toBe(false);
     expect(bumpPackageVersion('{"version":"1.0.0","version":"2.0.0"}', "3.0.0").ok).toBe(false);
