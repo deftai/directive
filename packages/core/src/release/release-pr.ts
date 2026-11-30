@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseDocsImpactDeclaration } from "../docs/docs-impact.js";
 import { containedWrite } from "../fs/contained-write.js";
-import { releaseFetchArgv } from "./base-branch.js";
+import { releaseFetchArgv } from "./base-branch-grammar.js";
 import { resolveGh } from "./gh.js";
 import { runGit } from "./git.js";
 import { spawnText } from "./spawn.js";

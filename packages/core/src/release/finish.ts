@@ -29,7 +29,7 @@ import { defaultRunGh } from "../pr-merge-readiness/gh.js";
 import { evaluateAlwaysOnNamedMergeGate } from "../pr-wait-mergeable/semantic-green.js";
 import { viewRelease } from "../release-publish/gh-api.js";
 import { plainGhEnv } from "../subprocess/plain-gh-env.js";
-import { releaseFetchArgv } from "./base-branch.js";
+import { releaseFetchArgv } from "./base-branch-grammar.js";
 import { prependBannerText, prependUpgradeBanner, sectionForVersion } from "./changelog.js";
 import {
   emitCliDriftReportBestEffort,

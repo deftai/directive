@@ -1,5 +1,5 @@
 import { existsSync, lstatSync, statSync } from "node:fs";
-import { validateReleaseBaseBranch } from "./base-branch.js";
+import { validateReleaseBaseBranch } from "./base-branch-grammar.js";
 import {
   BRANCH_GATE_BYPASS_ENV,
   DESTRUCTIVE_GH_GATE_BYPASS_ENV,

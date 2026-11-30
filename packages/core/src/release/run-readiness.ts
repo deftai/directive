@@ -15,7 +15,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fetchCheckRunsRest } from "../pr-merge-readiness/gh.js";
 import type { RunGhFn } from "../pr-merge-readiness/types.js";
-import { releaseFetchArgv } from "./base-branch.js";
+import { releaseFetchArgv } from "./base-branch-grammar.js";
 import {
   applyNightlyConjunct,
   type CiReuseDecision,

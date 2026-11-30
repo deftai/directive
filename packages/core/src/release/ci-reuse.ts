@@ -28,7 +28,7 @@ import { type CheckRunRecord, defaultRunGh, fetchCheckRunsRest } from "../pr-mer
 import type { RunGhFn } from "../pr-merge-readiness/types.js";
 import { MERGE_GATE_TASK_CHECK_NAME } from "../pr-wait-mergeable/constants.js";
 import { resolvePnpm, sanitizeTsLaneEnv } from "../ts-check-lane/run-lane.js";
-import { releaseFetchArgv } from "./base-branch.js";
+import { releaseFetchArgv } from "./base-branch-grammar.js";
 import { RELEASE_CHECK_TIMEOUT_MS } from "./constants.js";
 import { runGit } from "./git.js";
 import {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { releaseFetchArgv, validateReleaseBaseBranch } from "./base-branch.js";
+import { releaseFetchArgv, validateReleaseBaseBranch } from "./base-branch-grammar.js";
 import { parseReleaseFlags } from "./flags.js";
 import { pushRelease } from "./git.js";
 import { checkReleaseBranch } from "./release-pr.js";

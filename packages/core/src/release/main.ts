@@ -1,4 +1,4 @@
-import { validateReleaseBaseBranch } from "./base-branch.js";
+import { validateReleaseBaseBranch } from "./base-branch-grammar.js";
 import { EXIT_CONFIG_ERROR } from "./constants.js";
 import { runFinish } from "./finish.js";
 import { formatReleaseHelp, parseReleaseFlags } from "./flags.js";

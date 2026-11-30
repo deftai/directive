@@ -39,7 +39,7 @@ import {
   evaluateReleasePromoteLatestGate,
   evaluateReleasePublishGate,
 } from "../release-publish/pipeline.js";
-import { releaseFetchArgv, validateReleaseBaseBranch } from "./base-branch.js";
+import { releaseFetchArgv, validateReleaseBaseBranch } from "./base-branch-grammar.js";
 import { sectionForVersion } from "./changelog.js";
 import { runBoundTarget } from "./closed-verb-gate.js";
 import { DEFAULT_BASE_BRANCH, EXIT_CONFIG_ERROR, EXIT_OK, EXIT_VIOLATION } from "./constants.js";
