@@ -87,6 +87,23 @@ function mergeInput(options: DecisionWriteInput, projectRoot: string): Record<st
   return out;
 }
 
+/** Parse a scope xBRIEF; the error names the file and the underlying parse error (#7582). */
+function parseScopeJson(raw: string, scopeRelPath: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch (err) {
+    throw new Error(
+      `could not parse ${scopeRelPath} as JSON: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+}
+
+/** True for an issue-style ref (`#7582`, `7582`) that names no xBRIEF file (#7582). */
+export function isIssueRefScope(scopeRef: string): boolean {
+  const s = scopeRef.trim();
+  return s.startsWith("#") || /^\d+$/.test(s);
+}
+
 /**
  * Append a pointer line to plan.narratives.Decisions on a scope xBRIEF without
  * removing existing narratives (validators accept unknown narrative keys as strings).
@@ -104,12 +121,15 @@ export function appendScopeDecisionPointer(
   if (!existsSync(scopeAbs)) {
     throw new Error(`scope xBRIEF not found: ${scopeRelPath}`);
   }
+  if (!/\.json$/i.test(scopeAbs)) {
+    throw new Error(`scope xBRIEF is not a JSON file (expected *.json): ${scopeRelPath}`);
+  }
 
   const pointerNeedle = decisionRelPath;
   const maxAttempts = 4;
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     const raw = readFileSync(scopeAbs, "utf8");
-    const doc: unknown = JSON.parse(raw);
+    const doc: unknown = parseScopeJson(raw, scopeRelPath);
     if (doc === null || typeof doc !== "object" || Array.isArray(doc)) {
       throw new Error(`invalid scope xBRIEF JSON: ${scopeRelPath}`);
     }
@@ -143,7 +163,7 @@ export function appendScopeDecisionPointer(
     // Verify pointer survived concurrent replace.
     try {
       const verifyRaw = readFileSync(scopeAbs, "utf8");
-      const verifyDoc: unknown = JSON.parse(verifyRaw);
+      const verifyDoc: unknown = parseScopeJson(verifyRaw, scopeRelPath);
       const vPlan = (verifyDoc as Record<string, unknown>)?.plan as
         | Record<string, unknown>
         | undefined;
@@ -271,8 +291,14 @@ export function runDecisionWrite(options: DecisionWriteInput): DecisionWriteResu
     });
 
     let scopePath: string | null = null;
-    if (record.activeScopeRefs.length > 0 && options.standalone !== true) {
-      const scopeRel = record.activeScopeRefs[0] as string;
+    let issueRefNote = "";
+    const firstScope = record.activeScopeRefs[0];
+    if (firstScope !== undefined && options.standalone !== true && isIssueRefScope(firstScope)) {
+      issueRefNote =
+        `  note: scope ref ${firstScope} is an issue ref, not an xBRIEF path; ` +
+        "no scope pointer attached.\n";
+    } else if (firstScope !== undefined && options.standalone !== true) {
+      const scopeRel = firstScope;
       try {
         appendScopeDecisionPointer(projectRoot, scopeRel, relPath, record.decision);
         scopePath = scopeRel;
@@ -284,8 +310,11 @@ export function runDecisionWrite(options: DecisionWriteInput): DecisionWriteResu
           scopePath: null,
           record: recordOut,
           message:
-            `[deft decision] Wrote ${relPath} but failed to attach scope pointer: ` +
-            `${err instanceof Error ? err.message : String(err)}\n`,
+            `[deft decision] Decision file WAS written: ${relPath}\n` +
+            `Error: failed to attach scope pointer to ${scopeRel}: ` +
+            `${err instanceof Error ? err.message : String(err)}\n` +
+            "  To retry: fix the --scope path and re-run with --force, or add the line " +
+            `"- ${relPath}" to plan.narratives.Decisions in the scope xBRIEF by hand.\n`,
         };
       }
     }
@@ -297,7 +326,7 @@ export function runDecisionWrite(options: DecisionWriteInput): DecisionWriteResu
       path: relPath,
       scopePath,
       record: recordOut,
-      message: `[deft decision] Wrote ${relPath}${scopeNote}\n`,
+      message: `[deft decision] Wrote ${relPath}${scopeNote}\n${issueRefNote}`,
     };
   } catch (err) {
     if (err instanceof ContainedWriteError || err instanceof ProjectionContainmentError) {
