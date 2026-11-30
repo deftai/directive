@@ -1,0 +1,164 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7556",
+    "updated": "2026-11-30T18:26:19Z"
+  },
+  "plan": {
+    "title": "bug(cache): SOURCE_TTL_SECONDS (168h) mismatches verify:cache-fresh max-age (24h), forcing full --force re-downloads",
+    "status": "running",
+    "narratives": {
+      "Description": "bug(cache): SOURCE_TTL_SECONDS (168h) mismatches verify:cache-fresh max-age (24h), forcing full --force re-downloads",
+      "UserStory": "As a Directive operator or agent recovering a stale cache, I want fetch-all to refresh only the entries the cache gate calls stale, so that recovery does not re-download roughly a thousand fresh issues.",
+      "Traces": "#7556",
+      "ImplementationPlan": "Move DEFAULT_MAX_AGE_HOURS (24) and ENV_MAX_AGE_HOURS from preflight-cache/evaluate.ts to cache/constants.ts with unchanged values; evaluate.ts re-exports them. In cache/fetch.ts, the default isFresh predicate of runFetchAll also requires meta.fetched_at to be within the max-age window (env DEFT_CACHE_MAX_AGE_HOURS else the default); the TTL check stays, --force still rewrites everything, and an injected isFresh is untouched. session/cache-recovery.ts: age-stale recovery drops --force (plain fetch-all now refreshes stale entries); drift-only unchanged. Update the hint tests and add a regression test: entries fetched 1h ago are skipped, entries fetched 25h and 167h ago are rewritten. No new constant and no value change. OUT OF SCOPE: the TTL value, the gate's max-age default, session:ready's own --force recovery, fetch-all --limit (#7555).",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7556",
+      "Overview": "## Problem\n\n`SOURCE_TTL_SECONDS['github-issue']` in `packages/core/src/cache/constants.ts` is `7 * 24 * 60 * 60` (168 hours), and `runFetchAll` in `packages/core/src/cache/fetch.ts` skips any entry where `isFresh(metaPath)` is true (<=168h) unless `--force` is passed. Meanwhile, `deft verify:cache-fresh` enforces a 24-hour `max-age`.\n\nObserved on `deftai/directive` on 2026-11-28: `.deft-cache` contained 632 entries <=24h, 465 entries aged 24h-168h, and 1,425 entries >168h. Running `deft cache fetch-all` without `--force` skipped 991 entries as `already_fresh` (including entries in the 24h-168h band that fail `verify:cache-fresh`). Because `verify:cache-fresh` therefore recommends `--force`, recovering from a 25h-old cache forces re-downloading and rewriting all ~1,000+ issues — including entries already refreshed minutes earlier — taking ~10-12 minutes instead of refreshing only entries stale under the 24h gate.\n\n## Acceptance Criteria\n\n- [ ] `deft cache fetch-all` supports refreshing entries stale relative to the `verify:cache-fresh` max-age window (default 24h) while skipping entries already fresh within that window (without requiring `--force` to rewrite fresh entries).\n- [ ] `deft verify:cache-fresh` recovery guidance uses the targeted stale-refresh path rather than forcing a full rewrite of already-fresh (<24h) entries.\n- [ ] Regression test verifies entries <24h old are skipped as fresh while entries aged 25h-167h are refreshed so `verify:cache-fresh` passes.\n\nRelated: #6958, #7555",
+      "Labels": "bug, framework-gap"
+    },
+    "items": [
+      {
+        "title": "`deft cache fetch-all` supports refreshing entries stale relative to the `verify:cache-fresh` max-age window (default 24h) while skipping entries already fresh within that window (without requiring `--force` to rewrite fresh entries).",
+        "status": "proposed",
+        "narrative": {
+          "Acceptance": "Given cache entries fetched 1h, 25h and 167h ago, when fetch-all runs without --force, then the 1h entry is skipped as fresh and the 25h and 167h entries are rewritten."
+        },
+        "id": "clause.1"
+      },
+      {
+        "title": "`deft verify:cache-fresh` recovery guidance uses the targeted stale-refresh path rather than forcing a full rewrite of already-fresh (<24h) entries.",
+        "status": "proposed",
+        "narrative": {
+          "Acceptance": "Given an age-stale cache failure, when the recovery hint is built, then it names plain cache fetch-all without --force."
+        },
+        "id": "clause.2"
+      },
+      {
+        "title": "Regression test verifies entries <24h old are skipped as fresh while entries aged 25h-167h are refreshed so `verify:cache-fresh` passes.",
+        "status": "proposed",
+        "narrative": {
+          "Acceptance": "Given the fetch-all vitest file, when it runs, then the test with 1h, 25h and 167h entries passes."
+        },
+        "id": "clause.3"
+      }
+    ],
+    "tags": [
+      "bug",
+      "framework-gap"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7556",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7556: bug(cache): SOURCE_TTL_SECONDS (168h) mismatches verify:cache-fresh max-age (24h), forcing full --force re-downloads"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "7 * 24 * 60 * 60",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L5"
+        },
+        {
+          "command": "deft verify:cache-fresh",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L5"
+        },
+        {
+          "command": "deft cache fetch-all",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L7"
+        }
+      ],
+      "kind": "story",
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "cache-fetch-7556",
+        "size": "small",
+        "file_scope": [
+          "packages/core/src/cache/constants.ts",
+          "packages/core/src/cache/fetch.ts",
+          "packages/core/src/cache/fetch-branches.test.ts",
+          "packages/core/src/preflight-cache/evaluate.ts",
+          "packages/core/src/preflight-cache/evaluate.test.ts",
+          "packages/core/src/session/cache-recovery.ts",
+          "packages/core/src/session/cache-recovery.test.ts",
+          "changelog.d/7556-fetch-all-max-age.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6674105481.json"
+        ],
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "verify_commands": [
+          "pnpm exec vitest run --reporter=dot packages/core/src/cache/fetch-branches.test.ts",
+          "pnpm exec vitest run --reporter=dot packages/core/src/session/cache-recovery.test.ts packages/core/src/preflight-cache/evaluate.test.ts"
+        ],
+        "expected_outputs": [
+          "cache fetch-all skips entries fetched within the verify:cache-fresh max-age and refreshes older ones without --force, and the age-stale recovery hint omits --force"
+        ],
+        "model_tier": "standard"
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6674105481,
+        "origin": "deftai/directive#7556",
+        "id": "github.issue.6674105481"
+      }
+    },
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (3), in order (#6333)",
+      "sentences": [
+        "`deft cache fetch-all` supports refreshing entries stale relative to the `verify:cache-fresh` max-age window (default 24h) while skipping entries already fresh within that window (without requiring `--force` to rewrite fresh entries).",
+        "`deft verify:cache-fresh` recovery guidance uses the targeted stale-refresh path rather than forcing a full rewrite of already-fresh (<24h) entries.",
+        "Regression test verifies entries <24h old are skipped as fresh while entries aged 25h-167h are refreshed so `verify:cache-fresh` passes."
+      ],
+      "admitted_source_sentences": [
+        "`deft cache fetch-all` supports refreshing entries stale relative to the `verify:cache-fresh` max-age window (default 24h) while skipping entries already fresh within that window (without requiring `--force` to rewrite fresh entries).",
+        "`deft verify:cache-fresh` recovery guidance uses the targeted stale-refresh path rather than forcing a full rewrite of already-fresh (<24h) entries.",
+        "Regression test verifies entries <24h old are skipped as fresh while entries aged 25h-167h are refreshed so `verify:cache-fresh` passes."
+      ],
+      "admitted_source_digest": "220cf58560f8653aed995d103262b8f8009944a6e12eb2824e6a8e74cff982b7",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "`deft cache fetch-all` supports refreshing entries stale relative to the `verify:cache-fresh` max-age window (default 24h) while skipping entries already fresh within that window (without requiring `--force` to rewrite fresh entries).",
+          "artifact_path": "packages/core/src/cache/fetch.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "`deft verify:cache-fresh` recovery guidance uses the targeted stale-refresh path rather than forcing a full rewrite of already-fresh (<24h) entries.",
+          "artifact_path": "packages/core/src/session/cache-recovery.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "Regression test verifies entries <24h old are skipped as fresh while entries aged 25h-167h are refreshed so `verify:cache-fresh` passes.",
+          "artifact_path": "packages/core/src/cache/fetch-branches.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "id": "github.issue.6674105481",
+    "updated": "2026-11-30T18:26:19Z"
+  }
+}
