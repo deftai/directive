@@ -5673,7 +5673,26 @@ function admitCommitTargetRoot(
  * message that mentions the flag does not count (#6235).
  */
 export function commandAmendsCommit(command: string): boolean {
-  const unquoted = command.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, " ");
+  // One linear pass (no backtracking regex on shell text): drop quoted spans.
+  let unquoted = "";
+  let quote: string | null = null;
+  for (let i = 0; i < command.length; i++) {
+    const ch = command.charAt(i);
+    if (quote === null) {
+      if (ch === '"' || ch === "'") {
+        quote = ch;
+        unquoted += " ";
+      } else {
+        unquoted += ch;
+      }
+      continue;
+    }
+    if (quote === '"' && ch === "\\") {
+      i++;
+      continue;
+    }
+    if (ch === quote) quote = null;
+  }
   return /(^|\s)--am(?:e(?:n(?:d)?)?)?(\s|=|$)/.test(unquoted);
 }
 
