@@ -8,10 +8,6 @@ export const SOURCE_TTL_SECONDS: Readonly<Record<string, number>> = {
   "github-issue": 7 * 24 * 60 * 60,
 };
 
-/** verify:cache-fresh max-age (hours) and its env override; fetch-all skips only entries inside it (#7556). */
-export const DEFAULT_MAX_AGE_HOURS = 24;
-export const ENV_MAX_AGE_HOURS = "DEFT_CACHE_MAX_AGE_HOURS";
-
 export const ALLOWED_SOURCES = Object.freeze(Object.keys(SOURCE_TTL_SECONDS)) as readonly string[];
 
 export const GH_KEY_RE = /^([A-Za-z0-9][A-Za-z0-9._-]*)\/([A-Za-z0-9][A-Za-z0-9._-]*)\/(\d+)$/;

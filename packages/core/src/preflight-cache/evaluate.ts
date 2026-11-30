@@ -14,7 +14,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { DEFAULT_MAX_AGE_HOURS, ENV_MAX_AGE_HOURS } from "../cache/constants.js";
 import { isTriageCacheEmpty, maybeAutoPopulateEmptyCache } from "../cache/empty-populate.js";
 import {
   type CacheDriftProbeResult,
@@ -37,7 +36,8 @@ import { resolveCandidatesLogPath } from "../triage/cache-path.js";
 export const CACHE_DIR_NAME = ".deft-cache";
 export const DEFAULT_SOURCE = "github-issue";
 export const CANDIDATES_RELPATH = join("xbrief", ".triage-cache", "candidates.jsonl");
-export { DEFAULT_MAX_AGE_HOURS, ENV_MAX_AGE_HOURS };
+export const DEFAULT_MAX_AGE_HOURS = 24;
+export const ENV_MAX_AGE_HOURS = "DEFT_CACHE_MAX_AGE_HOURS";
 export const ENV_TRIAGE_REPO = "DEFT_TRIAGE_REPO";
 /** Set by releaseSubprocessEnv() during task release Step 5 (#2386). */
 export const ENV_RELEASE_PREFLIGHT = "DEFT_RELEASE_PREFLIGHT";

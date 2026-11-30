@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { ContainedWriteError, containedWrite } from "../fs/contained-write.js";
+import { DEFAULT_MAX_AGE_HOURS, ENV_MAX_AGE_HOURS } from "../preflight-cache/evaluate.js";
 import {
   GhRestError,
   InvalidRepoError,
@@ -15,12 +16,7 @@ import {
   parseCommentsFromGhStdout,
   RAW_ISSUE_COMMENTS_KEY,
 } from "../umbrella-current-shape/index.js";
-import {
-  DEFAULT_BATCH_SIZE,
-  DEFAULT_DELAY_MS,
-  DEFAULT_MAX_AGE_HOURS,
-  ENV_MAX_AGE_HOURS,
-} from "./constants.js";
+import { DEFAULT_BATCH_SIZE, DEFAULT_DELAY_MS } from "./constants.js";
 import { CacheError, CacheFetchError } from "./errors.js";
 import { atomicWriteText } from "./io.js";
 import { pythonJsonLine } from "./json.js";
