@@ -92,6 +92,29 @@ describe("agy helper fences (#7608)", () => {
     expect(sh("git rm -- packages/core/src/hooks/a.ts").verdict).toBe("allow");
   });
 
+  it("splits a background & so the next command is judged, and keeps 2>&1 whole", () => {
+    expect(denied(sh("true & git push origin master"))).toBe(true);
+    expect(denied(sh("sleep 1 & git branch -f master HEAD"))).toBe(true);
+    expect(sh("pnpm test 2>&1 | cat").verdict).toBe("allow");
+    expect(sh("git status &> /dev/null").verdict).toBe("allow");
+  });
+
+  it("denies a rebase of a branch that is not the helper's own", () => {
+    expect(denied(sh("git rebase master other-branch"))).toBe(true);
+    expect(sh("git rebase master").verdict).toBe("allow");
+    expect(sh("git rebase master feat/7608-story").verdict).toBe("allow");
+  });
+
+  it("checks the files a copy creates inside a destination directory", () => {
+    const wide: AgyHelperState = {
+      ...ready,
+      claim: { ...claim, fileScope: [".agents/**", "src/**"] },
+    };
+    expect(denied(sh("cp -t .agents /tmp/hooks.json", wide))).toBe(true);
+    expect(denied(sh("cp /tmp/hooks.json .agents/", wide))).toBe(true);
+    expect(sh("cp /tmp/a.ts src/", wide).verdict).toBe("allow");
+  });
+
   it("reads copy and move arguments as source and destination", () => {
     const f = "packages/core/src/hooks";
     expect(sh(`cp /tmp/template ${f}/new.ts`).verdict).toBe("allow");

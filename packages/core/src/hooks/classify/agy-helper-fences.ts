@@ -199,7 +199,7 @@ function tokenize(segment: string): string[] | null {
   return out;
 }
 
-/** Split on `&&`, `||`, `;`, `|` and newlines. A lone `&` (as in `2>&1`) stays. */
+/** Split on `&&`, `||`, `;`, `|`, a background `&` and newlines; `2>&1` stays whole. */
 function splitSegments(command: string): string[] {
   const out: string[] = [];
   let cur = "";
@@ -212,7 +212,13 @@ function splitSegments(command: string): string[] {
     } else if (ch === '"' || ch === "'") {
       quote = ch;
       cur += ch;
-    } else if (ch === ";" || ch === "|" || ch === "\n" || (ch === "&" && command[i + 1] === "&")) {
+    } else if (
+      ch === ";" ||
+      ch === "|" ||
+      ch === "\n" ||
+      // `&&` and a background `&`; not the descriptor forms `2>&1`, `<&3` and `&>`.
+      (ch === "&" && command[i - 1] !== ">" && command[i - 1] !== "<" && command[i + 1] !== ">")
+    ) {
       if (command[i + 1] === ch && (ch === "|" || ch === "&")) i += 1;
       out.push(cur);
       cur = "";
@@ -330,6 +336,13 @@ function judgeGit(
   const args = tokens.slice(2);
   const own = new Set<string>([claim.branch, current]);
   if (GIT_READ.has(sub)) return null;
+  if (sub === "rebase") {
+    // `git rebase <upstream> <branch>` checks out and rewrites <branch>.
+    const pos = args.filter((a) => !a.startsWith("-"));
+    if (pos.length > 2 || (pos.length === 2 && !own.has(refName(pos[1] as string)))) {
+      return gitDeny(sub, "would rewrite a branch other than the helper's own");
+    }
+  }
   if (GIT_OWN.has(sub)) {
     return args.some((a) => /^--(git-dir|work-tree|exec-path)/.test(a))
       ? gitDeny(sub, "names another git dir")
@@ -403,6 +416,19 @@ function verbTargets(
       } else pos.push(a);
     }
     if (targets.length === 0 && pos.length > 0) targets.push(pos[pos.length - 1] as string);
+    // A destination may be a directory: the files made in it carry the source names.
+    const dirs = [...targets];
+    for (const d of dirs) {
+      for (const s of pos) {
+        const base = s
+          .split(/[\\/]+/)
+          .filter((x) => x.length > 0)
+          .pop();
+        if (base !== undefined && base !== "." && base !== "..") {
+          targets.push(`${d.replace(/[\\/]+$/, "")}/${base}`);
+        }
+      }
+    }
     // A move removes its sources, so they are written too.
     if (verb === "mv" || verb === "move") targets.push(...pos);
     return { targets };
