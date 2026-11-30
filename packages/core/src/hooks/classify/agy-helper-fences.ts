@@ -63,10 +63,12 @@ export interface AgyHelperState {
   readonly isProtectedBranch: (branch: string) => boolean;
 }
 
-const SETUP_VERBS = new Set(["session:start", "session:ready"]);
-const SETUP_PLAIN_FLAGS = /^--(rearm|json|quiet|defer-owed)$/;
-const SETUP_VALUE_FLAGS = /^--(session-id|posture)$/;
-const SETUP_EQ_FLAGS = /^--(session-id|posture)=[A-Za-z0-9:_.@-]+$/;
+// `verify:session-ritual` completes the gated ritual after `session:start` (it runs the
+// agent_hooks step), so it is part of the helper's own setup.
+const SETUP_VERBS = new Set(["session:start", "session:ready", "verify:session-ritual"]);
+const SETUP_PLAIN_FLAGS = /^(--(rearm|json|quiet|defer-owed)|--)$/;
+const SETUP_VALUE_FLAGS = /^--(session-id|posture|tier)$/;
+const SETUP_EQ_FLAGS = /^--(session-id|posture|tier)=[A-Za-z0-9:_.@-]+$/;
 const SETUP_VALUE = /^[A-Za-z0-9:_.@-]+$/;
 
 /**

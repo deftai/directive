@@ -288,13 +288,54 @@ export function claimAgyHelperStory(input: {
 }> {
   const bad = idsOk(input.parentId);
   if (bad !== null) return failed(bad);
+  const helperRel = storeRel(input.parentId, helperFileName(input.helperRoot));
+  const base = { helper_root: input.helperRoot, helper_leaf: input.helperLeaf };
+  const bind = (storyId: string) =>
+    ensureStoryBindingRecord({
+      commonDir: input.commonDir,
+      worktreePath: input.helperRoot,
+      storyId,
+      attemptIds: [`agy-helper:${input.helperLeaf}`],
+    });
   const existing = readAgyHelperClaim(input);
   if (existing !== null) {
-    return existing.revoked
-      ? failed("the helper's claim was revoked by the parent")
-      : { ok: true, claim: existing, alreadyClaimed: true };
+    if (existing.revoked) return failed("the helper's claim was revoked by the parent");
+    // A crash after the claim files but before the binding leaves no binding: restore it.
+    const rebound = bind(existing.storyId);
+    if (!rebound.ok) return failed(`the story binding could not be written: ${rebound.detail}`);
+    return { ok: true, claim: existing, alreadyClaimed: true };
   }
-  const helperRel = storeRel(input.parentId, helperFileName(input.helperRoot));
+  // A crash between the story claim and the helper file leaves a claim that names this
+  // helper but no helper file: finish it (the story is this helper's own, never a new one).
+  for (const story of listAgyHelperAdmissions(input.commonDir, input.parentId)) {
+    if (story.claimedBy !== input.helperLeaf || story.revoked) continue;
+    const claimFile = readJson(
+      input.commonDir,
+      storeRel(input.parentId, `claim-${story.storyId}.json`),
+    );
+    if (claimFile?.helper_root !== input.helperRoot) continue;
+    if (
+      createOnce(input.commonDir, helperRel, {
+        schema: AGY_HELPER_ADMIT_SCHEMA,
+        story_id: story.storyId,
+        ...base,
+      }) === null
+    ) {
+      return failed("the interrupted claim could not be completed");
+    }
+    const done = bind(story.storyId);
+    if (!done.ok) return failed(`the story binding could not be written: ${done.detail}`);
+    return {
+      ok: true,
+      alreadyClaimed: false,
+      claim: {
+        storyId: story.storyId,
+        branch: story.branch,
+        fileScope: story.fileScope,
+        revoked: false,
+      },
+    };
+  }
   // A helper file with no valid claim behind it is a half claim from a crash; a helper
   // never takes a second story, so refuse rather than guess.
   if (readJson(input.commonDir, helperRel) !== null) {
@@ -304,7 +345,6 @@ export function claimAgyHelperStory(input: {
     (a) => !a.revoked && a.claimedBy === null,
   );
   if (candidates.length === 0) return failed("the parent has no admitted, unclaimed story");
-  const base = { helper_root: input.helperRoot, helper_leaf: input.helperLeaf };
   for (const story of candidates) {
     const claimed = createOnce(
       input.commonDir,
@@ -326,17 +366,9 @@ export function claimAgyHelperStory(input: {
       removeQuiet(input.commonDir, storeRel(input.parentId, `claim-${story.storyId}.json`));
       return failed("this helper worktree already holds a claim");
     }
-    const bound = ensureStoryBindingRecord({
-      commonDir: input.commonDir,
-      worktreePath: input.helperRoot,
-      storyId: story.storyId,
-      attemptIds: [`agy-helper:${input.helperLeaf}`],
-    });
-    if (!bound.ok) {
-      removeQuiet(input.commonDir, helperRel);
-      removeQuiet(input.commonDir, storeRel(input.parentId, `claim-${story.storyId}.json`));
-      return failed(`the story binding could not be written: ${bound.detail}`);
-    }
+    // The claim files stay if the binding fails: the next session:start restores it.
+    const bound = bind(story.storyId);
+    if (!bound.ok) return failed(`the story binding could not be written: ${bound.detail}`);
     return {
       ok: true,
       alreadyClaimed: false,
@@ -424,6 +456,7 @@ interface StoryBrief {
 function readActiveStory(projectRoot: string, scopeId: string): StoryBrief | null {
   const dir = join(projectRoot, "xbrief", "active");
   if (!existsSync(dir)) return null;
+  const matches: StoryBrief[] = [];
   for (const name of readdirSync(dir).sort()) {
     if (!name.endsWith(".xbrief.json")) continue;
     try {
@@ -434,16 +467,18 @@ function readActiveStory(projectRoot: string, scopeId: string): StoryBrief | nul
       ).plan;
       const id = plan?.id;
       if (typeof id !== "string") continue;
-      const byIssue = /^\d+$/.test(scopeId) && name.includes(`-${scopeId}-`);
-      if (id !== scopeId && !byIssue) continue;
+      // The issue field of `YYYY-MM-DD-<issue>-<slug>`, never a digit run in the date.
+      const issueField = /^\d{4}-\d{2}-\d{2}-(\d+)-/.exec(name)?.[1];
+      if (id !== scopeId && issueField !== scopeId) continue;
       const scope = plan?.metadata?.swarm?.file_scope;
       if (!Array.isArray(scope) || !scope.every((g) => typeof g === "string")) return null;
-      return { planId: id, fileScope: scope as string[] };
+      matches.push({ planId: id, fileScope: scope as string[] });
     } catch {
       // An unreadable brief cannot match; keep looking.
     }
   }
-  return null;
+  // An ambiguous match is refused, never guessed.
+  return matches.length === 1 ? (matches[0] as StoryBrief) : null;
 }
 
 export interface AgyAdmitStoryDeps {

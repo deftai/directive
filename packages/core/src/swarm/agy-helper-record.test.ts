@@ -136,6 +136,38 @@ describe("claim", () => {
     ).toHaveLength(1);
   });
 
+  it("recovers a claim interrupted before the helper file, without taking a second story", () => {
+    admit("s1");
+    admit("s2");
+    const dir = join(common, AGY_HELPER_STORE_DIR, PARENT);
+    // Crash after the story claim only.
+    writeFileSync(
+      join(dir, "claim-s1.json"),
+      JSON.stringify({ helper_root: helper(1).helperRoot, helper_leaf: helper(1).helperLeaf }),
+    );
+    const r = claim(1);
+    expect(r).toMatchObject({ ok: true });
+    if (r.ok) expect(r.claim.storyId).toBe("s1");
+    expect(readAgyHelperClaim({ commonDir: common, parentId: PARENT, ...helper(1) })?.storyId).toBe(
+      "s1",
+    );
+    const bound = readStoryBindingRecord(helper(1).helperRoot, common);
+    expect(bound.ok && bound.record?.story_id).toBe("s1");
+    // A different helper cannot take the half-claimed story.
+    const other = claim(2);
+    expect(other.ok && other.claim.storyId).toBe("s2");
+  });
+
+  it("restores a binding lost after both claim files were written", () => {
+    admit("s1");
+    claim(1);
+    rmSync(join(common, "deft-story-binding"), { recursive: true, force: true });
+    const again = claim(1);
+    expect(again).toMatchObject({ ok: true, alreadyClaimed: true });
+    const bound = readStoryBindingRecord(helper(1).helperRoot, common);
+    expect(bound.ok && bound.record?.story_id).toBe("s1");
+  });
+
   it("does not offer a revoked, unclaimed story", () => {
     admit("s1");
     expect(revokeAgyHelperStory({ commonDir: common, parentId: PARENT, storyId: "s1" }).ok).toBe(
@@ -341,6 +373,20 @@ describe("agy:admit-story command", () => {
     });
     return { code, out, err };
   };
+
+  it("matches the issue field of the file name, never a digit run in its date, and refuses ambiguity", () => {
+    const active = join(root, "xbrief", "active");
+    const brief = (id: string) =>
+      JSON.stringify({ plan: { id, metadata: { swarm: { file_scope: ["src/**"] } } } });
+    writeFileSync(join(active, "2026-11-30-42-other.xbrief.json"), brief("github.issue.42"));
+    writeFileSync(join(active, "2026-12-01-11-target.xbrief.json"), brief("github.issue.11"));
+    expect(run(["--scope-id", "11", "--branch", "feat/11-x"]).out).toMatch(
+      /admitted github\.issue\.11/,
+    );
+    expect(run(["--scope-id", "30", "--branch", "feat/x"]).code).toBe(1);
+    writeFileSync(join(active, "2026-12-02-11-twin.xbrief.json"), brief("github.issue.11b"));
+    expect(run(["--scope-id", "11", "--branch", "feat/11-y"]).code).toBe(1);
+  });
 
   it("admits by issue number or plan id with the file_scope frozen from the brief, then lists and revokes", () => {
     expect(run(["--scope-id", "7609", "--branch", "feat/9-x"])).toMatchObject({ code: 0 });

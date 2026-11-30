@@ -313,6 +313,8 @@ describe("helper setup command exception (#7609)", () => {
       "deft session:ready --session-id=host:agy:v1:abc",
       "deft session:start --session-id host:agy:v1:abc --posture mutation",
       "deft session:start --json --quiet --defer-owed",
+      "deft verify:session-ritual -- --tier=gated",
+      "deft verify:session-ritual --tier gated --json",
     ]) {
       expect(isAgyHelperSetupCommand(c), c).toBe(true);
     }
@@ -382,7 +384,7 @@ describe("helper setup command exception (#7609)", () => {
   });
 
   it("denies a claimed helper that runs agy:admit-story", () => {
-    for (const c of ["deft agy:admit-story --scope-id 1 --branch b", "task agy:admit-story"]) {
+    for (const c of ["deft agy:admit-story --scope-id 1 --branch b", "deft agy-admit-story"]) {
       expect(run(c, ready).verdict, c).toBe("deny");
     }
   });
