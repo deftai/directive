@@ -8,7 +8,7 @@
     "title": "pr:watch: report required workflows that never run in the merge queue, and show remediation text (#7601 follow-up)",
     "status": "running",
     "narratives": {
-      "Description": "pr:watch: report required workflows that never run in the merge queue, and show remediation text (#7601 follow-up)",
+      "Description": "A queued PR whose required workflows rule has no run on the merge-group head (the workflow lacks a merge_group trigger) waits forever while pr:watch and pr:merge-ready stay silent. They should report ci_never_scheduled, name the workflow path and the missing merge_group trigger, and pr:watch should print the remediation text for ci_absent_required and ci_never_scheduled in text and --json output.",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7615",
       "Overview": "Follow-up to #7601 (shipped in #7611: `pr:watch` and `pr:merge-ready` report `ci_absent_required` naming the workflow path when a required `workflows` rule has no run on HEAD).\n\nTwo gaps were left out of #7611's file scope:\n\n1. **Merge queue case.** A PR in the merge queue whose required workflow has no `merge_group` trigger never gets a run, so it waits forever in AWAITING_CHECKS with every other check green. Seen on 2026-11-29 with an org required workflow. `pr:watch` / `pr:merge-ready` should classify this as `ci_never_scheduled` and say the workflow lacks a `merge_group` trigger (fix the workflow, or exclude the repo from the ruleset).\n2. **Remediation text.** `pr:watch` output does not show the remediation text for `ci_absent_required` (for a PR opened before the rule went live: push a new commit to trigger it).\n\n## Acceptance Criteria\n- [ ] For a queued PR whose required `workflows` rule has no run on the merge-group head, `pr:merge-ready` and `pr:watch` report `ci_never_scheduled`, naming the workflow path and the missing `merge_group` trigger.\n- [ ] `pr:watch` output (text and `--json`) includes the remediation text for `ci_absent_required` and `ci_never_scheduled`.\n- [ ] `pr:watch` never returns CLEAN while either condition holds.\n\n",
       "Labels": "bug, agent-experience, framework-gap",
@@ -129,8 +129,11 @@
         "expected_outputs": [
           "pr:watch and pr:merge-ready report ci_never_scheduled naming the workflow path and the missing merge_group trigger for a queued PR, and pr:watch prints remediation text in text and --json"
         ],
-        "model_tier": "standard"
+        "model_tier": "standard",
+        "module_boundary": "required-workflows.ts keeps owning required-workflow detection and gains the merge-queue lookup; ci-gate.ts keeps owning ready_state mapping; probe.ts, types.ts and main.ts carry the remediation text into pr:watch output. No new module or verb.",
+        "cohesion_exemption": "packages/core/src/pr-merge-readiness/compute.ts (1152 lines) and packages/core/src/pr-watch/probe.test.ts (1056 lines) are the existing homes of the merge-readiness compute call and its probe tests. The story passes one extra argument in compute.ts and adds a few test cases; splitting those files is out of scope."
       },
+      "kind": "story",
       "intended_placement": {
         "schema": "deft.scope.intended_placement.v1",
         "files": [],
