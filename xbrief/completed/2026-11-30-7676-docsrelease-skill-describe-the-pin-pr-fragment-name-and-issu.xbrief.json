@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7676",
-    "updated": "2026-11-30T18:22:41Z"
+    "updated": "2026-11-30T19:22:49Z"
   },
   "plan": {
     "title": "docs(release skill): describe the pin-pr fragment name and --issue (#7614 follow-up)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "The release skill says only that release:pin-pr writes the pin fragment, although #7614 now names the fragment after the release PR number. This story updates the pack source and its rendered SKILL.md to state the fragment name, the --issue option and the stop-without-writing case.",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7676",
@@ -19,18 +19,32 @@
     "items": [
       {
         "title": "The release skill pack source describes the pin fragment name and the `--issue` option as above.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.1",
         "narrative": {
           "Acceptance": "The pack body names changelog.d/<release-pr-number>-pin-directive-<version>.md, the --issue option and the stop-without-writing case."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "25f00c04086e16f40feaab78df8bcaee06c5a7fe",
+          "recorded_at": "2026-11-30T19:22:49Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The rendered `content/skills/deft-directive-release/SKILL.md` matches the pack (`deft verify:pack-drift` is clean).",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.2",
         "narrative": {
           "Acceptance": "deft verify:pack-drift exits 0 and the rendered SKILL.md carries the same sentence."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "25f00c04086e16f40feaab78df8bcaee06c5a7fe",
+          "recorded_at": "2026-11-30T19:22:49Z",
+          "recorded_by": "scope:complete"
         }
       }
     ],
@@ -90,6 +104,35 @@
         "github_issue_id": 6696966274,
         "origin": "deftai/directive#7676",
         "id": "github.issue.6696966274"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "f69b92fa016a41ddd9cfa753e8df61b35dc602d0",
+        "prNumber": 7685,
+        "prBase": "master",
+        "mergeCommit": "25f00c04086e16f40feaab78df8bcaee06c5a7fe",
+        "deliveryBranch": "master",
+        "deliveryCommit": "25f00c04086e16f40feaab78df8bcaee06c5a7fe",
+        "verifiedAt": "2026-11-30T19:22:49Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7682
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T19:22:49Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "cognitive-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T19:22:49Z"
       }
     },
     "acceptance": {
@@ -126,6 +169,6 @@
       "ambiguity_attestation": "none_found"
     },
     "id": "github.issue.6696966274",
-    "updated": "2026-11-30T18:22:41Z"
+    "updated": "2026-11-30T19:22:49Z"
   }
 }
