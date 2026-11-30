@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { ContainedWriteError, containedWrite } from "../fs/contained-write.js";
+import { DEFAULT_MAX_AGE_HOURS, ENV_MAX_AGE_HOURS } from "../preflight-cache/evaluate.js";
 import {
   GhRestError,
   InvalidRepoError,
@@ -21,7 +22,7 @@ import { atomicWriteText } from "./io.js";
 import { pythonJsonLine } from "./json.js";
 import { cachePut, isFresh, validateRepo } from "./operations.js";
 import { entryDir } from "./paths.js";
-import { type Clock, systemClock, utcIso } from "./time.js";
+import { type Clock, parseIso, systemClock, utcIso } from "./time.js";
 import type { FetchAllReport, StateRefreshReport } from "./types.js";
 
 /** Repo-level stamp proving a successful open-only enumeration (#2826). */
@@ -503,6 +504,25 @@ function resolveContentDriftNumbers(options: {
   }
 }
 
+/**
+ * #7556: an entry is skippable only while inside both its TTL and the
+ * verify:cache-fresh max-age window, so a plain fetch-all refreshes exactly the
+ * entries the gate calls stale (no --force full rewrite).
+ */
+function isFreshWithinMaxAge(metaPath: string, clock: Clock = systemClock): boolean {
+  if (!isFresh(metaPath, clock)) return false;
+  try {
+    const meta = JSON.parse(readFileSync(metaPath, "utf8")) as Record<string, unknown>;
+    const envRaw = process.env[ENV_MAX_AGE_HOURS];
+    const envHours = envRaw !== undefined ? Number.parseInt(envRaw, 10) : Number.NaN;
+    const maxAgeHours = Number.isNaN(envHours) ? DEFAULT_MAX_AGE_HOURS : envHours;
+    const fetched = parseIso(String(meta.fetched_at));
+    return clock.now().getTime() - fetched.getTime() <= maxAgeHours * 3_600_000;
+  } catch {
+    return false;
+  }
+}
+
 export function runFetchAll(options: {
   repo: string;
   source: string;
@@ -541,7 +561,7 @@ export function runFetchAll(options: {
   const batchSize = options.batchSize ?? DEFAULT_BATCH_SIZE;
   const delayMs = options.delayMs ?? DEFAULT_DELAY_MS;
   const ttlSeconds = options.ttlSeconds;
-  const isFreshFn = options.isFresh ?? ((metaPath: string) => isFresh(metaPath));
+  const isFreshFn = options.isFresh ?? ((metaPath: string) => isFreshWithinMaxAge(metaPath));
   const doPutFn =
     options.doPut ??
     ((key: string, raw: Record<string, unknown>) => {
