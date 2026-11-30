@@ -5668,6 +5668,16 @@ function admitCommitTargetRoot(
 }
 
 /**
+ * True when a `git commit` command carries `--amend` (git accepts any unique prefix
+ * down to `--am`). Quoted text, such as a commit message, is removed first so a
+ * message that mentions the flag does not count (#6235).
+ */
+export function commandAmendsCommit(command: string): boolean {
+  const unquoted = command.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, " ");
+  return /(^|\s)--am(?:e(?:n(?:d)?)?)?(\s|=|$)/.test(unquoted);
+}
+
+/**
  * Shell `git commit` → prospective staged/index scope-cover (#5656 limb 3).
  * The target root is the checkout the commit names (`git -C <abs>` or one
  * `cd <abs> &&`), admitted through `admitEffectiveHookRoot`; a commit with
@@ -5765,7 +5775,7 @@ function decideProspectiveGitCommitScopeCover(
   const cover = evaluateProspectiveScopeCover({
     projectRoot: targetRoot,
     stagedRelPaths: staged,
-    commitAmend: /(^|\s)--amend(\s|=|$)/.test(command),
+    commitAmend: commandAmendsCommit(command),
     ...(stagedEntries !== undefined ? { stagedEntries } : {}),
     ...(seams.readStagedBlob !== undefined ? { readStagedBlob: seams.readStagedBlob } : {}),
     ...(seams.readHeadTree !== undefined ? { readHeadTree: seams.readHeadTree } : {}),

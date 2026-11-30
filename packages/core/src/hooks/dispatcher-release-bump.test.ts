@@ -12,6 +12,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { mintReleaseBumpTemplateGrant } from "../authz/release-bump-grant.js";
 import { type PackageManagerRunner, runReleaseBump } from "../release-bump/run.js";
 import {
+  commandAmendsCommit,
   decideHook,
   evaluateProspectiveScopeCover,
   type HookPolicySeams,
@@ -250,6 +251,34 @@ describe("release-bump admission at the hook decision (#6235)", () => {
       verdict: "deny",
       code: "prospective-scope-cover-deny",
     });
+  });
+
+  it("recognizes --amend outside quotes only (prefixes too)", () => {
+    expect(commandAmendsCommit("git commit --amend -m x")).toBe(true);
+    expect(commandAmendsCommit("git commit --am --no-edit")).toBe(true);
+    expect(commandAmendsCommit('git commit -m "docs: mention --amend in text"')).toBe(false);
+    expect(commandAmendsCommit("git commit -m 'about --amend'")).toBe(false);
+    expect(commandAmendsCommit("git commit -m bump")).toBe(false);
+  });
+
+  it("git commit --amend is not admitted by the lane; a message that mentions it is", () => {
+    const root = bumpedRepo();
+    stageBump(root);
+    const decide = (command: string) =>
+      decideHook(
+        {
+          host: "grok",
+          event: "tool.before",
+          projectRoot: root,
+          payload: { tool_name: "Bash", tool_input: { command } },
+        },
+        baseSeams(),
+      );
+    expect(decide("git commit --amend -m bump")).toMatchObject({
+      verdict: "deny",
+      code: "prospective-scope-cover-deny",
+    });
+    expect(decide('git commit -m "bump (not an --amend)"').verdict).toBe("allow");
   });
 
   it("does not widen the lifecycle path set", () => {
