@@ -22,7 +22,7 @@
         "status": "proposed",
         "id": "clause.1",
         "narrative": {
-          "Acceptance": "A test with a queued PR and a workflows rule with no run on the merge-group sha asserts ready_state ci_never_scheduled and a failure naming the workflow path and merge_group."
+          "Acceptance": "When a queued PR has a workflows rule with no run on the merge-group sha, the CI gate returns ready_state ci_never_scheduled and a failure naming the workflow path and merge_group."
         }
       },
       {
@@ -30,7 +30,7 @@
         "status": "proposed",
         "id": "clause.2",
         "narrative": {
-          "Acceptance": "A test asserts the pr:watch text output has a Remediation line and the --json payload has ci_remediation for both states."
+          "Acceptance": "When the state is ci_absent_required or ci_never_scheduled, the pr:watch text output shows a Remediation line and the --json payload returns ci_remediation."
         }
       },
       {
@@ -38,7 +38,7 @@
         "status": "proposed",
         "id": "clause.3",
         "narrative": {
-          "Acceptance": "A test asserts the probe is not clean and the verdict is not CLEAN with ci_absent_required and with ci_never_scheduled."
+          "Acceptance": "When the state is ci_absent_required or ci_never_scheduled, the pr:watch probe returns is_clean false and the verdict is never CLEAN."
         }
       }
     ],
