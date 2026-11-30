@@ -1,0 +1,187 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7601",
+    "updated": "2026-11-30T01:09:38Z"
+  },
+  "plan": {
+    "title": "[framework-gap] pr:watch and pr:merge-ready do not inspect GitHub org rulesets of type=workflows, reporting CI ready while mergeable_state=blocked",
+    "status": "running",
+    "narratives": {
+      "Description": "pr:watch and pr:merge-ready ignore GitHub rulesets of type workflows. They report CI ready while the merge is blocked by a required workflow that never ran.",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7601",
+      "Overview": "## Summary\n\npr:watch and pr:merge-ready do not inspect GitHub org rulesets of type=workflows, reporting CI ready while mergeable_state=blocked\n\n## Context\n\nConsumer deftai/deftvisage (@deftai/directive-runtime 0.132.2), PR #2562 (HEAD 8b898968) targeting main after org-level GitHub Ruleset 'MonoTok Token & Cache Audit' (ruleset_id 28353003, type=workflows, deftai/monotok/.github/workflows/monotok-required.yml) became active.\n\n## Expected behavior\n\npr:watch and pr:merge-ready should inspect active branch/org rulesets with type=workflows (not only type=required_status_checks), classify a missing/unscheduled required workflow as absent_required / ci_never_scheduled (naming the ruleset and workflow path) instead of CI ready + generic mergeable_state=blocked (#4883), and give a clear remediation before gh pr merge fails.\n\n## Actual behavior / gap\n\npr:watch 2562 --json exited 0 (verdict=CLEAN, ci_ready_state=ready, ci_failures=0) and pr:merge-ready 2562 --json reported CI check-runs: 5 passed / 0 failed / 0 pending with absent_required=[] and failed only with generic 'mergeable=true, mergeable_state=blocked (#4883)'. Attempting gh pr merge 2562 --squash failed with 'the base branch policy prohibits the merge' because GitHub never scheduled the org ruleset workflow (ruleset_id 28353003, monotok-required.yml) onto PR #2562 (also observed on sibling deftai/evolution#2374). Discovering the actual blocker required manual gh api inspection of /rules/branches/main and /rulesets/28353003.\n\n## Session notes\n\nOnce the org workflow ran on subsequent PR #2563 (check-run 'monotok' succeeded), pr:merge-ready flipped to merge_ready=true / mergeable_state=clean. Also check whether pr:watch should avoid declaring CLEAN while mergeable_state=blocked due to an absent type=workflows ruleset check.\n\n---\n_Filed from a directive consumer project using `deft feedback:file` house style (Refs #1709 value-feedback gap escalation)._\n## Acceptance Criteria\n\n- [ ] pr:watch and pr:merge-ready read the active branch rules and, for each `workflows` rule, check whether a workflow run for that workflow path exists on the head SHA.\n- [ ] A required workflow with no run on the head SHA is reported as ci_absent_required, naming the workflow path, with a remediation (push a new commit if the PR predates the rule; the workflow needs a merge_group trigger when the PR is queued).\n- [ ] pr:watch does not return CLEAN and pr:merge-ready does not report ready while a required workflow has no run on the head SHA.\n- [ ] A 403 or other unreadable rules or runs response reports unknown and not ready; a 404 on the rules endpoint means no required workflows.\n- [ ] The change uses REST only and adds no GraphQL call.\n\n",
+      "Labels": "bug, agent-experience, framework-gap",
+      "ImplementationPlan": "Read-only REST detection, no arc (decision record in the decision PR). New module packages/core/src/pr-merge-readiness/required-workflows.ts: parse `workflows` rules from GET repos/<r>/rules/branches/<branch> (workflow path, ruleset id), then GET repos/<r>/actions/runs?head_sha=<sha> and match a run whose path contains the rule's workflow path. Absent workflows become labels fed into evaluateCiGate (ci-gate.ts) as absent-required entries, so ready_state is ci_absent_required, the failure names the workflow path and ruleset, and the remediation says: push a new commit if the PR predates the rule; the workflow needs a merge_group trigger when queued. Wire into compute.ts (applyCiGateForHead) and pr-watch/probe.ts so pr:watch never reports CLEAN and pr:merge-ready never reports ready. 404 on rules means none; any other rules or runs failure reports unknown and not ready. REST only. OUT OF SCOPE: changing what may merge, GraphQL merge-queue detection, org ruleset writes, mergeable_state handling (#4883), required_status_checks logic.",
+      "Traces": "clause.1 -> required-workflows.ts; clause.2 -> ci-gate.ts; clause.3 -> compute.ts and probe.ts; clause.4 -> required-workflows.test.ts; clause.5 -> required-workflows.ts",
+      "UserStory": "As an agent shepherding a PR, I want pr:watch and pr:merge-ready to detect a required workflow that has not run on the head SHA, so that I get a clear remediation before the merge fails."
+    },
+    "items": [
+      {
+        "title": "pr:watch and pr:merge-ready read the active branch rules and, for each `workflows` rule, check whether a workflow run for that workflow path exists on the head SHA.",
+        "status": "proposed",
+        "id": "clause.1",
+        "narrative": {
+          "Acceptance": "A test with a workflows rule and no matching run on the head SHA asserts the check returns the workflow path as absent; a matching run asserts it returns none."
+        }
+      },
+      {
+        "title": "A required workflow with no run on the head SHA is reported as ci_absent_required, naming the workflow path, with a remediation (push a new commit if the PR predates the rule; the workflow needs a merge_group trigger when the PR is queued).",
+        "status": "proposed",
+        "id": "clause.2",
+        "narrative": {
+          "Acceptance": "A test asserts the CI gate returns ready_state ci_absent_required, lists the workflow path in absent_required, and the failure text carries the remediation."
+        }
+      },
+      {
+        "title": "pr:watch does not return CLEAN and pr:merge-ready does not report ready while a required workflow has no run on the head SHA.",
+        "status": "proposed",
+        "id": "clause.3",
+        "narrative": {
+          "Acceptance": "A test asserts the pr:watch verdict is not CLEAN and merge-ready returns merge_ready false when a required workflow has no run on the head SHA."
+        }
+      },
+      {
+        "title": "A 403 or other unreadable rules or runs response reports unknown and not ready; a 404 on the rules endpoint means no required workflows.",
+        "status": "proposed",
+        "id": "clause.4",
+        "narrative": {
+          "Acceptance": "A test asserts a 404 on rules returns no absences, and a 403 on rules or on runs returns unknown with ready_state not ready."
+        }
+      },
+      {
+        "title": "The change uses REST only and adds no GraphQL call.",
+        "status": "proposed",
+        "id": "clause.5",
+        "narrative": {
+          "Acceptance": "A test asserts every runGh call is gh api with a REST path, and a graphql call fails the test."
+        }
+      }
+    ],
+    "tags": [
+      "bug",
+      "agent-experience",
+      "framework-gap"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7601",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7601: [framework-gap] pr:watch and pr:merge-ready do not inspect GitHub org rulesets of type=workflows, reporting CI ready while mergeable_state=blocked"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/1709",
+        "type": "x-xbrief/refs",
+        "title": "Issue #1709"
+      }
+    ],
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (5), in order (#6333)",
+      "sentences": [
+        "pr:watch and pr:merge-ready read the active branch rules and, for each `workflows` rule, check whether a workflow run for that workflow path exists on the head SHA.",
+        "A required workflow with no run on the head SHA is reported as ci_absent_required, naming the workflow path, with a remediation (push a new commit if the PR predates the rule; the workflow needs a merge_group trigger when the PR is queued).",
+        "pr:watch does not return CLEAN and pr:merge-ready does not report ready while a required workflow has no run on the head SHA.",
+        "A 403 or other unreadable rules or runs response reports unknown and not ready; a 404 on the rules endpoint means no required workflows.",
+        "The change uses REST only and adds no GraphQL call."
+      ],
+      "admitted_source_sentences": [
+        "pr:watch and pr:merge-ready read the active branch rules and, for each `workflows` rule, check whether a workflow run for that workflow path exists on the head SHA.",
+        "A required workflow with no run on the head SHA is reported as ci_absent_required, naming the workflow path, with a remediation (push a new commit if the PR predates the rule; the workflow needs a merge_group trigger when the PR is queued).",
+        "pr:watch does not return CLEAN and pr:merge-ready does not report ready while a required workflow has no run on the head SHA.",
+        "A 403 or other unreadable rules or runs response reports unknown and not ready; a 404 on the rules endpoint means no required workflows.",
+        "The change uses REST only and adds no GraphQL call."
+      ],
+      "admitted_source_digest": "b25ddd1012999ecc40c4913aa2e837e545e8bf27cec95898554d89db87bca7ba",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "pr:watch and pr:merge-ready read the active branch rules and, for each `workflows` rule, check whether a workflow run for that workflow path exists on the head SHA.",
+          "artifact_path": "packages/core/src/pr-merge-readiness/required-workflows.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "A required workflow with no run on the head SHA is reported as ci_absent_required, naming the workflow path, with a remediation (push a new commit if the PR predates the rule; the workflow needs a merge_group trigger when the PR is queued).",
+          "artifact_path": "packages/core/src/pr-merge-readiness/ci-gate.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "pr:watch does not return CLEAN and pr:merge-ready does not report ready while a required workflow has no run on the head SHA.",
+          "artifact_path": "packages/core/src/pr-watch/probe.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "A 403 or other unreadable rules or runs response reports unknown and not ready; a 404 on the rules endpoint means no required workflows.",
+          "artifact_path": "packages/core/src/pr-merge-readiness/required-workflows.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "The change uses REST only and adds no GraphQL call.",
+          "artifact_path": "packages/core/src/pr-merge-readiness/required-workflows.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "pr-readiness-ci-gate",
+        "size": "small",
+        "file_scope": [
+          "packages/core/src/pr-merge-readiness/required-workflows.ts",
+          "packages/core/src/pr-merge-readiness/required-workflows.test.ts",
+          "packages/core/src/pr-merge-readiness/ci-gate.ts",
+          "packages/core/src/pr-merge-readiness/ci-gate.test.ts",
+          "packages/core/src/pr-merge-readiness/compute.ts",
+          "packages/core/src/pr-merge-readiness/compute.test.ts",
+          "packages/core/src/pr-watch/probe.ts",
+          "packages/core/src/pr-watch/probe.test.ts",
+          "changelog.d/7601-required-workflow-rulesets.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6685817713.json"
+        ],
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "verify_commands": [
+          "pnpm exec vitest run --reporter=dot packages/core/src/pr-merge-readiness/required-workflows.test.ts packages/core/src/pr-merge-readiness/ci-gate.test.ts",
+          "pnpm exec vitest run --reporter=dot packages/core/src/pr-merge-readiness/compute.test.ts packages/core/src/pr-watch/probe.test.ts"
+        ],
+        "expected_outputs": [
+          "pr:watch and pr:merge-ready report ci_absent_required naming the required workflow path when a workflows ruleset rule has no run on the head SHA"
+        ],
+        "model_tier": "standard"
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6685817713,
+        "origin": "deftai/directive#7601",
+        "id": "github.issue.6685817713"
+      },
+      "kind": "story"
+    },
+    "id": "github.issue.6685817713",
+    "updated": "2026-11-30T01:09:38Z"
+  }
+}
