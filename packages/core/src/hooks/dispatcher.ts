@@ -151,7 +151,18 @@ import {
   type RoutingSpawnClass,
 } from "../swarm/routing-honor.js";
 import type { ReadWorkerAuthAssignmentResult } from "../swarm/worker-auth-assignment.js";
-import { agyHelperDirDenial, readAgyHelperShape } from "./classify/agy-helper-shape.js";
+import {
+  type AgyHelperRecognised,
+  type AgyHelperState,
+  agyHelperFenceDenialMessage,
+  evaluateAgyHelperFence,
+  NO_CLAIM_HELPER_STATE,
+} from "./classify/agy-helper-fences.js";
+import {
+  agyHelperDirDenial,
+  agyToolIsGated,
+  readAgyHelperShape,
+} from "./classify/agy-helper-shape.js";
 import {
   agyUnsupportedSpawnDenialMessage,
   isAgyResearchSubagent,
@@ -777,6 +788,11 @@ export interface HookPolicySeams {
    * supplies it; callers and tests leave it unset.
    */
   readonly mergeGateSignals?: Map<string, MergeGateSignal>;
+  /**
+   * agy helper state (#7608): the helper's claim, ritual, branch and protected-branch
+   * rule. Default: no claim, so every helper write is denied (slice s4 supplies claims).
+   */
+  readonly agyHelperState?: (shape: AgyHelperRecognised) => AgyHelperState;
   readonly inspectScope?: (
     projectRoot: string,
     options?: InspectActiveScopeOptions,
@@ -4899,9 +4915,29 @@ function routeHookDecision(
     const agyTool = hookToolName(input.payload, input.host);
     // #7606: under the agy worktrees folder the call is a helper or an unknown shape;
     // every gated write and spawn is denied, never judged as an ordinary session.
-    const helperDenial = agyHelperDirDenial(agyTool, readAgyHelperShape(input.payload));
-    if (helperDenial !== null) {
-      return deny(input, "spawn-not-ready", agyTool, helperDenial);
+    const helperShape = readAgyHelperShape(input.payload);
+    // #7608: a recognised helper is judged by the helper fences. A deny is final and
+    // returns here, before any warner path; an allow still meets the shared gates below.
+    if (helperShape.kind === "helper" && agyToolIsGated(agyTool)) {
+      const fence = evaluateAgyHelperFence(
+        agyTool,
+        input.payload,
+        helperShape,
+        (seams.agyHelperState ?? (() => NO_CLAIM_HELPER_STATE))(helperShape),
+      );
+      if (fence.verdict === "deny") {
+        return deny(
+          input,
+          "spawn-not-ready",
+          agyTool,
+          agyHelperFenceDenialMessage(agyTool, fence.reason),
+        );
+      }
+    } else {
+      const helperDenial = agyHelperDirDenial(agyTool, helperShape);
+      if (helperDenial !== null) {
+        return deny(input, "spawn-not-ready", agyTool, helperDenial);
+      }
     }
     // #7502: one exception, a read-only research child (TypeName "research",
     // Workspace absent or "inherit", #7563). It takes the explore allow and the explore routing conjunct; the

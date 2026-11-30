@@ -1,0 +1,455 @@
+/**
+ * Antigravity (`agy`) helper write fences (#7608, slice s3-fences of #7580).
+ *
+ * Given a call already classified as a helper call (agy-helper-shape.ts), decide
+ * whether one gated tool call may run. Pure given its state and file system seams.
+ * The claim record is not written yet (slice s4-admit-claim): with no claim every
+ * helper write is denied (fail closed), and the spawn stays denied until s4 merges.
+ *
+ * A helper call is denied when:
+ * - it is a spawn (a helper never spawns);
+ * - there is no claim, the claim is revoked, the helper's ritual is not ready, or
+ *   its current branch is unknown or protected;
+ * - a write target lies outside the helper worktree, outside the claimed story's
+ *   `file_scope`, in a Directive hook file, in a `.deft/` store, or in `.git`;
+ * - a git command updates a ref other than the helper's own branch, or is a git
+ *   write that is not on the allow list (git's own writes for the helper's branch
+ *   stay allowed, including the delivery rename and push).
+ *
+ * Paths are resolved with realpath (links and junctions), never matched as text.
+ * Residual: a program that writes on its own (`node -e`, a package script) is not
+ * analysed; only the redirects, file verbs and git commands named above are.
+ */
+
+import { existsSync, realpathSync } from "node:fs";
+import path from "node:path";
+import { matchAny } from "../../orchestration/pathspec.js";
+import { classifyShellWriteTargets } from "../shell-write-targets.js";
+import { type AgyHelperShape, agyToolIsGated } from "./agy-helper-shape.js";
+import { normalizeAgyHookPayload } from "./agy-wire.js";
+import { hookMutationTargetPaths, hookShellCommand } from "./paths.js";
+import { record } from "./payload.js";
+
+export type AgyHelperRecognised = Extract<AgyHelperShape, { kind: "helper" }>;
+
+/** The helper's claim on one admitted story (written by slice s4). */
+export interface AgyHelperClaim {
+  readonly storyId: string;
+  /** The story's normal branch name (the delivery rename target). */
+  readonly branch: string;
+  /** The story's `file_scope` globs, relative to the repo root. */
+  readonly fileScope: readonly string[];
+  readonly revoked?: boolean;
+}
+
+/** Per-call state of the helper, read by the caller from the helper's own worktree. */
+export interface AgyHelperState {
+  readonly claim: AgyHelperClaim | null;
+  /** The helper's own gated ritual is ready (never copied parent state). */
+  readonly ritualReady: boolean;
+  /** The helper worktree's current branch; null when unknown. */
+  readonly currentBranch: string | null;
+  readonly isProtectedBranch: (branch: string) => boolean;
+}
+
+/** State used until s4 writes claims: nothing is claimed, nothing is ready. */
+export const NO_CLAIM_HELPER_STATE: AgyHelperState = {
+  claim: null,
+  ritualReady: false,
+  currentBranch: null,
+  isProtectedBranch: () => true,
+};
+
+export interface AgyHelperFenceFs {
+  /** Resolve links; null when the path does not exist. */
+  readonly realpath: (p: string) => string | null;
+}
+
+export const defaultAgyHelperFenceFs: AgyHelperFenceFs = {
+  realpath(p) {
+    try {
+      return existsSync(p) ? realpathSync.native(p) : null;
+    } catch {
+      return null;
+    }
+  },
+};
+
+export type AgyHelperFenceVerdict =
+  | { readonly verdict: "allow" }
+  | { readonly verdict: "deny"; readonly reason: string };
+
+export interface AgyHelperFenceOptions {
+  readonly platform?: NodeJS.Platform;
+  readonly fs?: AgyHelperFenceFs;
+}
+
+const deny = (reason: string): AgyHelperFenceVerdict => ({ verdict: "deny", reason });
+const ALLOW: AgyHelperFenceVerdict = { verdict: "allow" };
+
+interface Flavor {
+  readonly p: path.PlatformPath;
+  readonly fold: boolean;
+}
+
+function flavorFor(platform: NodeJS.Platform): Flavor {
+  return {
+    p: platform === "win32" ? path.win32 : path.posix,
+    fold: platform === "win32" || platform === "darwin",
+  };
+}
+
+/** Resolve through the nearest existing ancestor so links on the way are followed. */
+function realResolve(f: Flavor, fs: AgyHelperFenceFs, abs: string): string {
+  const parts: string[] = [];
+  let cur = f.p.normalize(abs);
+  for (;;) {
+    const real = fs.realpath(cur);
+    if (real !== null) return f.p.join(real, ...parts.reverse());
+    const parent = f.p.dirname(cur);
+    if (parent === cur) return f.p.normalize(abs);
+    parts.push(f.p.basename(cur));
+    cur = parent;
+  }
+}
+
+function fold(f: Flavor, p: string): string {
+  return f.fold ? p.toLowerCase() : p;
+}
+
+/** Segments of `child` below `dir` (both resolved), or null when not strictly below. */
+function segmentsBelow(f: Flavor, dir: string, child: string): string[] | null {
+  const rel = f.p.relative(fold(f, dir), fold(f, child));
+  if (rel === "" || rel.startsWith("..") || f.p.isAbsolute(rel)) return null;
+  return rel.split(/[\\/]+/).filter((s) => s.length > 0);
+}
+
+interface PathContext {
+  readonly f: Flavor;
+  readonly fs: AgyHelperFenceFs;
+  readonly helperRoot: string;
+  readonly parentRoot: string;
+  readonly claim: AgyHelperClaim;
+}
+
+/** Hook files and stores a helper may never write, in either root. */
+function protectedReason(segs: readonly string[]): string | null {
+  const lower = segs.map((s) => s.toLowerCase());
+  if (lower[0] === ".git") return "git metadata (.git)";
+  if (lower[0] === ".deft") return "a .deft/ store";
+  if (lower[0] === ".agents" && lower[1] === "hooks.json") return "a Directive hook file";
+  if ((lower[lower.length - 1] ?? "").startsWith("deft-hook-")) return "a Directive hook file";
+  return null;
+}
+
+/** Judge one write target. `raw` is as the tool or command named it. */
+function judgeTarget(ctx: PathContext, raw: string): string | null {
+  const { f, fs } = ctx;
+  if (raw.length === 0 || raw.includes("\0") || /[*?$`]/.test(raw)) {
+    return `target "${raw}" cannot be resolved`;
+  }
+  const abs = f.p.isAbsolute(raw) ? raw : f.p.resolve(ctx.helperRoot, raw);
+  const real = realResolve(f, fs, abs);
+  const root = realResolve(f, fs, ctx.helperRoot);
+  const segs = segmentsBelow(f, root, real);
+  if (segs === null) {
+    const parent = realResolve(f, fs, ctx.parentRoot);
+    const pSegs = segmentsBelow(f, parent, real);
+    const why = pSegs !== null ? protectedReason(pSegs) : null;
+    return why !== null
+      ? `target ${raw} is ${why} in the parent root`
+      : `target ${raw} is outside the helper worktree`;
+  }
+  const why = protectedReason(segs);
+  if (why !== null) return `target ${raw} is ${why}`;
+  if (!matchAny(ctx.claim.fileScope, segs.join("/"))) {
+    return `target ${raw} is outside the claimed story's file_scope`;
+  }
+  return null;
+}
+
+// --- shell ---------------------------------------------------------------------------
+
+function tokenize(segment: string): string[] | null {
+  const out: string[] = [];
+  let cur = "";
+  let quote: string | null = null;
+  let any = false;
+  for (const ch of segment) {
+    if (quote !== null) {
+      if (ch === quote) quote = null;
+      else cur += ch;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+      any = true;
+    } else if (/\s/.test(ch)) {
+      if (cur.length > 0 || any) out.push(cur);
+      cur = "";
+      any = false;
+    } else cur += ch;
+  }
+  if (quote !== null) return null;
+  if (cur.length > 0 || any) out.push(cur);
+  return out;
+}
+
+/** Split on `&&`, `||`, `;`, `|` and newlines. A lone `&` (as in `2>&1`) stays. */
+function splitSegments(command: string): string[] {
+  const out: string[] = [];
+  let cur = "";
+  let quote: string | null = null;
+  for (let i = 0; i < command.length; i += 1) {
+    const ch = command[i] as string;
+    if (quote !== null) {
+      cur += ch;
+      if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+      cur += ch;
+    } else if (ch === ";" || ch === "|" || ch === "\n" || (ch === "&" && command[i + 1] === "&")) {
+      if (command[i + 1] === ch && (ch === "|" || ch === "&")) i += 1;
+      out.push(cur);
+      cur = "";
+    } else cur += ch;
+  }
+  out.push(cur);
+  return out.map((s) => s.trim()).filter((s) => s.length > 0);
+}
+
+const GIT_READ = new Set([
+  "status",
+  "diff",
+  "log",
+  "show",
+  "rev-parse",
+  "ls-files",
+  "blame",
+  "grep",
+  "describe",
+  "shortlog",
+  "ls-tree",
+  "cat-file",
+  "diff-tree",
+  "rev-list",
+  "merge-base",
+]);
+/** Writes that move only the checked-out branch, the index or the worktree. */
+const GIT_OWN = new Set([
+  "add",
+  "rm",
+  "mv",
+  "commit",
+  "restore",
+  "reset",
+  "merge",
+  "rebase",
+  "cherry-pick",
+  "revert",
+  "apply",
+  "am",
+]);
+
+function gitDeny(sub: string, why: string): string {
+  return `git ${sub} ${why}`;
+}
+
+function refName(spec: string): string {
+  return spec.replace(/^refs\/heads\//, "");
+}
+
+const BRANCH_READ_FLAGS =
+  /^(-v|-vv|-a|-r|--list|--show-current|--contains|--merged|--no-merged|--all|--remotes)$/;
+const PUSH_FLAGS = /^(-u|--set-upstream|--no-verify|--force-with-lease|-q|--quiet)$/;
+
+function judgeBranch(
+  args: readonly string[],
+  claim: AgyHelperClaim,
+  own: ReadonlySet<string>,
+  current: string,
+): string | null {
+  const flags = args.filter((a) => a.startsWith("-"));
+  const pos = args.filter((a) => !a.startsWith("-"));
+  if (
+    flags.every((a) => BRANCH_READ_FLAGS.test(a)) &&
+    (pos.length === 0 || flags.includes("--list"))
+  ) {
+    return null;
+  }
+  const rename = flags.length === 1 && /^(-m|-M|--move)$/.test(flags[0] as string);
+  if (rename && (pos.length === 1 || pos.length === 2)) {
+    const from = pos.length === 2 ? (pos[0] as string) : current;
+    const to = pos[pos.length - 1] as string;
+    if (!own.has(refName(from)))
+      return gitDeny("branch", "renames a branch that is not the helper's own");
+    if (refName(to) !== claim.branch) {
+      return gitDeny("branch", "must rename to the claimed story's branch name");
+    }
+    return null;
+  }
+  return gitDeny("branch", "changes a ref other than the helper's own branch");
+}
+
+function judgePush(
+  args: readonly string[],
+  own: ReadonlySet<string>,
+  hasCurrent: boolean,
+): string | null {
+  const flags = args.filter((a) => a.startsWith("-"));
+  const pos = args.filter((a) => !a.startsWith("-"));
+  if (!flags.every((a) => PUSH_FLAGS.test(a))) {
+    return gitDeny("push", "uses a flag that can update other refs");
+  }
+  if (pos.length !== 2) return gitDeny("push", "must name a remote and one refspec");
+  const spec = pos[1] as string;
+  if (spec.startsWith("+")) return gitDeny("push", "forced refspec is not allowed");
+  const bits = spec.split(":");
+  if (bits.length > 2) return gitDeny("push", "has a malformed refspec");
+  const src = bits[0] as string;
+  const dst = bits[1];
+  const srcOk = src === "HEAD" ? hasCurrent : own.has(refName(src));
+  const dstOk = dst === undefined ? true : own.has(refName(dst));
+  return srcOk && dstOk ? null : gitDeny("push", "updates a branch other than the helper's own");
+}
+
+function judgeGit(
+  tokens: readonly string[],
+  claim: AgyHelperClaim,
+  current: string,
+): string | null {
+  // Any option before the subcommand (-C, --git-dir, -c ...) can move the target.
+  const sub = tokens[1];
+  if (sub === undefined || sub.startsWith("-")) {
+    return "git with an option before the subcommand is not allowed for a helper";
+  }
+  const args = tokens.slice(2);
+  const own = new Set<string>([claim.branch, current]);
+  if (GIT_READ.has(sub)) return null;
+  if (GIT_OWN.has(sub)) {
+    return args.some((a) => /^--(git-dir|work-tree|exec-path)/.test(a))
+      ? gitDeny(sub, "names another git dir")
+      : null;
+  }
+  if (sub === "branch") return judgeBranch(args, claim, own, current);
+  if (sub === "push") return judgePush(args, own, true);
+  return gitDeny(
+    sub,
+    "is not an allowed helper git command (refs, tags, config, stash and the rest are denied)",
+  );
+}
+
+const FILE_VERBS = new Set([
+  "cp",
+  "mv",
+  "rm",
+  "mkdir",
+  "touch",
+  "ln",
+  "install",
+  "rmdir",
+  "del",
+  "ri",
+  "rd",
+  "copy",
+  "move",
+  "md",
+  "ni",
+  "tee",
+]);
+
+function shellTargets(segment: string, tokens: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const m of segment.matchAll(/(?:^|[^<>&\d])\d?>{1,2}\s*([^\s&|;]+)/g)) {
+    const t = (m[1] as string).replace(/^["']|["']$/g, "");
+    if (t !== "/dev/null" && t !== "NUL" && t !== "$null") out.push(t);
+  }
+  const verb = (tokens[0] ?? "").toLowerCase();
+  const rest = tokens.slice(1).filter((a) => !a.startsWith("-"));
+  if (FILE_VERBS.has(verb)) out.push(...rest);
+  if ((verb === "sed" || verb === "perl") && tokens.some((a) => /^-[a-zA-Z]*i/.test(a))) {
+    out.push(...rest.slice(1));
+  }
+  return out;
+}
+
+function judgeShell(command: string, ctx: PathContext, current: string): string | null {
+  for (const seg of splitSegments(command)) {
+    const tokens = tokenize(seg);
+    if (tokens === null) return "shell command could not be parsed";
+    while (tokens.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[0] as string))
+      tokens.shift();
+    if (tokens.length === 0) continue;
+    if ((tokens[0] as string).toLowerCase() === "git") {
+      const why = judgeGit(tokens, ctx.claim, current);
+      if (why !== null) return why;
+      continue;
+    }
+    const targets = [
+      ...shellTargets(seg, tokens),
+      ...classifyShellWriteTargets(seg).map((t) => t.path),
+    ];
+    for (const t of targets) {
+      const why = judgeTarget(ctx, t);
+      if (why !== null) return why;
+    }
+  }
+  return null;
+}
+
+/**
+ * Decide one gated tool call from a recognised helper. The verdict is final: the
+ * caller never downgrades a deny (the merge-gate warner path included).
+ */
+export function evaluateAgyHelperFence(
+  hookTool: string | null,
+  payload: unknown,
+  shape: AgyHelperRecognised,
+  state: AgyHelperState,
+  options: AgyHelperFenceOptions = {},
+): AgyHelperFenceVerdict {
+  // The dispatcher passes a payload already normalised to canonical names (Bash, Write);
+  // the agy name survives in toolCall.name.
+  const rawCall = record(record(payload)?.toolCall);
+  const toolName = typeof rawCall?.name === "string" ? rawCall.name : hookTool;
+  if (!agyToolIsGated(toolName)) return ALLOW;
+  const name = toolName ?? "this tool";
+  if (toolName === "invoke_subagent" || toolName === "run_workflow" || toolName === "swarm") {
+    return deny(`a helper never spawns (${name})`);
+  }
+  const claim = state.claim;
+  if (claim === null) return deny("the helper has no claimed story");
+  if (claim.revoked === true) return deny("the helper's claim was revoked");
+  if (!state.ritualReady) return deny("the helper's own ritual is not ready");
+  const branch = state.currentBranch;
+  if (branch === null) return deny("the helper's current branch is unknown");
+  if (state.isProtectedBranch(branch)) return deny(`the helper is on protected branch ${branch}`);
+
+  const ctx: PathContext = {
+    f: flavorFor(options.platform ?? process.platform),
+    fs: options.fs ?? defaultAgyHelperFenceFs,
+    helperRoot: shape.payloadRoot,
+    parentRoot: shape.parentRoot,
+    claim,
+  };
+  const normalized = normalizeAgyHookPayload(payload);
+  if (toolName === "run_command") {
+    const command = hookShellCommand(normalized, "agy");
+    if (command === null) return deny("the shell command could not be read");
+    const why = judgeShell(command, ctx, branch);
+    return why === null ? ALLOW : deny(why);
+  }
+  const targets = hookMutationTargetPaths(normalized);
+  if (targets.length === 0) return deny(`the write target of ${name} could not be read`);
+  for (const t of targets) {
+    const why = judgeTarget(ctx, t);
+    if (why !== null) return deny(why);
+  }
+  return ALLOW;
+}
+
+export function agyHelperFenceDenialMessage(toolName: string | null, reason: string): string {
+  return (
+    `Directive denied agy ${toolName ?? "this tool"}: helper fence: ${reason}. A helper ` +
+    "writes only inside its own worktree and its claimed story's file_scope, and moves only " +
+    "its own branch. Do the work in the parent session."
+  );
+}
