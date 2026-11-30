@@ -150,12 +150,17 @@ export {
   type TestRunnerKind,
 } from "./runner-detect.js";
 export {
+  type JustCompletedMergeTree,
+  type ResolveJustCompletedMergeTreeInput,
   type ResolveSessionCompletedAcInput,
+  resolveJustCompletedMergeTree,
   resolveSessionCompletedVerifyAcTarget,
   SESSION_COMPLETED_AC_REMEDIATION,
   SESSION_COMPLETED_MARKER_REL,
   type SessionCompletedAcTarget,
+  type SessionCompletedDelivery,
   type SessionCompletedMarker,
   sessionCompletedMarkerPath,
+  sha256OfFile,
   writeSessionCompletedMarker,
 } from "./session-completed-ac.js";

@@ -233,6 +233,31 @@ isolation: a test runner still runs repository code with the inherited
 environment. The closed argument grammar keeps the run on the repository's own
 test scripts and paths; what those scripts do is the repository's trust.
 
+## Bound files at the delivered merge commit (#7432 / #7596)
+
+`deft scope:complete` reads each clause's bound file at the merge commit the
+delivery gate joined to the story's PR, so a later refactor does not fail a
+shipped story. `deft check` re-walks the just-completed brief in the same
+session and reads that same commit, on one condition: `scope:complete`
+recorded the proven identity (merge commit, repository, PR, delivery branch
+and the sha256 of the brief it wrote) in the session marker
+`.deft/cache/last-completed.json`, and it still matches.
+
+`deft check` reads the commit only when all of these hold: the marker is from
+the current session and names the selected brief; the brief bytes hash to the
+recorded digest; the marker identity equals the brief's `completionProvenance`
+and its disposition is `delivered`; the commit object exists locally; and the
+commit is an ancestor of the delivery ref. The ancestry check refreshes the
+delivery ref with a fetch from origin, so the re-walk is not fully offline.
+
+A delivered brief that fails any check is refused with a remedy that names the
+failed check. The re-walk never falls back to the working tree. A just-completed
+brief without delivered provenance walks the working tree as before.
+
+Limit: the brief and the marker are local files. These checks catch stale,
+mixed-up and edited records; they do not stop a local agent that forges both.
+CI is the trust root, and this walk does not run there.
+
 ## See also
 
 - `task verify:ac` in [`../commands.md`](../commands.md)

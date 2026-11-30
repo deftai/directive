@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -2153,6 +2154,58 @@ describe("runTransition complete persist-path merge stamp (#5120)", () => {
     });
     expect(result.ok, result.message).toBe(true);
     expect(new Set(treeReads)).toEqual(new Set(["abcdef1"]));
+  });
+
+  it("session marker: a delivered completion records the proven identity and brief hash (#7596)", () => {
+    const prev = process.env.DEFT_SESSION_ID;
+    process.env.DEFT_SESSION_ID = "sess-7596";
+    try {
+      const { result } = completeAtMergeTree({
+        checkoutBody: 'const a = "alpha";\n',
+        mergeBody: 'const a = "alpha";\n',
+      });
+      expect(result.ok, result.message).toBe(true);
+      const dest = join(root, "xbrief", "completed", "merge-tree.xbrief.json");
+      const marker = JSON.parse(
+        readFileSync(join(root, ".deft", "cache", "last-completed.json"), "utf8"),
+      ) as { sessionId: string; delivery?: Record<string, unknown> };
+      expect(marker.sessionId).toBe("sess-7596");
+      expect(marker.delivery).toEqual({
+        mergeCommit: "abcdef1",
+        repository: "deftai/directive",
+        prNumber: 5120,
+        deliveryBranch: "master",
+        briefSha256: createHash("sha256").update(readFileSync(dest)).digest("hex"),
+      });
+    } finally {
+      if (prev === undefined) {
+        delete process.env.DEFT_SESSION_ID;
+      } else {
+        process.env.DEFT_SESSION_ID = prev;
+      }
+    }
+  });
+
+  it("session marker: a non-delivered completion records no delivery fields (#7596)", () => {
+    root = makeRepo();
+    const file = writeVbrief(root, "active", "running");
+    const prev = process.env.DEFT_SESSION_ID;
+    process.env.DEFT_SESSION_ID = "sess-7596";
+    try {
+      const result = runTransition("complete", file);
+      expect(result.ok, result.message).toBe(true);
+      const marker = JSON.parse(
+        readFileSync(join(root, ".deft", "cache", "last-completed.json"), "utf8"),
+      ) as Record<string, unknown>;
+      expect(marker.sessionId).toBe("sess-7596");
+      expect(Object.keys(marker)).not.toContain("delivery");
+    } finally {
+      if (prev === undefined) {
+        delete process.env.DEFT_SESSION_ID;
+      } else {
+        process.env.DEFT_SESSION_ID = prev;
+      }
+    }
   });
 
   it("writes merge evidence onto the completed destination brief", () => {

@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { sha256OfFile, writeSessionCompletedMarker } from "@deftai/directive-core/check";
 import {
   listAcceptanceDispositionGrants,
   mintAcceptanceDispositionTemplateGrant,
@@ -14,6 +15,7 @@ import {
   parseArgs,
   resolveControllerVerifyAc,
   run,
+  selectSoftMissingVerifyAcTargets,
   VERIFY_AC_NO_OBLIGATION_EXIT,
 } from "./verify-ac.js";
 
@@ -763,5 +765,141 @@ describe("resolveControllerVerifyAc: the verify:ac run pre-pr:run --complete own
     expect(result.kind).toBe("fail");
     expect(result.output).toContain("changed after grant");
     expect(result.output).toContain("re-mint");
+  });
+});
+
+describe("just-completed selection reads the proven merge commit (#7596)", () => {
+  const SESSION = "sess-7596-select";
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const git = (cwd: string, ...args: string[]): string =>
+    execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+
+  /** A repo with an origin that holds `master`, plus a completed brief of the given provenance. */
+  function deliveredRepo(provenance: Record<string, unknown> | null) {
+    const base = mkdtempSync(join(tmpdir(), "verify-ac-7596-"));
+    const origin = join(base, "origin.git");
+    const root = join(base, "work");
+    mkdirSync(root, { recursive: true });
+    git(base, "init", "-q", "--bare", "-b", "master", origin);
+    git(root, "init", "-q", "-b", "master");
+    git(root, "config", "user.email", "t@example.com");
+    git(root, "config", "user.name", "t");
+    git(root, "config", "commit.gpgsign", "false");
+    writeFileSync(join(root, "a.txt"), "x\n", "utf8");
+    git(root, "add", "a.txt");
+    git(root, "commit", "-q", "-m", "init");
+    git(root, "remote", "add", "origin", origin);
+    git(root, "push", "-q", "origin", "master");
+    const commit = git(root, "rev-parse", "HEAD");
+    const dir = join(root, "xbrief", "completed");
+    mkdirSync(dir, { recursive: true });
+    const brief = join(dir, "story.xbrief.json");
+    writeFileSync(
+      brief,
+      JSON.stringify({
+        xBRIEFInfo: { version: "0.8" },
+        plan: {
+          title: "story",
+          status: "completed",
+          metadata: {
+            completedSessionId: SESSION,
+            completedAt: "2026-11-30T00:00:00Z",
+            ...(provenance === null
+              ? {}
+              : {
+                  completionProvenance: {
+                    disposition: "delivered",
+                    repository: "o/r",
+                    prNumber: 7,
+                    mergeCommit: commit,
+                    deliveryBranch: "master",
+                    ...provenance,
+                  },
+                }),
+          },
+        },
+      }),
+      "utf8",
+    );
+    vi.stubEnv("DEFT_SESSION_ID", SESSION);
+    vi.stubEnv("DEFT_ACTIVE_SCOPE", "");
+    return { root, brief, commit };
+  }
+
+  function writeMarker(root: string, brief: string, commit: string): void {
+    writeSessionCompletedMarker(root, {
+      path: brief,
+      sessionId: SESSION,
+      completedAt: "2026-11-30T00:00:00Z",
+      delivery: {
+        mergeCommit: commit,
+        repository: "o/r",
+        prNumber: 7,
+        deliveryBranch: "master",
+        briefSha256: sha256OfFile(brief),
+      },
+    });
+  }
+
+  it("hands the clause walk the merge commit when marker, hash, identity and ancestry match", () => {
+    const { root, brief, commit } = deliveredRepo({});
+    writeMarker(root, brief, commit);
+    const selection = selectSoftMissingVerifyAcTargets(root, process.env);
+    expect(selection.kind).toBe("paths");
+    if (selection.kind === "paths") {
+      expect(selection.mergeTrees?.get(selection.paths[0] as string)).toEqual({ commit });
+    }
+  });
+
+  it("refuses, never walking the working tree, when the delivered brief has no marker", () => {
+    const { root } = deliveredRepo({});
+    const selection = selectSoftMissingVerifyAcTargets(root, process.env);
+    expect(selection.kind).toBe("refuse");
+    if (selection.kind === "refuse") {
+      expect(selection.message).toContain("marker-missing");
+      expect(selection.message).toContain("not used as a fallback");
+    }
+  });
+
+  it("refuses when the commit is not an ancestor of the delivery ref", () => {
+    const { root, brief, commit } = deliveredRepo({});
+    writeMarker(root, brief, commit);
+    // A local commit that origin never received.
+    writeFileSync(join(root, "b.txt"), "y\n", "utf8");
+    git(root, "add", "b.txt");
+    git(root, "commit", "-q", "-m", "local only");
+    const local = git(root, "rev-parse", "HEAD");
+    const edited = JSON.parse(readFileSync(brief, "utf8"));
+    edited.plan.metadata.completionProvenance.mergeCommit = local;
+    writeFileSync(brief, JSON.stringify(edited), "utf8");
+    writeSessionCompletedMarker(root, {
+      path: brief,
+      sessionId: SESSION,
+      completedAt: "2026-11-30T00:00:00Z",
+      delivery: {
+        mergeCommit: local,
+        repository: "o/r",
+        prNumber: 7,
+        deliveryBranch: "master",
+        briefSha256: sha256OfFile(brief),
+      },
+    });
+    const selection = selectSoftMissingVerifyAcTargets(root, process.env);
+    expect(selection.kind).toBe("refuse");
+    if (selection.kind === "refuse") {
+      expect(selection.message).toContain("delivery-ancestry");
+    }
+  });
+
+  it("keeps the working-tree walk for a brief without delivered provenance", () => {
+    const { root } = deliveredRepo(null);
+    const selection = selectSoftMissingVerifyAcTargets(root, process.env);
+    expect(selection.kind).toBe("paths");
+    if (selection.kind === "paths") {
+      expect(selection.mergeTrees).toBeUndefined();
+    }
   });
 });
