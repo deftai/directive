@@ -826,7 +826,7 @@ jobs:
           $runtimeNm = Join-Path $consumer 'node_modules\@deftai\directive-runtime'
           New-Item -ItemType Directory -Path $runtimeNm -Force | Out-Null
           Copy-Item (Join-Path $stageDir '*') $runtimeNm -Recurse -Force
-          # Staged runtime declares npm deps (parse5, archiver, typescript) but does
+          # Staged runtime declares npm deps (minimatch, parse5, typescript) but does
           # not vendor their node_modules; install them under the copied package.
           Push-Location $runtimeNm
           try {

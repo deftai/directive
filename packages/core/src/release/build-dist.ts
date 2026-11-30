@@ -44,7 +44,12 @@ type ArchiverModule = {
   TarArchive: new (options?: object) => ArchiverInstance;
 };
 
-const { ZipArchive, TarArchive } = createRequire(import.meta.url)("archiver") as ArchiverModule;
+// archiver is a devDependency used only by the release build (#7629): the
+// published runtime must not install it, so it is loaded lazily when an archive
+// is packed and importing this module never requires it.
+function loadArchiver(): ArchiverModule {
+  return createRequire(import.meta.url)("archiver") as ArchiverModule;
+}
 
 /**
  * Shared "not product source" core (#3487) plus the coverage artifacts only the
@@ -705,6 +710,7 @@ export async function buildArchive(
   try {
     await new Promise<void>((resolvePromise, reject) => {
       const out = createWriteStream(output);
+      const { ZipArchive, TarArchive } = loadArchiver();
       const archive =
         fmt === "zip"
           ? new ZipArchive({ zlib: { level: 9 } })

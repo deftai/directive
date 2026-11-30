@@ -295,6 +295,14 @@ describe("build-dist helpers", () => {
     expect(await main(["--version", "1.0.0", "--root", "/nonexistent-root-xyz"])).toBe(2);
   });
 
+  // #7629: archiver is a devDependency, so importing the module must not require it.
+  it("loads archiver lazily, never at module load", () => {
+    const src = readFileSync(new URL("./build-dist.ts", import.meta.url), "utf8");
+    const requires = src.split("\n").filter((l) => /\)\("archiver"\)/.test(l));
+    expect(requires).toHaveLength(1);
+    expect(requires[0]).toMatch(/^\s+return /);
+  });
+
   // Regression guard for the archiver v8 class-API migration: archiver v8 dropped the
   // v7 `archiver(format, opts)` factory, which silently broke the release build until a
   // production cut hit `TypeError: archiver is not a function`. These tests actually
