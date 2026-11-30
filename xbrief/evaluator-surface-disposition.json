@@ -1,10 +1,10 @@
 {
   "schema": "deft.evaluator-surface-disposition.v1",
   "kind": "disclosure",
-  "issue": 7411,
+  "issue": 7614,
   "surfaces": [
     "Taskfile.yml",
     "xbrief/evaluator-surface-disposition.json"
   ],
-  "note": "Disclosure for #7411 Prefer-A Bound: Taskfile.yml adds one include for the new spawn-seat:mint task (tasks/spawn-seat.yml). No evaluator semantics change. Disclosure only; not #3164 authorization. Refs #7411 Prefer-A Bound 7206541670."
+  "note": "Disclosure for #7614: Taskfile.yml release:pin-pr names its changelog fragment <release-pr-number>-pin-directive-<version>.md and resolves that number before any write. No evaluator semantics change. Disclosure only; not #3164 authorization."
 }
