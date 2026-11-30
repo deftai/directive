@@ -36,7 +36,13 @@ import {
 import { listGrants } from "../authz/store.js";
 import type { HumanOriginGrant } from "../authz/types.js";
 import { parseStagedRawZ } from "../hooks/planning-publication.js";
-import { defaultGitRunner, detectBranch, type GitRunner, worktreePath } from "../session/git.js";
+import {
+  defaultGitRunner,
+  detectBranch,
+  type GitRunner,
+  sameWorktreePath,
+  worktreePath,
+} from "../session/git.js";
 import { type BumpChangeEntry, matchReleaseBumpSet } from "./match.js";
 
 /** Commit that matches the use record under the one rule, reachable from the branch. */
@@ -199,7 +205,31 @@ export function evaluateReleaseBumpAdmission(
   if (!store.ok) return skip(store.reason);
   const branch = detectBranch(root, runGit);
   if (branch === null || branch.startsWith("detached:")) return skip("no named branch");
-  const selected = selectReleaseBumpGrant({ storeRoot: store.root, worktree: root, branch, now });
+  // Several grants may name this worktree and branch (one per version): use the live one
+  // whose verb has run and that is not spent, not just the newest.
+  const versions = new Set<string>();
+  for (const candidate of listGrants(store.root)) {
+    const b = parseReleaseBumpBinding(candidate);
+    if (b !== null && b.branch === branch && sameWorktreePath(b.worktree, root)) {
+      versions.add(b.version);
+    }
+  }
+  let selected = selectReleaseBumpGrant({ storeRoot: store.root, worktree: root, branch, now });
+  for (const version of versions) {
+    const byVersion = selectReleaseBumpGrant({
+      storeRoot: store.root,
+      worktree: root,
+      branch,
+      version,
+      now,
+    });
+    if (!byVersion.ok) continue;
+    const s = readReleaseBumpState(store.root, byVersion.grant.id);
+    if (s !== null && s.record !== null && s.spent === null) {
+      selected = byVersion;
+      break;
+    }
+  }
   if (!selected.ok) return skip(selected.reason);
   const { grant, binding } = selected;
   const state = readReleaseBumpState(store.root, grant.id);

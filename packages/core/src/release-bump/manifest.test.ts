@@ -108,6 +108,13 @@ describe("bumpAgeExcludeRow", () => {
   });
 });
 
+describe("bumpAgeExcludeRow inline list", () => {
+  it("refuses an inline list instead of leaving the old row", () => {
+    const inline = 'minimumReleaseAgeExclude: ["@deftai/directive-runtime@0.132.2"]\n';
+    expect(bumpAgeExcludeRow(inline, "0.132.2", "0.132.3")).toMatchObject({ ok: false });
+  });
+});
+
 describe("layout and argv", () => {
   it("supports exactly one npm or pnpm lockfile and names other layouts", () => {
     const has =

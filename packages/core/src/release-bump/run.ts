@@ -392,7 +392,10 @@ export function cmdReleaseBump(argv: readonly string[]): number {
   process.stdout.write(
     `release:bump ${mode} ${done.oldVersion} -> ${done.newVersion} (grant ${done.grantId}, base ${done.baseSha})\n` +
       `  changed: ${done.paths.map((p) => p.path).join(", ")}\n` +
-      "  next: git add exactly those paths (plus one changelog entry if you like) and commit; the commit spends the grant.\n",
+      (mode === "pin"
+        ? "  next: run `pnpm install --frozen-lockfile` at the project root (the installed runtime must match the new pin before a commit), then "
+        : "  next: ") +
+      "git add exactly those paths (plus one changelog entry if you like) and make a new commit (not --amend); the commit spends the grant.\n",
   );
   return 0;
 }

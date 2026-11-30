@@ -358,6 +358,20 @@ describe("release-bump admission and spend (#6235 B4 / B5)", () => {
     expect(loadGrant(root, grant.id)?.semantics.usedAt).toBeNull();
   });
 
+  it("a newer grant for another version without a use record does not block the bumped one", () => {
+    const { root, grant } = bumped();
+    const newer = mintReleaseBumpTemplateGrant({
+      projectRoot: root,
+      target: "0.132.4",
+      worktree: root,
+      branch: "bump-branch",
+      now: new Date(Date.now() + 60_000),
+    });
+    expect(newer.ok).toBe(true);
+    stageBump(root);
+    expect(admit(root)).toMatchObject({ admitted: true, grantId: grant.id });
+  });
+
   it("admits nothing on another branch or in another worktree", () => {
     const { root } = bumped();
     stageBump(root);

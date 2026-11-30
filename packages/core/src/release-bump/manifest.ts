@@ -240,6 +240,14 @@ const AGE_EXCLUDE_ITEM_RE = /^(\s*)-\s+(["']?)([^"'\s#]+)\2(\s*(?:#.*)?)$/;
 export function bumpAgeExcludeRow(yaml: string, fromVersion: string, to: string): ManifestEdit {
   const eol = yaml.includes("\r\n") ? "\r\n" : "\n";
   const lines = yaml.split(eol);
+  // An inline list (flow sequence) is not edited in place: refuse it instead of leaving the old row.
+  if (lines.some((l) => /^\s*minimumReleaseAgeExclude:\s*[[{|>]/.test(l))) {
+    return {
+      ok: false,
+      reason:
+        "pnpm-workspace.yaml `minimumReleaseAgeExclude` is not a block list; the verb edits block-list rows only (unsupported layout)",
+    };
+  }
   const keyIdx = lines.findIndex((l) => AGE_EXCLUDE_KEY_RE.test(l));
   if (keyIdx < 0) return { ok: true, text: yaml, changed: false };
   const keyIndent = (lines[keyIdx] as string).length - (lines[keyIdx] as string).trimStart().length;
