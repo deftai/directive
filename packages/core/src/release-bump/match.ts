@@ -58,7 +58,7 @@ export function matchReleaseBumpSet(input: MatchReleaseBumpInput): MatchReleaseB
   const byPath = new Map<string, RecordedBumpPath>();
   for (const rec of input.recorded) byPath.set(rec.path, rec);
   const seen = new Set<string>();
-  let changelogPath: string | null = null;
+  let freeEntry: string | null = null;
   for (const entry of input.entries) {
     if (seen.has(entry.path)) return refuse(`path ${entry.path} appears twice in the change set`);
     seen.add(entry.path);
@@ -78,16 +78,16 @@ export function matchReleaseBumpSet(input: MatchReleaseBumpInput): MatchReleaseB
     if (!isChangelogEntryPath(entry.path)) {
       return refuse(`path ${entry.path} is neither a recorded path nor a changelog entry`);
     }
-    if (changelogPath !== null) {
-      return refuse(`more than one changelog entry (${changelogPath}, ${entry.path})`);
+    if (freeEntry !== null) {
+      return refuse(`more than one changelog entry (${freeEntry}, ${entry.path})`);
     }
     if ((entry.kind !== "A" && entry.kind !== "M") || entry.mode !== REGULAR_FILE_MODE) {
       return refuse(`changelog entry ${entry.path} must be an added or modified regular file`);
     }
-    changelogPath = entry.path;
+    freeEntry = entry.path;
   }
   for (const rec of input.recorded) {
     if (!seen.has(rec.path)) return refuse(`recorded path ${rec.path} is missing from the set`);
   }
-  return { ok: true, changelogPath };
+  return { ok: true, changelogPath: freeEntry };
 }
