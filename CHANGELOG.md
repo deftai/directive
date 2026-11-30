@@ -7,13 +7,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- [release-line] v0.132.2
+- [release-line] v0.132.3
 
 ### Added
 
 ### Changed
 
 ### Fixed
+
+### Removed
+
+## [0.132.3] - 2026-11-30
+
+> agy: research helpers with Workspace inherit, recovery installs on pin mismatch, research child no longer locks the parent session; scope:complete reads clause files at the merge commit and advises finalize-cohort instead of refusing; scope:confess and scope:complete share one sentence list; read-only grep no longer reads as a kill-switch plant; agents give Greptile feedback with evidence; agy babysits PRs via Approach 3
+
+### Added
+
+- Review-cycle skill: agents that own a PR now give Greptile feedback on its inline review comments (+1 for valid findings, -1 only with a cited reply). Best-effort, never a gate (#7545).
+
+### Changed
+
+- Complete #7432 after merge of #7598.
+- Complete #7501 after merge of #7525.
+- Complete #7502 after merge of #7532.
+- Complete #7504 after merge of #7524.
+- Complete #7505 after merge of #7527.
+- Complete #7506 after merge of #7531.
+- Complete #7507 after merge of #7529.
+- Complete #7508 after merge of #7530.
+- Complete #7518 after merge of #7533.
+- chore(dogfood): pin Directive to 0.132.2.
+- Complete #7545 after merge of #7553.
+- Record the no-arc decision for #7546 (apostrophe after closing markdown is not a quote opener).
+- Complete #7547 after merge of #7557.
+- Complete #7563 after merge of #7590.
+- Record the no-arc decision for #7564 (agy recovery admits read the command through the host normalizer).
+- Complete #7564 after merge of #7569.
+- Record the no-arc decision for #7567 (read-only pipelines are not kill-switch plants).
+- Complete #7567 after merge of #7573.
+- Record the no-arc decision for #7571 (single-story `scope:complete` advises `swarm:finalize-cohort` instead of refusing).
+- Complete #7571 after merge of #7576.
+- `scope:complete` for one story no longer refuses when other active briefs already have merged product PRs; it completes the target and prints the `swarm:finalize-cohort` command for the other merged briefs as advice (#7571).
+- Complete #7579 after merge of #7591.
+- Record the no-arc decision for #7587 (scope:confess uses the sentence list scope:complete computes).
+- Complete #7587 after merge of #7592.
+
+### Fixed
+
+- `scope:complete` now checks each bound acceptance file at the delivered merge commit, so a later refactor, rename or deletion no longer blocks closing a shipped story (#7432).
+- An Antigravity-only session now probes as Tier 3 (descriptor `antigravity`) so bare `pr:watch` is allowed after a person's yes (Approach 3), and `review-monitor:register` refuses a Tier-1 primitive there before writing a lease or stamp (#7547).
+- Antigravity now admits a read-only research subagent with `Workspace` absent or exactly `"inherit"`; every write-capable spawn stays denied. The deny text names the person-opened window first, the swarm agy row says #3032 worktree dispatch is unavailable there, and a sole-agy session resolves its dispatch provider to `antigravity` without rewriting spawn input (#7563).
+- On Antigravity, the hook now reads the command of its own pin-mismatch and root-mismatch recovery (`npm install`, `npm ci`, `pnpm install --frozen-lockfile`, the diagnostics), so it admits them (#7564).
+- A read-only `git diff | grep -E '...|... .* ...' | head || true` scan is no longer refused as a kill-switch plant (#7567); write forms stay refused.
+- A parent session is no longer locked out of mutation `session:start` when a same-provider research child overwrote the applying-host record and no live lease backs it: the caller is admitted under its own id. The repair text now names the caller's id and `applying-host:release`, and `session:start --help` / `-h` prints usage without any applying-host check or write (#7579).
+- `scope:confess` now reads the same acceptance sentence list `scope:complete` checks, computes it when none is stored, and stores it with the confessions (#7587).
 
 ### Removed
 
@@ -8763,7 +8810,8 @@ If you have custom scripts or references to deft files, update these paths:
 
 
 
-[Unreleased]: https://github.com/deftai/directive/compare/v0.132.2...HEAD
+[Unreleased]: https://github.com/deftai/directive/compare/v0.132.3...HEAD
+[0.132.3]: https://github.com/deftai/directive/compare/v0.132.2...v0.132.3
 [0.132.2]: https://github.com/deftai/directive/compare/v0.132.1...v0.132.2
 [0.132.1]: https://github.com/deftai/directive/compare/v0.132.0...v0.132.1
 [0.132.0]: https://github.com/deftai/directive/compare/v0.131.5...v0.132.0
