@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7555",
-    "updated": "2026-11-30T18:37:22Z"
+    "updated": "2026-11-30T19:36:17Z"
   },
   "plan": {
     "title": "bug(cache): cache fetch-all defaults to --limit 1000 and silently misses older open issues when open count exceeds 1000",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "The cache fetch-all command and the cache drift probe stop at the newest 1,000 open issues, so older open issues are never refreshed and verify:cache-fresh stays red on a repository with more than 1,000 open issues. The fix removes the default limit of 1000 at every enumeration site so the paginator lists all open issues unless an explicit --limit is given.",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7555",
@@ -19,26 +19,47 @@
     "items": [
       {
         "title": "`deft cache fetch-all` paginates all open issues when `--limit` is not explicitly specified (or detects truncation when enumerated count hits the cap and fails loud rather than reporting a clean full refresh).",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.1",
         "narrative": {
           "Acceptance": "cmdFetchAll and runFetchAll enumerate every open issue when no --limit is passed"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "a0258d1a61a385a06cbc87c78012179eacca5eaa",
+          "recorded_at": "2026-11-30T19:36:17Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Following the recovery command printed by `deft verify:cache-fresh` verbatim refreshes every in-scope open issue on repositories with >1,000 open issues.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.2",
         "narrative": {
           "Acceptance": "listOpenIssueNumbers, cacheRefreshClosed and probeCacheDrift no longer truncate at 1000, so the verify:cache-fresh recovery command refreshes and then passes"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "a0258d1a61a385a06cbc87c78012179eacca5eaa",
+          "recorded_at": "2026-11-30T19:36:17Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Regression test covers a repository with >1,000 open issues where an older open issue is refreshed and `verify:cache-fresh` passes.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.3",
         "narrative": {
           "Acceptance": "a test with more than 1,000 open issues refreshes an older open issue and probeCacheDrift reports no drift"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "a0258d1a61a385a06cbc87c78012179eacca5eaa",
+          "recorded_at": "2026-11-30T19:36:17Z",
+          "recorded_by": "scope:complete"
         }
       }
     ],
@@ -150,6 +171,35 @@
         "github_issue_id": 6674103931,
         "origin": "deftai/directive#7555",
         "id": "github.issue.6674103931"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "bd7fa142a0cf1813d08e926da7faf6a5ef31d024",
+        "prNumber": 7687,
+        "prBase": "master",
+        "mergeCommit": "a0258d1a61a385a06cbc87c78012179eacca5eaa",
+        "deliveryBranch": "master",
+        "deliveryCommit": "a0258d1a61a385a06cbc87c78012179eacca5eaa",
+        "verifiedAt": "2026-11-30T19:36:17Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7684
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T19:36:17Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T19:36:17Z"
       }
     },
     "acceptance": {
@@ -195,6 +245,6 @@
       "ambiguity_attestation": "none_found"
     },
     "id": "github.issue.6674103931",
-    "updated": "2026-11-30T18:37:22Z"
+    "updated": "2026-11-30T19:36:17Z"
   }
 }
