@@ -99,18 +99,23 @@ function flavorFor(platform: NodeJS.Platform): Flavor {
   };
 }
 
-/** Resolve through the nearest existing ancestor so links on the way are followed. */
+/**
+ * Walk an absolute path one segment at a time, following each link before the next
+ * segment, so `link/../x` is judged where the shell writes it (links first, then `..`).
+ */
 function realResolve(f: Flavor, fs: AgyHelperFenceFs, abs: string): string {
-  const parts: string[] = [];
-  let cur = f.p.normalize(abs);
-  for (;;) {
-    const real = fs.realpath(cur);
-    if (real !== null) return f.p.join(real, ...parts.reverse());
-    const parent = f.p.dirname(cur);
-    if (parent === cur) return f.p.normalize(abs);
-    parts.push(f.p.basename(cur));
-    cur = parent;
+  const root = f.p.parse(abs).root;
+  let cur = root;
+  for (const s of abs.slice(root.length).split(/[\\/]+/)) {
+    if (s.length === 0 || s === ".") continue;
+    if (s === "..") {
+      cur = f.p.dirname(cur);
+      continue;
+    }
+    const next = f.p.join(cur, s);
+    cur = fs.realpath(next) ?? next;
   }
+  return cur;
 }
 
 function fold(f: Flavor, p: string): string {
@@ -148,7 +153,8 @@ function judgeTarget(ctx: PathContext, raw: string): string | null {
   if (raw.length === 0 || raw.includes("\0") || /[*?$`]/.test(raw)) {
     return `target "${raw}" cannot be resolved`;
   }
-  const abs = f.p.isAbsolute(raw) ? raw : f.p.resolve(ctx.helperRoot, raw);
+  // Not path.resolve: that collapses `..` before links are followed.
+  const abs = f.p.isAbsolute(raw) ? raw : `${ctx.helperRoot}${f.p.sep}${raw}`;
   const real = realResolve(f, fs, abs);
   const root = realResolve(f, fs, ctx.helperRoot);
   const segs = segmentsBelow(f, root, real);
@@ -356,37 +362,93 @@ const FILE_VERBS = new Set([
   "tee",
 ]);
 
-function shellTargets(segment: string, tokens: readonly string[]): string[] {
+/** Verbs that change the execution location; the fence cannot follow them. */
+const CHDIR_VERBS = new Set(["cd", "pushd", "popd", "chdir", "set-location", "sl"]);
+/** Verbs that copy or move: only the destination is written (and a moved source). */
+const COPY_VERBS = new Set(["cp", "mv", "ln", "install", "copy", "move"]);
+const COPY_PLAIN_FLAGS =
+  /^-[rRfpavnuiTHLP]+$|^--(recursive|force|preserve|no-clobber|verbose|archive)$/;
+/** An environment name that can move git's target repository, index or objects. */
+const GIT_ENV = /\bGIT_[A-Z_]+=/;
+
+function redirectTargets(segment: string): string[] {
   const out: string[] = [];
   for (const m of segment.matchAll(/(?:^|[^<>&\d])\d?>{1,2}\s*([^\s&|;]+)/g)) {
     const t = (m[1] as string).replace(/^["']|["']$/g, "");
     if (t !== "/dev/null" && t !== "NUL" && t !== "$null") out.push(t);
   }
-  const verb = (tokens[0] ?? "").toLowerCase();
-  const rest = tokens.slice(1).filter((a) => !a.startsWith("-"));
-  if (FILE_VERBS.has(verb)) out.push(...rest);
-  if ((verb === "sed" || verb === "perl") && tokens.some((a) => /^-[a-zA-Z]*i/.test(a))) {
-    out.push(...rest.slice(1));
-  }
   return out;
+}
+
+/** Targets a file verb writes, or a denial when the form cannot be read. */
+function verbTargets(
+  verb: string,
+  args: readonly string[],
+): { readonly targets: string[] } | { readonly deny: string } {
+  if (COPY_VERBS.has(verb)) {
+    const targets: string[] = [];
+    const pos: string[] = [];
+    for (let i = 0; i < args.length; i += 1) {
+      const a = args[i] as string;
+      if (a === "-t" || a === "--target-directory") {
+        const v = args[i + 1];
+        if (v === undefined) return { deny: `${verb} has -t without a directory` };
+        targets.push(v);
+        i += 1;
+      } else if (a.startsWith("--target-directory=")) {
+        targets.push(a.slice("--target-directory=".length));
+      } else if (a.startsWith("-") && a.length > 1) {
+        if (!COPY_PLAIN_FLAGS.test(a))
+          return { deny: `${verb} uses an option the fence cannot read (${a})` };
+      } else pos.push(a);
+    }
+    if (targets.length === 0 && pos.length > 0) targets.push(pos[pos.length - 1] as string);
+    // A move removes its sources, so they are written too.
+    if (verb === "mv" || verb === "move") targets.push(...pos);
+    return { targets };
+  }
+  return { targets: args.filter((a) => !a.startsWith("-") || a.length === 1) };
+}
+
+function shellTargets(
+  tokens: readonly string[],
+): { readonly targets: string[] } | { readonly deny: string } {
+  const verb = (tokens[0] ?? "").toLowerCase();
+  const args = tokens.slice(1);
+  if (FILE_VERBS.has(verb)) return verbTargets(verb, args);
+  if ((verb === "sed" || verb === "perl") && tokens.some((a) => /^-[a-zA-Z]*i/.test(a))) {
+    return { targets: args.filter((a) => !a.startsWith("-")).slice(1) };
+  }
+  return { targets: [] };
+}
+
+/** Files an allowed git verb changes in the worktree. */
+function gitFileTargets(tokens: readonly string[]): string[] {
+  const sub = tokens[1] as string;
+  if (sub !== "rm" && sub !== "mv" && sub !== "restore") return [];
+  return tokens.slice(2).filter((a) => a !== "--" && (!a.startsWith("-") || a.length === 1));
 }
 
 function judgeShell(command: string, ctx: PathContext, current: string): string | null {
   for (const seg of splitSegments(command)) {
+    if (GIT_ENV.test(seg)) return "an environment name that moves git's repository is not allowed";
     const tokens = tokenize(seg);
     if (tokens === null) return "shell command could not be parsed";
     while (tokens.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[0] as string))
       tokens.shift();
     if (tokens.length === 0) continue;
-    if ((tokens[0] as string).toLowerCase() === "git") {
+    const head = (tokens[0] as string).toLowerCase();
+    if (CHDIR_VERBS.has(head)) return `${head} changes the directory the fence checks from`;
+    const targets: string[] = redirectTargets(seg);
+    if (head === "git") {
       const why = judgeGit(tokens, ctx.claim, current);
       if (why !== null) return why;
-      continue;
+      targets.push(...gitFileTargets(tokens));
+    } else {
+      const found = shellTargets(tokens);
+      if ("deny" in found) return found.deny;
+      targets.push(...found.targets, ...classifyShellWriteTargets(seg).map((t) => t.path));
     }
-    const targets = [
-      ...shellTargets(seg, tokens),
-      ...classifyShellWriteTargets(seg).map((t) => t.path),
-    ];
     for (const t of targets) {
       const why = judgeTarget(ctx, t);
       if (why !== null) return why;

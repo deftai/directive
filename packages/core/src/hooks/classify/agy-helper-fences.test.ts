@@ -67,6 +67,42 @@ describe("agy helper fences (#7608)", () => {
     expect(reason(write(p, { ...ready, currentBranch: null }))).toMatch(/branch is unknown/);
   });
 
+  it("follows a link before a following .. (link/../x is judged where the shell writes it)", () => {
+    const o = { platform: "linux" as const, fs: fsWith({ [`${HELPER}/link`]: "/tmp/other" }) };
+    expect(reason(write(`${HELPER}/link/../packages/core/src/hooks/x.ts`, ready, o))).toMatch(
+      /outside the helper worktree/,
+    );
+    expect(denied(sh("touch link/../packages/core/src/hooks/x", ready, o))).toBe(true);
+  });
+
+  it("denies commands that move the checked directory or git's repository", () => {
+    const f = "packages/core/src/hooks/x";
+    expect(reason(sh(`cd /tmp && touch ${f}`))).toMatch(/changes the directory/);
+    expect(denied(sh(`pushd /tmp; touch ${f}`))).toBe(true);
+    expect(denied(sh("GIT_DIR=/work/repo/.git git commit -m x"))).toBe(true);
+    expect(denied(sh("GIT_WORK_TREE=/work/repo git add -A"))).toBe(true);
+    expect(denied(sh("export GIT_DIR=/x; git status"))).toBe(true);
+  });
+
+  it("checks redirects and the files of allowed git verbs", () => {
+    expect(denied(sh("git status > /tmp/out"))).toBe(true);
+    expect(denied(sh("git rm -- README.md"))).toBe(true);
+    expect(denied(sh("git rm -- .agents/hooks.json"))).toBe(true);
+    expect(denied(sh("git mv packages/core/src/hooks/a.ts /tmp/a.ts"))).toBe(true);
+    expect(sh("git rm -- packages/core/src/hooks/a.ts").verdict).toBe("allow");
+  });
+
+  it("reads copy and move arguments as source and destination", () => {
+    const f = "packages/core/src/hooks";
+    expect(sh(`cp /tmp/template ${f}/new.ts`).verdict).toBe("allow");
+    expect(denied(sh(`cp --target-directory=/tmp ${f}/a.ts`))).toBe(true);
+    expect(denied(sh(`cp -t /tmp ${f}/a.ts`))).toBe(true);
+    expect(sh(`cp -t ${f} /tmp/template`).verdict).toBe("allow");
+    expect(denied(sh(`mv ${f}/a.ts /tmp/a.ts`))).toBe(true);
+    expect(denied(sh(`mv /tmp/a.ts ${f}/a.ts`))).toBe(true);
+    expect(denied(sh(`cp -Z a ${f}/b`))).toBe(true);
+  });
+
   it("denies writes while the helper is on a protected branch", () => {
     const v = write(`${HELPER}/packages/core/src/hooks/a.ts`, {
       ...ready,
