@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7601-because-it-adds-read-only",
+  "decision": "design-critique: not warranted for #7601, because it adds read-only detection of required workflow rulesets to pr:watch and pr:merge-ready diagnostics; it changes no merge authority and no gate outcome other than refusing to report CLEAN or ready while a required workflow has not run",
+  "governingRule": {
+    "description": "Before issue:ingest record arc or design-critique: not warranted, because ...",
+    "path": "AGENTS.md",
+    "rfc2119": "MUST"
+  },
+  "alternativesConsidered": [
+    {
+      "option": "run a design-critique arc on #7601",
+      "whyNot": "No design fork: GitHub already blocks the merge; the change only reports that block earlier, using the existing absent-required path."
+    }
+  ],
+  "whyWinner": "Read-only REST detection feeding the existing ci_absent_required state; GitHub keeps all merge authority, and an unreadable rules or runs endpoint reports unknown and not ready.",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-11-30T00:52:29Z",
+  "revisitTrigger": "If the fix needs to change what is allowed to merge, add GraphQL calls, or write to rulesets",
+  "tags": [
+    "process"
+  ],
+  "relatedIssues": [
+    7601
+  ]
+}
