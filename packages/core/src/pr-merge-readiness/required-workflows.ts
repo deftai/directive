@@ -91,6 +91,16 @@ export function runPathsFromRunsPayload(payload: unknown): string[] | null {
   return paths;
 }
 
+/**
+ * Exact workflow-file match: a run path is `<file>` or `<owner>/<repo>/<file>`,
+ * optionally suffixed with `@<ref>`. A longer sibling name never matches.
+ */
+export function runPathMatchesWorkflow(runPath: string, workflowPath: string): boolean {
+  const at = runPath.indexOf("@");
+  const file = at < 0 ? runPath : runPath.slice(0, at);
+  return file === workflowPath || file.endsWith(`/${workflowPath}`);
+}
+
 function ruleLabel(rule: RequiredWorkflowRule): string {
   const ruleset = rule.rulesetId === null ? "" : ` (ruleset ${rule.rulesetId})`;
   return `workflow ${rule.path}${ruleset}`;
@@ -134,29 +144,42 @@ export function fetchRequiredWorkflowAbsences(
     return NONE;
   }
 
-  const runsRc = runGh([
-    "gh",
-    "api",
-    `repos/${repo}/actions/runs?head_sha=${headSha}&per_page=100`,
-  ]);
-  if (runsRc.returncode !== 0) {
-    const err = runsRc.stderr.trim();
-    return unknownResult(`actions/runs: ${err || `exit ${runsRc.returncode}`}`);
-  }
-  let runPaths: string[] | null;
-  try {
-    runPaths = runPathsFromRunsPayload(JSON.parse(runsRc.stdout) as unknown);
-  } catch (exc: unknown) {
-    const message = exc instanceof Error ? exc.message : String(exc);
-    return unknownResult(`actions/runs parse: ${message}`);
-  }
-  if (runPaths === null) {
-    return unknownResult("actions/runs: unexpected payload shape");
+  // Read every page of runs for the head SHA: stop when a page is empty or the
+  // reported total is reached, so a required workflow on a later page is seen.
+  const runPaths: string[] = [];
+  let page = 1;
+  for (;;) {
+    const runsRc = runGh([
+      "gh",
+      "api",
+      `repos/${repo}/actions/runs?head_sha=${headSha}&per_page=100&page=${page}`,
+    ]);
+    if (runsRc.returncode !== 0) {
+      const err = runsRc.stderr.trim();
+      return unknownResult(`actions/runs: ${err || `exit ${runsRc.returncode}`}`);
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(runsRc.stdout) as unknown;
+    } catch (exc: unknown) {
+      const message = exc instanceof Error ? exc.message : String(exc);
+      return unknownResult(`actions/runs parse: ${message}`);
+    }
+    const pagePaths = runPathsFromRunsPayload(parsed);
+    if (pagePaths === null) {
+      return unknownResult("actions/runs: unexpected payload shape");
+    }
+    runPaths.push(...pagePaths);
+    const total = (parsed as Record<string, unknown>).total_count;
+    if (pagePaths.length === 0 || typeof total !== "number" || runPaths.length >= total) {
+      break;
+    }
+    page += 1;
   }
 
   const absences: RequiredWorkflowAbsence[] = [];
   for (const rule of rules) {
-    if (!runPaths.some((path) => path.includes(rule.path))) {
+    if (!runPaths.some((path) => runPathMatchesWorkflow(path, rule.path))) {
       absences.push({ label: ruleLabel(rule), remediation: REQUIRED_WORKFLOW_REMEDIATION });
     }
   }

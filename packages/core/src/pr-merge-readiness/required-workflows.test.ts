@@ -3,6 +3,7 @@ import { evaluateCiGate } from "./ci-gate.js";
 import {
   fetchRequiredWorkflowAbsences,
   REQUIRED_WORKFLOW_REMEDIATION,
+  runPathMatchesWorkflow,
   runPathsFromRunsPayload,
   workflowsFromBranchRules,
 } from "./required-workflows.js";
@@ -55,6 +56,44 @@ describe("runPathsFromRunsPayload (#7601)", () => {
     ]);
     expect(runPathsFromRunsPayload([])).toBeNull();
     expect(runPathsFromRunsPayload({})).toBeNull();
+  });
+});
+
+describe("runPathMatchesWorkflow (#7601)", () => {
+  it("matches the exact file, an owner-prefixed path and a ref suffix only", () => {
+    expect(runPathMatchesWorkflow(WF, WF)).toBe(true);
+    expect(runPathMatchesWorkflow(`org/repo/${WF}@refs/heads/main`, WF)).toBe(true);
+    expect(runPathMatchesWorkflow(`${WF}-backup.yml`, WF)).toBe(false);
+    expect(runPathMatchesWorkflow(`x${WF}`, WF)).toBe(false);
+  });
+});
+
+describe("fetchRequiredWorkflowAbsences paging (#7601)", () => {
+  it("finds a required workflow on a later page of runs", () => {
+    const pages: Record<string, unknown> = {
+      "page=1": { total_count: 2, workflow_runs: [{ path: ".github/workflows/ci.yml" }] },
+      "page=2": { total_count: 2, workflow_runs: [{ path: WF }] },
+    };
+    const runGh: RunGhFn = (cmd) => {
+      const joined = cmd.join(" ");
+      if (joined.includes("/rules/branches/")) return ok(RULES);
+      const key = joined.includes("page=2") ? "page=2" : "page=1";
+      return ok(pages[key]);
+    };
+    expect(fetchRequiredWorkflowAbsences("o/r", "main", "abc", runGh)).toEqual({
+      absences: [],
+      unknown: "",
+    });
+  });
+
+  it("does not match a longer sibling workflow name", () => {
+    const result = fetchRequiredWorkflowAbsences(
+      "o/r",
+      "main",
+      "abc",
+      fakeGh(ok(RULES), ok({ workflow_runs: [{ path: `${WF}-backup.yml` }] })),
+    );
+    expect(result.absences).toHaveLength(1);
   });
 });
 
