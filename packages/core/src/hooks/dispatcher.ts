@@ -5175,7 +5175,11 @@ function routeHookDecision(
       isGrokSpawnToolName(toolName) && !isExploreSpawn(input.payload)
         ? evaluateNativeSpawnSeat(input, projectRoot, environ)
         : ({ kind: "none" } as const);
-    if (seatDecision.kind === "deny") {
+    // The mismatch deny never blocks a call the flag or `plan` path already admits.
+    if (
+      seatDecision.kind === "deny" &&
+      !isProcessOnlyCriticSpawn(input.payload, { host: input.host, toolName, environ })
+    ) {
       return overlayGrokCriticSpawnNotReadyRecovery(
         input,
         toolName,

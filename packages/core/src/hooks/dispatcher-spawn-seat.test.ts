@@ -274,6 +274,21 @@ describe("hook match (#7411 AC2, AC3)", () => {
     expect(admitted(spawn(exact, dest).decision)).toBe(true);
   });
 
+  it("does not deny another session's spawn, or a flag-path spawn, because of an unused seat", () => {
+    const seat = mint();
+    const other = spawn("some other prompt", dest, {
+      environ: { GROK_SESSION_ID: "another-session", GROK_HOOK_EVENT: "x" },
+    }).decision;
+    expect(other.message).not.toContain(seat.seatId);
+    expect(other.message).not.toContain("prompt hash mismatch");
+    const flagged = spawn("a different prompt", dest, {
+      toolInput: { process_only: true },
+    }).decision;
+    expect(flagged.code).toBe("spawn-process-only-ready");
+    // The seat is still unclaimed: its own exact call still wins.
+    expect(admitted(spawn(seat.prompt, dest).decision)).toBe(true);
+  });
+
   it("denies a prompt mismatch naming the seat id", () => {
     const seat = mint();
     const { decision } = spawn(`${seat.prompt} and also do more`, dest);

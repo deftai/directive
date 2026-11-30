@@ -95,12 +95,20 @@ const SEAT_FILE = "seat.json";
 const CLAIM_FILE = "claim.json";
 const ENVELOPE_FILE = "envelope.md";
 
-/** Envelope text that declares an implement or merge-ready unit of work. */
+/**
+ * Declared work fields that make an envelope implement or merge-ready work. Each
+ * is anchored to the start of a line (after list or quote marks), so a command
+ * name or quoted instruction such as "report when `pr:merge-ready` is CLEAN" is
+ * not a declaration.
+ */
+const FIELD_LEAD = "^[ \\t>*-]*[`*]*";
 const ENVELOPE_IMPLEMENT_SIGNALS: readonly RegExp[] = [
-  /\bdrive-to\s*:\s*["']?(merge|implement)/i,
-  /\bmerge-ready\b/i,
-  /\bworker[_-]?role\s*[:=]\s*["']?[a-z-]*implement/i,
-  /\bdispatch[_-]?kind\s*[:=]\s*["']?(swarm-cohort|swarm-leaf|solo)\b/i,
+  new RegExp(`${FIELD_LEAD}drive[-_]to[\`*]*\\s*[:=]\\s*["'\`]?(merge|implement)`, "im"),
+  new RegExp(`${FIELD_LEAD}worker[_-]?role[\`*]*\\s*[:=]\\s*["'\`]?[a-z-]*implement`, "im"),
+  new RegExp(
+    `${FIELD_LEAD}dispatch[_-]?kind[\`*]*\\s*[:=]\\s*["'\`]?(swarm-cohort|swarm-leaf|solo)\\b`,
+    "im",
+  ),
 ];
 
 function sha256(text: string): string {
@@ -529,7 +537,16 @@ export function matchSpawnSeat(input: MatchSpawnSeatInput): MatchSpawnSeatResult
       continue;
     }
     if (seat.prompt_sha256 !== promptHash) {
-      if (claim.state === "absent" && mismatchSeat === null) mismatchSeat = seat.seat_id;
+      // Deny only a call that belongs to this seat (same Grok session). Another
+      // session's spawn, or an unrelated call, keeps today's verdict.
+      if (
+        claim.state === "absent" &&
+        mismatchSeat === null &&
+        sessionId !== null &&
+        seat.host_session_id === sessionId
+      ) {
+        mismatchSeat = seat.seat_id;
+      }
       continue;
     }
     if (!structuralOk || id === null || sessionId === null) continue;

@@ -23,6 +23,13 @@ describe("spawn-seat pure helpers (#7411)", () => {
     expect(envelopeDeclaresImplementWork("worker_role: leaf-implementation")).not.toBeNull();
     expect(envelopeDeclaresImplementWork("dispatch_kind: swarm-cohort")).not.toBeNull();
     expect(envelopeDeclaresImplementWork("stop-at: pr-open\nwatch and report")).toBeNull();
+    expect(envelopeDeclaresImplementWork("- `drive-to`: merge-ready")).not.toBeNull();
+    // Command names and quoted instructions are not declarations.
+    expect(
+      envelopeDeclaresImplementWork(
+        "Report when `pr:merge-ready` is CLEAN; do not edit files.\nThe guide says drive-to: merge-ready is for workers.",
+      ),
+    ).toBeNull();
     expect(envelopeDeclaresImplementWork("Critique the design.")).toBeNull();
   });
 
