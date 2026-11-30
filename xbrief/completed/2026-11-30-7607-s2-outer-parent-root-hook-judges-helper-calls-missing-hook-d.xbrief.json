@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7607",
-    "updated": "2026-11-30T02:17:53Z"
+    "updated": "2026-11-30T03:40:45Z"
   },
   "plan": {
     "title": "s2-outer: parent-root hook judges helper calls, missing hook denies (#7580)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "Slice s2-outer of #7580. The deposited agy outer hook judges helper calls from the parent root. It denies a call when the helper's copied hook entry or outer file differs from the parent's, or when the parent's hook or runtime is missing or broken.",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7607",
@@ -20,50 +20,92 @@
     "items": [
       {
         "title": "The parent-root hook decides. For a helper call, the outer launched from the parent root resolves the runtime from the parent root. It denies when any other workspace's `zzzz-directive` entry, or the outer file that entry runs, is not byte-identical to its own deposit. The outer launched from the helper root, on a helper call, also resolves the runtime from the parent root and emits no `overwrite`; its deny still blocks. A runtime or `node_modules/` copied into the helper worktree is never run.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.1",
         "narrative": {
           "Acceptance": "Given a helper call, the outer runs the parent runtime and denies when the helper entry or outer file differs."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "f873903a5af7162ea7ba68815c614de0a5f3f579",
+          "recorded_at": "2026-11-30T03:40:45Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Missing or broken parent hook denies. On a helper call, when the parent root's Directive hook registration or outer file is missing, unparseable or not Directive's, the call is denied. No user-level `~/.gemini/config/hooks.json` deposit is made. The guarantee is a chain and is stated as one: while the parent root's hook is present, item 7 denies every helper write to the helper's copied hook files and item 3 denies any call once that copy differs from the parent's deposit; so when the parent registration later disappears or the parent repo is deleted, the helper root's copy is still the parent's bytes and denies the call under this item. Directive does not claim enforcement when no Directive registration runs at all (agy runs nothing without a registered hook). A host-level test on a real agy build covers removal of the parent registration.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.2",
         "narrative": {
           "Acceptance": "Given a missing or broken parent hook registration, outer file or runtime, the outer denies the helper call."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "f873903a5af7162ea7ba68815c614de0a5f3f579",
+          "recorded_at": "2026-11-30T03:40:45Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "On a helper call, the parent-root run denies when the helper root's `zzzz-directive` entry or its outer file differs from the parent's deposit by any byte.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.3",
         "narrative": {
           "Acceptance": "Given a helper outer copy that differs by one byte, the parent-root run denies the call."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "f873903a5af7162ea7ba68815c614de0a5f3f579",
+          "recorded_at": "2026-11-30T03:40:45Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "On a helper call, both runs resolve the runtime from the parent root, even when the helper worktree has its own `node_modules/`, and the helper-root run emits no `overwrite`.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.4",
         "narrative": {
           "Acceptance": "Given a helper node_modules runtime, both runs use the parent runtime and the helper-root run emits no overwrite."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "f873903a5af7162ea7ba68815c614de0a5f3f579",
+          "recorded_at": "2026-11-30T03:40:45Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "On a helper call, a missing, unparseable or foreign parent hook registration or outer file denies the call.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.5",
         "narrative": {
           "Acceptance": "Given an unparseable or foreign parent hook file, the outer denies the helper call."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "f873903a5af7162ea7ba68815c614de0a5f3f579",
+          "recorded_at": "2026-11-30T03:40:45Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Host-level tests on a real agy build show that a helper's attempt to delete or alter the parent root's Directive hook files is denied, that a helper's attempt to edit its own copied hook files is denied, and that after the parent registration is removed outside the helper, a helper call is denied by the helper root's unchanged copy.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.6",
         "narrative": {
           "Acceptance": "Given the parent registration removed, the helper's unchanged copy denies the call; the real-agy run is owed."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "f873903a5af7162ea7ba68815c614de0a5f3f579",
+          "recorded_at": "2026-11-30T03:40:45Z",
+          "recorded_by": "scope:complete"
         }
       }
     ],
@@ -206,9 +248,38 @@
         "harvestDigest": "555a1ea82f8fbf4d856c7302ff0ef0098799d1ec9ceafe667f82b9d5bb26b405",
         "slice": "s2-outer"
       },
-      "kind": "story"
+      "kind": "story",
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "2d7c361336db74214d517675a0759392551fd1ce",
+        "prNumber": 7635,
+        "prBase": "master",
+        "mergeCommit": "f873903a5af7162ea7ba68815c614de0a5f3f579",
+        "deliveryBranch": "master",
+        "deliveryCommit": "8249f09814a3e201d63b8f0aeec6fced2bb73c0f",
+        "verifiedAt": "2026-11-30T03:40:45Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7625
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T03:40:45Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "agentic-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T03:40:45Z"
+      }
     },
     "id": "github.issue.6686912095",
-    "updated": "2026-11-30T02:17:53Z"
+    "updated": "2026-11-30T03:40:45Z"
   }
 }
