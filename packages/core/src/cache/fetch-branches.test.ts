@@ -424,6 +424,8 @@ describe("fetch branches", () => {
     setPaginatedLister(() => [issue(21), issue(22), issue(23)]);
     const root = mkdtempSync(join(tmpdir(), "deft-max-age-"));
     const hoursAgo = (h: number) => new Date(Date.now() - h * 60 * 60 * 1000);
+    const priorEnv = process.env.DEFT_CACHE_MAX_AGE_HOURS;
+    delete process.env.DEFT_CACHE_MAX_AGE_HOURS;
     try {
       for (const [n, h] of [
         [21, 1],
@@ -447,6 +449,7 @@ describe("fetch branches", () => {
       expect(report.alreadyFresh).toBe(1);
       expect(written.sort()).toEqual(["deftai/directive/22", "deftai/directive/23"]);
     } finally {
+      if (priorEnv !== undefined) process.env.DEFT_CACHE_MAX_AGE_HOURS = priorEnv;
       rmSync(root, { recursive: true, force: true });
       setPaginatedLister(restIssueListPaginated);
     }

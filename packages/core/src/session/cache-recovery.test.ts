@@ -56,6 +56,15 @@ describe("recoveryHintForStaleFailure -- branch-aware (#1953 / #2574)", () => {
     expect(hint).not.toContain("cache:fetch-all");
   });
 
+  it("keeps --force when the gate window differs from fetch-all's window (#7556)", () => {
+    const hint = recoveryHintForStaleFailure(
+      { ageStale: true, driftDetected: false },
+      "deftai/directive",
+      { windowDiffers: true },
+    );
+    expect(hint).toContain("cache fetch-all --source github-issue --repo deftai/directive --force");
+  });
+
   it("mixed age+drift names plain cache fetch-all", () => {
     const hint = recoveryHintForStaleFailure(
       { ageStale: true, driftDetected: true },
