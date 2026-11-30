@@ -246,6 +246,40 @@ export function readAgyHelperShape(
   return { kind: "helper", payloadRoot, parentRoot, conversationId, leaf };
 }
 
+/** A checkout root that lies at `<home>/.gemini/antigravity-cli/worktrees/<id>/<leaf>`. */
+export interface AgyHelperRootIdentity {
+  readonly root: string;
+  readonly conversationId: string;
+  readonly leaf: string;
+  /** The git common dir shared with the parent repo. */
+  readonly commonDir: string;
+}
+
+/**
+ * Identify a checkout root as an agy helper worktree from its path alone (no hook
+ * payload), for `session:start`. Null when the root is not exactly
+ * `<id>/<leaf>` below the agy worktrees folder with a plain id, a helper leaf and a
+ * readable git common dir. A subfolder of a helper worktree is not a root.
+ */
+export function readAgyHelperRootIdentity(
+  rawRoot: string,
+  options: AgyHelperShapeOptions = {},
+): AgyHelperRootIdentity | null {
+  const f = flavorFor(options.platform ?? process.platform);
+  const fs = options.fs ?? defaultAgyHelperShapeFs;
+  const home = clean(f, options.home ?? homedir());
+  if (home === null) return null;
+  const folder = canonical(f, fs, f.p.join(home, ...AGY_WORKTREES_REL));
+  const root = canonical(f, fs, rawRoot);
+  if (folder === null || root === null) return null;
+  const segments = below(f, folder, root);
+  if (segments === null || segments.length !== 2) return null;
+  const [conversationId, leaf] = segments as [string, string];
+  if (!CONVERSATION_ID.test(conversationId) || !HELPER_LEAF.test(leaf)) return null;
+  const commonDir = gitCommonDir(f, fs, root);
+  return commonDir === null ? null : { root, conversationId, leaf, commonDir };
+}
+
 /** True when the tool can change state: a mutating disposition, or not catalogued. */
 export function agyToolIsGated(toolName: string | null): boolean {
   if (toolName === null) return true;

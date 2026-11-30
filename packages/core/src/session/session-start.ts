@@ -132,6 +132,11 @@ import {
 export { ENV_SESSION_VERBOSE, resolveSessionVerbose } from "./orientation-compression.js";
 
 import {
+  type AgyHelperRootIdentity,
+  readAgyHelperRootIdentity,
+} from "../hooks/classify/agy-helper-shape.js";
+import { claimAgyHelperStory, readAgyHelperClaim } from "../swarm/agy-helper-record.js";
+import {
   clearPersistedSessionPosture,
   persistTrustedSessionPosture,
   REQUIREMENTS_OVERLAY_CLEAR_FAILED_PREFIX,
@@ -162,6 +167,7 @@ import {
   type ToolchainPreflightResult,
   toolchainPreflightToDict,
 } from "./toolchain-preflight.js";
+import { inspectSessionRitual } from "./verify-session-ritual.js";
 
 export const SESSION_POSTURES = ["read-only", "mutation", "requirements"] as const;
 export type SessionPosture = (typeof SESSION_POSTURES)[number];
@@ -512,6 +518,12 @@ export interface SessionStartResult {
 export interface SessionStartOptions {
   /** #2176: read-only records alignment only; mutation runs the full quick tier. */
   readonly posture?: SessionPosture;
+  /** #7609: identify an agy helper worktree from its root path (test seam). */
+  readonly agyHelperIdentity?: (projectRoot: string) => AgyHelperRootIdentity | null;
+  /** #7609: the helper's claim of one admitted story (test seam). */
+  readonly claimAgyHelper?: typeof claimAgyHelperStory;
+  /** #7609: the helper's own ritual is already ready (test seam). */
+  readonly agyHelperRitualReady?: (projectRoot: string, sessionId: string) => boolean;
   /**
    * #2992: `rearm` refreshes ritual clock/HEAD/worktree without fat cold path
    * (no verify:tools, triage welcome, release probe, tickler). Default `cold`.
@@ -2488,6 +2500,71 @@ function runSessionStartWithKillSwitch(
     };
   }
 
+  // #7609: an agy helper worktree claims exactly one admitted story at its first
+  // session:start, before any other state is written. The claim writes only its two
+  // claim files and the helper's own story binding in the git common dir; the ritual,
+  // lease and applying-host record below are written in this worktree only.
+  let helperClaimLine: string | null = null;
+  const helperIdentity = (options.agyHelperIdentity ?? readAgyHelperRootIdentity)(projectRoot);
+  if (helperIdentity !== null) {
+    // A helper that is already ready with no claim never claims later: the claim is
+    // the first session:start's. A ritual copied from the parent names the parent's id,
+    // so it does not count as ready here.
+    const alreadyReady =
+      sessionId !== undefined &&
+      (
+        options.agyHelperRitualReady ??
+        ((root: string, id: string) => {
+          const r = inspectSessionRitual(root, { tier: "gated", posture: "mutation", runGit });
+          return r.code === 0 && r.boundSessionId === id;
+        })
+      )(projectRoot, sessionId);
+    if (
+      alreadyReady &&
+      readAgyHelperClaim({
+        commonDir: helperIdentity.commonDir,
+        parentId: helperIdentity.conversationId,
+        helperRoot: helperIdentity.root,
+        helperLeaf: helperIdentity.leaf,
+      }) === null
+    ) {
+      const message =
+        "Directive refused agy helper session:start: the helper's ritual is already ready " +
+        "and it holds no claim; a claim is made only at the first session:start.";
+      return {
+        code: 2,
+        payload: { ready: false, exit_code: 2, message, steps: stepTimings },
+        lines: [message],
+      };
+    }
+    const claimed = (options.claimAgyHelper ?? claimAgyHelperStory)({
+      commonDir: helperIdentity.commonDir,
+      parentId: helperIdentity.conversationId,
+      helperRoot: helperIdentity.root,
+      helperLeaf: helperIdentity.leaf,
+    });
+    if (!claimed.ok) {
+      const message =
+        `Directive refused agy helper session:start: ${claimed.reason}. ` +
+        "The parent admits stories with `deft agy:admit-story`; a helper claims exactly one.";
+      return {
+        code: 2,
+        payload: {
+          ready: false,
+          exit_code: 2,
+          ceremony_tier: COLD_CEREMONY_TIER,
+          message,
+          steps: stepTimings,
+          duration_ms: elapsedMs(overallStarted),
+        },
+        lines: [message],
+      };
+    }
+    helperClaimLine =
+      `[deft agy-helper] ${claimed.alreadyClaimed ? "holds" : "claimed"} story ` +
+      `${claimed.claim.storyId} (branch ${claimed.claim.branch}).`;
+  }
+
   const occupancyStarted = performance.now();
   const persistedOccupancy = persistOccupancyOrDeny(
     projectRoot,
@@ -2513,6 +2590,7 @@ function runSessionStartWithKillSwitch(
     instant,
   );
   const lines: string[] = [];
+  if (helperClaimLine !== null) lines.push(helperClaimLine);
   lines.push(
     formatCeremonyDialStatusLine(ceremonyDialSelection, {
       startTierProvenance,
