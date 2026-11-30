@@ -20,9 +20,17 @@
  * helper tool call.
  */
 
-import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { createHash, randomBytes } from "node:crypto";
+import {
+  existsSync,
+  linkSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import {
   ContainedWriteError,
   ContainedWriteErrorCode,
@@ -283,8 +291,41 @@ type ClaimResult = AgyHelperRecordResult<{
   readonly alreadyClaimed: boolean;
 }>;
 
-/** A setup lock older than this is a crashed setup and is taken over. */
-const SETUP_LOCK_STALE_MS = 60_000;
+/**
+ * Take the per-helper setup lock. The lock file carries the owner's pid and appears
+ * whole: the content is written to a private file that is then hard-linked into place
+ * (the link fails when the lock exists), so a lock is never empty or half written.
+ */
+function takeSetupLock(commonDir: string, lockRel: string): "taken" | "busy" | "error" {
+  const lockPath = join(commonDir, lockRel);
+  const tmp = `${lockPath}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
+  try {
+    mkdirSync(dirname(lockPath), { recursive: true });
+    writeFileSync(tmp, JSON.stringify({ pid: process.pid }));
+    linkSync(tmp, lockPath);
+    return "taken";
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === "EEXIST" ? "busy" : "error";
+  } finally {
+    try {
+      unlinkSync(tmp);
+    } catch {
+      // The private file may not exist; nothing to clean.
+    }
+  }
+}
+
+/** True when the lock names a process that no longer exists (a crashed setup). */
+function setupLockOwnerGone(commonDir: string, lockRel: string): boolean {
+  const pid = readJson(commonDir, lockRel)?.pid;
+  if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === "ESRCH";
+  }
+}
 
 /**
  * The helper's first `session:start` claim: exactly one admitted, unclaimed, unrevoked
@@ -300,24 +341,12 @@ export function claimAgyHelperStory(input: ClaimInput): ClaimResult {
     input.parentId,
     helperFileName(input.helperRoot).replace(/\.json$/, ".lock"),
   );
-  let held = createOnce(input.commonDir, lockRel, { at: Date.now() });
-  if (held === false) {
-    // An unreadable lock (a crash between create and write) ages by its file time.
-    const written = readJson(input.commonDir, lockRel)?.at;
-    let at: number | null = typeof written === "number" ? written : null;
-    if (at === null) {
-      try {
-        at = statSync(join(input.commonDir, lockRel)).mtimeMs;
-      } catch {
-        at = null;
-      }
-    }
-    if (at !== null && Date.now() - at > SETUP_LOCK_STALE_MS) {
-      removeQuiet(input.commonDir, lockRel);
-      held = createOnce(input.commonDir, lockRel, { at: Date.now() });
-    }
+  let held = takeSetupLock(input.commonDir, lockRel);
+  if (held === "busy" && setupLockOwnerGone(input.commonDir, lockRel)) {
+    removeQuiet(input.commonDir, lockRel);
+    held = takeSetupLock(input.commonDir, lockRel);
   }
-  if (held !== true) {
+  if (held !== "taken") {
     return failed("another setup of this helper is running; run session:start again");
   }
   try {

@@ -3,17 +3,9 @@
  * unadmitted story, a second claim of one story, a second story for one helper, a
  * revoked story or claim, a claim file copied from another worktree, bad ids.
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  rmSync,
-  utimesSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -178,12 +170,15 @@ describe("claim", () => {
       dir,
       `helper-${createHash("sha256").update(key).digest("hex").slice(0, 32)}.lock`,
     );
-    writeFileSync(lock, JSON.stringify({ at: Date.now() }));
+    // A lock owned by a live process (this one) refuses.
+    writeFileSync(lock, JSON.stringify({ pid: process.pid }));
     const busy = claim(1);
     expect(busy.ok).toBe(false);
     // Nothing was claimed while the other setup holds the lock.
     expect(listAgyHelperAdmissions(common, PARENT).every((a) => a.claimedBy === null)).toBe(true);
-    writeFileSync(lock, JSON.stringify({ at: Date.now() - 10 * 60_000 }));
+    // A lock owned by a process that has exited is a crashed setup and is taken over.
+    const gone = spawnSync(process.execPath, ["-e", ""]).pid as number;
+    writeFileSync(lock, JSON.stringify({ pid: gone }));
     expect(claim(1)).toMatchObject({ ok: true });
     expect(existsSync(lock)).toBe(false);
     // Exactly one story was taken.
@@ -192,7 +187,7 @@ describe("claim", () => {
     ).toHaveLength(1);
   });
 
-  it("recovers from an interrupted lock write by the file's age, not by its content", () => {
+  it("never takes over a lock whose owner cannot be read, and leaves no private file behind", () => {
     admit("s1");
     const dir = join(common, AGY_HELPER_STORE_DIR, PARENT);
     mkdirSync(dir, { recursive: true });
@@ -203,13 +198,14 @@ describe("claim", () => {
       `helper-${createHash("sha256").update(key).digest("hex").slice(0, 32)}.lock`,
     );
     writeFileSync(lock, "");
-    // A fresh empty lock may be a live writer: refused.
+    // No readable owner: not a lock this code may remove.
     expect(claim(1).ok).toBe(false);
-    // The same empty lock, old enough, is a crashed writer: taken over.
-    const old = new Date(Date.now() - 10 * 60_000);
-    utimesSync(lock, old, old);
+    expect(existsSync(lock)).toBe(true);
+    expect(readdirSync(dir).filter((n) => n.endsWith(".tmp"))).toEqual([]);
+    // A normal claim leaves no lock and no private file.
+    rmSync(lock);
     expect(claim(1)).toMatchObject({ ok: true });
-    expect(existsSync(lock)).toBe(false);
+    expect(readdirSync(dir).filter((n) => n.endsWith(".lock") || n.endsWith(".tmp"))).toEqual([]);
   });
 
   it("keeps the story claim when the helper file is mid-write, and the next start finishes it", () => {
