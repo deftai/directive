@@ -1,0 +1,173 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7610",
+    "updated": "2026-11-30T08:11:09Z"
+  },
+  "plan": {
+    "title": "s5-delivery: helper branch rename, PR delivery and docs (#7580)",
+    "status": "running",
+    "narratives": {
+      "Description": "s5-delivery: helper branch rename, PR delivery and docs (#7580)",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7610",
+      "Overview": "- Delivery. The helper renames its own generated branch to the claimed story's normal branch name (it moves only its own ref, and refuses when that name exists), pushes, opens the PR with `deft-story: N`, and drives it to merge-ready under #3032 worker-owns-lifecycle. `scope:complete` follows the existing rules.\n- Text. The agy deny text, the swarm agy row (pack source and render) and the agy host docs describe the helper path, the admitted-story record, the claim, the delivery path, and that each helper adds a worktree to the repo's count.\n- A helper renames only its own branch to the story's branch name (refusing an existing name), pushes, and opens a PR carrying `deft-story: N`.\n- The agy deny text, the swarm agy row and the agy host docs describe the helper path; rendered skills match `task packs:render`.\n\n",
+      "Constraint": "- A user-level `~/.gemini/config/hooks.json` deposit in this arc (operator decision (a), comment 7265796654; 7265712333 answer 1 and 7265712589 answer 1 asked for a backstop, met by item 4).\n- Trusting a workspace `zzzz-directive` entry by its name alone (all three critics, finding 1).\n- Judging an unmatched shape as an ordinary session (7265712333 finding 3; 7265712589 finding 2).\n- One parent-keyed record that binds every child to one story (7265712047 finding 3; 7265712333 finding 4).\n- Mapping `share` to `host-isolation` or adding `agy` to `HOSTS_THAT_REROOT` (#7563 record 7261259796).\n- Admitting `branch`, or any `TypeName` other than exactly `\"self\"`.",
+      "Labels": "swarm, agent-experience, framework-gap",
+      "ImplementationPlan": "Delivery path for an admitted agy helper. Fence: the helper's own-branch rename keeps `git branch -m` (a plain move refuses an existing name) and drops `-M`/`--move --force`, which would overwrite a branch that is not the helper's own; push stays own-branch only. Add a git-level test that a real `git branch -m` onto an existing name is refused and that the fence denies the forcing forms. Add one delivery hint line after the helper's claim line at session:start (rename, push, PR with `deft-story: N`, drive to merge-ready). Text: update the agy deny text in agy-wire.ts (helper path first), the swarm agy row in content/skills/deft-directive-swarm/SKILL.md and its pack source content/packs/skills/skills-pack-0.1.json (render with `task packs:render`), and content/docs/agy-host.md (helper path, admitted-story record, claim, delivery, each helper adds a worktree to the repo's count). Update the tests that pin the old text. OUT OF SCOPE: shape reader, outer, fences other than the rename forcing flags, admission and claim (s1-s4, merged), any user-level hook deposit, `Workspace: branch`."
+    },
+    "items": [
+      {
+        "title": "Delivery. The helper renames its own generated branch to the claimed story's normal branch name (it moves only its own ref, and refuses when that name exists), pushes, opens the PR with `deft-story: N`, and drives it to merge-ready under #3032 worker-owns-lifecycle. `scope:complete` follows the existing rules.",
+        "status": "proposed",
+        "id": "clause.1"
+      },
+      {
+        "title": "Text. The agy deny text, the swarm agy row (pack source and render) and the agy host docs describe the helper path, the admitted-story record, the claim, the delivery path, and that each helper adds a worktree to the repo's count.",
+        "status": "proposed",
+        "id": "clause.2"
+      },
+      {
+        "title": "A helper renames only its own branch to the story's branch name (refusing an existing name), pushes, and opens a PR carrying `deft-story: N`.",
+        "status": "proposed",
+        "id": "clause.3"
+      },
+      {
+        "title": "The agy deny text, the swarm agy row and the agy host docs describe the helper path; rendered skills match `task packs:render`.",
+        "status": "proposed",
+        "id": "clause.4"
+      }
+    ],
+    "tags": [
+      "swarm",
+      "agent-experience",
+      "framework-gap"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7610",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7610: s5-delivery: helper branch rename, PR delivery and docs (#7580)"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/7580",
+        "type": "x-xbrief/refs",
+        "title": "Issue #7580"
+      }
+    ],
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per harvested lean item (4), in list order (#6333)",
+      "sentences": [
+        "Delivery. The helper renames its own generated branch to the claimed story's normal branch name (it moves only its own ref, and refuses when that name exists), pushes, opens the PR with `deft-story: N`, and drives it to merge-ready under #3032 worker-owns-lifecycle. `scope:complete` follows the existing rules.",
+        "Text. The agy deny text, the swarm agy row (pack source and render) and the agy host docs describe the helper path, the admitted-story record, the claim, the delivery path, and that each helper adds a worktree to the repo's count.",
+        "A helper renames only its own branch to the story's branch name (refusing an existing name), pushes, and opens a PR carrying `deft-story: N`.",
+        "The agy deny text, the swarm agy row and the agy host docs describe the helper path; rendered skills match `task packs:render`."
+      ],
+      "admitted_source_sentences": [
+        "Delivery. The helper renames its own generated branch to the claimed story's normal branch name (it moves only its own ref, and refuses when that name exists), pushes, opens the PR with `deft-story: N`, and drives it to merge-ready under #3032 worker-owns-lifecycle. `scope:complete` follows the existing rules.",
+        "Text. The agy deny text, the swarm agy row (pack source and render) and the agy host docs describe the helper path, the admitted-story record, the claim, the delivery path, and that each helper adds a worktree to the repo's count.",
+        "A helper renames only its own branch to the story's branch name (refusing an existing name), pushes, and opens a PR carrying `deft-story: N`.",
+        "The agy deny text, the swarm agy row and the agy host docs describe the helper path; rendered skills match `task packs:render`."
+      ],
+      "admitted_source_digest": "219a5a1ffa5b40591789ce0612eb39301c838b2e8149a1cd9bd8a9db33b51f2f",
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Delivery. The helper renames its own generated branch to the claimed story's normal branch name (it moves only its own ref, and refuses when that name exists), pushes, opens the PR with `deft-story: N`, and drives it to merge-ready under #3032 worker-owns-lifecycle. `scope:complete` follows the existing rules.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Text. The agy deny text, the swarm agy row (pack source and render) and the agy host docs describe the helper path, the admitted-story record, the claim, the delivery path, and that each helper adds a worktree to the repo's count.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "A helper renames only its own branch to the story's branch name (refusing an existing name), pushes, and opens a PR carrying `deft-story: N`.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "The agy deny text, the swarm agy row and the agy host docs describe the helper path; rendered skills match `task packs:render`.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "agy-helper-7580",
+        "size": "medium",
+        "file_scope": [
+          "packages/core/src/hooks/classify/agy-helper-fences.ts",
+          "packages/core/src/hooks/classify/agy-helper-fences.test.ts",
+          "packages/core/src/hooks/classify/agy-helper-delivery.test.ts",
+          "packages/core/src/hooks/classify/agy-wire.ts",
+          "packages/core/src/hooks/classify/agy-wire.test.ts",
+          "packages/core/src/hooks/classify/host-session-identity.test.ts",
+          "packages/core/src/session/session-start.ts",
+          "packages/core/src/session/session-start-agy-helper.test.ts",
+          "packages/core/src/content-contracts/skills/swarm_skill.test.ts",
+          "content/skills/deft-directive-swarm/SKILL.md",
+          "content/packs/skills/skills-pack-0.1.json",
+          "content/docs/agy-host.md",
+          "changelog.d/7610-agy-helper-delivery.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6686913007.json"
+        ],
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "verify_commands": [
+          "pnpm exec vitest run --reporter=dot packages/core/src/hooks/classify/agy-helper-fences.test.ts packages/core/src/hooks/classify/agy-helper-delivery.test.ts packages/core/src/hooks/classify/agy-wire.test.ts packages/core/src/hooks/classify/host-session-identity.test.ts",
+          "pnpm exec vitest run --reporter=dot packages/core/src/session/session-start-agy-helper.test.ts packages/core/src/content-contracts/skills/swarm_skill.test.ts"
+        ],
+        "expected_outputs": [
+          "a helper may move only its own branch to the story branch with a plain rename that git refuses on an existing name, the forcing forms are denied, and the agy deny text, swarm agy row and agy host docs describe the helper path and delivery"
+        ],
+        "model_tier": "standard"
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "issueBody": "Slice s5-delivery of #7580. Bound lean: comment 7266140498 (record 7266184267).\r\n\r\nRefs #7580\r\n\r\ndeft-slice: #7580 s5-delivery\r\n\r\n## Bound remedy items\r\n\r\n9. Delivery. The helper renames its own generated branch to the claimed story's normal branch name (it moves only its own ref, and refuses when that name exists), pushes, opens the PR with `deft-story: N`, and drives it to merge-ready under #3032 worker-owns-lifecycle. `scope:complete` follows the existing rules.\r\n\r\n11. Text. The agy deny text, the swarm agy row (pack source and render) and the agy host docs describe the helper path, the admitted-story record, the claim, the delivery path, and that each helper adds a worktree to the repo's count.\r\n\r\n## Acceptance Criteria\r\n\r\n- [ ] A helper renames only its own branch to the story's branch name (refusing an existing name), pushes, and opens a PR carrying `deft-story: N`.\r\n- [ ] The agy deny text, the swarm agy row and the agy host docs describe the helper path; rendered skills match `task packs:render`.\r\n\n",
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6686913007,
+        "origin": "deftai/directive#7610",
+        "id": "github.issue.6686913007"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "544fc3d12e0ad46fc9dfa0697e79b440fae03c1c3162cc62d2289c7062724c85"
+      },
+      "x-directive/spec-path-source": {
+        "schema": "deft.scope.spec-path-source.v1",
+        "repo": "deftai/directive",
+        "issue": 7580,
+        "leanCommentId": 7266140498,
+        "harvestDigest": "555a1ea82f8fbf4d856c7302ff0ef0098799d1ec9ceafe667f82b9d5bb26b405",
+        "slice": "s5-delivery"
+      }
+    },
+    "id": "github.issue.6686913007",
+    "updated": "2026-11-30T08:11:09Z"
+  }
+}
