@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7614",
-    "updated": "2026-11-30T02:11:56Z"
+    "updated": "2026-11-30T16:38:18Z"
   },
   "plan": {
     "title": "fix(release): release:pin-pr writes a changelog fragment name the merge gate rejects",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "fix(release): release:pin-pr writes a changelog fragment name the merge gate rejects",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7614",
@@ -19,18 +19,39 @@
     "items": [
       {
         "title": "`release:pin-pr` names its fragment `<release-pr-number>-pin-directive-<version>.md`, resolving the merged release PR for `release/v<version>` (or takes an explicit `--issue <N>`).",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "13156a1e1849c5aafa1781b7d928986fae209d84",
+          "recorded_at": "2026-11-30T16:38:18Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "If no release PR number can be resolved, `release:pin-pr` stops with a clear message instead of writing an invalid fragment.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "13156a1e1849c5aafa1781b7d928986fae209d84",
+          "recorded_at": "2026-11-30T16:38:18Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "The generated fragment passes `verify:changelog-unreleased`.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "13156a1e1849c5aafa1781b7d928986fae209d84",
+          "recorded_at": "2026-11-30T16:38:18Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -89,6 +110,35 @@
         "github_issue_id": 6687110065,
         "origin": "deftai/directive#7614",
         "id": "github.issue.6687110065"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "3b72554766656e50fa640cc3eee53b49f628d0de",
+        "prNumber": 7674,
+        "prBase": "master",
+        "mergeCommit": "13156a1e1849c5aafa1781b7d928986fae209d84",
+        "deliveryBranch": "master",
+        "deliveryCommit": "478089d72ee7ba035a0d147b2305dd371a7232da",
+        "verifiedAt": "2026-11-30T16:38:18Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7622
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T16:38:18Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T16:38:18Z"
       }
     },
     "acceptance": {
@@ -134,6 +184,6 @@
       "ambiguity_attestation": "none_found"
     },
     "id": "github.issue.6687110065",
-    "updated": "2026-11-30T02:11:56Z"
+    "updated": "2026-11-30T16:38:18Z"
   }
 }
