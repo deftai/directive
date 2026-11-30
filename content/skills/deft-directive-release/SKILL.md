@@ -448,7 +448,7 @@ First open and merge the pin-bump PR via the runnable setup:
 task release:pin-pr -- <version>
 ```
 
-That creates a tip worktree + `chore/pin-directive-<version>`, bumps the `package.json` pin and the `minimumReleaseAgeExclude` row, **ensures `changelog.d/` exists** (tip after release fold often lacks it), writes the pin fragment as `changelog.d/<release-pr-number>-pin-directive-<version>.md` (the merged `release/v<version>` PR, or pass `--issue <N>`; it stops and writes nothing when neither resolves, #7614), runs `pnpm update -w @deftai/directive-runtime@<version>` + frozen-lockfile verify, and prints the operator commit / `gh pr create` lines (Documentation impact `change_class: none`). Operator commits the pin until #5771. Then run:
+That creates a tip worktree + `chore/pin-directive-<version>`, bumps the `package.json` pin and the `minimumReleaseAgeExclude` row, **ensures `changelog.d/` exists** (tip after release fold often lacks it), writes the pin fragment, runs `pnpm update -w @deftai/directive-runtime@<version>` + frozen-lockfile verify, and prints the operator commit / `gh pr create` lines (Documentation impact `change_class: none`). Operator commits the pin until #5771. Then run:
 
 ```
 task release:local-update -- <version> --checkout <maintainer-primary-occupancy-root>
