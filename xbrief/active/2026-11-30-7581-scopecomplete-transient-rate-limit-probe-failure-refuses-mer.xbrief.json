@@ -47,6 +47,7 @@
       }
     ],
     "metadata": {
+      "kind": "story",
       "literal_acceptance_commands": [],
       "literal_acceptance_rejected": [
         {
@@ -87,7 +88,8 @@
       "intended_placement": {
         "schema": "deft.scope.intended_placement.v1",
         "files": [],
-        "module_boundary": ""
+        "module_boundary": "",
+        "cohesion_exemption": "These existing files are over the size trigger and are the single home of the behaviour this story narrows: packages/core/src/scope/delivery-evidence.ts (the merged-PR scan budget and its rate-limit probe) and its test file packages/core/src/scope/delivery-evidence.test.ts. Each change is a small edit in place; splitting them is out of scope."
       },
       "x-directive/plan-id": {
         "version": 1,
