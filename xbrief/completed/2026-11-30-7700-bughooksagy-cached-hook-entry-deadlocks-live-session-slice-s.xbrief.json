@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7700",
-    "updated": "2026-11-30T20:53:54Z"
+    "updated": "2026-11-30T22:05:39Z"
   },
   "plan": {
     "title": "bug(hooks,agy): cached hook entry deadlocks live session (slice s4-text)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "bug(hooks,agy): cached hook entry deadlocks live session (slice s4-text)",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7700",
@@ -17,23 +17,51 @@
     "items": [
       {
         "title": "Recovery list unchanged. `PIN_MISMATCH_RECOVERY_COMMANDS` and the outer's copy stay the three exact commands (AC9.12, #5956). A project whose npm lockfile needs the flag commits `legacy-peer-deps=true` in `.npmrc`; the admitted `npm ci` / `npm install` then uses it.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d1981d47a67ff791c5b6353bc4562363f0385ba9",
+          "recorded_at": "2026-11-30T22:05:39Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Text. `hook-runtime-unavailable.md` gets an agy row and states the residuals below; the recovery table gets the npm-only `.npmrc` note; `directive doctor` notes when the agy hook files are untracked (committing them is the user's fix).",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d1981d47a67ff791c5b6353bc4562363f0385ba9",
+          "recorded_at": "2026-11-30T22:05:39Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "`PIN_MISMATCH_RECOVERY_COMMANDS` and the outer's list are unchanged; `npm ci --legacy-peer-deps` is still refused.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d1981d47a67ff791c5b6353bc4562363f0385ba9",
+          "recorded_at": "2026-11-30T22:05:39Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "`hook-runtime-unavailable.md` has the agy row, the residuals and the npm-only `.npmrc` note; doctor reports untracked agy hook files.",
-        "status": "proposed",
-        "id": "clause.4"
+        "status": "completed",
+        "id": "clause.4",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d1981d47a67ff791c5b6353bc4562363f0385ba9",
+          "recorded_at": "2026-11-30T22:05:39Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "references": [
@@ -156,9 +184,39 @@
         "leanCommentId": 7289426881,
         "harvestDigest": "7060be678ae79dc20c3de3e7f0a002bd751f0aeb8e8f9351ce510e3822bfbcd4",
         "slice": "s4-text"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "6675db336d1fe52c8fb2b5d4561317169525c526",
+        "prNumber": 7704,
+        "prBase": "master",
+        "mergeCommit": "d1981d47a67ff791c5b6353bc4562363f0385ba9",
+        "deliveryBranch": "master",
+        "deliveryCommit": "d1981d47a67ff791c5b6353bc4562363f0385ba9",
+        "verifiedAt": "2026-11-30T22:05:39Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7702,
+          7703
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T22:05:39Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T22:05:39Z"
       }
     },
     "id": "github.issue.6705918751",
-    "updated": "2026-11-30T20:53:54Z"
+    "updated": "2026-11-30T22:05:39Z"
   }
 }
