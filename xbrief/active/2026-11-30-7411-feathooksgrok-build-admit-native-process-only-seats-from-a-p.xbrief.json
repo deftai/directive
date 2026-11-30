@@ -241,7 +241,7 @@
     },
     "metadata": {
       "swarm": {
-        "readiness": "ready",
+        "readiness": "solo-only",
         "parallel_safe": false,
         "conflict_group": "spawn-seat-7411",
         "size": "large",
