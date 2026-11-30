@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7614-because-it-only-changes-t",
+  "decision": "design-critique: not warranted for #7614, because it only changes the file name release:pin-pr gives its changelog fragment (release PR number prefix) and adds a stop when no number resolves; no gate, grant or merge authority changes",
+  "governingRule": {
+    "description": "Before issue:ingest record arc or design-critique: not warranted, because ...",
+    "path": "AGENTS.md",
+    "rfc2119": "MUST"
+  },
+  "alternativesConsidered": [
+    {
+      "option": "run a design-critique arc on #7614"
+    }
+  ],
+  "whyWinner": "File-name-only change plus a fail-closed stop; no design fork to resolve",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-11-30T01:55:20Z",
+  "revisitTrigger": "If the fix needs a change to the changelog fragment gate or to who may merge the pin PR",
+  "tags": [
+    "process"
+  ],
+  "relatedIssues": [
+    7614
+  ]
+}
