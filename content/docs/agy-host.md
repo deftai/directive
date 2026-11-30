@@ -29,6 +29,31 @@ only when no other hook runs at or after Directive's entry.
   `allow`, `deny`, `ask` or `force_ask`. agy treats exit 0 with empty output as
   allow, so this closes that gap.
 
+## Write-capable helpers (#7580)
+
+agy can run a write-capable child with `invoke_subagent` (`TypeName: "self"`,
+`Workspace: "share"`). Directive admits exactly that pair, and only on this path:
+
+1. **Admit.** The parent, with a ready gated ritual and a live lease, runs
+   `deft agy:admit-story` for each story. The admitted-story record lives in
+   the git common dir (`deft-agy-helpers/`). No operator approval is needed
+   per spawn. `Workspace: "branch"`, other `TypeName` values, a spawn from
+   inside a helper, `run_workflow` and `swarm` stay denied.
+2. **Claim.** The helper runs in its own git worktree under
+   `~/.gemini/antigravity-cli/worktrees/<conversation id>/`. Its first
+   `session:start` claims exactly one admitted story and writes only its claim
+   and its own binding. Until that setup succeeds, every other write is denied.
+3. **Fences.** A helper writes only inside its worktree and its story's
+   `file_scope`, never into Directive's hook files, and moves only its own
+   branch ref.
+4. **Delivery.** The helper renames its generated `subagent-...` branch to the
+   story's branch name with `git branch -m`, which refuses a name that already
+   exists (`-M` is denied), pushes that branch, opens the PR with
+   `deft-story: N`, and drives it to merge-ready (#3032 worker-owns-lifecycle).
+   `scope:complete` follows the existing rules.
+5. **Count.** Each helper adds a git worktree to the repo's count. Keep the
+   total well under the cap and archive finished helper worktrees.
+
 ## Stated limits
 
 - **Hostile self-edit.** An agent that edits `.agents/hooks.json` can delete or

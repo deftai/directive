@@ -1016,9 +1016,13 @@ describe("agy wire adapter (#7346)", () => {
     expect(isAgyUnsupportedSpawnTool("define_subagent")).toBe(false);
     expect(isAgyUnsupportedSpawnTool(null)).toBe(false);
     expect(agyUnsupportedSpawnDenialMessage("invoke_subagent")).toBe(
-      "Directive denied agy invoke_subagent: a person opens a new Antigravity window on the " +
-        "worktree allocated for the work (swarm skill, agy row), or you do the work in this " +
-        "session. Directive admits only invoke_subagent with " +
+      "Directive denied agy invoke_subagent: for a write-capable helper, admit the story first " +
+        "(`deft agy:admit-story`, with a ready ritual and a live lease), then spawn " +
+        'invoke_subagent with TypeName "self" and Workspace "share"; the helper claims the ' +
+        "story at its first session:start, renames its branch to the story branch, pushes and " +
+        "opens the PR (swarm skill, agy row). Each helper adds a worktree to the repo's count. " +
+        "Otherwise a person opens a new Antigravity window on the worktree allocated for the " +
+        "work, or you do the work in this session. Directive also admits invoke_subagent with " +
         'TypeName "research" and Workspace absent or "inherit" (a read-only research child). ' +
         "Other native Antigravity spawns are not gated (no child checkout and no process-only " +
         "class can be read from their arguments).",

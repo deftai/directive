@@ -216,6 +216,10 @@ describe("agy helper fences (#7608)", () => {
   it("denies a ref update to another branch and git writes off the allow list", () => {
     for (const c of [
       "git branch -m other-name",
+      "git branch -M feat/7608-story",
+      "git branch -M agy/generated-branch feat/7608-story",
+      "git branch -m -f agy/generated-branch feat/7608-story",
+      "git branch --move --force agy/generated-branch feat/7608-story",
       "git branch -m master feat/7608-story",
       "git branch -f master HEAD",
       "git branch -D feat/other",
