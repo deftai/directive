@@ -8,7 +8,7 @@
     "title": "docs(release skill): describe the pin-pr fragment name and --issue (#7614 follow-up)",
     "status": "running",
     "narratives": {
-      "Description": "docs(release skill): describe the pin-pr fragment name and --issue (#7614 follow-up)",
+      "Description": "The release skill says only that release:pin-pr writes the pin fragment, although #7614 now names the fragment after the release PR number. This story updates the pack source and its rendered SKILL.md to state the fragment name, the --issue option and the stop-without-writing case.",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7676",
       "Overview": "Follow-up to #7614 (merged in #7674): `task release:pin-pr -- <version> [--issue N]` now names its changelog fragment `changelog.d/<release-pr-number>-pin-directive-<version>.md`, resolving the merged `release/v<version>` PR or taking `--issue`, and stops without writing when neither resolves. The release skill still says only \"writes the pin fragment\". The skill text lives in the pack source `content/packs/skills/skills-pack-0.1.json` (rendered into `content/skills/deft-directive-release/SKILL.md`), which #7614's scope did not include.\n\nProposed text: replace \"writes the pin fragment,\" with \"writes the pin fragment as `changelog.d/<release-pr-number>-pin-directive-<version>.md` (the merged `release/v<version>` PR, or pass `--issue <N>`; it stops and writes nothing when neither resolves, #7614),\".\n\n## Acceptance Criteria\n- [ ] The release skill pack source describes the pin fragment name and the `--issue` option as above.\n- [ ] The rendered `content/skills/deft-directive-release/SKILL.md` matches the pack (`deft verify:pack-drift` is clean).\n\n",
       "Labels": "documentation",
@@ -75,8 +75,10 @@
         "expected_outputs": [
           "release skill pack source and rendered SKILL.md describe the pin fragment name, --issue and the stop-without-writing case"
         ],
-        "model_tier": "standard"
+        "model_tier": "standard",
+        "cohesion_exemption": "The pack source content/packs/skills/skills-pack-0.1.json is a single generated-source file over the size trigger and is the only home of the release skill text; the change is one sentence edited in place. The listed disclosure files (docs/RULE-MAP.md, xbrief/evaluator-surface-disposition.json, xbrief/PROJECT-DEFINITION.xbrief.json) are predicted generated files that this docs-only change is not expected to touch; splitting any of them is out of scope."
       },
+      "kind": "story",
       "intended_placement": {
         "schema": "deft.scope.intended_placement.v1",
         "files": [],
