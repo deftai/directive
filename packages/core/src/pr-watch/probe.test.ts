@@ -878,6 +878,53 @@ describe("pr:watch names the CI cause (#6336)", () => {
     expect(watchResultToJson(result).ci_absent_required).toEqual(["Merge gate (task check)"]);
   });
 
+  it("is not CLEAN and names a required workflow with no run on the head (#7601)", () => {
+    const inner = fakeWithBase(
+      { headSha: FIXTURE_SHA, body: BODY_AC4_MARKDOWN_LINK_CLEAN, checkRuns: GREEN_CI },
+      [],
+    );
+    const wf = ".github/workflows/audit-required.yml";
+    const runGh = (cmd: readonly string[]): RunGhResult => {
+      const joined = cmd.join(" ");
+      if (joined.includes("/rules/branches/")) {
+        const rules = [
+          { type: "workflows", ruleset_id: 9, parameters: { workflows: [{ path: wf }] } },
+        ];
+        return { returncode: 0, stdout: JSON.stringify(rules), stderr: "" };
+      }
+      if (joined.includes("/actions/runs")) {
+        return { returncode: 0, stdout: JSON.stringify({ workflow_runs: [] }), stderr: "" };
+      }
+      return inner(cmd);
+    };
+    const probe = probeOnce(7601, "deftai/directive", runGh);
+    expect(probe.ciReadyState).toBe("ci_absent_required");
+    expect(probe.ciAbsentRequired).toEqual([`workflow ${wf} (ruleset 9)`]);
+    expect(probe.isClean).toBe(false);
+    expect(probe.cleanGateHoldout).toBe("ci_absent_required");
+  });
+
+  it("is not CLEAN when the workflow runs list is unreadable after a workflows rule (#7601)", () => {
+    const inner = fakeWithBase(
+      { headSha: FIXTURE_SHA, body: BODY_AC4_MARKDOWN_LINK_CLEAN, checkRuns: GREEN_CI },
+      [],
+    );
+    const runGh = (cmd: readonly string[]): RunGhResult => {
+      const joined = cmd.join(" ");
+      if (joined.includes("/rules/branches/")) {
+        const rules = [{ type: "workflows", parameters: { workflows: [{ path: "w.yml" }] } }];
+        return { returncode: 0, stdout: JSON.stringify(rules), stderr: "" };
+      }
+      if (joined.includes("/actions/runs")) {
+        return { returncode: 1, stdout: "", stderr: "HTTP 403" };
+      }
+      return inner(cmd);
+    };
+    const probe = probeOnce(7601, "deftai/directive", runGh);
+    expect(probe.ciReadyState).toBe("blocked");
+    expect(probe.isClean).toBe(false);
+  });
+
   it("does not name a required context that is reported as a commit status", () => {
     const runGh = fakeWithBase(
       { headSha: FIXTURE_SHA, body: BODY_AC4_MARKDOWN_LINK_CLEAN, checkRuns: GREEN_CI },

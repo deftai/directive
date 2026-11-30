@@ -5,6 +5,7 @@ import {
   type RequiredStatusContext,
   requiredContextLabel,
 } from "./gh.js";
+import type { RequiredWorkflowsResult } from "./required-workflows.js";
 import {
   type CapacityStallOptions,
   classifyCapacityStalledRequired,
@@ -155,6 +156,11 @@ export interface CiGateOptions {
    * workflows never schedule). Empty/omitted preserves inventory-only.
    */
   readonly requiredContexts?: readonly (string | RequiredStatusContext)[];
+  /**
+   * Required `workflows` ruleset rules with no run on HEAD, or an unreadable
+   * inventory (#7601). Absences join `absent_required`; unknown is not ready.
+   */
+  readonly requiredWorkflows?: RequiredWorkflowsResult;
 }
 
 export interface CiCheckConclusion {
@@ -266,6 +272,33 @@ export function evaluateCiGate(
   allCheckRuns: readonly CheckRunRecord[],
   options: CiGateOptions = {},
 ): CiGateResult {
+  const base = evaluateCiGateBase(allCheckRuns, options);
+  const workflows = options.requiredWorkflows;
+  if (workflows === undefined || options.skipCi === true) {
+    return base;
+  }
+  const failures = [...base.failures];
+  for (const absence of workflows.absences) {
+    failures.push(
+      `Required workflow absent on HEAD (ci_absent_required): ${absence.label}. ` +
+        `${absence.remediation} (#7601)`,
+    );
+  }
+  if (workflows.unknown.length > 0) {
+    failures.push(
+      `Required workflow ruleset inventory unknown (not ready): ${workflows.unknown} (#7601).`,
+    );
+    if (base.summary.ready_state === "ready") {
+      return { failures, summary: { ...base.summary, ready_state: "blocked" } };
+    }
+  }
+  return { failures, summary: base.summary };
+}
+
+function evaluateCiGateBase(
+  allCheckRuns: readonly CheckRunRecord[],
+  options: CiGateOptions,
+): CiGateResult {
   // #6336 item 1: score only the newest run per (app id, check name).
   const checkRuns = newestRunPerCheck(allCheckRuns);
   const requiredSpecs = normalizeRequiredContexts(options.requiredContexts);
@@ -347,6 +380,10 @@ export function evaluateCiGate(
     if (!checkRuns.some((run) => checkRunMatchesRequiredContext(run, ctx))) {
       absentRequired.push(requiredContextLabel(ctx));
     }
+  }
+  // #7601: required `workflows` ruleset rules with no run on HEAD.
+  for (const absence of options.requiredWorkflows?.absences ?? []) {
+    absentRequired.push(absence.label);
   }
 
   // Operator --ci-ignore-check on every non-bot run is intentional, not weather.

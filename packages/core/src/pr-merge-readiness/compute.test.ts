@@ -393,6 +393,29 @@ describe("computeGateResult #2260 reconciliation", () => {
     expect((result.partialData as Record<string, unknown>).mergeability).toBeUndefined();
   });
 
+  it("fails closed on green CI when a required workflow has no run on HEAD (#7601)", () => {
+    const result = computeGate(
+      7601,
+      "deftai/directive",
+      fakeRunGh({ commentBody: cleanGreptileBody(HEAD), mergeableState: "clean", mergeable: true }),
+      {
+        requiredWorkflows: {
+          absences: [
+            {
+              label: "workflow .github/workflows/x.yml (ruleset 1)",
+              remediation: "Push a new commit.",
+            },
+          ],
+          unknown: "",
+        },
+      },
+    );
+    expect(result.failures.join(" ")).toContain(".github/workflows/x.yml");
+    const ci = (result.partialData as Record<string, unknown>).ci as Record<string, unknown>;
+    expect(ci.ready_state).toBe("ci_absent_required");
+    expect(ci.absent_required).toEqual(["workflow .github/workflows/x.yml (ruleset 1)"]);
+  });
+
   it("fails closed on green observed CI when ruleset required context is absent (#3234)", () => {
     const result = computeGate(
       3234,

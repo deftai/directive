@@ -31,6 +31,10 @@ import {
   loadThinHtmlInlineFindings,
 } from "../pr-merge-readiness/greptile-inline.js";
 import {
+  fetchRequiredWorkflowAbsences,
+  type RequiredWorkflowsResult,
+} from "../pr-merge-readiness/required-workflows.js";
+import {
   botReviewCheckPresent,
   evaluateReviewerExpectation,
   reviewerConfigPresent,
@@ -61,6 +65,21 @@ function baseRefOf(pr: Record<string, unknown>): string | null {
  * An unresolvable inventory degrades to none: pr:watch then scores the present
  * checks only, as before, and the merge gate keeps its own fail-closed read.
  */
+export function resolveWatchRequiredWorkflows(
+  repo: string,
+  baseRef: string | null | undefined,
+  headSha: string,
+  runGh: RunGhFn,
+): RequiredWorkflowsResult | undefined {
+  if (baseRef === null || baseRef === undefined || baseRef.length === 0) return undefined;
+  const result = fetchRequiredWorkflowAbsences(repo, baseRef, headSha, runGh);
+  // An unreadable rules endpoint degrades the watch like the status-check
+  // inventory does (#6336); merge-ready fails closed on it. An unreadable runs
+  // list after a workflows rule was found stays unknown (not CLEAN).
+  if (result.unknown.startsWith("rules/branches")) return undefined;
+  return result;
+}
+
 export function resolveWatchRequiredContexts(
   repo: string,
   baseRef: string | null | undefined,
@@ -319,6 +338,9 @@ export function probeOnce(
       // merge-readiness does; which present checks count does not change.
       const ci = evaluateCiGate(check.checkRuns, {
         requiredContexts: resolveWatchRequiredContexts(repo, baseRef, runGh, headSha),
+        // #7601: a required `workflows` ruleset rule with no run on HEAD is
+        // never CLEAN (GitHub blocks the merge).
+        requiredWorkflows: resolveWatchRequiredWorkflows(repo, baseRef, headSha, runGh),
       });
       ciFailedChecks = ci.summary.failed_required;
       ciFailures = ciFailedChecks.length;
