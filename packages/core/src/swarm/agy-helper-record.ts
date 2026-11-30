@@ -21,7 +21,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
   ContainedWriteError,
@@ -302,8 +302,17 @@ export function claimAgyHelperStory(input: ClaimInput): ClaimResult {
   );
   let held = createOnce(input.commonDir, lockRel, { at: Date.now() });
   if (held === false) {
-    const at = readJson(input.commonDir, lockRel)?.at;
-    if (typeof at === "number" && Date.now() - at > SETUP_LOCK_STALE_MS) {
+    // An unreadable lock (a crash between create and write) ages by its file time.
+    const written = readJson(input.commonDir, lockRel)?.at;
+    let at: number | null = typeof written === "number" ? written : null;
+    if (at === null) {
+      try {
+        at = statSync(join(input.commonDir, lockRel)).mtimeMs;
+      } catch {
+        at = null;
+      }
+    }
+    if (at !== null && Date.now() - at > SETUP_LOCK_STALE_MS) {
       removeQuiet(input.commonDir, lockRel);
       held = createOnce(input.commonDir, lockRel, { at: Date.now() });
     }

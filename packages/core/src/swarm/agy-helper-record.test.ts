@@ -5,7 +5,15 @@
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -182,6 +190,26 @@ describe("claim", () => {
     expect(
       listAgyHelperAdmissions(common, PARENT).filter((a) => a.claimedBy !== null),
     ).toHaveLength(1);
+  });
+
+  it("recovers from an interrupted lock write by the file's age, not by its content", () => {
+    admit("s1");
+    const dir = join(common, AGY_HELPER_STORE_DIR, PARENT);
+    mkdirSync(dir, { recursive: true });
+    const key =
+      process.platform === "win32" ? helper(1).helperRoot.toLowerCase() : helper(1).helperRoot;
+    const lock = join(
+      dir,
+      `helper-${createHash("sha256").update(key).digest("hex").slice(0, 32)}.lock`,
+    );
+    writeFileSync(lock, "");
+    // A fresh empty lock may be a live writer: refused.
+    expect(claim(1).ok).toBe(false);
+    // The same empty lock, old enough, is a crashed writer: taken over.
+    const old = new Date(Date.now() - 10 * 60_000);
+    utimesSync(lock, old, old);
+    expect(claim(1)).toMatchObject({ ok: true });
+    expect(existsSync(lock)).toBe(false);
   });
 
   it("keeps the story claim when the helper file is mid-write, and the next start finishes it", () => {
