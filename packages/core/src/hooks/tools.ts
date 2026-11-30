@@ -224,8 +224,12 @@ export function effectiveHookToolName(toolName: string, payload: unknown): strin
 
 function nonEmptyCommand(bag: Record<string, unknown> | null): string | null {
   if (bag === null) return null;
-  const command = bag.command;
-  return typeof command === "string" && command.trim().length > 0 ? command.trim() : null;
+  // Same command fields, in the same order, as hookShellCommand.
+  for (const key of ["command", "cmd", "shell_command"] as const) {
+    const value = bag[key];
+    if (typeof value === "string" && value.trim().length > 0) return value.trim();
+  }
+  return null;
 }
 
 /**

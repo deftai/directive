@@ -179,5 +179,13 @@ describe("hooks tools classifiers (#2711 / #2952)", () => {
     };
     expect(proxyWrapperCommandsDisagree("use_tool", nestedOnly)).toBe(false);
     expect(proxyWrapperCommandsDisagree("Bash", wrapped)).toBe(false);
+    const aliased = {
+      toolName: "use_tool",
+      tool_input: { command: "git status", arguments: { cmd: "git push origin HEAD" } },
+    };
+    expect(proxyWrapperCommandsDisagree("use_tool", aliased)).toBe(true);
+    expect(hookShellCommand(effectiveHookArgumentView("use_tool", aliased))).toBe(
+      "git push origin HEAD",
+    );
   });
 });
