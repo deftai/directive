@@ -70,9 +70,9 @@ describe("agy helper delivery (#7610)", () => {
 
   it("git itself refuses the plain rename when the story branch name exists", () => {
     git(dir, "branch", "feat/7610-story");
-    expect(() =>
-      git(dir, "branch", "-m", "subagent-Coder-self-ab12", "feat/7610-story"),
-    ).toThrow(/already exists/);
+    expect(() => git(dir, "branch", "-m", "subagent-Coder-self-ab12", "feat/7610-story")).toThrow(
+      /already exists/,
+    );
     // The existing branch and the helper's branch are both untouched.
     const names = git(dir, "branch", "--format=%(refname:short)").split("\n").filter(Boolean);
     expect(names).toEqual(expect.arrayContaining(["feat/7610-story", "subagent-Coder-self-ab12"]));
