@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7581",
-    "updated": "2026-11-30T02:17:07Z"
+    "updated": "2026-11-30T16:40:39Z"
   },
   "plan": {
     "title": "scope:complete: transient rate-limit probe failure refuses merged-PR identity scan (25-35 min lifecycle)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "scope:complete refuses its merged-PR identity scan with \"scan budget unknown\" when one `gh api rate_limit` call fails for a transient reason, even though the rate limit is healthy. The probe is retried a small fixed number of times with short backoff, and the refusal now names gh's exit code and stderr and the retry command.",
       "UserStory": "As a Directive operator or agent finishing a story, I want scope:complete to survive a transient rate-limit probe failure and to tell me why it refused when it still does, so that a lifecycle run does not lose 25-35 minutes to an unexplained refusal.",
@@ -19,34 +19,62 @@
     "items": [
       {
         "title": "The probe retries a transient `gh` failure (bounded, short backoff) before returning null.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.1",
         "narrative": {
           "Acceptance": "Given a `gh api rate_limit` call that fails on its first attempt and succeeds on a later one, when the scan budget probes the rate limit, then the probe returns the snapshot and no refusal is raised."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "478089d72ee7ba035a0d147b2305dd371a7232da",
+          "recorded_at": "2026-11-30T16:40:39Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The refusal message includes the `gh` exit code and stderr tail.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.2",
         "narrative": {
           "Acceptance": "Given a probe that fails on every attempt, when the scan budget refuses, then the refusal text carries the gh exit code and the stderr tail."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "478089d72ee7ba035a0d147b2305dd371a7232da",
+          "recorded_at": "2026-11-30T16:40:39Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "A probe failure does not by itself refuse `scope:complete` when the scan can proceed under a conservative fixed budget (or the refusal states the one-line retry command).",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.3",
         "narrative": {
           "Acceptance": "Given a probe that keeps failing, when the scan budget refuses, then the refusal states the one-line retry command and no scan runs on an unknown budget."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "478089d72ee7ba035a0d147b2305dd371a7232da",
+          "recorded_at": "2026-11-30T16:40:39Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "A test covers: first probe fails, second succeeds, scan proceeds.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.4",
         "narrative": {
           "Acceptance": "Given the delivery-evidence vitest suite, when it runs, then a test where the first probe fails and the second succeeds passes and the scan proceeds."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "478089d72ee7ba035a0d147b2305dd371a7232da",
+          "recorded_at": "2026-11-30T16:40:39Z",
+          "recorded_by": "scope:complete"
         }
       }
     ],
@@ -111,6 +139,37 @@
         "github_issue_id": 6683038989,
         "origin": "deftai/directive#7581",
         "id": "github.issue.6683038989"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "509b3e12aa202d6cfd22a24da610f84ea7660f46",
+        "prNumber": 7632,
+        "prBase": "master",
+        "mergeCommit": "478089d72ee7ba035a0d147b2305dd371a7232da",
+        "deliveryBranch": "master",
+        "deliveryCommit": "478089d72ee7ba035a0d147b2305dd371a7232da",
+        "verifiedAt": "2026-11-30T16:40:39Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7619,
+          7624,
+          7675
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T16:40:39Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T16:40:39Z"
       }
     },
     "acceptance": {
@@ -165,6 +224,6 @@
       "ambiguity_attestation": "none_found"
     },
     "id": "github.issue.6683038989",
-    "updated": "2026-11-30T02:17:07Z"
+    "updated": "2026-11-30T16:40:39Z"
   }
 }
