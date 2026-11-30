@@ -8,7 +8,7 @@
     "title": "bug(cache): cache fetch-all defaults to --limit 1000 and silently misses older open issues when open count exceeds 1000",
     "status": "running",
     "narratives": {
-      "Description": "bug(cache): cache fetch-all defaults to --limit 1000 and silently misses older open issues when open count exceeds 1000",
+      "Description": "The cache fetch-all command and the cache drift probe stop at the newest 1,000 open issues, so older open issues are never refreshed and verify:cache-fresh stays red on a repository with more than 1,000 open issues. The fix removes the default limit of 1000 at every enumeration site so the paginator lists all open issues unless an explicit --limit is given.",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7555",
       "Overview": "## Problem\n\n`deft cache fetch-all` defaults to `--limit 1000` (`packages/core/src/cache/main.ts` and `packages/core/src/cache/fetch.ts`). When a repository exceeds 1,000 open issues/PRs (observed on `deftai/directive` on 2026-11-28 with `open_issues_count: 1039`), `cache fetch-all` enumerates only the newest 1,000 open items and silently stops.\n\nOlder open issues past the 1,000-item cutoff (such as `#100` at 169.0h old) are never refreshed — even when running the exact recovery command printed by `deft verify:cache-fresh` (`deft cache fetch-all --source github-issue --repo deftai/directive --force`). As a result, `verify:cache-fresh` remains permanently red until the operator manually discovers and passes a higher `--limit` (e.g. `--limit 2000`).\n\n## Acceptance Criteria\n\n- [ ] `deft cache fetch-all` paginates all open issues when `--limit` is not explicitly specified (or detects truncation when enumerated count hits the cap and fails loud rather than reporting a clean full refresh).\n- [ ] Following the recovery command printed by `deft verify:cache-fresh` verbatim refreshes every in-scope open issue on repositories with >1,000 open issues.\n- [ ] Regression test covers a repository with >1,000 open issues where an older open issue is refreshed and `verify:cache-fresh` passes.\n\nRelated: #6958",
       "Labels": "bug, framework-gap",
@@ -20,17 +20,26 @@
       {
         "title": "`deft cache fetch-all` paginates all open issues when `--limit` is not explicitly specified (or detects truncation when enumerated count hits the cap and fails loud rather than reporting a clean full refresh).",
         "status": "proposed",
-        "id": "clause.1"
+        "id": "clause.1",
+        "narrative": {
+          "Acceptance": "cmdFetchAll and runFetchAll enumerate every open issue when no --limit is passed"
+        }
       },
       {
         "title": "Following the recovery command printed by `deft verify:cache-fresh` verbatim refreshes every in-scope open issue on repositories with >1,000 open issues.",
         "status": "proposed",
-        "id": "clause.2"
+        "id": "clause.2",
+        "narrative": {
+          "Acceptance": "listOpenIssueNumbers, cacheRefreshClosed and probeCacheDrift no longer truncate at 1000, so the verify:cache-fresh recovery command refreshes and then passes"
+        }
       },
       {
         "title": "Regression test covers a repository with >1,000 open issues where an older open issue is refreshed and `verify:cache-fresh` passes.",
         "status": "proposed",
-        "id": "clause.3"
+        "id": "clause.3",
+        "narrative": {
+          "Acceptance": "a test with more than 1,000 open issues refreshes an older open issue and probeCacheDrift reports no drift"
+        }
       }
     ],
     "tags": [
@@ -93,9 +102,17 @@
       },
       "intended_placement": {
         "schema": "deft.scope.intended_placement.v1",
-        "files": [],
-        "module_boundary": ""
+        "files": [
+          "packages/core/src/cache/fetch.ts",
+          "packages/core/src/cache/main.ts",
+          "packages/core/src/cache/fetch-branches.test.ts",
+          "packages/core/src/cache/main.test.ts",
+          "changelog.d/7555-cache-fetch-all-unbounded-default.md"
+        ],
+        "module_boundary": "fetch.ts keeps owning cache enumeration and drift probing; main.ts keeps owning the fetch-all flag parsing. The story only removes the default limit of 1000 at six sites and widens one callback parameter type. No new module, gate, verb, constant or stored file; new tests go beside the existing ones.",
+        "cohesion_exemption": "packages/core/src/cache/fetch.ts (1090 lines) and xbrief/PROJECT-DEFINITION.xbrief.json (1160 lines) are the single homes of cache enumeration and the generated codeStructure globs. The story removes a default in fetch.ts and touches the definition only as a generated disclosure file; splitting either is out of scope."
       },
+      "kind": "story",
       "issueCommentThread": [
         {
           "body": "## Additional finding (live verification on 2026-11-28)\n\nAfter running `deft cache fetch-all --source github-issue --repo deftai/directive --force --limit 2000` (which refreshed all **1,034/1,034** open issues with 0 failures), `deft verify:cache-fresh` **still fails** with:\n\n```\ndeft cache-fresh: stale-by-drift -- 36 cached-open issue(s) absent from live open set (deftai/directive).\n```\n\nRoot cause: `probeCacheDrift` in `packages/core/src/cache/fetch.ts:902` **also** hardcodes `const limit = options.limit ?? 1000;` (as do `listOpenIssueNumbers` at line 701 and `cacheRefreshClosed` at line 801). So even when all 1,034 open issues are freshly cached, `verify:cache-fresh` truncates the live open set to 1,000 and falsely flags the remaining cached-open issues as `stale-by-drift`.\n\nAll five default-1000 cap sites need to be fixed together so `verify:cache-fresh` can pass on repositories with >1,000 open issues:\n- `packages/core/src/cache/main.ts:207` (`cmdFetchAll`)\n- `packages/core/src/cache/fetch.ts:521` (`runFetchAll`)\n- `packages/core/src/cache/fetch.ts:701` (`listOpenIssueNumbers`)\n- `packages/core/src/cache/fetch.ts:801` (`cacheRefreshClosed`)\n- `packages/core/src/cache/fetch.ts:902` (`probeCacheDrift`)",
