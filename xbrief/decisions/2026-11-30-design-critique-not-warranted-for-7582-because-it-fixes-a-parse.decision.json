@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7582-because-it-fixes-a-parse-",
+  "decision": "design-critique: not warranted for #7582, because it fixes a parse/attach bug in decision:write so the scope pointer is recorded; no gate or authority changes",
+  "governingRule": {
+    "description": "Before issue:ingest record arc or design-critique: not warranted, because ...",
+    "path": "AGENTS.md",
+    "rfc2119": "MUST"
+  },
+  "alternativesConsidered": [
+    {
+      "option": "run a design-critique arc on #7582"
+    }
+  ],
+  "whyWinner": "The fix only makes the scope-pointer attach step handle non-JSON and issue-ref scope inputs and report state; it changes no gate, trust or authority",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-11-30T02:01:05Z",
+  "revisitTrigger": "If the fix needs a change to what a gate trusts or who may write decisions",
+  "tags": [
+    "process"
+  ],
+  "relatedIssues": [
+    7582
+  ]
+}
