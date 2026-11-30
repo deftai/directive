@@ -1,0 +1,140 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7698",
+    "updated": "2026-11-30T20:53:46Z"
+  },
+  "plan": {
+    "title": "bug(hooks,agy): cached hook entry deadlocks live session (slice s2-agy-entry)",
+    "status": "running",
+    "narratives": {
+      "Description": "bug(hooks,agy): cached hook entry deadlocks live session (slice s2-agy-entry)",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7698",
+      "Overview": "- Missing hook file denies, with its own message. The agy registration uses a shell-safe locator: one double-quoted `node -e` string with only single-quoted JS inside and no `\"`, `$`, backtick, backslash, `%` or `!`, that walks from the current folder to the checkout top and runs `.agents/deft-hook.mjs`. When that file is missing, it emits agy's deny JSON with a new `ENTRY_GUARD_MESSAGES` row (\"Directive's hook file is missing in <checkout>; a person restores it or runs `directive install --repair`\"), not the `no-runtime-pin` row. The Claude locator uses the same row. A missing hook file never allows a call. If the exact registered string cannot pass the tests in criterion 6, this slice does not merge.\n- The exact registered agy string runs under `cmd /c` (win32) and `/bin/sh -c` (darwin/linux) from `.agents/` and from a subfolder: with the hook file present it runs it; with it missing it emits agy's deny JSON with the new missing-hook row; never an allow and never `MODULE_NOT_FOUND`.\n\n",
+      "Constraint": "- Allowing a call when the hook file is missing (all three critics, answer 1).\n- Any glob or registration-named fallback (all three critics, answer 4).\n- Adding `--legacy-peer-deps` variants to the recovery lists (all three critics, answer 6); it would need an AC9.12 amendment.\n- Narrowing the agy matcher so status tools pass (7287556456 and 7287557609 answer 6).\n- Deleting legacy hashed files on the switching upgrade (7287556456 finding 3; 7287557143 finding 1).\n- A writer-version check in place of a protocol floor (7287556456 finding 1; 7287557143 finding 2).\n- The pin's own copy of the outer as a fallback (7287556456 road not taken): it needs root detection changes that touch the #7580 helper checks; a later issue if the person-only residual is judged the bug."
+    },
+    "items": [
+      {
+        "title": "Missing hook file denies, with its own message. The agy registration uses a shell-safe locator: one double-quoted `node -e` string with only single-quoted JS inside and no `\"`, `$`, backtick, backslash, `%` or `!`, that walks from the current folder to the checkout top and runs `.agents/deft-hook.mjs`. When that file is missing, it emits agy's deny JSON with a new `ENTRY_GUARD_MESSAGES` row (\"Directive's hook file is missing in <checkout>; a person restores it or runs `directive install --repair`\"), not the `no-runtime-pin` row. The Claude locator uses the same row. A missing hook file never allows a call. If the exact registered string cannot pass the tests in criterion 6, this slice does not merge.",
+        "status": "proposed",
+        "id": "clause.1"
+      },
+      {
+        "title": "The exact registered agy string runs under `cmd /c` (win32) and `/bin/sh -c` (darwin/linux) from `.agents/` and from a subfolder: with the hook file present it runs it; with it missing it emits agy's deny JSON with the new missing-hook row; never an allow and never `MODULE_NOT_FOUND`.",
+        "status": "proposed",
+        "id": "clause.2"
+      }
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7698",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7698: bug(hooks,agy): cached hook entry deadlocks live session (slice s2-agy-entry)"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/7560",
+        "type": "x-xbrief/refs",
+        "title": "Issue #7560"
+      }
+    ],
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per harvested lean item (2), in list order (#6333)",
+      "sentences": [
+        "Missing hook file denies, with its own message. The agy registration uses a shell-safe locator: one double-quoted `node -e` string with only single-quoted JS inside and no `\"`, `$`, backtick, backslash, `%` or `!`, that walks from the current folder to the checkout top and runs `.agents/deft-hook.mjs`. When that file is missing, it emits agy's deny JSON with a new `ENTRY_GUARD_MESSAGES` row (\"Directive's hook file is missing in <checkout>; a person restores it or runs `directive install --repair`\"), not the `no-runtime-pin` row. The Claude locator uses the same row. A missing hook file never allows a call. If the exact registered string cannot pass the tests in criterion 6, this slice does not merge.",
+        "The exact registered agy string runs under `cmd /c` (win32) and `/bin/sh -c` (darwin/linux) from `.agents/` and from a subfolder: with the hook file present it runs it; with it missing it emits agy's deny JSON with the new missing-hook row; never an allow and never `MODULE_NOT_FOUND`."
+      ],
+      "admitted_source_sentences": [
+        "Missing hook file denies, with its own message. The agy registration uses a shell-safe locator: one double-quoted `node -e` string with only single-quoted JS inside and no `\"`, `$`, backtick, backslash, `%` or `!`, that walks from the current folder to the checkout top and runs `.agents/deft-hook.mjs`. When that file is missing, it emits agy's deny JSON with a new `ENTRY_GUARD_MESSAGES` row (\"Directive's hook file is missing in <checkout>; a person restores it or runs `directive install --repair`\"), not the `no-runtime-pin` row. The Claude locator uses the same row. A missing hook file never allows a call. If the exact registered string cannot pass the tests in criterion 6, this slice does not merge.",
+        "The exact registered agy string runs under `cmd /c` (win32) and `/bin/sh -c` (darwin/linux) from `.agents/` and from a subfolder: with the hook file present it runs it; with it missing it emits agy's deny JSON with the new missing-hook row; never an allow and never `MODULE_NOT_FOUND`."
+      ],
+      "admitted_source_digest": "22c8f16f0d06facff29d579c1ec1c71b1045343e08e6376b60ab28f4c411b2d0",
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Missing hook file denies, with its own message. The agy registration uses a shell-safe locator: one double-quoted `node -e` string with only single-quoted JS inside and no `\"`, `$`, backtick, backslash, `%` or `!`, that walks from the current folder to the checkout top and runs `.agents/deft-hook.mjs`. When that file is missing, it emits agy's deny JSON with a new `ENTRY_GUARD_MESSAGES` row (\"Directive's hook file is missing in <checkout>; a person restores it or runs `directive install --repair`\"), not the `no-runtime-pin` row. The Claude locator uses the same row. A missing hook file never allows a call. If the exact registered string cannot pass the tests in criterion 6, this slice does not merge.",
+          "artifact_path": "packages/core/src/init-deposit/host-hook-outer.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "The exact registered agy string runs under `cmd /c` (win32) and `/bin/sh -c` (darwin/linux) from `.agents/` and from a subfolder: with the hook file present it runs it; with it missing it emits agy's deny JSON with the new missing-hook row; never an allow and never `MODULE_NOT_FOUND`.",
+          "artifact_path": "packages/core/src/init-deposit/host-hook-outer.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": false,
+        "file_scope": [
+          "packages/core/src/init-deposit/host-hook-outer.ts",
+          "packages/core/src/init-deposit/host-hook-outer.test.ts",
+          "packages/core/src/init-deposit/host-hook-outer-agy-helper.test.ts",
+          "packages/core/src/init-deposit/agy-entry-locator.test.ts",
+          "packages/core/src/hooks/classify/agy-helper-outer.ts",
+          "packages/core/src/hooks/classify/agy-observation.ts",
+          "packages/core/src/hooks/classify/agy-observation.test.ts",
+          "packages/core/src/hooks/classify/agy-wire.ts",
+          "packages/cli/src/entry-guard.ts",
+          "packages/cli/src/entry-guard-parity.test.ts",
+          "changelog.d/7560-agy-shell-safe-entry.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6705918282.json"
+        ],
+        "verify_commands": [
+          "npx vitest run packages/core/src/init-deposit/agy-entry-locator.test.ts packages/core/src/init-deposit/host-hook-outer-agy-helper.test.ts",
+          "npx vitest run packages/core/src/init-deposit/host-hook-outer.test.ts packages/cli/src/entry-guard-parity.test.ts packages/core/src/hooks/classify/agy-observation.test.ts"
+        ],
+        "size": "medium",
+        "file_scope_confidence": "medium",
+        "depends_on": [
+          "github.issue.6705918027"
+        ],
+        "conflict_group": "host-hook-outer",
+        "model_tier": "standard",
+        "expected_outputs": [
+          "the agy registration is a shell-safe locator that runs .agents/deft-hook.mjs under cmd /c and /bin/sh -c",
+          "a missing hook file emits agy deny JSON with the new missing-hook ENTRY_GUARD_MESSAGES row, never an allow"
+        ]
+      },
+      "kind": "story",
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "issueBody": "Slice s2-agy-entry of #7560.\n\nRefs #7560\n\ndeft-slice: #7560 s2-agy-entry\n\n",
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6705918282,
+        "origin": "deftai/directive#7698",
+        "id": "github.issue.6705918282"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "6be06a6d395bd1480b655f6bc3ab24982c9be1e91adbcbe079bba434c6163bb4"
+      },
+      "x-directive/spec-path-source": {
+        "schema": "deft.scope.spec-path-source.v1",
+        "repo": "deftai/directive",
+        "issue": 7560,
+        "leanCommentId": 7289426881,
+        "harvestDigest": "7060be678ae79dc20c3de3e7f0a002bd751f0aeb8e8f9351ce510e3822bfbcd4",
+        "slice": "s2-agy-entry"
+      }
+    },
+    "id": "github.issue.6705918282",
+    "updated": "2026-11-30T20:53:46Z"
+  }
+}
