@@ -1,3 +1,4 @@
+import { validateReleaseBaseBranch } from "./base-branch-grammar.js";
 import { EXIT_CONFIG_ERROR } from "./constants.js";
 import { runFinish } from "./finish.js";
 import { formatReleaseHelp, parseReleaseFlags } from "./flags.js";
@@ -17,6 +18,12 @@ export function cmdRelease(args: readonly string[], seams: ReleaseSeams = {}): n
 
   if (flags.unknown.length > 0) {
     process.stderr.write(`release: error: unrecognized arguments: ${flags.unknown.join(" ")}\n`);
+    return EXIT_CONFIG_ERROR;
+  }
+
+  const baseBranchCheck = validateReleaseBaseBranch(flags.baseBranch);
+  if (!baseBranchCheck.ok) {
+    process.stderr.write(`release: error: ${baseBranchCheck.error}\n`);
     return EXIT_CONFIG_ERROR;
   }
 

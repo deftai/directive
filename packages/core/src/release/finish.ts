@@ -29,6 +29,7 @@ import { defaultRunGh } from "../pr-merge-readiness/gh.js";
 import { evaluateAlwaysOnNamedMergeGate } from "../pr-wait-mergeable/semantic-green.js";
 import { viewRelease } from "../release-publish/gh-api.js";
 import { plainGhEnv } from "../subprocess/plain-gh-env.js";
+import { releaseFetchArgv } from "./base-branch-grammar.js";
 import { prependBannerText, prependUpgradeBanner, sectionForVersion } from "./changelog.js";
 import {
   emitCliDriftReportBestEffort,
@@ -503,7 +504,12 @@ export function runFinish(config: ReleaseConfig, seams: ReleaseSeams = {}): numb
   }
 
   let label = `Fetch origin/${baseBranch}`;
-  const fetch = runGit(projectRoot, ["fetch", "origin", baseBranch], seams);
+  const fetchArgv = releaseFetchArgv(baseBranch);
+  if (!fetchArgv.ok) {
+    emitFinish(1, label, `FAIL (${fetchArgv.error})`);
+    return EXIT_CONFIG_ERROR;
+  }
+  const fetch = runGit(projectRoot, fetchArgv.argv, seams);
   if (fetch.status !== 0) {
     emitFinish(1, label, `FAIL (git fetch failed: ${fetch.stderr.trim()})`);
     return EXIT_CONFIG_ERROR;
