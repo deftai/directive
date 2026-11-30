@@ -9,8 +9,13 @@ import {
   evaluateLifecycleMaintenanceEligibility,
   gitPathToProjectRel,
   isLifecycleMaintenancePath,
+  type JustCompletedMergeTree,
+  resolveJustCompletedMergeTree,
   resolveSessionCompletedVerifyAcTarget,
   SESSION_COMPLETED_AC_REMEDIATION,
+  type SessionCompletedDelivery,
+  type SessionCompletedMarker,
+  sha256OfFile,
   writeSessionCompletedMarker,
 } from "./session-completed-ac.js";
 
@@ -532,5 +537,206 @@ describe("isLifecycleMaintenancePath changelog entry paths (#6314)", () => {
     expect(isLifecycleMaintenancePath("changelog.d/6314-x.md")).toBe(true);
     expect(isLifecycleMaintenancePath("changelog.d/X.md")).toBe(false);
     expect(isLifecycleMaintenancePath("docs/CHANGELOG.md")).toBe(false);
+  });
+});
+
+describe("resolveJustCompletedMergeTree (#7596)", () => {
+  const COMMIT = "a".repeat(40);
+  const SESSION = "sess-7596";
+  const okGit = () => ({ code: 0, stdout: "", stderr: "" });
+  const okAncestry = () => ({ ok: true, error: null, remoteTip: COMMIT });
+
+  function setup(
+    opts: {
+      provenance?: Record<string, unknown> | null;
+      marker?: Partial<SessionCompletedMarker> | null;
+      markerDelivery?: Partial<SessionCompletedDelivery> | null;
+    } = {},
+  ) {
+    const root = mkdtempSync(join(tmpdir(), "sess-ac-tree-"));
+    const provenance =
+      opts.provenance === null
+        ? undefined
+        : {
+            disposition: "delivered",
+            repository: "o/r",
+            prNumber: 12,
+            mergeCommit: COMMIT,
+            deliveryBranch: "master",
+            ...opts.provenance,
+          };
+    const brief = writeCompleted(root, "story.xbrief.json", {
+      completedSessionId: SESSION,
+      ...(provenance === undefined ? {} : { completionProvenance: provenance }),
+    });
+    if (opts.marker !== null) {
+      const delivery =
+        opts.markerDelivery === null
+          ? undefined
+          : {
+              mergeCommit: COMMIT,
+              repository: "o/r",
+              prNumber: 12,
+              deliveryBranch: "master",
+              briefSha256: sha256OfFile(brief),
+              ...opts.markerDelivery,
+            };
+      writeSessionCompletedMarker(root, {
+        path: brief,
+        sessionId: SESSION,
+        completedAt: "2026-11-30T00:00:00Z",
+        ...(delivery === undefined ? {} : { delivery }),
+        ...opts.marker,
+      });
+    }
+    return { root, brief };
+  }
+
+  function resolveTree(
+    root: string,
+    brief: string,
+    over: Partial<Parameters<typeof resolveJustCompletedMergeTree>[0]> = {},
+  ) {
+    return resolveJustCompletedMergeTree({
+      projectRoot: root,
+      briefPath: brief,
+      sessionId: SESSION,
+      runGit: okGit,
+      verifyAncestry: okAncestry,
+      ...over,
+    });
+  }
+
+  function expectRefuse(result: JustCompletedMergeTree, check: string): void {
+    expect(result.kind).toBe("refuse");
+    if (result.kind === "refuse") {
+      expect(result.check).toBe(check);
+      expect(result.message).toContain("working tree is not used as a fallback");
+    }
+  }
+
+  it("session marker: reads the merge commit when every check passes", () => {
+    const { root, brief } = setup();
+    expect(resolveTree(root, brief)).toEqual({ kind: "merge-tree", commit: COMMIT });
+  });
+
+  it("keeps the working-tree walk for a brief without delivered provenance", () => {
+    const none = setup({ provenance: null, marker: null });
+    expect(resolveTree(none.root, none.brief)).toEqual({ kind: "working-tree" });
+    const merged = setup({ provenance: { disposition: "merged_to_integration" }, marker: null });
+    expect(resolveTree(merged.root, merged.brief)).toEqual({ kind: "working-tree" });
+  });
+
+  it("refuses when the marker is missing", () => {
+    const { root, brief } = setup({ marker: null });
+    expectRefuse(resolveTree(root, brief), "marker-missing");
+  });
+
+  it("refuses a marker from another session", () => {
+    const { root, brief } = setup();
+    expectRefuse(resolveTree(root, brief, { sessionId: "other-session" }), "marker-session");
+  });
+
+  it("refuses a marker that names another brief", () => {
+    const { root, brief } = setup();
+    writeSessionCompletedMarker(root, {
+      path: join(root, "xbrief", "completed", "other.xbrief.json"),
+      sessionId: SESSION,
+      completedAt: "2026-11-30T00:00:00Z",
+    });
+    expectRefuse(resolveTree(root, brief), "marker-path");
+  });
+
+  it("refuses a marker with no delivery fields, or with a partial block", () => {
+    const bare = setup({ markerDelivery: null });
+    expectRefuse(resolveTree(bare.root, bare.brief), "marker-delivery-fields");
+    const partial = setup({ markerDelivery: { repository: "" } });
+    expectRefuse(resolveTree(partial.root, partial.brief), "marker-delivery-fields");
+  });
+
+  it("refuses when the brief bytes no longer hash to the marker digest", () => {
+    const { root, brief } = setup({ markerDelivery: { briefSha256: "0".repeat(64) } });
+    expectRefuse(resolveTree(root, brief), "brief-hash");
+  });
+
+  it("refuses a PR, repository or commit that differs from the marker", () => {
+    for (const [field, value] of [
+      ["prNumber", 13],
+      ["repository", "o/other"],
+      ["mergeCommit", "b".repeat(40)],
+      ["deliveryBranch", "release"],
+    ] as const) {
+      const { root, brief } = setup({ markerDelivery: { [field]: value } });
+      expectRefuse(resolveTree(root, brief), "identity-mismatch");
+    }
+  });
+
+  it("refuses a brief edited to another PR and that PR's real commit after the marker was written", () => {
+    const { root, brief } = setup();
+    const other = "c".repeat(40);
+    writeFileSync(
+      brief,
+      JSON.stringify({
+        plan: {
+          metadata: {
+            completionProvenance: {
+              disposition: "delivered",
+              repository: "o/r",
+              prNumber: 99,
+              mergeCommit: other,
+              deliveryBranch: "master",
+            },
+          },
+        },
+      }),
+      "utf8",
+    );
+    // The hash catches the edit; with a re-hashed marker the identity check does.
+    expectRefuse(resolveTree(root, brief), "brief-hash");
+    writeSessionCompletedMarker(root, {
+      path: brief,
+      sessionId: SESSION,
+      completedAt: "2026-11-30T00:00:00Z",
+      delivery: {
+        mergeCommit: COMMIT,
+        repository: "o/r",
+        prNumber: 12,
+        deliveryBranch: "master",
+        briefSha256: sha256OfFile(brief),
+      },
+    });
+    expectRefuse(resolveTree(root, brief), "identity-mismatch");
+  });
+
+  it("refuses a missing commit object", () => {
+    const { root, brief } = setup();
+    const missing = () => ({ code: 128, stdout: "", stderr: "bad object" });
+    expectRefuse(resolveTree(root, brief, { runGit: missing }), "commit-object");
+  });
+
+  it("refuses an unavailable delivery ref and a commit that is not an ancestor", () => {
+    const { root, brief } = setup();
+    const unavailable = () => ({
+      ok: false,
+      error: "git fetch origin master failed",
+      remoteTip: null,
+    });
+    expectRefuse(resolveTree(root, brief, { verifyAncestry: unavailable }), "delivery-ancestry");
+    const notAncestor = () => ({ ok: false, error: "not an ancestor", remoteTip: "d".repeat(40) });
+    expectRefuse(resolveTree(root, brief, { verifyAncestry: notAncestor }), "delivery-ancestry");
+  });
+
+  it("refuses a malformed commit id before any git call", () => {
+    const bad = "xyz";
+    const { root, brief } = setup({
+      provenance: { mergeCommit: bad },
+      markerDelivery: { mergeCommit: bad },
+    });
+    expectRefuse(resolveTree(root, brief), "commit-shape");
+  });
+
+  it("refuses an unreadable brief", () => {
+    const { root } = setup();
+    expectRefuse(resolveTree(root, join(root, "gone.xbrief.json")), "brief-unreadable");
   });
 });
