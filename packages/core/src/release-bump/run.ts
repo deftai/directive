@@ -12,8 +12,8 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { existsSync, lstatSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import {
   auditReleaseBump,
   mutateReleaseBumpState,
@@ -21,6 +21,7 @@ import {
   resolveReleaseBumpStore,
   selectReleaseBumpGrant,
 } from "../authz/release-bump-grant.js";
+import { containedWrite } from "../fs/contained-write.js";
 import { defaultGitRunner, detectBranch, type GitRunner, worktreePath } from "../session/git.js";
 import { settleReleaseBumpGrant } from "./admission.js";
 import {
@@ -99,9 +100,10 @@ function readText(path: string): string | null {
   }
 }
 
+/** Replace one root-level file through the contained writer (refuses a symlinked leaf). */
 function writeText(path: string, text: string): boolean {
   try {
-    writeFileSync(path, text, "utf8");
+    containedWrite({ root: dirname(path), target: path, data: text, mode: "replace" });
     return true;
   } catch {
     return false;
