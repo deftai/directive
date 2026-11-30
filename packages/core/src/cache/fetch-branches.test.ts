@@ -419,6 +419,39 @@ describe("fetch branches", () => {
     ).toThrow(/REST_PAGINATION_MAX_PAGES/);
   });
 
+  it("runFetchAll skips entries inside the max-age window and refreshes older ones (#7556)", () => {
+    const issue = (number: number) => ({ number, title: "t", body: "b", state: "open" });
+    setPaginatedLister(() => [issue(21), issue(22), issue(23)]);
+    const root = mkdtempSync(join(tmpdir(), "deft-max-age-"));
+    const hoursAgo = (h: number) => new Date(Date.now() - h * 60 * 60 * 1000);
+    try {
+      for (const [n, h] of [
+        [21, 1],
+        [22, 25],
+        [23, 167],
+      ] as const) {
+        cachePut("github-issue", `deftai/directive/${n}`, issue(n), {
+          cacheRoot: root,
+          fetchedAt: hoursAgo(h),
+        });
+      }
+      const written: string[] = [];
+      const report = runFetchAll({
+        repo: "deftai/directive",
+        source: "github-issue",
+        cacheRoot: root,
+        doPut: (key) => {
+          written.push(key);
+        },
+      });
+      expect(report.alreadyFresh).toBe(1);
+      expect(written.sort()).toEqual(["deftai/directive/22", "deftai/directive/23"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      setPaginatedLister(restIssueListPaginated);
+    }
+  });
+
   it("runFetchAll honors custom isFresh predicate", () => {
     setPaginatedLister(() => [{ number: 16, title: "t", body: "b", state: "open" }]);
     const root = mkdtempSync(join(tmpdir(), "deft-custom-fresh-"));

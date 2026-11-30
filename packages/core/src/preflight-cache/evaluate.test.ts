@@ -221,9 +221,8 @@ describe("evaluate -- fresh cache", () => {
     expect(result.message).toContain("❌");
     expect(result.message).toContain("25.0h old");
     expect(result.message).toContain("oldest in-scope entry");
-    expect(result.message).toContain(
-      "cache fetch-all --source github-issue --repo owner/repo --force",
-    );
+    expect(result.message).toContain("cache fetch-all --source github-issue --repo owner/repo");
+    expect(result.message).not.toContain("--force");
     expect(result.message).not.toContain("cache:fetch-all");
   });
 
@@ -393,12 +392,13 @@ describe("evaluate -- fresh cache", () => {
 });
 
 describe("recoveryHintForStaleFailure -- branch-aware (#1953 / #2574)", () => {
-  it("age-only failure names cache fetch-all --force", () => {
+  it("age-only failure names plain cache fetch-all (#7556)", () => {
     const hint = recoveryHintForStaleFailure(
       { ageStale: true, driftDetected: false },
       "owner/repo",
     );
-    expect(hint).toContain("cache fetch-all --source github-issue --repo owner/repo --force");
+    expect(hint).toContain("cache fetch-all --source github-issue --repo owner/repo");
+    expect(hint).not.toContain("--force");
     expect(hint).not.toContain("cache:fetch-all");
   });
 
@@ -412,9 +412,10 @@ describe("recoveryHintForStaleFailure -- branch-aware (#1953 / #2574)", () => {
     expect(hint).not.toContain("cache:fetch-all");
   });
 
-  it("mixed age+drift prefers cache fetch-all --force", () => {
+  it("mixed age+drift names plain cache fetch-all", () => {
     const hint = recoveryHintForStaleFailure({ ageStale: true, driftDetected: true }, "owner/repo");
-    expect(hint).toContain("cache fetch-all --source github-issue --repo owner/repo --force");
+    expect(hint).toContain("cache fetch-all --source github-issue --repo owner/repo");
+    expect(hint).not.toContain("--force");
     expect(hint).not.toContain("cache:fetch-all");
   });
 });
