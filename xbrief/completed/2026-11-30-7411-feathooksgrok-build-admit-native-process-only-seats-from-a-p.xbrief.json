@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7411",
-    "updated": "2026-11-30T03:18:38Z"
+    "updated": "2026-11-30T05:50:13Z"
   },
   "plan": {
     "title": "feat(hooks,grok-build): admit native process-only seats from a parent-minted seat record (no host schema change)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "UserStory": "As a Grok Build parent session, I want to admit a native spawn_subagent critic or review-monitor seat as process-only from a parent-minted seat record, so that seats run natively without a host schema change and without the cold-start command-line fallback.",
       "Description": "On Grok Build a native spawn_subagent seat is refused because the host schema cannot send process_only. This story adds a parent-run mint verb that freezes the envelope and writes a short-lived seat record in a protected shared store, and a hook match that admits the spawn as process-only only when it matches that record on destination cwd, exact prompt, call id and canonical Grok session identity. The flag path and the launcher-family argv path stay unchanged, and no new spawn class or deny code is added.",
@@ -20,73 +20,171 @@
     "items": [
       {
         "title": "Mint verb `deft spawn-seat:mint -- --kind critic|review-monitor --dest <path> --envelope <path>`: copies the top-level envelope into `.deft/spawn-seats/<id>/envelope.md` under the spawn-reservation lock root (`resolveSpawnReservationStoreRoot`, then the main-worktree lock root), so mint and hook use one store from any worktree; prints the fixed prompt `Read and follow <frozen envelope path>` with a forward-slash path; writes an immutable `seat.json` (kind, canonical dest, prompt and envelope sha256, `host_session_id` set to the canonical Grok session identity (`canonicalHostSessionId`, provider grok) derived from the verb's own validated `GROK_SESSION_ID`, minted and expiry times, short TTL). It refuses a dest that is not an existing linked worktree, a dest with live occupancy or a spawn reservation of any owner, and an envelope that declares merge-ready or implement fields. It allows many unclaimed seats per dest, runs no ritual gate, and is admitted from a read-only parent while another session holds the primary lease.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "3a32adc8eb976a4f21d389e9509e70c60b683542",
+          "recorded_at": "2026-11-30T05:50:13Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Hook match, in the dispatcher spawn-tool block after kill-switch and tool-name resolution and before the read-only spawn deny, for `spawn_subagent` with no process-only flag: a seat in that store whose canonical dest equals canonical `tool_input.cwd` (one shared canonicaliser, path key plus `realpathSync.native`) and is still a linked worktree; whose prompt hash equals sha256 of the exact `tool_input.prompt` bytes with trailing whitespace trimmed, with `toolInputTruncated` not true; `isolation` absent, null or `none` and `resume_from` absent or null; frozen envelope hash unchanged; not expired; no live occupancy or reservation on the dest; non-empty `tool_use_id` / `toolUseId`; and an `ok`, Grok-provider `resolveHookHostIdentity` result for the applying handler whose canonical `sessionId` equals `host_session_id`. When a seat exists for that dest but the prompt hash differs, the deny names the seat id and \"prompt hash mismatch\".",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "3a32adc8eb976a4f21d389e9509e70c60b683542",
+          "recorded_at": "2026-11-30T05:50:13Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Claim: one fixed `claim.json` per seat, created exclusively, holding the winning `tool_use_id` and host identity. An existing claim matches only the same call id and identity; a malformed or incomplete claim matches nothing. A claim created before expiry admits that same call after expiry; every other check in item 2 and downstream reruns on each handler, and no allow is cached. Each handler writes its verdict to its own `outcome.<host>.json`.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "3a32adc8eb976a4f21d389e9509e70c60b683542",
+          "recorded_at": "2026-11-30T05:50:13Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Land: an internal seat marker with its own constant, independent of `GROK_SPAWN_SUBAGENT_ADVERTISED_JSON`, read by every process-only reader (`isProcessOnlyCriticSpawn` at all call sites, the #4781 overlay copy, and `processOnlyCriticRequiresDest`, so a seat match is dest-required). The marker is never written into `updatedInput`, including when `applyRoutingConjunct` rewrites the model. Dest prepare and the routing conjunct run unchanged; the allow message names the seat id.",
-        "status": "proposed",
-        "id": "clause.4"
+        "status": "completed",
+        "id": "clause.4",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "3a32adc8eb976a4f21d389e9509e70c60b683542",
+          "recorded_at": "2026-11-30T05:50:13Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Protect `.deft/spawn-seats/` through one shared protected-store predicate used by `protected-dest-realpath`, the dispatcher realpath check and authz shell classification, ahead of the assist-scratch allow. The store is under `.deft/` because `.deft-scratch/` is assist-scratch writable and cannot hold a hook-trusted record.",
-        "status": "proposed",
-        "id": "clause.5"
+        "status": "completed",
+        "id": "clause.5",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "3a32adc8eb976a4f21d389e9509e70c60b683542",
+          "recorded_at": "2026-11-30T05:50:13Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Relabel `GROK_SPAWN_SUBAGENT_ADVERTISED_JSON` so it no longer claims to be the Grok host schema. The playbook Critic spawn recipe and `formatApproach1ProcessOnlySpawnShape` / `approach1BabysitterCommands` emit mint-then-spawn for Grok, with no `process_only` or `worker_role` on the Grok shape; a review monitor uses its own fresh process-only dest; the CLI seat stays last resort after a native miss.",
-        "status": "proposed",
-        "id": "clause.6"
+        "status": "completed",
+        "id": "clause.6",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "3a32adc8eb976a4f21d389e9509e70c60b683542",
+          "recorded_at": "2026-11-30T05:50:13Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Tests that lock Acceptance Criteria 1 to 7.",
-        "status": "proposed",
-        "id": "clause.7"
+        "status": "completed",
+        "id": "clause.7",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "3a32adc8eb976a4f21d389e9509e70c60b683542",
+          "recorded_at": "2026-11-30T05:50:13Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Mint freezes the envelope, prints the fixed prompt and writes an immutable seat in the shared store; it refuses a non-linked dest, a dest with live occupancy or a reservation, and an envelope declaring merge-ready or implement fields; it allows a second unclaimed seat for the same dest; it succeeds from a read-only parent while another session holds the primary lease.",
-        "status": "proposed",
-        "id": "clause.8"
+        "status": "completed",
+        "id": "clause.8",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "3a32adc8eb976a4f21d389e9509e70c60b683542",
+          "recorded_at": "2026-11-30T05:50:13Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "A native `spawn_subagent` with dest `cwd` and the printed prompt returns `spawn-process-only-ready` at zero, one and many leftover eligible briefs.",
-        "status": "proposed",
-        "id": "clause.9"
+        "status": "completed",
+        "id": "clause.9",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "3a32adc8eb976a4f21d389e9509e70c60b683542",
+          "recorded_at": "2026-11-30T05:50:13Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Each of these keeps today's verdict: no seat; expired and unclaimed; claimed by another call id; missing call id; different `cwd`; dest no longer a linked worktree; prompt mismatch (deny names the seat id); truncated input; `isolation: worktree`; non-null `resume_from`; frozen envelope changed; dest gained occupancy or a reservation after mint; identity mismatch; malformed claim.",
-        "status": "proposed",
-        "id": "clause.10"
+        "status": "completed",
+        "id": "clause.10",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "3a32adc8eb976a4f21d389e9509e70c60b683542",
+          "recorded_at": "2026-11-30T05:50:13Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Two processes with different call ids and one seat: exactly one is process-only; a replay of the winning call id after expiry is admitted only while every non-expiry check still passes, and a same-call replay is refused despite the claim when the dest gained occupancy or a reservation, or the frozen envelope changed, after the first handler allowed.",
-        "status": "proposed",
-        "id": "clause.11"
+        "status": "completed",
+        "id": "clause.11",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "3a32adc8eb976a4f21d389e9509e70c60b683542",
+          "recorded_at": "2026-11-30T05:50:13Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Direct Write, Edit, ApplyPatch and recognised shell writes into `.deft/spawn-seats/` are denied, ahead of the assist-scratch allow.",
-        "status": "proposed",
-        "id": "clause.12"
+        "status": "completed",
+        "id": "clause.12",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "3a32adc8eb976a4f21d389e9509e70c60b683542",
+          "recorded_at": "2026-11-30T05:50:13Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "One call decided by both the `--host claude` and `--host grok` handlers is process-only from both while every check still passes, and from the `--host claude` handler alone, also with `GROK_CLAUDE_HOOKS_ENABLED=false`; the identity check matches a seat minted from the raw `GROK_SESSION_ID` (stored canonical) on the `--host grok` handler and on the Claude compatibility transport (`GROK_HOOK_EVENT` present); the marker never appears in `updatedInput`.",
-        "status": "proposed",
-        "id": "clause.13"
+        "status": "completed",
+        "id": "clause.13",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "3a32adc8eb976a4f21d389e9509e70c60b683542",
+          "recorded_at": "2026-11-30T05:50:13Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "A seat-admitted child that writes a dest product path, or by absolute path into a tree the parent occupies, gets the normal mutation-gate deny; existing tests stay green (no class from prompt text or dest path; flag and launcher-family paths unchanged); seat admission works with `process_only` removed from the relabelled constant.",
-        "status": "proposed",
-        "id": "clause.14"
+        "status": "completed",
+        "id": "clause.14",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "3a32adc8eb976a4f21d389e9509e70c60b683542",
+          "recorded_at": "2026-11-30T05:50:13Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -695,9 +793,39 @@
         "leanCommentId": 7206541670,
         "harvestDigest": "868b5d96e1543351a3a120880f96ac86b5945820cc881f844eacce9048b3ce84",
         "slice": null
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "8aa6168b9d2a4ad74c9571ccaeda97ee32623cc0",
+        "prNumber": 7649,
+        "prBase": "master",
+        "mergeCommit": "3a32adc8eb976a4f21d389e9509e70c60b683542",
+        "deliveryBranch": "master",
+        "deliveryCommit": "3a32adc8eb976a4f21d389e9509e70c60b683542",
+        "verifiedAt": "2026-11-30T05:50:13Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7637,
+          7647
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T05:50:13Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T05:50:13Z"
       }
     },
     "id": "github.issue.6637181764",
-    "updated": "2026-11-30T03:18:38Z"
+    "updated": "2026-11-30T05:50:13Z"
   }
 }
