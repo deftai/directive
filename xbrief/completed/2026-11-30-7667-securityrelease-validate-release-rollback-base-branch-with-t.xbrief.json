@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7667",
-    "updated": "2026-11-30T10:59:06Z"
+    "updated": "2026-11-30T11:36:53Z"
   },
   "plan": {
     "title": "security(release): validate release-rollback --base-branch with the branch-name grammar (#7659 follow-up)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "security(release): validate release-rollback --base-branch with the branch-name grammar (#7659 follow-up)",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7667",
@@ -17,18 +17,39 @@
     "items": [
       {
         "title": "`release-rollback` validates `--base-branch` (both forms) with `assertSafeBranchName` before any git command and fails closed on an invalid name.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "06823c4affac367b42075153bf5091b620839b1d",
+          "recorded_at": "2026-11-30T11:36:53Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Every git fetch/push in the rollback path that uses the base branch uses the same safe argv forms as #7666 (`trackingFetchArgv`; `--` before ref names on push).",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "06823c4affac367b42075153bf5091b620839b1d",
+          "recorded_at": "2026-11-30T11:36:53Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Tests show leading-dash and colon-shaped names are refused before any spawn, and normal branch names still work.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "06823c4affac367b42075153bf5091b620839b1d",
+          "recorded_at": "2026-11-30T11:36:53Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -125,9 +146,38 @@
         "github_issue_id": 6694350990,
         "origin": "deftai/directive#7667",
         "id": "github.issue.6694350990"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "8a838482b57c3d95b7b382098cf62fa0d10c96b1",
+        "prNumber": 7672,
+        "prBase": "master",
+        "mergeCommit": "06823c4affac367b42075153bf5091b620839b1d",
+        "deliveryBranch": "master",
+        "deliveryCommit": "06823c4affac367b42075153bf5091b620839b1d",
+        "verifiedAt": "2026-11-30T11:36:53Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7671
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T11:36:53Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T11:36:53Z"
       }
     },
     "id": "github.issue.6694350990",
-    "updated": "2026-11-30T10:59:06Z"
+    "updated": "2026-11-30T11:36:53Z"
   }
 }
