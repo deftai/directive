@@ -117,7 +117,7 @@ lands it comes first.
 
 | Command | Store | Read at | Hook denies writes in the checkout | Self-approval it prevents | Mint | What the kept mint buys |
 | --- | --- | --- | --- | --- | --- | --- |
-| `authz:grant` (every template: AFK, closed-verb, finish-loop, gate-override, spec-drift-override; acceptance-disposition, plan-sequence-approval and delivery-identity-attest write the main clone's store) | `.deft/authz/grants/` | live hook and local grant store | yes (`.deft/authz/`) | an agent grants itself edit, push, PR, merge, a gate override or a deferral | kept | the command stops while agent markers are set; the in-checkout write deny |
+| `authz:grant` (every template: AFK, closed-verb, finish-loop, gate-override, spec-drift-override, release-bump (main clone's store, #6235); acceptance-disposition, plan-sequence-approval and delivery-identity-attest write the main clone's store) | `.deft/authz/grants/` | live hook and local grant store | yes (`.deft/authz/`) | an agent grants itself edit, push, PR, merge, a gate override or a deferral | kept | the command stops while agent markers are set; the in-checkout write deny |
 | `authz:grant --template one-pr-unit` | Directive App store | App store (one-PR proof) | no (outside the checkout) | an agent approves its own one-PR unit | kept | the command stops while agent markers are set |
 | `authz:uat-start` | `.deft/authz/` UAT lease | live hook | yes | an agent locks the tree under a campaign it chose | kept | the command stop; the in-checkout write deny |
 | `authz:uat-suspend` | `.deft/authz/` UAT lease | live hook | yes | an agent lifts the UAT lock it works under | kept | the command stop; the in-checkout write deny |
@@ -205,6 +205,28 @@ deft coverage:hotspots --attempt-id <attemptId>
 Complementary hatches stay separate: `--allow-coverage-debt`, `policy:allow-*`,
 `DEFT_ALLOW_*`, delivery-attempt `recordOperatorOverride`, `spec-drift-override`,
 `delivery-identity-attest`, `acceptance-disposition`.
+
+## Release-bump grant (#6235)
+
+A release or pin bump touches `package.json`, the lockfile and `pnpm-workspace.yaml`, which no story owns. The `release-bump` template lets an agent run `deft release:bump` and commit that exact output, with nothing wider.
+
+```bash
+deft authz:grant -- --template release-bump --target <version> \
+  --worktree <absolute path> --branch <branch> [--expires ISO] [--confirm]
+```
+
+| Rule | Detail |
+| --- | --- |
+| Mint provenance | `origin.kind=operator-cli` only via live `authz:grant` human-presence; an agent or CI shell cannot mint it; delegated origin is not accepted (the `delegate` slice is separate) |
+| Binding | The target version is the one surface; worktree and branch are required; no path list; globs, ranges and relative worktrees are refused; single-use |
+| Store | The main clone's store, so a mint from the primary checkout is read from any linked worktree |
+| Verb | `deft release:bump --to <version>` changes only the root `version` field; `--pin <version>` changes only the existing `@deftai/directive-runtime` entry and its `minimumReleaseAgeExclude` row; then a lockfile-only regeneration with install scripts off; other bytes are untouched |
+| Use record | Written by the verb under the authz store lock: base commit, written paths, old and new version, blob and mode per path (`.deft/authz/release-bump/<grant id>.json`) |
+| Admission | One matching rule decides admission and spend: parent equals the recorded base, paths equal the recorded paths with or without one changelog entry, blob and mode equal the record. Admission is placed with the planning-only admission, before the story binding and the ready-scope check, takes a short reservation and spends nothing |
+| Spend | A commit on the bound branch that matches the rule marks the grant spent with its sha, seen by the next verb run, admission or audit read. A failed commit leaves HEAD on the base and the grant unspent, so a retry is admitted |
+| Refusals cleared | The story allow layer (prospective scope-cover, `resolveStoryWriteAllow`, #6221) and `scope-not-ready`, for that staged set only |
+| Audit | Mint, run, admission and spend each write one line to the authz audit trail; a refusal writes a deny line and spends nothing |
+| Keep-outs | No new git hook; no CI reader of the local store; tagging, publish and the merge gate are unchanged; any other staged set meets the normal checks untouched |
 
 ## Delivery identity attestation (#6317)
 
