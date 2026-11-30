@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7660",
-    "updated": "2026-11-30T09:51:08Z"
+    "updated": "2026-11-30T10:41:13Z"
   },
   "plan": {
     "title": "[AppSec] MEDIUM hooks-authz-13",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "[AppSec] MEDIUM hooks-authz-13",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7660",
@@ -17,18 +17,39 @@
     "items": [
       {
         "title": "For MCP proxy wrappers, the nested command (arguments / tool_input / params) is the one classified when it is present, even when the wrapper also carries a command.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "760dff2e70cb4d51c03cccedf20413b6c60fa612",
+          "recorded_at": "2026-11-30T10:41:13Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "When wrapper and nested commands are both present and differ, the shell proxy-unwrap fails closed (deny).",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "760dff2e70cb4d51c03cccedf20413b6c60fa612",
+          "recorded_at": "2026-11-30T10:41:13Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Regression tests cover outer benign plus nested push (denied), identical outer and nested, nested-only, and non-proxy tools unchanged.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "760dff2e70cb4d51c03cccedf20413b6c60fa612",
+          "recorded_at": "2026-11-30T10:41:13Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -117,9 +138,38 @@
         "github_issue_id": 6693000308,
         "origin": "deftai/directive#7660",
         "id": "github.issue.6693000308"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "b8bcaa924175ec3cdec7c381757880b1abdf0059",
+        "prNumber": 7665,
+        "prBase": "master",
+        "mergeCommit": "760dff2e70cb4d51c03cccedf20413b6c60fa612",
+        "deliveryBranch": "master",
+        "deliveryCommit": "2edc14df70c92180ad4faa6ac26922ade9bf2c09",
+        "verifiedAt": "2026-11-30T10:41:13Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7663
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T10:41:13Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T10:41:13Z"
       }
     },
     "id": "github.issue.6693000308",
-    "updated": "2026-11-30T09:51:08Z"
+    "updated": "2026-11-30T10:41:13Z"
   }
 }
