@@ -8,7 +8,9 @@
     "title": "scope:complete: transient rate-limit probe failure refuses merged-PR identity scan (25-35 min lifecycle)",
     "status": "running",
     "narratives": {
-      "Description": "scope:complete: transient rate-limit probe failure refuses merged-PR identity scan (25-35 min lifecycle)",
+      "Description": "scope:complete refuses its merged-PR identity scan with \"scan budget unknown\" when one `gh api rate_limit` call fails for a transient reason, even though the rate limit is healthy. The probe is retried a small fixed number of times with short backoff, and the refusal now names gh's exit code and stderr and the retry command.",
+      "UserStory": "As a Directive operator or agent finishing a story, I want scope:complete to survive a transient rate-limit probe failure and to tell me why it refused when it still does, so that a lifecycle run does not lose 25-35 minutes to an unexplained refusal.",
+      "Traces": "#7581",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7581",
       "Overview": "`deft scope:complete` fails closed with \"scan budget unknown: live rate-limit probe failed\" while `gh api rate_limit` is healthy. Observed 2026-11-29: one lifecycle run took 25-35 min and refused twice with this message; the third try passed. Another lifecycle the same day took about 3 min.\n\n`probeLiveRateLimit` (packages/core/src/scope/delivery-evidence.ts ~1839) returns null on any thrown error, any non-zero `gh` exit, or any parse miss. `makeScanBudget` (~828, message at ~842) turns null into a refusal. A transient `gh` failure (timeout, 5xx, concurrent-worker contention) is therefore indistinguishable from \"budget unknown\", and the refusal gives no cause.\n\n## Acceptance Criteria\n- [ ] The probe retries a transient `gh` failure (bounded, short backoff) before returning null.\n- [ ] The refusal message includes the `gh` exit code and stderr tail.\n- [ ] A probe failure does not by itself refuse `scope:complete` when the scan can proceed under a conservative fixed budget (or the refusal states the one-line retry command).\n- [ ] A test covers: first probe fails, second succeeds, scan proceeds.\n\n",
       "ImplementationPlan": "In packages/core/src/scope/delivery-evidence.ts, probeLiveRateLimit tries `gh api rate_limit` up to 3 times with short blocking backoff (500 ms, 1500 ms; injectable sleep for tests) before returning null. MergeTimeForge gains an optional probeRateLimitError returning the last failure detail (gh exit code and stderr tail, or the parse miss). makeScanBudget appends that detail to the refusal `scan budget unknown: live rate-limit probe failed` and names the retry command (rerun `deft scope:complete`). The budget still fails closed when every attempt fails; caps, floors and the wall-clock limit are unchanged. Clause 3 is met by its second option (the refusal states the retry command), so no scan runs on an unknown budget. Tests in delivery-evidence.test.ts: first probe fails then succeeds and the scan proceeds; all attempts fail and the refusal carries exit code and stderr. OUT OF SCOPE: wall-clock cap and rate floors, scan page sizes, why a scan can take 25-35 minutes (noted in the PR), any other forge call.",
@@ -18,22 +20,34 @@
       {
         "title": "The probe retries a transient `gh` failure (bounded, short backoff) before returning null.",
         "status": "proposed",
-        "id": "clause.1"
+        "id": "clause.1",
+        "narrative": {
+          "Acceptance": "Given a `gh api rate_limit` call that fails on its first attempt and succeeds on a later one, when the scan budget probes the rate limit, then the probe returns the snapshot and no refusal is raised."
+        }
       },
       {
         "title": "The refusal message includes the `gh` exit code and stderr tail.",
         "status": "proposed",
-        "id": "clause.2"
+        "id": "clause.2",
+        "narrative": {
+          "Acceptance": "Given a probe that fails on every attempt, when the scan budget refuses, then the refusal text carries the gh exit code and the stderr tail."
+        }
       },
       {
         "title": "A probe failure does not by itself refuse `scope:complete` when the scan can proceed under a conservative fixed budget (or the refusal states the one-line retry command).",
         "status": "proposed",
-        "id": "clause.3"
+        "id": "clause.3",
+        "narrative": {
+          "Acceptance": "Given a probe that keeps failing, when the scan budget refuses, then the refusal states the one-line retry command and no scan runs on an unknown budget."
+        }
       },
       {
         "title": "A test covers: first probe fails, second succeeds, scan proceeds.",
         "status": "proposed",
-        "id": "clause.4"
+        "id": "clause.4",
+        "narrative": {
+          "Acceptance": "Given the delivery-evidence vitest suite, when it runs, then a test where the first probe fails and the second succeeds passes and the scan proceeds."
+        }
       }
     ],
     "tags": [
