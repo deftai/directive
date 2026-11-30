@@ -16,14 +16,7 @@
 - **#6740** -- security(kill-switch): honor the kill switch only when a human mints it -- `[running]`
 - **#7127** -- feat(scope): operator-authorized correction of a clause's required axis after activation that keeps its test evidence -- `[running]`
 - **#7420** -- feat(authz): TOTP-armed operator delegation so the orchestrator can run terminal-only steps from a phone-only operator -- `[running]`
-- **#7501** -- bug(hooks,agy): agent-hooks live probe runs PATH deft-hook instead of pinned runtime and hides probed path/stdout on failure -- `[running]`
-- **#7502** -- bug(hooks,agy): invoke_subagent unconditionally denied on Antigravity with unactionable agy CLI recovery -- `[running]`
-- **#7504** -- bug(hooks): worktree rebase across directive-runtime pin bump deadlocks pre-commit with AC9.7 -- `[running]`
-- **#7505** -- bug(hooks,agy): shell session:start mints a UUID lease that conflicts with agy's host:agy:v1 session ID -- `[running]`
-- **#7506** -- bug(scope): #4007 multi-active guard blocks writing the new active briefs needed to bind workers -- `[running]`
-- **#7507** -- docs(cli): disable-host-hooks usage text and hook-runtime-unavailable.md omit agy -- `[running]`
-- **#7508** -- bug(hooks,agy): opt-out deletes .agents/deft-hook-*.mjs while live agy sessions still call it (MODULE_NOT_FOUND) -- `[running]`
-- **#7518** -- bug(review-cycle): a rebased or amended PR head gets no Greptile review when Greptile only reviews new pushes, so pr:watch stalls -- `[running]`
+- **#7546** -- [framework-gap] BLOCKER verify:ac clause-walk treats English possessive apostrophes as a single-quoted literal token -- `[running]`
 
 ## Proposed
 
@@ -57,8 +50,25 @@ _Scopes not yet promoted to pending. Orientation only — not a substitute for `
 
 ## Completed
 
-_Showing 25 of 2137 completed scopes (newest first). Full history: lifecycle `completed/` (or `task report` when available)._
+_Showing 25 of 2154 completed scopes (newest first). Full history: lifecycle `completed/` (or `task report` when available)._
 
+- **#7432** -- [framework-gap] scope:complete clause walk reads HEAD instead of --merge-commit, breaking close-out after later refactors -- `[completed]`
+- **#7587** -- fix(scope): scope:confess and scope:complete use the same acceptance sentence list -- `[completed]`
+- **#7579** -- bug(hooks,agy): admitted read-only research subagent overwrites .deft/applying-host.json and permanently locks parent out of mutation session:start -- `[completed]`
+- **#7563** -- [framework-gap] Antigravity (agy) hook denies isolated write-capable invoke_subagent (TypeName: "self", Workspace: "share"|"branch"), blocking parallel subagent fixes -- `[completed]`
+- **#7571** -- fix(scope): single-story scope:complete advises finalize-cohort instead of refusing (#7562 item 7) -- `[completed]`
+- **#7567** -- fix(hooks): #6136 plant rule denies read-only git diff | grep secret scan (#7561 part 4) -- `[completed]`
+- **#7564** -- fix(hooks,agy): pin/root-mismatch recovery admits pass host to hookShellCommand (#7561 part 1) -- `[completed]`
+- **#7547** -- [framework-gap] Antigravity (agy) pr:watch hits Tier-1 bounded-pr-watch-deny and review-monitor:register lacks an agy primitive -- `[completed]`
+- **#7545** -- feat(review-cycle): agents give Greptile feedback (+1/-1 reactions and a reason) on review comments they handle -- `[completed]`
+- **#7504** -- bug(hooks): worktree rebase across directive-runtime pin bump deadlocks pre-commit with AC9.7 -- `[completed]`
+- **#7518** -- bug(review-cycle): a rebased or amended PR head gets no Greptile review when Greptile only reviews new pushes, so pr:watch stalls -- `[completed]`
+- **#7506** -- bug(scope): #4007 multi-active guard blocks writing the new active briefs needed to bind workers -- `[completed]`
+- **#7507** -- docs(cli): disable-host-hooks usage text and hook-runtime-unavailable.md omit agy -- `[completed]`
+- **#7505** -- bug(hooks,agy): shell session:start mints a UUID lease that conflicts with agy's host:agy:v1 session ID -- `[completed]`
+- **#7501** -- bug(hooks,agy): agent-hooks live probe runs PATH deft-hook instead of pinned runtime and hides probed path/stdout on failure -- `[completed]`
+- **#7508** -- bug(hooks,agy): opt-out deletes .agents/deft-hook-*.mjs while live agy sessions still call it (MODULE_NOT_FOUND) -- `[completed]`
+- **#7502** -- bug(hooks,agy): invoke_subagent unconditionally denied on Antigravity with unactionable agy CLI recovery -- `[completed]`
 - **#7450** -- [framework-gap] Deposited 5-second SessionStart hook timeout is routinely exceeded on Windows (4.9s-6.5s measured on agy 1.5.18) -- `[completed]`
 - **#7446** -- [framework-gap] deft verify:session-ritual -- --tier=gated prints a false foreign-occupant denial to the lease owner on Antigravity -- `[completed]`
 - **#7416** -- bug(hooks,win32): agent_hooks live-probe timeouts on non-active hosts block every gated write, and session:ready cannot recover -- `[completed]`
@@ -67,21 +77,4 @@ _Showing 25 of 2137 completed scopes (newest first). Full history: lifecycle `co
 - **#7445** -- [framework-gap] Antigravity PreToolUse hook blocks writes to host artifact directory (~/.gemini/antigravity/brain/<conversation-id>) as a configuration area -- `[completed]`
 - **#7442** -- [framework-gap] Antigravity PreToolUse hook unconditionally denies ask_question because normalizeAgyHookPayload drops toolCall.args.questions -- `[completed]`
 - **#7440** -- [framework-gap] BLOCKER Deposited .agents/hooks.json uses grouped SessionStart shape, causing agy 1.5.18 to reject the entire file and fail open on all PreToolUse hooks -- `[completed]`
-- **#7347** -- feat(harness): agy host deposit-doctor slice (#7332) -- `[completed]`
-- **#6826** -- bug(spec): task spec:render deletes about 23k lines of SPECIFICATION.md -- `[completed]`
-- **#7413** -- docs(scm): github.md quotes the old merge-gate aggregator guard (always()) after #7408 -- `[completed]`
-- **#7378** -- feat(harness): admit agy hook activation under sort-last + doctor integrity mitigation (#7332) -- `[completed]`
-- **#7014** -- ci: merge-gate job has no timeout, so a hung merge-group run holds the queue for 6 hours -- `[completed]`
-- **#7346** -- feat(harness): agy host classify-identity slice (#7332) -- `[completed]`
-- **#7345** -- feat(harness): agy host observe slice (#7332) -- `[completed]`
-- **#7358** -- [framework-gap] Replace retiring gemini-3.8-flash-high in AGY design-critique critic seat before Nov 30, 2026 sunset -- `[completed]`
-- **#7384** -- fix(test): stub the #7252 slow-path gate in open-umbrella-warning test so it stays offline (#7265) -- `[completed]`
-- **#6424** -- bug(ci): one-pr-unit-merge-group fails on every merge-queue run with "missing constituent PR" -- `[completed]`
-- **#7252** -- Refuse a one-story scope:complete when another merged story is still active -- `[completed]`
-- **#7351** -- [framework-gap] Admit same-repo Claude/Directive linked worktrees under host-hook root check (split from #7349) -- `[completed]`
-- **#7328** -- release: Step 5 must not re-test tip when merge-gate already green -- `[completed]`
-- **#7352** -- [framework-gap] Claude host-hook matcher gates host MCP/UI tools (split from #7349) -- `[completed]`
-- **#7265** -- Nightly lane red: Nightly coverage (Linux) -- `[completed]`
-- **#7327** -- release:run: dry-run dirties tree then clean-tree readiness fails -- `[completed]`
-- **#7326** -- release: drop github-issue triage cache fetch-all as hard Phase 1 preflight (#4399) -- `[completed]`
 
