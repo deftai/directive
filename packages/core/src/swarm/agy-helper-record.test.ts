@@ -4,6 +4,7 @@
  * revoked story or claim, a claim file copied from another worktree, bad ids.
  */
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -156,6 +157,34 @@ describe("claim", () => {
     // A different helper cannot take the half-claimed story.
     const other = claim(2);
     expect(other.ok && other.claim.storyId).toBe("s2");
+  });
+
+  it("keeps the story claim when the helper file is mid-write, and the next start finishes it", () => {
+    admit("s1");
+    const dir = join(common, AGY_HELPER_STORE_DIR, PARENT);
+    const mine = join(
+      dir,
+      `helper-${createHash("sha256")
+        .update(
+          process.platform === "win32" ? helper(1).helperRoot.toLowerCase() : helper(1).helperRoot,
+        )
+        .digest("hex")
+        .slice(0, 32)}.json`,
+    );
+    writeFileSync(mine, "");
+    const first = claim(1);
+    expect(first.ok).toBe(false);
+    expect(existsSync(join(dir, "claim-s1.json"))).toBe(true);
+    // The overlapping writer finishes its helper file; a retry then completes the claim.
+    writeFileSync(
+      mine,
+      JSON.stringify({
+        story_id: "s1",
+        helper_root: helper(1).helperRoot,
+        helper_leaf: helper(1).helperLeaf,
+      }),
+    );
+    expect(claim(1)).toMatchObject({ ok: true });
   });
 
   it("restores a binding lost after both claim files were written", () => {

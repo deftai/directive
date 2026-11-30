@@ -372,6 +372,10 @@ export function claimAgyHelperStory(input: {
         theirs?.helper_root === input.helperRoot &&
         theirs?.helper_leaf === input.helperLeaf;
       if (!sameClaim) {
+        // A helper file that cannot be read yet may be mid-write by the overlapping
+        // setup: keep the claim (the next session:start finishes it) and report a retry.
+        if (theirs === null)
+          return failed("the helper's claim is being written; run session:start again");
         removeQuiet(input.commonDir, storeRel(input.parentId, `claim-${story.storyId}.json`));
         return failed("this helper worktree already holds a claim");
       }
