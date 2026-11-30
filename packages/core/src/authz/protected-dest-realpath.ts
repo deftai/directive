@@ -12,6 +12,7 @@ import {
   isOutsideProjectRootWrite,
 } from "../hooks/outside-project-root.js";
 import { destLiteralIsRelativeProtected, harvestDestsOfWriteForRealpath } from "./classify.js";
+import { pathIsSpawnSeatStoreDir } from "./protected-store-dirs.js";
 
 function posixRelative(fromAbs: string, toAbs: string): string {
   return relative(fromAbs, toAbs).split(sep).join("/").replace(/\\/g, "/");
@@ -19,6 +20,7 @@ function posixRelative(fromAbs: string, toAbs: string): string {
 
 function relIsProtectedDirectiveDest(relPosix: string): boolean {
   const p = relPosix.replace(/\\/g, "/").toLowerCase();
+  if (pathIsSpawnSeatStoreDir(p)) return true;
   if (p === ".deft/authz" || p.startsWith(".deft/authz/")) return true;
   if (p === ".deft/approved-scope" || p.startsWith(".deft/approved-scope/")) return true;
   const segments = p.split("/").filter((s) => s.length > 0);

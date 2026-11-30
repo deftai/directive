@@ -23,6 +23,7 @@ import {
   resolvedDestIsPayloadRootProtected,
   shellCommandHasPayloadRootProtectedDestAfterRealpath,
 } from "./protected-dest-realpath.js";
+import { pathIsSpawnSeatStoreDir } from "./protected-store-dirs.js";
 import type { AuthzOperation } from "./types.js";
 
 export type AuthzClassifiedOp =
@@ -1362,6 +1363,7 @@ function pathishIsProtectedDest(pathish: string): boolean {
   return (
     pathishIsAuthzDir(pathish) ||
     pathishIsApprovedScopeDir(pathish) ||
+    pathIsSpawnSeatStoreDir(pathish) ||
     pathishMentionsKillSwitch(pathish)
   );
 }
@@ -2083,7 +2085,8 @@ function zipLiteralIsProtectedDest(word: string, windowsSeparators = false): boo
   if (literal.startsWith("~/")) return false;
   if (
     zipLiteralHasDirSegment(literal, ".deft/authz") ||
-    zipLiteralHasDirSegment(literal, ".deft/approved-scope")
+    zipLiteralHasDirSegment(literal, ".deft/approved-scope") ||
+    pathIsSpawnSeatStoreDir(literal)
   ) {
     return true;
   }
@@ -5135,7 +5138,11 @@ function pathishIsApprovedScopeDir(pathish: string): boolean {
 }
 
 function pathishIsSettingsStoreDir(pathish: string): boolean {
-  return pathishIsAuthzDir(pathish) || pathishIsApprovedScopeDir(pathish);
+  return (
+    pathishIsAuthzDir(pathish) ||
+    pathishIsApprovedScopeDir(pathish) ||
+    pathIsSpawnSeatStoreDir(pathish)
+  );
 }
 
 /** After `>` at `gtIndex`, skip the rest of the redirect operator and return dest. */
