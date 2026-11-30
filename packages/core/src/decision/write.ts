@@ -87,21 +87,29 @@ function mergeInput(options: DecisionWriteInput, projectRoot: string): Record<st
   return out;
 }
 
-/** Parse a scope xBRIEF; the error names the file and the underlying parse error (#7582). */
-function parseScopeJson(raw: string, scopeRelPath: string): unknown {
+/**
+ * Why a scope file cannot take a pointer, or null when it is a readable JSON file.
+ * Names the file and the underlying parse error (#7582). Returns a reason, never throws.
+ */
+export function scopeUnreadableReason(projectRoot: string, scopeRelPath: string): string | null {
+  const scopeAbs = resolve(projectRoot, scopeRelPath);
+  if (!existsSync(scopeAbs)) {
+    return `scope xBRIEF not found: ${scopeRelPath}`;
+  }
+  if (!/\.json$/i.test(scopeAbs)) {
+    return `scope xBRIEF is not a JSON file (expected *.json): ${scopeRelPath}`;
+  }
   try {
-    return JSON.parse(raw);
+    JSON.parse(readFileSync(scopeAbs, "utf8"));
+    return null;
   } catch (err) {
-    throw new Error(
-      `could not parse ${scopeRelPath} as JSON: ${err instanceof Error ? err.message : String(err)}`,
-    );
+    return `could not parse ${scopeRelPath} as JSON: ${err instanceof Error ? err.message : String(err)}`;
   }
 }
 
 /** True for an issue-style ref (`#7582`, `7582`) that names no xBRIEF file (#7582). */
 export function isIssueRefScope(scopeRef: string): boolean {
-  const s = scopeRef.trim();
-  return s.startsWith("#") || /^\d+$/.test(s);
+  return /^#?\d+$/.test(scopeRef.trim());
 }
 
 /**
@@ -121,15 +129,12 @@ export function appendScopeDecisionPointer(
   if (!existsSync(scopeAbs)) {
     throw new Error(`scope xBRIEF not found: ${scopeRelPath}`);
   }
-  if (!/\.json$/i.test(scopeAbs)) {
-    throw new Error(`scope xBRIEF is not a JSON file (expected *.json): ${scopeRelPath}`);
-  }
 
   const pointerNeedle = decisionRelPath;
   const maxAttempts = 4;
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     const raw = readFileSync(scopeAbs, "utf8");
-    const doc: unknown = parseScopeJson(raw, scopeRelPath);
+    const doc: unknown = JSON.parse(raw);
     if (doc === null || typeof doc !== "object" || Array.isArray(doc)) {
       throw new Error(`invalid scope xBRIEF JSON: ${scopeRelPath}`);
     }
@@ -163,7 +168,7 @@ export function appendScopeDecisionPointer(
     // Verify pointer survived concurrent replace.
     try {
       const verifyRaw = readFileSync(scopeAbs, "utf8");
-      const verifyDoc: unknown = parseScopeJson(verifyRaw, scopeRelPath);
+      const verifyDoc: unknown = JSON.parse(verifyRaw);
       const vPlan = (verifyDoc as Record<string, unknown>)?.plan as
         | Record<string, unknown>
         | undefined;
@@ -299,10 +304,16 @@ export function runDecisionWrite(options: DecisionWriteInput): DecisionWriteResu
         "no scope pointer attached.\n";
     } else if (firstScope !== undefined && options.standalone !== true) {
       const scopeRel = firstScope;
-      try {
-        appendScopeDecisionPointer(projectRoot, scopeRel, relPath, record.decision);
-        scopePath = scopeRel;
-      } catch (err) {
+      let attachFailure = scopeUnreadableReason(projectRoot, scopeRel);
+      if (attachFailure === null) {
+        try {
+          appendScopeDecisionPointer(projectRoot, scopeRel, relPath, record.decision);
+          scopePath = scopeRel;
+        } catch (err) {
+          attachFailure = err instanceof Error ? err.message : String(err);
+        }
+      }
+      if (attachFailure !== null) {
         return {
           outcome: "error-io",
           exitCode: 2,
@@ -311,9 +322,9 @@ export function runDecisionWrite(options: DecisionWriteInput): DecisionWriteResu
           record: recordOut,
           message:
             `[deft decision] Decision file WAS written: ${relPath}\n` +
-            `Error: failed to attach scope pointer to ${scopeRel}: ` +
-            `${err instanceof Error ? err.message : String(err)}\n` +
-            "  To retry: fix the --scope path and re-run with --force, or add the line " +
+            `Error: failed to attach scope pointer to ${scopeRel}: ${attachFailure}\n` +
+            "  To retry: fix the --scope path and re-run with the same --id and " +
+            `--timestamp ${record.timestamp} plus --force, or add the line ` +
             `"- ${relPath}" to plan.narratives.Decisions in the scope xBRIEF by hand.\n`,
         };
       }

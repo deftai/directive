@@ -149,6 +149,19 @@ describe("runDecisionWrite", () => {
     expect(existsSync(join(root, result.path as string))).toBe(true);
   });
 
+  it("does not treat a #-prefixed file name as an issue ref (#7582)", () => {
+    const root = makeProject();
+    const scope = "xbrief/active/#7582.xbrief.json";
+    writeFileSync(
+      join(root, scope),
+      JSON.stringify({ xBRIEFInfo: { version: "0.8" }, plan: { id: "x", narratives: {} } }),
+      "utf8",
+    );
+    const result = runDecisionWrite({ ...baseInput, scope, projectRoot: root });
+    expect(result.exitCode).toBe(0);
+    expect(result.scopePath).toBe(scope);
+  });
+
   it("refuses a non-.json scope file without JSON-parsing it (#7582)", () => {
     const root = makeProject();
     const scope = "xbrief/active/#7582.md";
