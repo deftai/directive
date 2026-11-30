@@ -21,7 +21,7 @@
  * analysed; only the redirects, file verbs and git commands named above are.
  */
 
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import { matchAny } from "../../orchestration/pathspec.js";
 import { classifyShellWriteTargets } from "../shell-write-targets.js";
@@ -63,9 +63,18 @@ export const NO_CLAIM_HELPER_STATE: AgyHelperState = {
 export interface AgyHelperFenceFs {
   /** Resolve links; null when the path does not exist. */
   readonly realpath: (p: string) => string | null;
+  /** True when the (resolved) path is an existing directory. Absent means no. */
+  readonly isDir?: (p: string) => boolean;
 }
 
 export const defaultAgyHelperFenceFs: AgyHelperFenceFs = {
+  isDir(p) {
+    try {
+      return statSync(p).isDirectory();
+    } catch {
+      return false;
+    }
+  },
   realpath(p) {
     try {
       return existsSync(p) ? realpathSync.native(p) : null;
@@ -338,7 +347,10 @@ function judgeGit(
   if (GIT_READ.has(sub)) return null;
   if (sub === "rebase") {
     // `git rebase <upstream> <branch>` checks out and rewrites <branch>.
-    const pos = args.filter((a) => !a.startsWith("-"));
+    // `--onto <newbase>` takes a separate value; it is not the upstream or the branch.
+    const onto = args.findIndex((a) => a === "--onto");
+    const rest = onto === -1 ? args : args.filter((_, i) => i !== onto + 1);
+    const pos = rest.filter((a) => !a.startsWith("-"));
     if (pos.length > 2 || (pos.length === 2 && !own.has(refName(pos[1] as string)))) {
       return gitDeny(sub, "would rewrite a branch other than the helper's own");
     }
@@ -394,9 +406,16 @@ function redirectTargets(segment: string): string[] {
 }
 
 /** Targets a file verb writes, or a denial when the form cannot be read. */
+function trimTrailingSeparators(p: string): string {
+  let end = p.length;
+  while (end > 0 && (p[end - 1] === "/" || p[end - 1] === "\\")) end -= 1;
+  return p.slice(0, end);
+}
+
 function verbTargets(
   verb: string,
   args: readonly string[],
+  isDir: (p: string) => boolean,
 ): { readonly targets: string[] } | { readonly deny: string } {
   if (COPY_VERBS.has(verb)) {
     const targets: string[] = [];
@@ -415,18 +434,22 @@ function verbTargets(
           return { deny: `${verb} uses an option the fence cannot read (${a})` };
       } else pos.push(a);
     }
-    if (targets.length === 0 && pos.length > 0) targets.push(pos[pos.length - 1] as string);
-    // A destination may be a directory: the files made in it carry the source names.
+    // A directory destination (-t, a trailing separator, or an existing directory)
+    // receives files that carry the source names, so check those final paths.
     const dirs = [...targets];
+    if (targets.length === 0 && pos.length > 0) {
+      const dest = pos[pos.length - 1] as string;
+      targets.push(dest);
+      if (/[\\/]$/.test(dest) || isDir(dest)) dirs.push(dest);
+    }
     for (const d of dirs) {
+      const dir = trimTrailingSeparators(d);
       for (const s of pos) {
         const base = s
           .split(/[\\/]+/)
           .filter((x) => x.length > 0)
           .pop();
-        if (base !== undefined && base !== "." && base !== "..") {
-          targets.push(`${d.replace(/[\\/]+$/, "")}/${base}`);
-        }
+        if (base !== undefined && base !== "." && base !== "..") targets.push(`${dir}/${base}`);
       }
     }
     // A move removes its sources, so they are written too.
@@ -438,10 +461,11 @@ function verbTargets(
 
 function shellTargets(
   tokens: readonly string[],
+  isDir: (p: string) => boolean,
 ): { readonly targets: string[] } | { readonly deny: string } {
   const verb = (tokens[0] ?? "").toLowerCase();
   const args = tokens.slice(1);
-  if (FILE_VERBS.has(verb)) return verbTargets(verb, args);
+  if (FILE_VERBS.has(verb)) return verbTargets(verb, args, isDir);
   if ((verb === "sed" || verb === "perl") && tokens.some((a) => /^-[a-zA-Z]*i/.test(a))) {
     return { targets: args.filter((a) => !a.startsWith("-")).slice(1) };
   }
@@ -471,7 +495,10 @@ function judgeShell(command: string, ctx: PathContext, current: string): string 
       if (why !== null) return why;
       targets.push(...gitFileTargets(tokens));
     } else {
-      const found = shellTargets(tokens);
+      const found = shellTargets(tokens, (p) => {
+        const abs = ctx.f.p.isAbsolute(p) ? p : `${ctx.helperRoot}${ctx.f.p.sep}${p}`;
+        return ctx.fs.isDir?.(realResolve(ctx.f, ctx.fs, abs)) === true;
+      });
       if ("deny" in found) return found.deny;
       targets.push(...found.targets, ...classifyShellWriteTargets(seg).map((t) => t.path));
     }

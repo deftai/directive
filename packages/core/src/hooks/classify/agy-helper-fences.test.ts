@@ -115,6 +115,23 @@ describe("agy helper fences (#7608)", () => {
     expect(sh("cp /tmp/a.ts src/", wide).verdict).toBe("allow");
   });
 
+  it("allows a copy to a file path that matches the glob, and checks an existing directory", () => {
+    expect(sh("cp /tmp/template changelog.d/7608-x.md").verdict).toBe("allow");
+    const wide: AgyHelperState = { ...ready, claim: { ...claim, fileScope: [".agents/**"] } };
+    const o = {
+      platform: "linux" as const,
+      fs: { realpath: () => null, isDir: (p: string) => p === `${HELPER}/.agents` },
+    };
+    expect(denied(sh("cp /tmp/hooks.json .agents", wide, o))).toBe(true);
+    expect(sh("cp /tmp/x.json .agents/x.json", wide, o).verdict).toBe("allow");
+  });
+
+  it("allows a rebase with --onto and still denies another branch", () => {
+    expect(sh("git rebase --onto master old-base").verdict).toBe("allow");
+    expect(sh("git rebase --onto master old-base feat/7608-story").verdict).toBe("allow");
+    expect(denied(sh("git rebase --onto master old-base other-branch"))).toBe(true);
+  });
+
   it("reads copy and move arguments as source and destination", () => {
     const f = "packages/core/src/hooks";
     expect(sh(`cp /tmp/template ${f}/new.ts`).verdict).toBe("allow");
