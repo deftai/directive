@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7659",
-    "updated": "2026-11-30T09:53:15Z"
+    "updated": "2026-11-30T10:43:54Z"
   },
   "plan": {
     "title": "[AppSec] HIGH subprocess-scm-02",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "AppSec finding subprocess-scm-02 (high). The release CLI copies --base-branch into config without the #5364 branch-name grammar check, and the value is later used as a git fetch and push argument. This story validates the value at the release and release:run entry points and routes the fetch and push argv through the existing tracking-fetch helper and a `--` separator.",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7659",
@@ -19,26 +19,47 @@
     "items": [
       {
         "title": "`release --base-branch` (both `--base-branch v` and `--base-branch=v`) and `release:run` refuse a value that fails the #5364 branch-name grammar (`assertSafeBranchName`) before any git argv is built. Artifact: packages/core/src/release/flags.ts",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.1",
         "narrative": {
           "Acceptance": "Given a --base-branch value that fails the branch-name grammar (leading dash or colon), when release or release:run parses flags, then it exits with a config error and no git command is spawned."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "2edc14df70c92180ad4faa6ac26922ade9bf2c09",
+          "recorded_at": "2026-11-30T10:43:54Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Release fetch sites (run, run-readiness, ci-reuse, finish, release-pr) use `trackingFetchArgv`, and the release push places `--` before the ref names. Artifact: packages/core/src/release/git.ts",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.2",
         "narrative": {
           "Acceptance": "Given a valid base branch, when release fetches it, then the git argv comes from trackingFetchArgv; and pushRelease passes `--` before the ref names."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "2edc14df70c92180ad4faa6ac26922ade9bf2c09",
+          "recorded_at": "2026-11-30T10:43:54Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Tests show leading-dash and colon-shaped names are refused before any spawn, and normal names (master, main, release/vX) still work. Artifact: packages/core/src/release/flags.test.ts",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.3",
         "narrative": {
           "Acceptance": "Given leading-dash and colon-shaped names, when parsed, then they are refused before any spawn; given master, main or release/vX, then release flags and fetch argv still work."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "2edc14df70c92180ad4faa6ac26922ade9bf2c09",
+          "recorded_at": "2026-11-30T10:43:54Z",
+          "recorded_by": "scope:complete"
         }
       }
     ],
@@ -118,6 +139,35 @@
         "github_issue_id": 6692999666,
         "origin": "deftai/directive#7659",
         "id": "github.issue.6692999666"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "e5229aed31c7fc894aefac6b2ab431663b7915c4",
+        "prNumber": 7666,
+        "prBase": "master",
+        "mergeCommit": "2edc14df70c92180ad4faa6ac26922ade9bf2c09",
+        "deliveryBranch": "master",
+        "deliveryCommit": "2edc14df70c92180ad4faa6ac26922ade9bf2c09",
+        "verifiedAt": "2026-11-30T10:43:54Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7664
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T10:43:54Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T10:43:54Z"
       }
     },
     "acceptance": {
@@ -163,6 +213,6 @@
       "ambiguity_attestation": "none_found"
     },
     "id": "github.issue.6692999666",
-    "updated": "2026-11-30T09:53:15Z"
+    "updated": "2026-11-30T10:43:54Z"
   }
 }

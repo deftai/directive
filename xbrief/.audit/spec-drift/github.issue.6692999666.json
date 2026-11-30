@@ -1,0 +1,13 @@
+{
+  "scopeId": "github.issue.6692999666",
+  "unresolved": [
+    {
+      "scopeId": "github.issue.6692999666",
+      "reason": "shape-changing completion missing x-directive/specImpact (none|delta|new)",
+      "specImpact": null,
+      "completedAt": "2026-11-30T10:47:42Z"
+    }
+  ],
+  "coverage": [],
+  "shadowFindings": []
+}
