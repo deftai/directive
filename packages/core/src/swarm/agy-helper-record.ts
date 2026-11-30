@@ -272,20 +272,53 @@ export function readAgyHelperClaim(input: {
   };
 }
 
-/**
- * The helper's first `session:start` claim: exactly one admitted, unclaimed, unrevoked
- * story, atomically, plus the helper's own story-binding record. A helper that already
- * holds a claim gets that claim back (no second story). Writes nothing else.
- */
-export function claimAgyHelperStory(input: {
+interface ClaimInput {
   readonly commonDir: string;
   readonly parentId: string;
   readonly helperRoot: string;
   readonly helperLeaf: string;
-}): AgyHelperRecordResult<{
+}
+type ClaimResult = AgyHelperRecordResult<{
   readonly claim: AgyHelperClaimRecord;
   readonly alreadyClaimed: boolean;
-}> {
+}>;
+
+/** A setup lock older than this is a crashed setup and is taken over. */
+const SETUP_LOCK_STALE_MS = 60_000;
+
+/**
+ * The helper's first `session:start` claim: exactly one admitted, unclaimed, unrevoked
+ * story, atomically, plus the helper's own story-binding record. A helper that already
+ * holds a claim gets that claim back (no second story). Setup of one helper is
+ * serialized by an exclusive lock file, so two overlapping `session:start` calls of the
+ * same helper cannot each take a story; the loser is told to run it again.
+ */
+export function claimAgyHelperStory(input: ClaimInput): ClaimResult {
+  const bad = idsOk(input.parentId);
+  if (bad !== null) return failed(bad);
+  const lockRel = storeRel(
+    input.parentId,
+    helperFileName(input.helperRoot).replace(/\.json$/, ".lock"),
+  );
+  let held = createOnce(input.commonDir, lockRel, { at: Date.now() });
+  if (held === false) {
+    const at = readJson(input.commonDir, lockRel)?.at;
+    if (typeof at === "number" && Date.now() - at > SETUP_LOCK_STALE_MS) {
+      removeQuiet(input.commonDir, lockRel);
+      held = createOnce(input.commonDir, lockRel, { at: Date.now() });
+    }
+  }
+  if (held !== true) {
+    return failed("another setup of this helper is running; run session:start again");
+  }
+  try {
+    return claimLocked(input);
+  } finally {
+    removeQuiet(input.commonDir, lockRel);
+  }
+}
+
+function claimLocked(input: ClaimInput): ClaimResult {
   const bad = idsOk(input.parentId);
   if (bad !== null) return failed(bad);
   const helperRel = storeRel(input.parentId, helperFileName(input.helperRoot));

@@ -159,6 +159,31 @@ describe("claim", () => {
     expect(other.ok && other.claim.storyId).toBe("s2");
   });
 
+  it("serializes one helper's setup with a lock: a live lock refuses, a stale one is taken over", () => {
+    admit("s1");
+    admit("s2");
+    const dir = join(common, AGY_HELPER_STORE_DIR, PARENT);
+    mkdirSync(dir, { recursive: true });
+    const key =
+      process.platform === "win32" ? helper(1).helperRoot.toLowerCase() : helper(1).helperRoot;
+    const lock = join(
+      dir,
+      `helper-${createHash("sha256").update(key).digest("hex").slice(0, 32)}.lock`,
+    );
+    writeFileSync(lock, JSON.stringify({ at: Date.now() }));
+    const busy = claim(1);
+    expect(busy.ok).toBe(false);
+    // Nothing was claimed while the other setup holds the lock.
+    expect(listAgyHelperAdmissions(common, PARENT).every((a) => a.claimedBy === null)).toBe(true);
+    writeFileSync(lock, JSON.stringify({ at: Date.now() - 10 * 60_000 }));
+    expect(claim(1)).toMatchObject({ ok: true });
+    expect(existsSync(lock)).toBe(false);
+    // Exactly one story was taken.
+    expect(
+      listAgyHelperAdmissions(common, PARENT).filter((a) => a.claimedBy !== null),
+    ).toHaveLength(1);
+  });
+
   it("keeps the story claim when the helper file is mid-write, and the next start finishes it", () => {
     admit("s1");
     const dir = join(common, AGY_HELPER_STORE_DIR, PARENT);
