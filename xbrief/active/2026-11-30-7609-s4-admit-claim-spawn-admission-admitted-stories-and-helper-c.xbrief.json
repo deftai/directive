@@ -1,0 +1,252 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7609",
+    "updated": "2026-11-30T05:41:38Z"
+  },
+  "plan": {
+    "title": "s4-admit-claim: spawn admission, admitted stories and helper claim (#7580)",
+    "status": "running",
+    "narratives": {
+      "Description": "s4-admit-claim: spawn admission, admitted stories and helper claim (#7580)",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7609",
+      "Overview": "- Admitted stories and spawn admission. The parent records the stories it admits for helpers in a record in the git common dir, keyed by the parent conversation id, with an agent command (no operator approval per spawn). `invoke_subagent` with exactly `TypeName: \"self\"` and `Workspace: \"share\"` is allowed only when the parent has a ready gated ritual, a live occupancy lease and at least one admitted, unclaimed story. It uses its own agy destination kind, not `host-isolation`. `HOSTS_THAT_REROOT` is unchanged.\n- Helper claim and helper session state. The helper's first `session:start` claims exactly one admitted, unclaimed story from that record, atomically, and writes the story binding for its own worktree path in the git common dir. The claim is the only helper write into the git common dir other than git's own writes for its branch: one atomic step that writes only its claim entry in the admitted-story record and the binding record for its own worktree path, Before the helper's ritual is ready, the only gated writes allowed are the helper's own `session:start` setup: this claim, and the helper's own ritual state, occupancy lease and applying-host record in its own worktree. Every other helper write stays denied until that setup succeeds. A story already claimed is refused. A claim is not rewritten by later parent changes; the parent may revoke it, and then the helper's writes deny. The helper's ritual, occupancy lease and applying-host are written only in its own worktree, under its own id; it never renews, releases or overwrites the parent's lease or applying-host. A helper's lease does not block its parent's claim through the #4445 sibling fence. Before a claim, every gated write by the helper is denied. Each helper write re-checks its own lease, its ritual and its claim.\n- Still denied. `Workspace: \"branch\"`; every `TypeName` other than `\"self\"`; `TypeName: \"self\"` with `Workspace` absent or `\"inherit\"`; any spawn from inside a helper; `run_workflow` and `swarm`. The research admission from #7563 is unchanged.\n- `invoke_subagent` with exactly `TypeName: \"self\"` and `Workspace: \"share\"` is allowed only with a ready gated ritual, a live lease and an admitted, unclaimed story; it uses the agy destination kind; `HOSTS_THAT_REROOT` is unchanged.\n- `Workspace: \"branch\"`, `TypeName` values other than `\"self\"` (except the existing `\"research\"` admission from #7563, unchanged), `self` with `Workspace` absent or `\"inherit\"`, a spawn from inside a helper, `run_workflow` and `swarm` are denied.\n- A helper's first `session:start` claims exactly one story atomically and writes only its claim entry and its own binding record in the git common dir; a second claim of the same story is refused; a revoked claim denies the helper's writes; other writes before a claim are denied.\n- A helper's `session:start` leaves the parent's lease and applying-host record unchanged, and the parent can claim again on its checkout while a helper holds a lease.\n- An end-to-end test takes an unclaimed, unready helper through its first `session:start` (claim, ritual state, occupancy lease, applying-host) to its first allowed write inside its story's `file_scope`; any other helper write before that setup succeeds is denied.\n- Spawn admission tests run with the helper fences active, and `self` + `share` stays denied in every build that does not contain them.\n\n",
+      "Constraint": "- A user-level `~/.gemini/config/hooks.json` deposit in this arc (operator decision (a), comment 7265796654; 7265712333 answer 1 and 7265712589 answer 1 asked for a backstop, met by item 4).\n- Trusting a workspace `zzzz-directive` entry by its name alone (all three critics, finding 1).\n- Judging an unmatched shape as an ordinary session (7265712333 finding 3; 7265712589 finding 2).\n- One parent-keyed record that binds every child to one story (7265712047 finding 3; 7265712333 finding 4).\n- Mapping `share` to `host-isolation` or adding `agy` to `HOSTS_THAT_REROOT` (#7563 record 7261259796).\n- Admitting `branch`, or any `TypeName` other than exactly `\"self\"`.",
+      "Labels": "swarm, agent-experience, framework-gap",
+      "ImplementationPlan": "Add swarm/agy-helper-record.ts: the admitted-story record in the git common dir (one admit file and one claim file per story, created exclusively, plus a per-helper-worktree claim file so a helper claims exactly one; revoke marker), the helper claim that also writes the helper's own story-binding record, and a reader that builds the fence state (claim, own ritual, own branch). Replace the no-claim default of the agyHelperState seam with that reader. Add the helper setup exception to the fence: an unclaimed or unready helper may run only its own session:start / session:ready (no project-root or path flags); every other write stays denied. In session-start, a helper worktree (agy worktrees folder shape plus a parent record) claims at its first session:start and writes only its own ritual, lease and applying-host in its own worktree. Add the agy helper spawn pair (exactly TypeName self + Workspace share) as its own destination kind in spawn-occupancy.ts (HOSTS_THAT_REROOT unchanged); the dispatcher admits it only with the parent's ready gated ritual, a live lease and an admitted unclaimed story, and a spawn from a helper stays denied. Add the parent agent verb agy:admit-story (admit, revoke, list). Tests: a negative test for every admission mismatch, the claim edge cases, setup-exception boundaries, double-firing hooks agreeing, and an end-to-end test from an unready helper to its first allowed write. OUT OF SCOPE: delivery (branch rename, push, PR), the agy deny text, the swarm agy row and the agy host docs (s5-delivery). Residual, stated in docs later: a program that writes by itself (node -e, a package script) is not analysed by the shell fences, the same as Directive's existing rule that unrecognized shell forms remain outside coverage."
+    },
+    "items": [
+      {
+        "title": "Admitted stories and spawn admission. The parent records the stories it admits for helpers in a record in the git common dir, keyed by the parent conversation id, with an agent command (no operator approval per spawn). `invoke_subagent` with exactly `TypeName: \"self\"` and `Workspace: \"share\"` is allowed only when the parent has a ready gated ritual, a live occupancy lease and at least one admitted, unclaimed story. It uses its own agy destination kind, not `host-isolation`. `HOSTS_THAT_REROOT` is unchanged.",
+        "status": "proposed",
+        "id": "clause.1"
+      },
+      {
+        "title": "Helper claim and helper session state. The helper's first `session:start` claims exactly one admitted, unclaimed story from that record, atomically, and writes the story binding for its own worktree path in the git common dir. The claim is the only helper write into the git common dir other than git's own writes for its branch: one atomic step that writes only its claim entry in the admitted-story record and the binding record for its own worktree path, Before the helper's ritual is ready, the only gated writes allowed are the helper's own `session:start` setup: this claim, and the helper's own ritual state, occupancy lease and applying-host record in its own worktree. Every other helper write stays denied until that setup succeeds. A story already claimed is refused. A claim is not rewritten by later parent changes; the parent may revoke it, and then the helper's writes deny. The helper's ritual, occupancy lease and applying-host are written only in its own worktree, under its own id; it never renews, releases or overwrites the parent's lease or applying-host. A helper's lease does not block its parent's claim through the #4445 sibling fence. Before a claim, every gated write by the helper is denied. Each helper write re-checks its own lease, its ritual and its claim.",
+        "status": "proposed",
+        "id": "clause.2"
+      },
+      {
+        "title": "Still denied. `Workspace: \"branch\"`; every `TypeName` other than `\"self\"`; `TypeName: \"self\"` with `Workspace` absent or `\"inherit\"`; any spawn from inside a helper; `run_workflow` and `swarm`. The research admission from #7563 is unchanged.",
+        "status": "proposed",
+        "id": "clause.3"
+      },
+      {
+        "title": "`invoke_subagent` with exactly `TypeName: \"self\"` and `Workspace: \"share\"` is allowed only with a ready gated ritual, a live lease and an admitted, unclaimed story; it uses the agy destination kind; `HOSTS_THAT_REROOT` is unchanged.",
+        "status": "proposed",
+        "id": "clause.4"
+      },
+      {
+        "title": "`Workspace: \"branch\"`, `TypeName` values other than `\"self\"` (except the existing `\"research\"` admission from #7563, unchanged), `self` with `Workspace` absent or `\"inherit\"`, a spawn from inside a helper, `run_workflow` and `swarm` are denied.",
+        "status": "proposed",
+        "id": "clause.5"
+      },
+      {
+        "title": "A helper's first `session:start` claims exactly one story atomically and writes only its claim entry and its own binding record in the git common dir; a second claim of the same story is refused; a revoked claim denies the helper's writes; other writes before a claim are denied.",
+        "status": "proposed",
+        "id": "clause.6"
+      },
+      {
+        "title": "A helper's `session:start` leaves the parent's lease and applying-host record unchanged, and the parent can claim again on its checkout while a helper holds a lease.",
+        "status": "proposed",
+        "id": "clause.7"
+      },
+      {
+        "title": "An end-to-end test takes an unclaimed, unready helper through its first `session:start` (claim, ritual state, occupancy lease, applying-host) to its first allowed write inside its story's `file_scope`; any other helper write before that setup succeeds is denied.",
+        "status": "proposed",
+        "id": "clause.8"
+      },
+      {
+        "title": "Spawn admission tests run with the helper fences active, and `self` + `share` stays denied in every build that does not contain them.",
+        "status": "proposed",
+        "id": "clause.9"
+      }
+    ],
+    "tags": [
+      "swarm",
+      "agent-experience",
+      "framework-gap"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7609",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7609: s4-admit-claim: spawn admission, admitted stories and helper claim (#7580)"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/7580",
+        "type": "x-xbrief/refs",
+        "title": "Issue #7580"
+      }
+    ],
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per harvested lean item (9), in list order (#6333)",
+      "sentences": [
+        "Admitted stories and spawn admission. The parent records the stories it admits for helpers in a record in the git common dir, keyed by the parent conversation id, with an agent command (no operator approval per spawn). `invoke_subagent` with exactly `TypeName: \"self\"` and `Workspace: \"share\"` is allowed only when the parent has a ready gated ritual, a live occupancy lease and at least one admitted, unclaimed story. It uses its own agy destination kind, not `host-isolation`. `HOSTS_THAT_REROOT` is unchanged.",
+        "Helper claim and helper session state. The helper's first `session:start` claims exactly one admitted, unclaimed story from that record, atomically, and writes the story binding for its own worktree path in the git common dir. The claim is the only helper write into the git common dir other than git's own writes for its branch: one atomic step that writes only its claim entry in the admitted-story record and the binding record for its own worktree path, Before the helper's ritual is ready, the only gated writes allowed are the helper's own `session:start` setup: this claim, and the helper's own ritual state, occupancy lease and applying-host record in its own worktree. Every other helper write stays denied until that setup succeeds. A story already claimed is refused. A claim is not rewritten by later parent changes; the parent may revoke it, and then the helper's writes deny. The helper's ritual, occupancy lease and applying-host are written only in its own worktree, under its own id; it never renews, releases or overwrites the parent's lease or applying-host. A helper's lease does not block its parent's claim through the #4445 sibling fence. Before a claim, every gated write by the helper is denied. Each helper write re-checks its own lease, its ritual and its claim.",
+        "Still denied. `Workspace: \"branch\"`; every `TypeName` other than `\"self\"`; `TypeName: \"self\"` with `Workspace` absent or `\"inherit\"`; any spawn from inside a helper; `run_workflow` and `swarm`. The research admission from #7563 is unchanged.",
+        "`invoke_subagent` with exactly `TypeName: \"self\"` and `Workspace: \"share\"` is allowed only with a ready gated ritual, a live lease and an admitted, unclaimed story; it uses the agy destination kind; `HOSTS_THAT_REROOT` is unchanged.",
+        "`Workspace: \"branch\"`, `TypeName` values other than `\"self\"` (except the existing `\"research\"` admission from #7563, unchanged), `self` with `Workspace` absent or `\"inherit\"`, a spawn from inside a helper, `run_workflow` and `swarm` are denied.",
+        "A helper's first `session:start` claims exactly one story atomically and writes only its claim entry and its own binding record in the git common dir; a second claim of the same story is refused; a revoked claim denies the helper's writes; other writes before a claim are denied.",
+        "A helper's `session:start` leaves the parent's lease and applying-host record unchanged, and the parent can claim again on its checkout while a helper holds a lease.",
+        "An end-to-end test takes an unclaimed, unready helper through its first `session:start` (claim, ritual state, occupancy lease, applying-host) to its first allowed write inside its story's `file_scope`; any other helper write before that setup succeeds is denied.",
+        "Spawn admission tests run with the helper fences active, and `self` + `share` stays denied in every build that does not contain them."
+      ],
+      "admitted_source_sentences": [
+        "Admitted stories and spawn admission. The parent records the stories it admits for helpers in a record in the git common dir, keyed by the parent conversation id, with an agent command (no operator approval per spawn). `invoke_subagent` with exactly `TypeName: \"self\"` and `Workspace: \"share\"` is allowed only when the parent has a ready gated ritual, a live occupancy lease and at least one admitted, unclaimed story. It uses its own agy destination kind, not `host-isolation`. `HOSTS_THAT_REROOT` is unchanged.",
+        "Helper claim and helper session state. The helper's first `session:start` claims exactly one admitted, unclaimed story from that record, atomically, and writes the story binding for its own worktree path in the git common dir. The claim is the only helper write into the git common dir other than git's own writes for its branch: one atomic step that writes only its claim entry in the admitted-story record and the binding record for its own worktree path, Before the helper's ritual is ready, the only gated writes allowed are the helper's own `session:start` setup: this claim, and the helper's own ritual state, occupancy lease and applying-host record in its own worktree. Every other helper write stays denied until that setup succeeds. A story already claimed is refused. A claim is not rewritten by later parent changes; the parent may revoke it, and then the helper's writes deny. The helper's ritual, occupancy lease and applying-host are written only in its own worktree, under its own id; it never renews, releases or overwrites the parent's lease or applying-host. A helper's lease does not block its parent's claim through the #4445 sibling fence. Before a claim, every gated write by the helper is denied. Each helper write re-checks its own lease, its ritual and its claim.",
+        "Still denied. `Workspace: \"branch\"`; every `TypeName` other than `\"self\"`; `TypeName: \"self\"` with `Workspace` absent or `\"inherit\"`; any spawn from inside a helper; `run_workflow` and `swarm`. The research admission from #7563 is unchanged.",
+        "`invoke_subagent` with exactly `TypeName: \"self\"` and `Workspace: \"share\"` is allowed only with a ready gated ritual, a live lease and an admitted, unclaimed story; it uses the agy destination kind; `HOSTS_THAT_REROOT` is unchanged.",
+        "`Workspace: \"branch\"`, `TypeName` values other than `\"self\"` (except the existing `\"research\"` admission from #7563, unchanged), `self` with `Workspace` absent or `\"inherit\"`, a spawn from inside a helper, `run_workflow` and `swarm` are denied.",
+        "A helper's first `session:start` claims exactly one story atomically and writes only its claim entry and its own binding record in the git common dir; a second claim of the same story is refused; a revoked claim denies the helper's writes; other writes before a claim are denied.",
+        "A helper's `session:start` leaves the parent's lease and applying-host record unchanged, and the parent can claim again on its checkout while a helper holds a lease.",
+        "An end-to-end test takes an unclaimed, unready helper through its first `session:start` (claim, ritual state, occupancy lease, applying-host) to its first allowed write inside its story's `file_scope`; any other helper write before that setup succeeds is denied.",
+        "Spawn admission tests run with the helper fences active, and `self` + `share` stays denied in every build that does not contain them."
+      ],
+      "admitted_source_digest": "31bba65d036b93c46fbe725d1db8fd668602d41f391ba0399a6cf553496697d8",
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Admitted stories and spawn admission. The parent records the stories it admits for helpers in a record in the git common dir, keyed by the parent conversation id, with an agent command (no operator approval per spawn). `invoke_subagent` with exactly `TypeName: \"self\"` and `Workspace: \"share\"` is allowed only when the parent has a ready gated ritual, a live occupancy lease and at least one admitted, unclaimed story. It uses its own agy destination kind, not `host-isolation`. `HOSTS_THAT_REROOT` is unchanged.",
+          "artifact_path": "packages/core/src/session/spawn-occupancy.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Helper claim and helper session state. The helper's first `session:start` claims exactly one admitted, unclaimed story from that record, atomically, and writes the story binding for its own worktree path in the git common dir. The claim is the only helper write into the git common dir other than git's own writes for its branch: one atomic step that writes only its claim entry in the admitted-story record and the binding record for its own worktree path, Before the helper's ritual is ready, the only gated writes allowed are the helper's own `session:start` setup: this claim, and the helper's own ritual state, occupancy lease and applying-host record in its own worktree. Every other helper write stays denied until that setup succeeds. A story already claimed is refused. A claim is not rewritten by later parent changes; the parent may revoke it, and then the helper's writes deny. The helper's ritual, occupancy lease and applying-host are written only in its own worktree, under its own id; it never renews, releases or overwrites the parent's lease or applying-host. A helper's lease does not block its parent's claim through the #4445 sibling fence. Before a claim, every gated write by the helper is denied. Each helper write re-checks its own lease, its ritual and its claim.",
+          "artifact_path": "packages/core/src/swarm/agy-helper-record.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "Still denied. `Workspace: \"branch\"`; every `TypeName` other than `\"self\"`; `TypeName: \"self\"` with `Workspace` absent or `\"inherit\"`; any spawn from inside a helper; `run_workflow` and `swarm`. The research admission from #7563 is unchanged.",
+          "artifact_path": "packages/core/src/hooks/classify/agy-wire.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "`invoke_subagent` with exactly `TypeName: \"self\"` and `Workspace: \"share\"` is allowed only with a ready gated ritual, a live lease and an admitted, unclaimed story; it uses the agy destination kind; `HOSTS_THAT_REROOT` is unchanged.",
+          "artifact_path": "packages/core/src/hooks/dispatcher.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "`Workspace: \"branch\"`, `TypeName` values other than `\"self\"` (except the existing `\"research\"` admission from #7563, unchanged), `self` with `Workspace` absent or `\"inherit\"`, a spawn from inside a helper, `run_workflow` and `swarm` are denied.",
+          "artifact_path": "packages/core/src/hooks/classify/agy-wire.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 6,
+          "text": "A helper's first `session:start` claims exactly one story atomically and writes only its claim entry and its own binding record in the git common dir; a second claim of the same story is refused; a revoked claim denies the helper's writes; other writes before a claim are denied.",
+          "artifact_path": "packages/core/src/swarm/agy-helper-record.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 7,
+          "text": "A helper's `session:start` leaves the parent's lease and applying-host record unchanged, and the parent can claim again on its checkout while a helper holds a lease.",
+          "artifact_path": "packages/core/src/session/session-start.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 8,
+          "text": "An end-to-end test takes an unclaimed, unready helper through its first `session:start` (claim, ritual state, occupancy lease, applying-host) to its first allowed write inside its story's `file_scope`; any other helper write before that setup succeeds is denied.",
+          "artifact_path": "packages/core/src/session/session-start.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 9,
+          "text": "Spawn admission tests run with the helper fences active, and `self` + `share` stays denied in every build that does not contain them.",
+          "artifact_path": "packages/core/src/hooks/dispatcher.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "agy-helper-7580",
+        "size": "large",
+        "file_scope": [
+          "packages/core/src/swarm/agy-helper-record.ts",
+          "packages/core/src/swarm/agy-helper-record.test.ts",
+          "packages/core/src/swarm/agy-helper-claim-cli.ts",
+          "packages/core/src/swarm/index.ts",
+          "packages/core/src/hooks/classify/agy-helper-fences.ts",
+          "packages/core/src/hooks/classify/agy-helper-fences.test.ts",
+          "packages/core/src/hooks/classify/agy-helper-shape.ts",
+          "packages/core/src/hooks/classify/agy-helper-shape.test.ts",
+          "packages/core/src/hooks/classify/agy-wire.ts",
+          "packages/core/src/hooks/classify/agy-wire.test.ts",
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/hooks/dispatcher-agy-helper-fences.test.ts",
+          "packages/core/src/hooks/dispatcher-agy-helper-shape.test.ts",
+          "packages/core/src/hooks/dispatcher-agy-helper-admit.test.ts",
+          "packages/core/src/session/spawn-occupancy.ts",
+          "packages/core/src/session/spawn-occupancy.test.ts",
+          "packages/core/src/session/session-start.ts",
+          "packages/core/src/session/session-start-agy-helper.test.ts",
+          "packages/runtime/src/dispatch.ts",
+          "content/commands.md",
+          "changelog.d/7609-agy-helper-admit-claim.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6686912696.json"
+        ],
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "verify_commands": [
+          "pnpm exec vitest run --reporter=dot packages/core/src/swarm/agy-helper-record.test.ts packages/core/src/hooks/classify/agy-helper-fences.test.ts packages/core/src/hooks/classify/agy-wire.test.ts",
+          "pnpm exec vitest run --reporter=dot packages/core/src/hooks/dispatcher-agy-helper-admit.test.ts packages/core/src/hooks/dispatcher-agy-helper-fences.test.ts packages/core/src/hooks/dispatcher-agy-helper-shape.test.ts",
+          "pnpm exec vitest run --reporter=dot packages/core/src/session/session-start-agy-helper.test.ts packages/core/src/session/spawn-occupancy.test.ts"
+        ],
+        "expected_outputs": [
+          "invoke_subagent with exactly TypeName self and Workspace share is admitted only with a ready gated parent ritual, a live lease and an admitted unclaimed story; a helper claims exactly one story at its first session:start and its setup writes are the only writes allowed before its ritual is ready"
+        ],
+        "model_tier": "standard"
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "issueBody": "Slice s4-admit-claim of #7580. Bound lean: comment 7266140498 (record 7266184267).\r\n\r\nRefs #7580\r\n\r\ndeft-slice: #7580 s4-admit-claim\r\n\r\n## Bound remedy items\r\n\r\n5. Admitted stories and spawn admission. The parent records the stories it admits for helpers in a record in the git common dir, keyed by the parent conversation id, with an agent command (no operator approval per spawn). `invoke_subagent` with exactly `TypeName: \"self\"` and `Workspace: \"share\"` is allowed only when the parent has a ready gated ritual, a live occupancy lease and at least one admitted, unclaimed story. It uses its own agy destination kind, not `host-isolation`. `HOSTS_THAT_REROOT` is unchanged.\r\n\r\n6. Helper claim and helper session state. The helper's first `session:start` claims exactly one admitted, unclaimed story from that record, atomically, and writes the story binding for its own worktree path in the git common dir. The claim is the only helper write into the git common dir other than git's own writes for its branch: one atomic step that writes only its claim entry in the admitted-story record and the binding record for its own worktree path, Before the helper's ritual is ready, the only gated writes allowed are the helper's own `session:start` setup: this claim, and the helper's own ritual state, occupancy lease and applying-host record in its own worktree. Every other helper write stays denied until that setup succeeds. A story already claimed is refused. A claim is not rewritten by later parent changes; the parent may revoke it, and then the helper's writes deny. The helper's ritual, occupancy lease and applying-host are written only in its own worktree, under its own id; it never renews, releases or overwrites the parent's lease or applying-host. A helper's lease does not block its parent's claim through the #4445 sibling fence. Before a claim, every gated write by the helper is denied. Each helper write re-checks its own lease, its ritual and its claim.\r\n\r\n10. Still denied. `Workspace: \"branch\"`; every `TypeName` other than `\"self\"`; `TypeName: \"self\"` with `Workspace` absent or `\"inherit\"`; any spawn from inside a helper; `run_workflow` and `swarm`. The research admission from #7563 is unchanged.\r\n\r\n## Acceptance Criteria\r\n\r\n- [ ] `invoke_subagent` with exactly `TypeName: \"self\"` and `Workspace: \"share\"` is allowed only with a ready gated ritual, a live lease and an admitted, unclaimed story; it uses the agy destination kind; `HOSTS_THAT_REROOT` is unchanged.\r\n- [ ] `Workspace: \"branch\"`, `TypeName` values other than `\"self\"` (except the existing `\"research\"` admission from #7563, unchanged), `self` with `Workspace` absent or `\"inherit\"`, a spawn from inside a helper, `run_workflow` and `swarm` are denied.\r\n- [ ] A helper's first `session:start` claims exactly one story atomically and writes only its claim entry and its own binding record in the git common dir; a second claim of the same story is refused; a revoked claim denies the helper's writes; other writes before a claim are denied.\r\n- [ ] A helper's `session:start` leaves the parent's lease and applying-host record unchanged, and the parent can claim again on its checkout while a helper holds a lease.\r\n- [ ] An end-to-end test takes an unclaimed, unready helper through its first `session:start` (claim, ritual state, occupancy lease, applying-host) to its first allowed write inside its story's `file_scope`; any other helper write before that setup succeeds is denied.\r\n- [ ] Spawn admission tests run with the helper fences active, and `self` + `share` stays denied in every build that does not contain them.\r\n\n",
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6686912696,
+        "origin": "deftai/directive#7609",
+        "id": "github.issue.6686912696"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "544fc3d12e0ad46fc9dfa0697e79b440fae03c1c3162cc62d2289c7062724c85"
+      },
+      "x-directive/spec-path-source": {
+        "schema": "deft.scope.spec-path-source.v1",
+        "repo": "deftai/directive",
+        "issue": 7580,
+        "leanCommentId": 7266140498,
+        "harvestDigest": "555a1ea82f8fbf4d856c7302ff0ef0098799d1ec9ceafe667f82b9d5bb26b405",
+        "slice": "s4-admit-claim"
+      }
+    },
+    "id": "github.issue.6686912696",
+    "updated": "2026-11-30T05:41:38Z"
+  }
+}
