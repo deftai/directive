@@ -16,6 +16,7 @@ import {
   KILL_HOOK_MATCHER,
   MCP_HOOK_MATCHER,
   MCP_PUSH_MERGE_BARE_NAMES,
+  proxyWrapperCommandsDisagree,
   QUESTION_HOOK_MATCHER,
   SHELL_HOOK_MATCHER,
   SHELL_TOOL_NAMES,
@@ -143,5 +144,40 @@ describe("hooks tools classifiers (#2711 / #2952)", () => {
     expect(hookShellCommand(view)).toBe("git push origin HEAD");
     const direct = { tool_name: "Bash", tool_input: { command: "git status" } };
     expect(effectiveHookArgumentView("Bash", direct)).toBe(direct);
+  });
+
+  it("classifies the nested proxy command over a wrapper command (#7660)", () => {
+    const wrapped = {
+      toolName: "use_tool",
+      tool_input: {
+        command: "git status",
+        tool_name: "run_terminal_command",
+        arguments: { command: "git push origin HEAD" },
+      },
+    };
+    expect(hookShellCommand(effectiveHookArgumentView("use_tool", wrapped))).toBe(
+      "git push origin HEAD",
+    );
+    expect(proxyWrapperCommandsDisagree("use_tool", wrapped)).toBe(true);
+    const same = {
+      toolName: "use_tool",
+      tool_input: {
+        command: "git push origin HEAD",
+        arguments: { command: "git push origin HEAD" },
+      },
+    };
+    expect(proxyWrapperCommandsDisagree("use_tool", same)).toBe(false);
+    expect(hookShellCommand(effectiveHookArgumentView("use_tool", same))).toBe(
+      "git push origin HEAD",
+    );
+    const wrapperOnly = { toolName: "use_tool", tool_input: { command: "git status" } };
+    expect(effectiveHookArgumentView("use_tool", wrapperOnly)).toBe(wrapperOnly);
+    expect(proxyWrapperCommandsDisagree("use_tool", wrapperOnly)).toBe(false);
+    const nestedOnly = {
+      toolName: "use_tool",
+      tool_input: { arguments: { command: "git status" } },
+    };
+    expect(proxyWrapperCommandsDisagree("use_tool", nestedOnly)).toBe(false);
+    expect(proxyWrapperCommandsDisagree("Bash", wrapped)).toBe(false);
   });
 });
