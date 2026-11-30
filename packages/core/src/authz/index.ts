@@ -17,6 +17,7 @@ export * from "./evaluate.js";
 export * from "./gate-override.js";
 export * from "./origin.js";
 export * from "./paths.js";
+export * from "./release-bump-grant.js";
 export * from "./store.js";
 export * from "./templates.js";
 export * from "./types.js";

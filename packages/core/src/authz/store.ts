@@ -45,7 +45,11 @@ function record(value: unknown): Record<string, unknown> | null {
  * Containment root is projectRoot (not dirname(target)) so parent-symlink escape fails closed.
  * Unique random temp names avoid PID-reuse collisions; rename is the atomic publish step.
  */
-function writeJsonContained(projectRoot: string, targetPath: string, payload: unknown): void {
+export function writeJsonContained(
+  projectRoot: string,
+  targetPath: string,
+  payload: unknown,
+): void {
   const root = resolve(projectRoot);
   const abs = resolve(targetPath);
   // Refuse leaf/parent symlinks on the final path before temp+rename publish.
@@ -570,7 +574,10 @@ function storeWriteFail(
   return { ok: false, code, reason, intent: "noop" };
 }
 
-function withAuthzStoreWriteLock<T>(projectRoot: string, fn: () => T): T | AuthzUatWriteDecision {
+export function withAuthzStoreWriteLock<T>(
+  projectRoot: string,
+  fn: () => T,
+): T | AuthzUatWriteDecision {
   const root = resolve(projectRoot);
   const lockPath = join(root, ".deft", "authz", "locks", "store-write.lock");
   const lockToken = randomBytes(8).toString("hex");
@@ -710,19 +717,28 @@ export function loadGrant(projectRoot: string, grantId: string): HumanOriginGran
  * mutate refuse (returned failure); usedAt-only consume is allowed.
  */
 export function saveGrant(projectRoot: string, grant: HumanOriginGrant): AuthzUatWriteDecision {
-  return withAuthzStoreWriteLock(projectRoot, () => {
-    const state = loadAuthzState(projectRoot);
-    const onDisk = loadGrant(projectRoot, grant.id);
-    const decision = evaluateGrantWriteUnderUat(state, onDisk, grant);
-    if (!decision.ok) return decision;
-    try {
-      writeJsonContained(projectRoot, authzGrantPath(projectRoot, grant.id), grant);
-    } catch (err) {
-      const reason = err instanceof Error ? err.message : String(err);
-      return storeWriteFail("store-write-io", `authz grant write failed: ${reason}`);
-    }
-    return decision;
-  });
+  return withAuthzStoreWriteLock(projectRoot, () => saveGrantUnderStoreLock(projectRoot, grant));
+}
+
+/**
+ * {@link saveGrant} body for a caller that already holds the store write lock
+ * through {@link withAuthzStoreWriteLock} (the lock is not re-entrant).
+ */
+export function saveGrantUnderStoreLock(
+  projectRoot: string,
+  grant: HumanOriginGrant,
+): AuthzUatWriteDecision {
+  const state = loadAuthzState(projectRoot);
+  const onDisk = loadGrant(projectRoot, grant.id);
+  const decision = evaluateGrantWriteUnderUat(state, onDisk, grant);
+  if (!decision.ok) return decision;
+  try {
+    writeJsonContained(projectRoot, authzGrantPath(projectRoot, grant.id), grant);
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    return storeWriteFail("store-write-io", `authz grant write failed: ${reason}`);
+  }
+  return decision;
 }
 
 /**
