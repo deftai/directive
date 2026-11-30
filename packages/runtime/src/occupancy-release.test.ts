@@ -61,6 +61,7 @@ const DECLARED_HOST_MARKERS = [
   "CODEX_SANDBOX",
   "CODEX_CI",
   "OPENAI_CODEX",
+  "ANTIGRAVITY_CONVERSATION_ID",
 ] as const;
 
 function captureStderr(fn: () => number): { code: number; stderr: string } {
@@ -271,6 +272,9 @@ describe("occupancy-release CLI (#3604)", () => {
     const nested = join(root, "packages", "app");
     mkdirSync(nested, { recursive: true });
     const leaseRoot = resolveOccupancyLeaseRoot(nested);
+    // #7355 / absorbed #7202: resolveOccupancyLeaseRoot returns git worktreePath /
+    // toplevel spelling (no product change); worker TEMP/TMP canonicalization in
+    // vitest.config.ts keeps fixture roots aligned with git's canonical spelling.
     expect(leaseRoot).toBe(resolve(root));
     expect(leaseRoot).not.toBe(resolve(nested));
     applyWorktreeOccupancy(nested, { sessionId: "owner-subdir" });

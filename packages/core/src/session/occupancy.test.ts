@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -29,6 +30,7 @@ import {
   recordChildOccupancyLease,
   releaseChildOccupancyOnTerminal,
 } from "./child-occupancy.js";
+import { sameWorktreePath } from "./git.js";
 import { canonicalHostSessionId } from "./host-session-owner.js";
 import {
   APPLYING_HOST_SCHEMA,
@@ -145,12 +147,17 @@ function pruneExtraWorktrees(root: string): void {
   } catch {
     return;
   }
-  const primary = resolve(root);
-  for (const block of listed.split(/\n(?=worktree )/)) {
+  const blocks = listed.split(/\r?\n(?=worktree )/);
+  for (let blockIdx = 0; blockIdx < blocks.length; blockIdx += 1) {
+    // Porcelain block 0 is always the main worktree; never delete it (#7355).
+    if (blockIdx === 0) continue;
+    const block = blocks[blockIdx];
+    if (block === undefined) continue;
     const match = /^worktree (.+)$/m.exec(block);
-    if (match === null) continue;
-    const wt = resolve(match[1]!.trim());
-    if (wt === primary) continue;
+    const rawWt = match?.[1]?.trim();
+    if (!rawWt) continue;
+    const wt = resolve(rawWt);
+    if (sameWorktreePath(wt, root)) continue;
     try {
       execFileSync("git", ["worktree", "remove", "--force", wt], {
         cwd: root,
@@ -4820,5 +4827,57 @@ describe("applying-host record (#5676 Prefer-A)", () => {
       previousSessionId: CURSOR_OWNER,
     });
     expect(readApplyingHost(root).status).toBe("missing");
+  });
+
+  it("pruneExtraWorktrees preserves primary .git and sentinel through an alias while removing extra linked worktrees (#7355)", () => {
+    // Ephemeral repo (never sharedRitual) so a regression cannot cascade.
+    const base = mkdtempSync(join(tmpdir(), "occupancy-prune-alias-"));
+    ephemeralTemps.push(base);
+    const primary = join(base, "LongPrimaryCheckoutName");
+    const extraWt = join(base, "extra-linked-wt");
+    mkdirSync(primary, { recursive: true });
+    execFileSync("git", ["init", "-q", "-b", "master"], { cwd: primary });
+    execFileSync("git", ["config", "user.email", "t@t.local"], { cwd: primary });
+    execFileSync("git", ["config", "user.name", "T"], { cwd: primary });
+    const sentinel = join(primary, "primary-sentinel.txt");
+    writeFileSync(sentinel, "keep-me\n", "utf8");
+    execFileSync("git", ["add", "primary-sentinel.txt"], { cwd: primary });
+    execFileSync("git", ["commit", "-q", "-m", "seed"], { cwd: primary });
+    execFileSync("git", ["worktree", "add", "-q", "-b", "extra-branch", extraWt, "HEAD"], {
+      cwd: primary,
+    });
+    expect(existsSync(extraWt)).toBe(true);
+
+    let aliasRoot: string | null = null;
+    if (process.platform === "win32") {
+      // Local 8.3 short-spelling probe (not imported from path-identity.test.ts).
+      const canonicalPrimary = realpathSync.native(primary);
+      const probe = spawnSync(
+        "cmd.exe",
+        ["/d", "/s", "/c", `"for %I in ("${canonicalPrimary}") do @echo %~sI"`],
+        { encoding: "utf8", windowsVerbatimArguments: true },
+      );
+      const out = (probe.stdout ?? "").trim();
+      if (probe.status === 0 && out.length > 0 && out !== canonicalPrimary) {
+        try {
+          if (realpathSync.native(out) === canonicalPrimary) aliasRoot = out;
+        } catch {
+          aliasRoot = null;
+        }
+      }
+      // Fall back to a case-distinct spelling if the volume has 8.3 disabled.
+      if (aliasRoot === null) {
+        aliasRoot = canonicalPrimary.toLowerCase();
+      }
+    } else {
+      aliasRoot = join(base, "primary-symlink");
+      symlinkSync(primary, aliasRoot, "dir");
+    }
+
+    pruneExtraWorktrees(aliasRoot);
+
+    expect(existsSync(join(primary, ".git"))).toBe(true);
+    expect(readFileSync(sentinel, "utf8")).toBe("keep-me\n");
+    expect(existsSync(extraWt)).toBe(false);
   });
 });

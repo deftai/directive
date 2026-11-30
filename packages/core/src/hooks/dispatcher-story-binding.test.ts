@@ -115,6 +115,9 @@ function fixture(): Fixture {
   mkdirSync(primary);
   git(base, ["init", "-q", "--bare", origin]);
   git(primary, ["init", "-q", "-b", "master"]);
+  // Pin core.autocrlf false before seed commit and linked worktree checkouts so
+  // untouched-bytes LF assertions stay deterministic under Windows runner defaults (#7355).
+  git(primary, ["config", "core.autocrlf", "false"]);
   git(primary, ["config", "user.email", "t@t.local"]);
   git(primary, ["config", "user.name", "T"]);
   put(primary, BRIEF_A, brief("plan-a", 101, SCOPE_A));

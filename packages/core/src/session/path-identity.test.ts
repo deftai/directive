@@ -4,9 +4,10 @@
  * compare. Real git repositories and real folders, no path mocks.
  *
  * The 8.3 cases skip where the host makes no short name for the fixture
- * (8.3 creation off, or a Dev Drive). On the GitHub Windows runners
- * `os.tmpdir()` is itself an 8.3 spelling (`C:\Users\RUNNER~1\...`), so the
- * nightly Windows lane runs them. The lowercase cases need no 8.3 support.
+ * (8.3 creation off, or a Dev Drive). Even after #7355 canonicalizes worker
+ * `TEMP`/`TMP` in `vitest.config.ts`, `shortSpelling` (`%~sI`) still produces
+ * an 8.3 alias on runners with 8.3 enabled (e.g. `RUNNER~1` ancestor), so the
+ * nightly Windows lane still runs them. The lowercase cases need no 8.3 support.
  */
 
 import { execFileSync, spawnSync } from "node:child_process";
