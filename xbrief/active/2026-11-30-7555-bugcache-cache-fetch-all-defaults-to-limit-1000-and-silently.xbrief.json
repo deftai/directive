@@ -1,0 +1,183 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7555",
+    "updated": "2026-11-30T18:37:22Z"
+  },
+  "plan": {
+    "title": "bug(cache): cache fetch-all defaults to --limit 1000 and silently misses older open issues when open count exceeds 1000",
+    "status": "running",
+    "narratives": {
+      "Description": "bug(cache): cache fetch-all defaults to --limit 1000 and silently misses older open issues when open count exceeds 1000",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7555",
+      "Overview": "## Problem\n\n`deft cache fetch-all` defaults to `--limit 1000` (`packages/core/src/cache/main.ts` and `packages/core/src/cache/fetch.ts`). When a repository exceeds 1,000 open issues/PRs (observed on `deftai/directive` on 2026-11-28 with `open_issues_count: 1039`), `cache fetch-all` enumerates only the newest 1,000 open items and silently stops.\n\nOlder open issues past the 1,000-item cutoff (such as `#100` at 169.0h old) are never refreshed — even when running the exact recovery command printed by `deft verify:cache-fresh` (`deft cache fetch-all --source github-issue --repo deftai/directive --force`). As a result, `verify:cache-fresh` remains permanently red until the operator manually discovers and passes a higher `--limit` (e.g. `--limit 2000`).\n\n## Acceptance Criteria\n\n- [ ] `deft cache fetch-all` paginates all open issues when `--limit` is not explicitly specified (or detects truncation when enumerated count hits the cap and fails loud rather than reporting a clean full refresh).\n- [ ] Following the recovery command printed by `deft verify:cache-fresh` verbatim refreshes every in-scope open issue on repositories with >1,000 open issues.\n- [ ] Regression test covers a repository with >1,000 open issues where an older open issue is refreshed and `verify:cache-fresh` passes.\n\nRelated: #6958",
+      "Labels": "bug, framework-gap",
+      "UserStory": "As an operator of a repository with more than 1,000 open issues, I want cache fetch-all and verify:cache-fresh to see every open issue, so that the printed recovery command turns the cache fresh.",
+      "Traces": "Issue #7555",
+      "ImplementationPlan": "1. In packages/core/src/cache/fetch.ts remove the hardcoded 1000 default at runFetchAll, listOpenIssueNumbers, cacheRefreshClosed, probeCacheDrift and the self-heal path: an absent limit stays undefined so restIssueListPaginated pages unbounded (it already fails loud past its page ceiling). Widen the listOpenFn limit parameter type to number or undefined. 2. In packages/core/src/cache/main.ts cmdFetchAll, start limit as undefined and set it only when --limit is passed. 3. Tests in fetch-branches.test.ts and main.test.ts: more than 1,000 open issues enumerate fully with no limit, an explicit limit still bounds, and probeCacheDrift reports no drift when 1,034 cached-open issues match a 1,034 live set. 4. One changelog fragment, section Fixed. No new named constant. Out of scope: the cache TTL versus verify:cache-fresh max-age (#7556), the REST page ceiling value, and any change to rate-limit handling."
+    },
+    "items": [
+      {
+        "title": "`deft cache fetch-all` paginates all open issues when `--limit` is not explicitly specified (or detects truncation when enumerated count hits the cap and fails loud rather than reporting a clean full refresh).",
+        "status": "proposed",
+        "id": "clause.1"
+      },
+      {
+        "title": "Following the recovery command printed by `deft verify:cache-fresh` verbatim refreshes every in-scope open issue on repositories with >1,000 open issues.",
+        "status": "proposed",
+        "id": "clause.2"
+      },
+      {
+        "title": "Regression test covers a repository with >1,000 open issues where an older open issue is refreshed and `verify:cache-fresh` passes.",
+        "status": "proposed",
+        "id": "clause.3"
+      }
+    ],
+    "tags": [
+      "bug",
+      "framework-gap"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7555",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7555: bug(cache): cache fetch-all defaults to --limit 1000 and silently misses older open issues when open count exceeds 1000"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "deft verify:cache-fresh",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L7"
+        },
+        {
+          "command": "deft cache fetch-all --source github-issue --repo deftai/directive --force",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L7"
+        },
+        {
+          "command": "--limit 2000",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L7"
+        }
+      ],
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "file_scope": [
+          "packages/core/src/cache/fetch.ts",
+          "packages/core/src/cache/main.ts",
+          "packages/core/src/cache/fetch-branches.test.ts",
+          "packages/core/src/cache/main.test.ts",
+          "changelog.d/7555-cache-fetch-all-unbounded-default.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6674103931.json"
+        ],
+        "verify_commands": [
+          "npx vitest run packages/core/src/cache/fetch-branches.test.ts packages/core/src/cache/main.test.ts"
+        ],
+        "size": "small",
+        "file_scope_confidence": "high",
+        "depends_on": [],
+        "conflict_group": "cache-fetch",
+        "model_tier": "standard",
+        "expected_outputs": [
+          "fetch-all with no --limit enumerates every open issue",
+          "probeCacheDrift and listOpenIssueNumbers no longer truncate at 1000",
+          "an explicit --limit still bounds the listing"
+        ]
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "issueCommentThread": [
+        {
+          "body": "## Additional finding (live verification on 2026-11-28)\n\nAfter running `deft cache fetch-all --source github-issue --repo deftai/directive --force --limit 2000` (which refreshed all **1,034/1,034** open issues with 0 failures), `deft verify:cache-fresh` **still fails** with:\n\n```\ndeft cache-fresh: stale-by-drift -- 36 cached-open issue(s) absent from live open set (deftai/directive).\n```\n\nRoot cause: `probeCacheDrift` in `packages/core/src/cache/fetch.ts:902` **also** hardcodes `const limit = options.limit ?? 1000;` (as do `listOpenIssueNumbers` at line 701 and `cacheRefreshClosed` at line 801). So even when all 1,034 open issues are freshly cached, `verify:cache-fresh` truncates the live open set to 1,000 and falsely flags the remaining cached-open issues as `stale-by-drift`.\n\nAll five default-1000 cap sites need to be fixed together so `verify:cache-fresh` can pass on repositories with >1,000 open issues:\n- `packages/core/src/cache/main.ts:207` (`cmdFetchAll`)\n- `packages/core/src/cache/fetch.ts:521` (`runFetchAll`)\n- `packages/core/src/cache/fetch.ts:701` (`listOpenIssueNumbers`)\n- `packages/core/src/cache/fetch.ts:801` (`cacheRefreshClosed`)\n- `packages/core/src/cache/fetch.ts:902` (`probeCacheDrift`)",
+          "id": 7249884958,
+          "html_url": "https://github.com/deftai/directive/issues/7555#issuecomment-7249884958",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T03:10:20Z",
+          "updated_at": "2026-11-29T03:10:20Z",
+          "author_association": "MEMBER"
+        }
+      ],
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6674103931,
+        "origin": "deftai/directive#7555",
+        "id": "github.issue.6674103931"
+      }
+    },
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (3), in order (#6333)",
+      "sentences": [
+        "`deft cache fetch-all` paginates all open issues when `--limit` is not explicitly specified (or detects truncation when enumerated count hits the cap and fails loud rather than reporting a clean full refresh).",
+        "Following the recovery command printed by `deft verify:cache-fresh` verbatim refreshes every in-scope open issue on repositories with >1,000 open issues.",
+        "Regression test covers a repository with >1,000 open issues where an older open issue is refreshed and `verify:cache-fresh` passes."
+      ],
+      "admitted_source_sentences": [
+        "`deft cache fetch-all` paginates all open issues when `--limit` is not explicitly specified (or detects truncation when enumerated count hits the cap and fails loud rather than reporting a clean full refresh).",
+        "Following the recovery command printed by `deft verify:cache-fresh` verbatim refreshes every in-scope open issue on repositories with >1,000 open issues.",
+        "Regression test covers a repository with >1,000 open issues where an older open issue is refreshed and `verify:cache-fresh` passes."
+      ],
+      "admitted_source_digest": "72dae9f7ba25739d7f77c1b5ccee45cccaf8db795ece4d32b4b0395f5aa4971c",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "`deft cache fetch-all` paginates all open issues when `--limit` is not explicitly specified (or detects truncation when enumerated count hits the cap and fails loud rather than reporting a clean full refresh).",
+          "artifact_path": "packages/core/src/cache/main.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Following the recovery command printed by `deft verify:cache-fresh` verbatim refreshes every in-scope open issue on repositories with >1,000 open issues.",
+          "artifact_path": "packages/core/src/cache/fetch.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "Regression test covers a repository with >1,000 open issues where an older open issue is refreshed and `verify:cache-fresh` passes.",
+          "artifact_path": "packages/core/src/cache/fetch-branches.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "id": "github.issue.6674103931",
+    "updated": "2026-11-30T18:37:22Z"
+  }
+}
