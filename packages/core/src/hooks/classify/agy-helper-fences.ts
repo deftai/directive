@@ -344,7 +344,9 @@ function judgeBranch(
   ) {
     return null;
   }
-  const rename = flags.length === 1 && /^(-m|-M|--move)$/.test(flags[0] as string);
+  // Plain move only: git refuses it when the target name exists. `-M` (move --force)
+  // would overwrite a branch that is not the helper's own, so it is not admitted (#7610).
+  const rename = flags.length === 1 && /^(-m|--move)$/.test(flags[0] as string);
   if (rename && (pos.length === 1 || pos.length === 2)) {
     const from = pos.length === 2 ? (pos[0] as string) : current;
     const to = pos[pos.length - 1] as string;

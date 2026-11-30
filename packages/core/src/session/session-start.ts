@@ -2562,7 +2562,9 @@ function runSessionStartWithKillSwitch(
     }
     helperClaimLine =
       `[deft agy-helper] ${claimed.alreadyClaimed ? "holds" : "claimed"} story ` +
-      `${claimed.claim.storyId} (branch ${claimed.claim.branch}).`;
+      `${claimed.claim.storyId} (branch ${claimed.claim.branch}). Deliver: ` +
+      `git branch -m ${claimed.claim.branch} (refuses an existing name), push it, open the PR ` +
+      "with deft-story: <issue number> in the body, and drive it to merge-ready.";
   }
 
   const occupancyStarted = performance.now();
