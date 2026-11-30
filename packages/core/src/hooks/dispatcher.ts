@@ -5765,6 +5765,7 @@ function decideProspectiveGitCommitScopeCover(
   const cover = evaluateProspectiveScopeCover({
     projectRoot: targetRoot,
     stagedRelPaths: staged,
+    commitAmend: /(^|\s)--amend(\s|=|$)/.test(command),
     ...(stagedEntries !== undefined ? { stagedEntries } : {}),
     ...(seams.readStagedBlob !== undefined ? { readStagedBlob: seams.readStagedBlob } : {}),
     ...(seams.readHeadTree !== undefined ? { readHeadTree: seams.readHeadTree } : {}),
@@ -5836,6 +5837,8 @@ export interface ProspectiveScopeCoverInput {
   readonly excuseMergeArrivals?: typeof excuseMergeArrivals;
   /** Release-bump lane admission (#6235); defaults to {@link evaluateReleaseBumpAdmission}. */
   readonly evaluateReleaseBumpAdmission?: typeof evaluateReleaseBumpAdmission;
+  /** True for `git commit --amend`; the release-bump lane never admits it (#6235). */
+  readonly commitAmend?: boolean;
 }
 
 export interface ProspectiveScopeCoverResult {
@@ -5912,6 +5915,7 @@ export function evaluateProspectiveScopeCover(
         mode: entry.mode,
         blob: entry.blob,
       })),
+      ...(input.commitAmend === true ? { amend: true } : {}),
     });
     if (bump.admitted) {
       return { ok: true, message: bump.message, uncovered: [], scopePath: null };

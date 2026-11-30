@@ -4,7 +4,15 @@
  * repository's own store.
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -265,6 +273,30 @@ describe("release:bump verb (#6235 B1 / B2 / B3)", () => {
       runPackageManager: noPm,
     });
     expect(again).toMatchObject({ ok: false, code: "grant-spent" });
+  });
+
+  it("refuses a symlinked target before any read or write", () => {
+    const root = makeRepo();
+    mint(root, "0.1.0");
+    const outside = join(root, "..", `outside-${String(process.pid)}.json`);
+    writeFileSync(outside, PKG, "utf8");
+    rmSync(join(root, "package.json"));
+    try {
+      symlinkSync(outside, join(root, "package.json"), "file");
+    } catch {
+      // A host without symlink rights cannot build this fixture: nothing to assert.
+      rmSync(outside, { force: true });
+      return;
+    }
+    const out = runReleaseBump({
+      projectRoot: root,
+      mode: "version",
+      version: "0.1.0",
+      runPackageManager: noPm,
+    });
+    expect(out).toMatchObject({ ok: false, code: "symlink-target" });
+    expect(readFileSync(outside, "utf8")).toBe(PKG);
+    rmSync(outside, { force: true });
   });
 
   it("refuses a target file with uncommitted changes", () => {

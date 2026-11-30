@@ -12,7 +12,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   auditReleaseBump,
@@ -79,6 +79,17 @@ const defaultPackageManager: PackageManagerRunner = (manager, argv, cwd) => {
   });
   return { code: done.status ?? 1, stderr: `${done.stderr ?? ""}${done.error?.message ?? ""}` };
 };
+
+/** `missing` for an absent path, `file` for a regular file, `symlink` and `other` otherwise. */
+function pathKind(path: string): "missing" | "file" | "symlink" | "other" {
+  try {
+    const st = lstatSync(path);
+    if (st.isSymbolicLink()) return "symlink";
+    return st.isFile() ? "file" : "other";
+  } catch {
+    return "missing";
+  }
+}
 
 function readText(path: string): string | null {
   try {
@@ -160,6 +171,18 @@ export function runReleaseBump(input: RunReleaseBumpInput): RunReleaseBumpResult
   if (!layout.ok) return refuse("unsupported-layout", layout.reason, grant);
 
   const targets = [PACKAGE_FILE, layout.file, ...(input.mode === "pin" ? [WORKSPACE_FILE] : [])];
+  // A symlinked target could redirect the write outside the worktree: refuse before any read or write.
+  for (const rel of [PACKAGE_FILE, layout.file, WORKSPACE_FILE]) {
+    if (rel === WORKSPACE_FILE && input.mode !== "pin") continue;
+    const kind = pathKind(join(root, rel));
+    if (kind === "symlink" || kind === "other") {
+      return refuse(
+        "symlink-target",
+        `${rel} is a ${kind === "symlink" ? "symbolic link" : "non-regular file"}; the verb edits regular files only`,
+        grant,
+      );
+    }
+  }
   const status = runGit(root, ["status", "--porcelain", "--", ...targets]);
   if (status.code !== 0) return refuse("git-failure", "git status failed", grant);
   if (status.stdout.trim().length > 0) {

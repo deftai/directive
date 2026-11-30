@@ -26,12 +26,14 @@ import {
   auditReleaseBump,
   markReleaseBumpSpent,
   mutateReleaseBumpState,
+  parseReleaseBumpBinding,
   type ReleaseBumpBinding,
   type ReleaseBumpUseRecord,
   readReleaseBumpState,
   resolveReleaseBumpStore,
   selectReleaseBumpGrant,
 } from "../authz/release-bump-grant.js";
+import { listGrants } from "../authz/store.js";
 import type { HumanOriginGrant } from "../authz/types.js";
 import { parseStagedRawZ } from "../hooks/planning-publication.js";
 import { defaultGitRunner, detectBranch, type GitRunner, worktreePath } from "../session/git.js";
@@ -146,6 +148,34 @@ export interface ReleaseBumpAdmissionInput {
   readonly runGit?: GitRunner;
   /** Test seam: true when a git commit is in flight in this checkout. */
   readonly commitInFlight?: (root: string, runGit: GitRunner) => boolean;
+  /** True when the commit is `git commit --amend`: it replaces HEAD instead of extending it. */
+  readonly amend?: boolean;
+}
+
+/**
+ * Settle every release-bump grant of a store: a commit that matches a use record
+ * marks its grant spent. Used by the read path (`authz:show`) so an audit read
+ * sees a completed bump as spent. Returns the grant ids it spent.
+ */
+export function settleReleaseBumpGrantsForStore(input: {
+  readonly storeRoot: string;
+  readonly runGit?: GitRunner;
+  readonly now?: Date;
+}): string[] {
+  const spent: string[] = [];
+  for (const grant of listGrants(input.storeRoot)) {
+    const binding = parseReleaseBumpBinding(grant);
+    if (binding === null || grant.semantics.usedAt !== null) continue;
+    const commit = settleReleaseBumpGrant({
+      storeRoot: input.storeRoot,
+      grant,
+      binding,
+      runGit: input.runGit,
+      now: input.now,
+    });
+    if (commit !== null) spent.push(grant.id);
+  }
+  return spent;
 }
 
 function defaultCommitInFlight(root: string, runGit: GitRunner): boolean {
@@ -201,6 +231,15 @@ export function evaluateReleaseBumpAdmission(
 
   if (spentBy !== null) {
     return deny(`release-bump grant ${grant.id} is spent by commit ${spentBy}`);
+  }
+  if (input.amend === true) {
+    return deny(
+      "git commit --amend replaces HEAD instead of extending the recorded base; make a new commit",
+    );
+  }
+  // A pending merge makes the commit a merge commit, which the spend rule never matches.
+  if (runGit(root, ["rev-parse", "-q", "--verify", "MERGE_HEAD"]).code === 0) {
+    return deny("a merge is in progress; finish or abort it, then commit the bump on its own");
   }
   const head = runGit(root, ["rev-parse", "HEAD"]);
   const headSha = head.stdout.trim();

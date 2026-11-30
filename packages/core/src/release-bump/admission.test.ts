@@ -15,7 +15,11 @@ import {
 } from "../authz/release-bump-grant.js";
 import { loadGrant } from "../authz/store.js";
 import { listStagedIndexEntries } from "../hooks/planning-publication.js";
-import { evaluateReleaseBumpAdmission, settleReleaseBumpGrant } from "./admission.js";
+import {
+  evaluateReleaseBumpAdmission,
+  settleReleaseBumpGrant,
+  settleReleaseBumpGrantsForStore,
+} from "./admission.js";
 import { type PackageManagerRunner, runReleaseBump } from "./run.js";
 
 const PKG = `{
@@ -270,6 +274,44 @@ describe("release-bump admission and spend (#6235 B4 / B5)", () => {
     expect((verdict as { reason: string }).reason).toMatch(/not the recorded base/);
     expect(loadGrant(root, grant.id)?.semantics.usedAt).toBeNull();
     expect(readReleaseBumpState(root, grant.id)?.reservation).toBeNull();
+  });
+
+  it("refuses git commit --amend and a pending merge; nothing is spent", () => {
+    const { root, grant } = bumped();
+    stageBump(root);
+    const listed = listStagedIndexEntries(root);
+    if (!listed.ok) throw new Error(listed.message);
+    const entries = listed.entries.map((e) => ({
+      path: e.path,
+      kind: e.kind,
+      mode: e.mode,
+      blob: e.blob,
+    }));
+    const amended = evaluateReleaseBumpAdmission({ projectRoot: root, entries, amend: true });
+    expect(amended).toMatchObject({ admitted: false, relevant: true });
+    expect((amended as { reason: string }).reason).toMatch(/--amend/);
+    // A pending merge: MERGE_HEAD names a commit.
+    write(root, ".git/MERGE_HEAD", `${git(root, ["rev-parse", "HEAD"]).trim()}\n`);
+    const merging = evaluateReleaseBumpAdmission({ projectRoot: root, entries });
+    expect(merging).toMatchObject({ admitted: false, relevant: true });
+    expect((merging as { reason: string }).reason).toMatch(/merge is in progress/);
+    rmSync(join(root, ".git", "MERGE_HEAD"));
+    expect(readReleaseBumpState(root, grant.id)?.reservation).toBeNull();
+    expect(loadGrant(root, grant.id)?.semantics.usedAt).toBeNull();
+    expect(evaluateReleaseBumpAdmission({ projectRoot: root, entries }).admitted).toBe(true);
+  });
+
+  it("an audit read (settle for the store) marks a committed bump spent", () => {
+    const { root, grant } = bumped();
+    stageBump(root);
+    git(root, ["commit", "-q", "-m", "chore: bump"]);
+    expect(loadGrant(root, grant.id)?.semantics.usedAt).toBeNull();
+    expect(settleReleaseBumpGrantsForStore({ storeRoot: root })).toEqual([grant.id]);
+    expect(readReleaseBumpState(root, grant.id)?.spent?.commit).toBe(
+      git(root, ["rev-parse", "HEAD"]).trim(),
+    );
+    expect(loadGrant(root, grant.id)?.semantics.usedAt).not.toBeNull();
+    expect(settleReleaseBumpGrantsForStore({ storeRoot: root })).toEqual([]);
   });
 
   it("a failed commit leaves the grant unspent and the retry is admitted once", () => {

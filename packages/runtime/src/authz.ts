@@ -37,7 +37,7 @@
  */
 import { existsSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
-import { onePrUnit } from "@deftai/directive-core";
+import { onePrUnit, releaseBump } from "@deftai/directive-core";
 import {
   AFK_TEMPLATE_NAMES,
   AUTHZ_OPERATIONS,
@@ -57,6 +57,7 @@ import {
   mintHumanOriginGrant,
   mintReleaseBumpTemplateGrant,
   RELEASE_BUMP_TEMPLATE_NAME,
+  resolveReleaseBumpStore,
   revokeGrant,
   showAuthzSnapshot,
   startUatLease,
@@ -531,6 +532,11 @@ export function main(
   try {
     switch (args.cmd) {
       case "show": {
+        // Release-bump (#6235 B5): an audit read that sees a committed bump marks its grant spent.
+        const bumpStore = resolveReleaseBumpStore(args.projectRoot);
+        if (bumpStore.ok) {
+          releaseBump.settleReleaseBumpGrantsForStore({ storeRoot: bumpStore.root });
+        }
         const snap = showAuthzSnapshot(args.projectRoot);
         if (args.format === "json") {
           // #6317: delivery-identity-attest grants live in the main clone store.
