@@ -109,6 +109,9 @@ includes:
   subagent:
     taskfile: ./tasks/subagent.yml
     optional: true
+  spawn-seat:
+    taskfile: ./tasks/spawn-seat.yml
+    optional: true
   architecture:
     taskfile: ./tasks/architecture.yml
     optional: true
@@ -855,15 +858,27 @@ tasks:
   # bump pin + AgeExclude, ensure changelog.d/, write fragment, pnpm update + frozen
   # verify, open PR (operator commits pin until #5771). Inline cmds — no engine:invoke.
   release:pin-pr:
-    desc: "Post-run dogfood pin-PR setup that survives missing changelog.d/ (#7331) -- task release:pin-pr -- <version>"
+    desc: "Post-run dogfood pin-PR setup that survives missing changelog.d/ (#7331) -- task release:pin-pr -- <version> [--issue <release-pr-number>]"
     dir: '{{.USER_WORKING_DIR}}'
     env:
       PYTHONUTF8: "1"
     cmds:
       - |
         set -e
-        VERSION="{{.CLI_ARGS}}"
-        VERSION="$(node -e 'const t=String(process.argv[1]||"").trim(); if(!t){console.error("release:pin-pr: missing <version>"); process.exit(2);} if(t.indexOf(" ")>=0||t.indexOf("--")===0){console.error("release:pin-pr: pass a single <version>"); process.exit(2);} process.stdout.write(t);' "$VERSION")"
+        ARGS="{{.CLI_ARGS}}"
+        PARSED="$(node -e 'const a=String(process.argv[1]||"").trim().split(/\s+/).filter(Boolean); let v=""; let n=""; for(let i=0;i<a.length;i++){ const t=a[i]; if(t==="--issue"){ n=a[++i]||""; } else if(t.indexOf("--issue=")===0){ n=t.slice(8); } else if(t.indexOf("--")===0||v){ console.error("release:pin-pr: usage: <version> [--issue <release-pr-number>]"); process.exit(2); } else { v=t; } } if(!v){console.error("release:pin-pr: missing <version>"); process.exit(2);} if(n&&!/^[1-9][0-9]*$/.test(n)){console.error("release:pin-pr: --issue needs a positive release PR number"); process.exit(2);} process.stdout.write(v+" "+n);' "$ARGS")"
+        VERSION="${PARSED%% *}"
+        ISSUE="${PARSED#* }"
+        # The merge gate wants changelog.d/<issue>-<slug>.md (#7614): use the release PR number.
+        if [ -z "$ISSUE" ]; then
+          ISSUE="$(gh api "repos/deftai/directive/pulls?state=closed&head=deftai:release/v$VERSION" --jq '[.[] | select(.merged_at != null)][0].number // empty' 2>/dev/null || true)"
+        fi
+        case "$ISSUE" in
+          ""|*[!0-9]*)
+            echo "release:pin-pr: cannot resolve the merged release PR for release/v$VERSION; nothing written. Re-run with --issue <release-pr-number>." >&2
+            exit 1
+            ;;
+        esac
         ORIGIN_HEAD="$(git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null || true)"
         DEFAULT_BRANCH="${ORIGIN_HEAD#refs/remotes/origin/}"
         if [ -z "$DEFAULT_BRANCH" ] || [ "$DEFAULT_BRANCH" = "$ORIGIN_HEAD" ]; then
@@ -883,6 +898,7 @@ tasks:
           const fs = require("fs");
           const path = require("path");
           const version = process.argv[1];
+          const issue = process.argv[2];
           const pkgPath = "package.json";
           const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
           const inDev = pkg.devDependencies && Object.prototype.hasOwnProperty.call(pkg.devDependencies, "@deftai/directive-runtime");
@@ -935,13 +951,13 @@ tasks:
           }
           fs.writeFileSync(wsPath, lines.join(eol));
           fs.mkdirSync("changelog.d", { recursive: true });
-          const frag = path.join("changelog.d", "pin-directive-" + version + ".md");
+          const frag = path.join("changelog.d", issue + "-pin-directive-" + version + ".md");
           fs.writeFileSync(
             frag,
             "section: Changed\n- chore(dogfood): pin Directive to " + version + ".\n",
           );
           console.log("release:pin-pr: ensured changelog.d/ and wrote " + frag);
-        ' "$VERSION"
+        ' "$VERSION" "$ISSUE"
         pnpm update -w "@deftai/directive-runtime@$VERSION"
         pnpm install --frozen-lockfile
         BODY="$(node -e 'const v=process.argv[1]; process.stdout.write("Dogfood pin to "+v+".\n\n## Documentation impact\n\nchange_class: none\nsurfaces: none\nrationale: \"Pin-only dogfood bump; no closed user-doc surface added or removed.\"\n");' "$VERSION")"

@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #6235",
-    "updated": "2026-11-30T01:27:01Z"
+    "updated": "2026-11-30T05:11:22Z"
   },
   "plan": {
     "title": "feat(authz,hooks): a human-minted, path-limited maintainer write grant for work no story owns",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "An agent cannot do a release version bump in a project with active stories, because the commit check admits a file only when a bound story's file_scope covers it and package.json and the lockfile belong to no story. This story adds a verb-owned release-bump lane: a `deft release:bump` verb that changes only the project version or the Directive runtime pin, run under a human-minted grant that names the version, the worktree and the branch, with one matching rule that admits and spends that exact commit.",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/6235",
@@ -19,178 +19,332 @@
     "items": [
       {
         "title": "A new verb, `deft release:bump`, has two modes. Version mode (`--to <version>`) changes only the root `package.json` `version` field. Pin mode (`--pin <version>`) changes, in place, only the existing `@deftai/directive-runtime` entry in whichever of `devDependencies` or `dependencies` holds it (here `devDependencies`), never moving or duplicating it, plus its matching `minimumReleaseAgeExclude` entry in `pnpm-workspace.yaml`. Then it regenerates the lockfile with the package manager in lockfile-only mode, which runs no install scripts. Every other byte stays as on HEAD, including `scripts`, `allowBuilds` and `overrides`. The verb refuses when a target file already has uncommitted changes. v1 supports `package.json` with an npm or pnpm lockfile and refuses other layouts with a named message.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.1",
         "narrative": {
           "Acceptance": "Given a manifest with the runtime pin in devDependencies, when deft release:bump runs with --to or --pin, then only the version field or the pin entry plus its minimumReleaseAgeExclude entry and the lockfile change, the lockfile is regenerated lockfile-only, dirty target files and unsupported layouts are refused with a named message."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The verb runs only under a live, unspent `release-bump` grant. This is a new template on the existing `authz:grant` mint path and authz store, so agent and CI shells cannot mint it. The grant names the target version as its surface, plus the worktree and the branch, and all three are required. It carries no path list and refuses globs.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.2",
         "narrative": {
           "Acceptance": "Given no live unspent release-bump grant, when the verb runs, then it refuses; the template is minted only through authz:grant, requires version, worktree and branch, carries no path list and refuses globs."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "After a successful run, the verb writes a use record on the grant. The record holds the base commit (HEAD at the run), the written paths, the old and new version, and the blob hash and file mode of each written file. A re-run replaces the record only while the grant is unspent and no commit matches the record under the B4 rule; otherwise the verb refuses.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.3",
         "narrative": {
           "Acceptance": "Given a successful run, then the grant carries a use record with the base commit, written paths, old and new version and blob hash and mode per path, and a re-run replaces it only while the grant is unspent and no commit matches the record."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "One matching rule decides both admission and spend. A change set matches when its parent is the recorded base, its paths are exactly the recorded paths with or without one free changelog entry, and every recorded path's blob and mode equals the record. The commit check gets a release-bump admission, placed with the planning-only admission in `hooks/dispatcher.ts`, before the story binding and the ready-scope check. It admits a staged set that matches (with HEAD as the parent) when the commit is on the grant's worktree and branch and no other reservation on the grant is live. Admission takes a short-lived reservation under the authz store lock that holds the full admitted set, including any changelog entry, and spends nothing. It clears both refusals the issue met: the story allow layer / prospective scope-cover (`resolveStoryWriteAllow`, #6221) and `scope-not-ready`. Any other staged set runs the normal checks unchanged and touches neither the reservation nor the grant.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.4",
         "narrative": {
           "Acceptance": "Given a staged set matching the record under one rule, when git commit runs on the grant's worktree and branch, then the commit check admits it before the story binding and ready-scope check by taking a reservation under the store lock and spending nothing; any other staged set meets the normal checks unchanged."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The grant is spent only by a real commit: a commit reachable from the bound branch that matches under the B4 rule, with or without its changelog entry. The next verb run, admission or audit read that sees such a commit marks the grant spent with that commit sha, under the store lock. Because admission needs HEAD to equal the base, no second commit can be admitted once the first lands. A refused or failed commit leaves HEAD at the base, so the reservation lapses and the same grant admits a retry. No new git hook is added.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.5",
         "narrative": {
           "Acceptance": "Given a commit on the bound branch that matches under the rule, when the next verb run, admission or audit read sees it, then the grant is marked spent with that commit sha under the store lock; a failed commit leaves the grant unspent and no git hook is added."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The bump commit lands in its own PR with no xBRIEF in the change set. `verify:scope-provenance` passes it because the root manifest, workspace file and lockfile are neither source, test nor fixture paths: the Path-independent check ignores that class even when active stories have non-empty merge-base scope, and membership applies only with an active brief in the change set. The lane adds no CI reader of the local grant store and relaxes no fence. Tag and publish stay with the existing release verbs. The human merge gate and one-PR-unit consent are unchanged.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.6",
         "narrative": {
           "Acceptance": "Given a bump-only change set with no xBRIEF, when verify:scope-provenance runs, then it passes for the bump paths, and the lane adds no CI reader of the local grant store and relaxes no fence."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The mint, each verb run (paths, versions, blob hashes), each admission and the spend (commit sha) each write one line to the existing authz audit trail. A refused run or commit writes a deny line and spends nothing.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.7",
         "narrative": {
           "Acceptance": "Given a mint, a verb run, an admission, a spend or a refusal, then the authz audit trail gains one line for it, and a refusal writes a deny line without spending the grant."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The release docs describe the lane and the grant, and name the two refusals it clears. The docs drop the earlier attribution to positive governing allow (#5656).",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.8",
         "narrative": {
           "Acceptance": "Given the release docs, then they describe the release-bump lane and grant, name the two refusals it clears (story allow layer and scope-not-ready) and no longer attribute the stop to positive governing allow (#5656)."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "With a live grant for version X on worktree W and branch B, `deft release:bump --to X` run from an agent shell changes only the `package.json` `version` field and the lockfile.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.9",
         "narrative": {
           "Acceptance": "Given a live grant for version X on worktree W and branch B, when deft release:bump --to X runs from an agent shell, then only the package.json version field and the lockfile change."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "On a manifest shaped like this repository's (runtime pin in `devDependencies`), `deft release:bump --pin X` changes only that entry in place, its `minimumReleaseAgeExclude` entry and the lockfile, and runs no install scripts.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.10",
         "narrative": {
           "Acceptance": "Given a manifest shaped like this repository's with the runtime pin in devDependencies, when deft release:bump --pin X runs, then only that entry, its minimumReleaseAgeExclude entry and the lockfile change in place and no install script runs."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "With no grant, a grant for another version, worktree or branch, or a spent or expired grant, the verb refuses and writes nothing.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.11",
         "narrative": {
           "Acceptance": "Given no grant, a grant for another version, worktree or branch, or a spent or expired grant, when the verb runs, then it refuses and writes nothing."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "In a fixture repo with several active stories and an unbound checkout, the commit of the verb's output is admitted, the grant is then marked spent with that commit sha, and a second commit under the same grant is refused.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.12",
         "narrative": {
           "Acceptance": "Given a fixture repo with several active stories and an unbound checkout, when the verb's output is committed, then the commit is admitted, the grant is marked spent with that commit sha and a second commit under the same grant is refused."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "A staged set that adds any other path, or a recorded path whose staged blob or mode differs from the record (for example a changed `scripts` entry), meets the normal checks, is refused, and spends nothing.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.13",
         "narrative": {
           "Acceptance": "Given a staged set that adds any other path or a recorded path whose staged blob or mode differs from the record (for example a changed scripts entry), when committing, then the normal checks refuse it and nothing is spent."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "When HEAD has moved since the run, the admission refuses and spends nothing.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.14",
         "narrative": {
           "Acceptance": "Given HEAD has moved since the run, when admission runs, then it refuses and spends nothing."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "When the commit fails after admission (a later hook refusal or a git error), the grant stays unspent and a retry under the same grant is admitted once.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.15",
         "narrative": {
           "Acceptance": "Given a commit that fails after admission (a later hook refusal or a git error), then the grant stays unspent and a retry under the same grant is admitted once."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Two concurrent admissions under one grant yield one reservation, and only one commit is admitted.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.16",
         "narrative": {
           "Acceptance": "Given two concurrent admissions under one grant, then they yield one reservation and only one commit is admitted."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "A target file with uncommitted changes before the run, or an unsupported manifest or lockfile layout, makes the verb refuse with a named message.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.17",
         "narrative": {
           "Acceptance": "Given a target file with uncommitted changes before the run, or an unsupported manifest or lockfile layout, then the verb refuses with a named message."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "An agent or CI shell cannot mint `release-bump`, and the template refuses a glob or a missing worktree or branch.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.18",
         "narrative": {
           "Acceptance": "Given an agent or CI shell, then it cannot mint release-bump, and the template refuses a glob or a missing worktree or branch."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "In a fixture repo with several non-empty active scopes, a bump-only PR with no brief passes `verify:scope-provenance` for the actual bump paths.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.19",
         "narrative": {
           "Acceptance": "Given a fixture repo with several non-empty active scopes, when a bump-only PR with no brief is checked, then verify:scope-provenance passes for the actual bump paths."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "The audit trail shows the mint, the run, the admission and the spend, and a refused attempt writes a deny line without spending the grant.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.20",
         "narrative": {
           "Acceptance": "Given a mint, a run, an admission and a spend, then the audit trail shows each, and a refused attempt writes a deny line without spending the grant."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "A bump committed together with a CHANGELOG entry is admitted and marks the grant spent with that commit sha, and a later verb run under the same grant refuses without replacing the record; the same holds for a bump committed without a CHANGELOG entry.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.21",
         "narrative": {
           "Acceptance": "Given a bump committed together with a CHANGELOG entry, then it is admitted and marks the grant spent with that commit sha, and a later verb run under the same grant refuses without replacing the record; the same holds for a bump committed without a CHANGELOG entry."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "CHANGELOG `[Unreleased]` entry.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.22",
         "narrative": {
           "Acceptance": "Given the change, then CHANGELOG.md [Unreleased] gains an entry through the changelog.d/6235-release-bump-lane.md fragment."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
         }
       }
     ],
@@ -918,6 +1072,36 @@
         "leanCommentId": 7265989095,
         "harvestDigest": "a5ffe0aaffdb583e4184c8acba3a4b6bdfc803f87b2f9ac5b2b934216ab46d1b",
         "slice": null
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "20a47cf7a119bc2761506914244cf49ebd15771a",
+        "prNumber": 7636,
+        "prBase": "master",
+        "mergeCommit": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+        "deliveryBranch": "master",
+        "deliveryCommit": "acc329b956bbd5f17b44b89bc715b572e6da971c",
+        "verifiedAt": "2026-11-30T05:11:22Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7605,
+          7623
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T05:11:22Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T05:11:22Z"
       }
     },
     "acceptance": {
@@ -1133,6 +1317,6 @@
       "ambiguity_attestation": "none_found"
     },
     "id": "github.issue.6361238304",
-    "updated": "2026-11-30T01:27:01Z"
+    "updated": "2026-11-30T05:11:22Z"
   }
 }

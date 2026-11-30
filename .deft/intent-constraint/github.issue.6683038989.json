@@ -1,0 +1,20 @@
+{
+  "schema": "deft.intent-constraint.v1",
+  "planId": "github.issue.6683038989",
+  "xbriefRelPath": "xbrief/active/2026-11-30-7581-scopecomplete-transient-rate-limit-probe-failure-refuses-mer.xbrief.json",
+  "approvedAt": "2026-11-30T16:01:44Z",
+  "constraints": [
+    {
+      "value": "3",
+      "unit": "rate-limit-probe-attempts-before-scan-budget-unknown",
+      "rejectionScope": "invocation"
+    }
+  ],
+  "humanApproval": {
+    "kind": "declared",
+    "actor": "unspecified",
+    "mintedAt": "2026-11-30T16:01:44Z",
+    "mintedVia": "scope:record-intent-constraint"
+  },
+  "contractDigest": "8493f0b629518131bb7734a518ee669693a0b8ee6bcaf7c9761ae3181ef432b0"
+}

@@ -1,0 +1,13 @@
+version: '3'
+
+vars:
+  DEFT_ROOT: '{{joinPath .TASKFILE_DIR ".."}}'
+
+tasks:
+  mint:
+    desc: "Mint a native Grok spawn seat (#7411): freeze the envelope, print the exact prompt, record a short-lived seat for the PreToolUse hook."
+    dir: '{{.USER_WORKING_DIR}}'
+    cmds:
+      - task: :engine:invoke
+        vars:
+          ENGINE_CMD: 'spawn-seat-mint {{.CLI_ARGS}}'

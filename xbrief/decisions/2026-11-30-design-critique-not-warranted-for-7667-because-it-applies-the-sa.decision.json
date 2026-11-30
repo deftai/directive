@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7667-because-it-applies-the-sa",
+  "decision": "design-critique: not warranted for #7667, because it applies the same branch-name grammar and safe git argv from #7666 to the release-rollback path; fail closed on invalid names; no new policy or authority",
+  "governingRule": {
+    "description": "Before issue:ingest record arc or design-critique: not warranted, because ... (AGENTS.md)",
+    "path": null,
+    "rfc2119": null
+  },
+  "alternativesConsidered": [
+    {
+      "option": "run a design-critique arc on #7667"
+    }
+  ],
+  "whyWinner": "Mechanical reuse of the #7666 grammar module on a sibling flag parser; no design fork",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-11-30T10:43:27Z",
+  "revisitTrigger": "If release-rollback gains a second ref-bearing flag",
+  "tags": [
+    "security"
+  ],
+  "relatedIssues": [
+    7667
+  ]
+}

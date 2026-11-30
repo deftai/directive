@@ -24,6 +24,8 @@ export const AUTHZ_OPERATIONS = [
   "release-rollback",
   /** Explicit npm latest promotion (#5852) - NOT satisfied by `deployment`. */
   "release-promote-latest",
+  /** Human-minted release version / pin bump lane (#6235); read only by `release:bump` and its commit admission. */
+  "release-bump",
   /** Human-origin exact-draft-digest gate for scope:decompose apply (#3239). */
   SCOPE_DECOMPOSE_APPLY_STRUCTURAL,
 ] as const;

@@ -54,9 +54,6 @@ importers:
       '@deftai/directive-types':
         specifier: workspace:*
         version: link:../types
-      archiver:
-        specifier: ^8.0.0
-        version: 8.0.0
       minimatch:
         specifier: ^11.0.1
         version: 11.0.9
@@ -68,6 +65,9 @@ importers:
         version: 5.9.3
     devDependencies:
       '@types/archiver':
+        specifier: ^8.0.0
+        version: 8.0.0
+      archiver:
         specifier: ^8.0.0
         version: 8.0.0
 

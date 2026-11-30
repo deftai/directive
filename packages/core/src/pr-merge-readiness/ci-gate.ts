@@ -278,21 +278,41 @@ export function evaluateCiGate(
     return base;
   }
   const failures = [...base.failures];
+  const neverScheduled: string[] = [];
   for (const absence of workflows.absences) {
-    failures.push(
-      `Required workflow absent on HEAD (ci_absent_required): ${absence.label}. ` +
-        `${absence.remediation} (#7601)`,
-    );
+    if (absence.kind === "merge_group_missing") {
+      neverScheduled.push(absence.label);
+      failures.push(
+        `Required workflow never scheduled in the merge queue (ci_never_scheduled): ${absence.label}. ` +
+          `${absence.remediation} (#7615)`,
+      );
+    } else {
+      failures.push(
+        `Required workflow absent on HEAD (ci_absent_required): ${absence.label}. ` +
+          `${absence.remediation} (#7601)`,
+      );
+    }
+  }
+  let summary = base.summary;
+  if (neverScheduled.length > 0) {
+    // Never scheduled outranks a plain absence, but not a red or cancelled run.
+    const outranked =
+      summary.ready_state === "ready" || summary.ready_state === "ci_absent_required";
+    summary = {
+      ...summary,
+      ready_state: outranked ? "ci_never_scheduled" : summary.ready_state,
+      absent_required: [...summary.absent_required, ...neverScheduled],
+    };
   }
   if (workflows.unknown.length > 0) {
     failures.push(
       `Required workflow ruleset inventory unknown (not ready): ${workflows.unknown} (#7601).`,
     );
-    if (base.summary.ready_state === "ready") {
-      return { failures, summary: { ...base.summary, ready_state: "blocked" } };
+    if (summary.ready_state === "ready") {
+      return { failures, summary: { ...summary, ready_state: "blocked" } };
     }
   }
-  return { failures, summary: base.summary };
+  return { failures, summary };
 }
 
 function evaluateCiGateBase(
@@ -382,8 +402,11 @@ function evaluateCiGateBase(
     }
   }
   // #7601: required `workflows` ruleset rules with no run on HEAD.
+  // A merge-queue absence (#7615) is reported by evaluateCiGate as ci_never_scheduled.
   for (const absence of options.requiredWorkflows?.absences ?? []) {
-    absentRequired.push(absence.label);
+    if (absence.kind !== "merge_group_missing") {
+      absentRequired.push(absence.label);
+    }
   }
 
   // Operator --ci-ignore-check on every non-bot run is intentional, not weather.

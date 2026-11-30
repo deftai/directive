@@ -297,6 +297,10 @@ export function watchResultToJson(result: WatchResult): Record<string, unknown> 
   if (p.ciAbsentRequired !== undefined && p.ciAbsentRequired.length > 0) {
     payload.ci_absent_required = [...p.ciAbsentRequired];
   }
+  // #7615: the remediation text for absent / never-scheduled required workflows.
+  if (p.ciRemediation !== undefined && p.ciRemediation.length > 0) {
+    payload.ci_remediation = [...p.ciRemediation];
+  }
   if (p.ciAdvisoryChecks !== undefined && p.ciAdvisoryChecks.length > 0) {
     payload.ci_advisory_checks = [...p.ciAdvisoryChecks];
   }
@@ -741,6 +745,9 @@ export function printWatchHuman(result: WatchResult): string {
   }
   if (p.ciAbsentRequired !== undefined && p.ciAbsentRequired.length > 0) {
     lines.push(`  Missing required:   ${p.ciAbsentRequired.join("; ")} (no check-run on HEAD)`);
+  }
+  if (p.ciRemediation !== undefined && p.ciRemediation.length > 0) {
+    lines.push(`  Remediation:        ${p.ciRemediation.join(" ")}`);
   }
   if (p.ciAdvisoryChecks !== undefined && p.ciAdvisoryChecks.length > 0) {
     lines.push(`  Advisory (bot):     ${p.ciAdvisoryChecks.join("; ")} (not counted)`);

@@ -23,6 +23,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { containedRemove, containedRename, containedWrite } from "../fs/contained-write.js";
+import { agyHelperOuterSource } from "../hooks/classify/agy-helper-outer.js";
 import {
   AGY_DIRECTIVE_HOOK_NAME,
   agyHookOrderOuterSource,
@@ -608,9 +609,10 @@ export function hostHookOuterSource(): string {
  * A bare root flag file turns nothing off; it gets one warning.
  * Any failure on tool.before blocks the tool call in the host's own form.
  */
+import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 
@@ -782,6 +784,8 @@ function agyOutputIsDecision(text) {
 
 ${agyHookOrderOuterSource()}
 
+${agyHelperOuterSource()}
+
 function readStdinUtf8() {
   try {
     return readFileSync(0, "utf8");
@@ -923,52 +927,76 @@ const argv = process.argv.slice(2);
 const host = parseArg(argv, "--host");
 const event = parseArg(argv, "--event");
 
-const verdict = killRecordVerdict(root);
+// agy helper calls (#7607): stdin is read up front when the call is tool.before or this
+// outer sits under the agy worktrees folder (a helper's copy). A helper call runs the
+// PARENT root's kill record and runtime; the helper's copy and any node_modules in it
+// are never trusted or run.
+const agyToolBefore = host === "agy" && event === "tool.before";
+const agyOwnInWorktrees = host === "agy" && agyUnderWorktrees(root);
+const agyStdinRead = agyToolBefore || agyOwnInWorktrees;
+let agyRaw = "";
+let agyPayload = null;
+if (agyStdinRead) {
+  agyRaw = readStdinUtf8();
+  try {
+    agyPayload = JSON.parse(agyRaw);
+  } catch {
+    agyPayload = null;
+  }
+}
+const agyHelper = agyStdinRead ? agyHelperContext(agyPayload, root) : null;
+if (agyHelper !== null && agyHelper.deny !== undefined) {
+  blockToolCall(host, event, agyHelper.deny);
+}
+const runRoot = agyHelper !== null ? agyHelper.parentRoot : root;
+
+const verdict = killRecordVerdict(runRoot);
 if (verdict === "valid") {
   quietAllow(host, event);
 }
 
-const pin = join(root, PIN_REL);
+if (agyHelper !== null) {
+  const problem = agyHelperIntegrityProblem(agyHelper.parentRoot, agyHelper.helperRoot);
+  if (problem.length > 0) {
+    blockToolCall(host, event, "Directive denied this agy helper call: " + problem + ". Do the work in the parent session.");
+  }
+}
+
+const pin = join(runRoot, PIN_REL);
 if (!existsSync(pin)) {
-  const warning = killSwitchWarning(root, verdict);
+  const warning = killSwitchWarning(runRoot, verdict);
   if (warning.length > 0) process.stderr.write(warning + "\\n");
   // Read stdin only on the missing-pin branch (#7275); installed-pin keeps inherit.
-  if (event === "tool.before") {
-    const raw = readStdinUtf8();
+  if (event === "tool.before" && agyHelper === null) {
+    const raw = agyStdinRead ? agyRaw : readStdinUtf8();
     let payload = null;
     try {
       payload = JSON.parse(raw);
     } catch {
       payload = null;
     }
-    if (payload !== null && admitMissingPinInstall(host, event, root, payload)) {
+    if (payload !== null && admitMissingPinInstall(host, event, runRoot, payload)) {
       quietAllow(host, event);
     }
   }
-  blockToolCall(host, event, GUIDANCE.replace("{install}", () => installCommand(root)));
+  blockToolCall(host, event, GUIDANCE.replace("{install}", () => installCommand(runRoot)));
 }
 
 // agy runs hooks in hook-name order and the last overwrite wins (#7378): check on
 // every call that no foreign PreToolUse hook runs at or after Directive's entry.
-const agyToolBefore = host === "agy" && event === "tool.before";
-let agyRaw = "";
 if (agyToolBefore) {
-  agyRaw = readStdinUtf8();
-  let agyPayload = null;
-  try {
-    agyPayload = JSON.parse(agyRaw);
-  } catch {
-    agyPayload = null;
-  }
   const agyFindings = agyHookOrderPayloadFindings(agyPayload);
   if (agyFindings.length > 0) blockToolCall(host, event, agyHookOrderDenial(agyFindings));
 }
 
-const child = spawnSync(process.execPath, [pin, ...argv, ...READER_ARGS], {
-  cwd: root,
+// A helper call names the parent as the project root, so the runtime never selects the
+// helper worktree (its kill record, copied install state or setup) from the payload cwd.
+const rootArgs = agyHelper !== null ? ["--project-root", runRoot] : [];
+const child = spawnSync(process.execPath, [pin, ...argv, ...rootArgs, ...READER_ARGS], {
+  cwd: runRoot,
   env: process.env,
-  stdio: [agyToolBefore ? "pipe" : "inherit", "pipe", "inherit"],
-  input: agyToolBefore ? agyRaw : undefined,
+  stdio: [agyStdinRead ? "pipe" : "inherit", "pipe", "inherit"],
+  input: agyStdinRead ? agyRaw : undefined,
   maxBuffer: 16 * 1024 * 1024,
 });
 if (child.error) {
@@ -994,6 +1022,19 @@ if (host === "grok") {
 if (agyToolBefore && !agyOutputIsDecision(text)) {
   blockToolCall(host, event, nonDecision("pin hook-bin output is not one agy decision"));
 }
-process.stdout.write(child.stdout);
+let outBytes = child.stdout;
+if (agyToolBefore && agyHelper !== null && agyOwnInWorktrees) {
+  // The helper-root run never emits an overwrite (#7607); a deny still blocks.
+  try {
+    const decision = JSON.parse(text);
+    if (Object.hasOwn(decision, "overwrite")) {
+      delete decision.overwrite;
+      outBytes = Buffer.from(JSON.stringify(decision) + "\\n", "utf8");
+    }
+  } catch {
+    // agyOutputIsDecision already passed; nothing to strip.
+  }
+}
+process.stdout.write(outBytes);
 `;
 }

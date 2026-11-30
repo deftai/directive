@@ -16,6 +16,12 @@ describe("deft-ts release:* dispatcher (#1838 s4)", () => {
     expect(await dispatch(["release:wait-npm", "--help"], silentIo())).toBe(0);
     expect(await dispatch(["release-run", "--help"], silentIo())).toBe(0);
     expect(await dispatch(["release:run", "--help"], silentIo())).toBe(0);
+    expect(await dispatch(["release-bump", "--help"], silentIo())).toBe(0);
+    expect(await dispatch(["release:bump", "--help"], silentIo())).toBe(0);
+  });
+
+  it("release:bump rejects a missing mode with exit 2 (#6235)", async () => {
+    expect(await dispatch(["release:bump"], silentIo())).toBe(2);
   });
 
   it("release:run rejects a missing version or an unknown flag with exit 2 (#6876)", async () => {

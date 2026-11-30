@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7606",
-    "updated": "2026-11-30T01:35:48Z"
+    "updated": "2026-11-30T02:14:37Z"
   },
   "plan": {
     "title": "s1-shape: agy helper call shape and lost-parent deny (#7580)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "s1-shape: agy helper call shape and lost-parent deny (#7580)",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7606",
@@ -19,23 +19,51 @@
     "items": [
       {
         "title": "Child-call shape. A call is an agy helper call only when all of these hold, after paths are normalised for the platform (case, separators, links and junctions): the host is agy; the payload root lies at `<home>/.gemini/antigravity-cli/worktrees/<id>/<leaf>`, where `<id>` is a plain conversation id and `<leaf>` matches `subagent-<Role>-self-<hex>`; `workspacePaths` is exactly `[payload root, parent root]`; the parent root exists and is a checkout; the payload root and the parent root share one git common dir.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "f16080ec2fca5bd686c54144d8dd1cdc3c9720f9",
+          "recorded_at": "2026-11-30T02:14:37Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Unknown shape and lost parent deny. When the payload root is under `<home>/.gemini/antigravity-cli/worktrees/` and item 1 does not fully hold, including a deleted or moved parent repo, every gated write and spawn is denied. It is never judged as an ordinary session. State copied into the helper worktree's `.deft/` (ritual, occupancy, applying-host, bindings) never counts as ready or as a claim.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "f16080ec2fca5bd686c54144d8dd1cdc3c9720f9",
+          "recorded_at": "2026-11-30T02:14:37Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "The shape reader accepts the observed macOS and win32 helper shapes and rejects each single mismatch (path prefix, leaf name, conversation id, `workspacePaths` length or order, missing parent root, different git common dir).",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "f16080ec2fca5bd686c54144d8dd1cdc3c9720f9",
+          "recorded_at": "2026-11-30T02:14:37Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Under the agy worktrees folder, an unmatched shape or a deleted parent repo denies gated writes and spawns, and copied `.deft/` state in the helper worktree never makes the helper ready or claimed.",
-        "status": "proposed",
-        "id": "clause.4"
+        "status": "completed",
+        "id": "clause.4",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "f16080ec2fca5bd686c54144d8dd1cdc3c9720f9",
+          "recorded_at": "2026-11-30T02:14:37Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -157,9 +185,38 @@
         "leanCommentId": 7266140498,
         "harvestDigest": "555a1ea82f8fbf4d856c7302ff0ef0098799d1ec9ceafe667f82b9d5bb26b405",
         "slice": "s1-shape"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "9d2e120e605a104e48a52bbfc3b944da26dffcad",
+        "prNumber": 7617,
+        "prBase": "master",
+        "mergeCommit": "f16080ec2fca5bd686c54144d8dd1cdc3c9720f9",
+        "deliveryBranch": "master",
+        "deliveryCommit": "0c08aa5c6a05c5eb6cd74f53c263277cb7ea8881",
+        "verifiedAt": "2026-11-30T02:14:37Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7612
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T02:14:37Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "agentic-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T02:14:37Z"
       }
     },
     "id": "github.issue.6686911880",
-    "updated": "2026-11-30T01:35:48Z"
+    "updated": "2026-11-30T02:14:37Z"
   }
 }

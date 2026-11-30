@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseDocsImpactDeclaration } from "../docs/docs-impact.js";
 import { containedWrite } from "../fs/contained-write.js";
+import { releaseFetchArgv } from "./base-branch-grammar.js";
 import { resolveGh } from "./gh.js";
 import { runGit } from "./git.js";
 import { spawnText } from "./spawn.js";
@@ -71,7 +72,11 @@ export function checkReleaseBranch(
         `(the base-branch run is break-glass only: ${BREAK_GLASS_FLAG})`,
     };
   }
-  const fetch = runGit(projectRoot, ["fetch", "origin", baseBranch], seams);
+  const fetchArgv = releaseFetchArgv(baseBranch);
+  if (!fetchArgv.ok) {
+    return { ok: false, config: true, reason: fetchArgv.error };
+  }
+  const fetch = runGit(projectRoot, fetchArgv.argv, seams);
   if (fetch.status !== 0) {
     return {
       ok: false,

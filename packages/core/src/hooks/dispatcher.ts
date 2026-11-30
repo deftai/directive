@@ -71,6 +71,7 @@ import {
 } from "../policy/write-fence.js";
 import { resolveStoryWriteAllow } from "../policy/write-fence-budget.js";
 import type { RunGhFn } from "../pr-merge-readiness/types.js";
+import { evaluateReleaseBumpAdmission } from "../release-bump/admission.js";
 import { HOOK_COMPACT_HEAL_TRIGGER } from "../run-summary/types.js";
 import { SCOPE_NOT_READY_PROMOTE_THEN_ACTIVATE } from "../scope/transition-hint.js";
 import {
@@ -121,6 +122,7 @@ import { markRitualStaleAfterCompact } from "../session/ritual-sentinel.js";
 import { formatSessionStartRecoveryCommand } from "../session/session-start.js";
 import { runSessionStartHookWrite } from "../session/session-start-hook.js";
 import {
+  AGY_HELPER_DESTINATION_KIND,
   allocatedWorktreeMatches,
   applyCursorNurseryOccupancy,
   consultImplementSpawnOccupancy,
@@ -132,6 +134,11 @@ import {
   type SpawnOccupancyConsultAllow,
 } from "../session/spawn-occupancy.js";
 import {
+  type MatchSpawnSeatResult,
+  matchSpawnSeat,
+  pathIsInsideSpawnSeatStore,
+} from "../session/spawn-seat.js";
+import {
   type DetectWorkSelection,
   healCompactMarkForOwnerWrite,
   inspectSessionRitual,
@@ -141,6 +148,7 @@ import {
   WRITE_GATED_REQUIRED_STEPS,
   writeGateRitualOptions,
 } from "../session/verify-session-ritual.js";
+import { hasUnclaimedAdmittedStory } from "../swarm/agy-helper-record.js";
 import {
   countModelFlagsInLauncherArgv,
   evaluateSpawnRoutingHonor,
@@ -151,9 +159,23 @@ import {
   type RoutingSpawnClass,
 } from "../swarm/routing-honor.js";
 import type { ReadWorkerAuthAssignmentResult } from "../swarm/worker-auth-assignment.js";
-import { agyHelperDirDenial, readAgyHelperShape } from "./classify/agy-helper-shape.js";
+import {
+  type AgyHelperRecognised,
+  type AgyHelperSpawnAdmissionInput,
+  type AgyHelperState,
+  agyHelperFenceDenialMessage,
+  evaluateAgyHelperFence,
+  evaluateAgyHelperSpawnAdmission,
+  readAgyHelperState,
+} from "./classify/agy-helper-fences.js";
+import {
+  agyHelperDirDenial,
+  agyToolIsGated,
+  readAgyHelperShape,
+} from "./classify/agy-helper-shape.js";
 import {
   agyUnsupportedSpawnDenialMessage,
+  isAgyHelperSpawnPair,
   isAgyResearchSubagent,
   isAgyUnsupportedSpawnTool,
   normalizeAgyHookPayload,
@@ -260,6 +282,7 @@ import {
   isAssistPosture,
   isEphemeralSpawn,
   isExploreSpawn,
+  isGrokSpawnToolName,
   isProcessOnlyCriticSpawn,
   isReadOnlyHookContext,
   processOnlyCriticRequiresDest,
@@ -293,6 +316,7 @@ import {
   isMcpWriteShaped,
   isShellTool,
   isSpawnTool,
+  proxyWrapperCommandsDisagree,
 } from "./tools.js";
 
 // Pure parse/classify helpers are defined in ./classify/ and re-exported from
@@ -589,7 +613,9 @@ function fieldTruthy4781(input: Record<string, unknown>, key: string): boolean {
 }
 
 /** Prefer-A #4781: process_only/plan marker present before implement-conflict gate. */
-function hasProcessOnlySkipMarker4781(payload: unknown): boolean {
+function hasProcessOnlySkipMarker4781(payload: unknown, seatAdmitted = false): boolean {
+  // #7411: a seat match is the same skip class (marker is on the dispatch input).
+  if (seatAdmitted) return true;
   const input = recordPayload4781(payload);
   if (input === null) return false;
   const toolInput = toolInput4781(input);
@@ -658,8 +684,11 @@ function namedImplementConflictSuppressor4781(payload: unknown): string | null {
   return null;
 }
 
-function processOnlyImplementConflictSuppressor4781(payload: unknown): string | null {
-  if (!hasProcessOnlySkipMarker4781(payload)) return null;
+function processOnlyImplementConflictSuppressor4781(
+  payload: unknown,
+  seatAdmitted = false,
+): string | null {
+  if (!hasProcessOnlySkipMarker4781(payload, seatAdmitted)) return null;
   return namedImplementConflictSuppressor4781(payload);
 }
 
@@ -669,7 +698,10 @@ function overlayProcessOnlyImplementConflictSuppressor(
   decision: HookDecision,
 ): HookDecision {
   if (decision.verdict !== "deny") return decision;
-  const field = processOnlyImplementConflictSuppressor4781(input.payload);
+  const field = processOnlyImplementConflictSuppressor4781(
+    input.payload,
+    typeof input.spawnSeatId === "string" && input.spawnSeatId.length > 0,
+  );
   if (field === null) return decision;
   const note = `process_only was suppressed by ${field} (implement conflict wins; not bare #2885).`;
   if (decision.message.includes(note)) return decision;
@@ -703,6 +735,7 @@ function overlayGrokCriticSpawnNotReadyRecovery(
     host: input.host,
     toolName,
     environ: input.environ,
+    spawnSeatId: input.spawnSeatId,
   });
   if (!criticClass && !isLauncherFamilySpawnNotReady(input, toolName)) {
     return decision;
@@ -744,6 +777,13 @@ export interface HookDispatchInput {
   readonly payloadContext?: HookPayloadContext;
   /** Injected for tests; defaults to `process.env`. */
   readonly environ?: NodeJS.ProcessEnv;
+  /**
+   * Internal spawn-seat marker (#7411): set by the dispatcher after a minted seat
+   * matched this native spawn. Never read from, or written onto, the host payload,
+   * so `applyRoutingConjunct` (which builds `updatedInput` from `payload`) cannot
+   * copy it out to the host.
+   */
+  readonly spawnSeatId?: string | null;
 }
 
 export interface HookPolicySeams {
@@ -777,6 +817,11 @@ export interface HookPolicySeams {
    * supplies it; callers and tests leave it unset.
    */
   readonly mergeGateSignals?: Map<string, MergeGateSignal>;
+  /**
+   * agy helper state (#7608): the helper's claim, ritual, branch and protected-branch
+   * rule. Default: no claim, so every helper write is denied (slice s4 supplies claims).
+   */
+  readonly agyHelperState?: (shape: AgyHelperRecognised) => AgyHelperState;
   readonly inspectScope?: (
     projectRoot: string,
     options?: InspectActiveScopeOptions,
@@ -1057,6 +1102,30 @@ function authzForMutationTargets(
     );
   }
   const targets = normalized.paths;
+  // #7411: the spawn-seat store sits under the main worktree root, so a linked
+  // worktree's absolute target reaches it without a payload-root-relative path.
+  // Direct writes into it are denied here, ahead of the assist-scratch allow.
+  if (options.isDirectWrite) {
+    for (const target of targets) {
+      let inside = false;
+      try {
+        inside = pathIsInsideSpawnSeatStore(options.projectRoot, target);
+      } catch {
+        inside = false;
+      }
+      if (inside) {
+        return deny(
+          input,
+          "authz-uat-deny",
+          toolName,
+          `Directive denied ${toolName}: ${target} is inside the spawn-seat store ` +
+            "(`.deft/spawn-seats/`). Seat records are hook-trusted state; only " +
+            "`deft spawn-seat:mint` writes them.",
+          options.scopePath,
+        );
+      }
+    }
+  }
   const paths: readonly (string | null)[] = targets.length > 0 ? targets : [null];
   const pendingConsume: string[] = [];
   for (const target of paths) {
@@ -4648,6 +4717,27 @@ function prepareProcessOnlyDestPath(
   }
 }
 
+/**
+ * #7411: match a native spawn against minted seats. Fail-safe: any unexpected
+ * error reads as no seat, so today's verdict stands.
+ */
+function evaluateNativeSpawnSeat(
+  input: HookDispatchInput,
+  projectRoot: string,
+  environ: NodeJS.ProcessEnv,
+): MatchSpawnSeatResult {
+  try {
+    return matchSpawnSeat({
+      projectRoot,
+      host: input.host,
+      payload: input.payload,
+      environ,
+    });
+  } catch {
+    return { kind: "none" };
+  }
+}
+
 function prepareProcessOnlyCriticDest(
   payload: unknown,
   projectRoot: string,
@@ -4721,6 +4811,97 @@ function applyRoutingConjunct(
     };
   }
   return next;
+}
+
+/**
+ * #7609: admission of the agy write-capable helper spawn (`self` + `share`). Allowed
+ * only with the parent's ready gated ritual (bound to its own id), a live occupancy
+ * lease it owns, and at least one admitted, unclaimed story. The spawn has its own
+ * destination kind; no reservation is minted (agy creates the worktree).
+ */
+function decideAgyHelperSpawn(
+  input: HookDispatchInput,
+  toolName: string,
+  seams: HookPolicySeams,
+): HookDecision {
+  const environ = input.environ ?? process.env;
+  const root = resolve(input.projectRoot);
+  const runGit = memoizeGitRunner(seams.ritualRunGit ?? defaultGitRunner);
+  const refuse = (why: string): HookDecision =>
+    deny(
+      input,
+      "spawn-not-ready",
+      toolName,
+      `Directive denied agy ${toolName} (self + share): ${why}.`,
+    );
+  const consult = consultImplementSpawnOccupancy({
+    payload: input.payload,
+    payloadRoot: root,
+    host: input.host,
+    environ,
+    runGit,
+  });
+  if (!consult.allow || consult.destination.kind !== AGY_HELPER_DESTINATION_KIND) {
+    return refuse("the spawn destination consult did not name the agy helper kind");
+  }
+  const intent = evaluateIntentCeilingFromEnv("implement", environ);
+  if (!intent.allowed) return deny(input, "intent-ceiling-deny", toolName, intent.reason);
+  const actor = resolveMutationActor(input, environ);
+  if (actor.issue !== null)
+    return refuse(actor.message ?? "the parent session identity is unusable");
+  let ritual: VerifyResult;
+  try {
+    ritual = (
+      seams.verifyRitual ??
+      seams.inspectRitual ??
+      ((r) =>
+        verifySessionRitual(
+          r,
+          writeGateRitualOptions({
+            bypass: false,
+            runner: seams.ritualRunner,
+            detectWorkSelection: seams.detectWorkSelection,
+            runGit,
+            applyingHost: input.host,
+          }),
+        ))
+    )(root);
+  } catch {
+    return refuse("the parent's gated ritual could not be inspected");
+  }
+  const lease = evaluateOccupancyWriteGate(root, {
+    sessionId: actor.sessionId,
+    env: actor.hostAuthoritative ? {} : environ,
+    leaseRoot: root,
+  });
+  const identity = resolveHookHostIdentity(input.host, input.payload, environ);
+  const admission: AgyHelperSpawnAdmissionInput = {
+    ritualCode: ritual.code,
+    ritualBoundSessionId: ritual.boundSessionId,
+    actorSessionId: actor.sessionId ?? null,
+    liveLeaseOwner: lease.allow && lease.admitted === "owner" && lease.occupant !== null,
+    parentConversationId: identity.status === "ok" ? identity.rawSessionId : null,
+    commonDir: gitCommonDir(root, runGit),
+  };
+  const verdict = evaluateAgyHelperSpawnAdmission(admission, hasUnclaimedAdmittedStory);
+  if (!verdict.ok) return refuse(verdict.reason);
+  return applyRoutingConjunct(
+    input,
+    toolName,
+    {
+      verdict: "allow",
+      code: "spawn-ready",
+      event: input.event,
+      host: input.host,
+      toolName,
+      projectRoot: root,
+      message:
+        "Directive admitted the agy helper spawn (self + share): the parent has a ready gated " +
+        "ritual, a live lease and an admitted, unclaimed story.",
+      scopePath: null,
+    },
+    "implement",
+  );
 }
 
 function decideLauncherFamilyArgv(
@@ -4899,9 +5080,37 @@ function routeHookDecision(
     const agyTool = hookToolName(input.payload, input.host);
     // #7606: under the agy worktrees folder the call is a helper or an unknown shape;
     // every gated write and spawn is denied, never judged as an ordinary session.
-    const helperDenial = agyHelperDirDenial(agyTool, readAgyHelperShape(input.payload));
-    if (helperDenial !== null) {
-      return deny(input, "spawn-not-ready", agyTool, helperDenial);
+    const helperShape = readAgyHelperShape(input.payload);
+    // #7608: a recognised helper is judged by the helper fences. A deny is final and
+    // returns here, before any warner path; an allow still meets the shared gates below.
+    if (helperShape.kind === "helper" && agyToolIsGated(agyTool)) {
+      const fence = evaluateAgyHelperFence(
+        agyTool,
+        input.payload,
+        helperShape,
+        (
+          seams.agyHelperState ??
+          ((shape) =>
+            readAgyHelperState(shape, input.payload, {
+              environ: input.environ ?? process.env,
+              runGit: seams.ritualRunGit ?? defaultGitRunner,
+              ...(seams.inspectRitual !== undefined ? { inspectRitual: seams.inspectRitual } : {}),
+            }))
+        )(helperShape),
+      );
+      if (fence.verdict === "deny") {
+        return deny(
+          input,
+          "spawn-not-ready",
+          agyTool,
+          agyHelperFenceDenialMessage(agyTool, fence.reason),
+        );
+      }
+    } else {
+      const helperDenial = agyHelperDirDenial(agyTool, helperShape);
+      if (helperDenial !== null) {
+        return deny(input, "spawn-not-ready", agyTool, helperDenial);
+      }
     }
     // #7502: one exception, a read-only research child (TypeName "research",
     // Workspace absent or "inherit", #7563). It takes the explore allow and the explore routing conjunct; the
@@ -4922,6 +5131,12 @@ function routeHookDecision(
         },
         "explore",
       );
+    }
+    // #7609: the one write-capable admission, exactly `self` + `share`. A helper or an
+    // unknown shape under the worktrees folder was denied above, so only the parent
+    // session reaches here.
+    if (agyTool !== null && isAgyHelperSpawnPair(agyTool, input.payload)) {
+      return decideAgyHelperSpawn(input, agyTool, seams);
     }
     if (agyTool !== null && isAgyUnsupportedSpawnTool(agyTool)) {
       return deny(input, "spawn-not-ready", agyTool, agyUnsupportedSpawnDenialMessage(agyTool));
@@ -5100,6 +5315,27 @@ function routeHookDecision(
   }
 
   if (isSpawnTool(toolName)) {
+    // #7411: parent-minted native spawn seat. Evaluated once here, after kill-switch
+    // and tool-name resolution and before the read-only spawn deny. The result is
+    // carried as an internal marker on the dispatch input (never on the payload);
+    // any caller-supplied marker is overwritten.
+    const seatDecision =
+      isGrokSpawnToolName(toolName) && !isExploreSpawn(input.payload)
+        ? evaluateNativeSpawnSeat(input, projectRoot, environ)
+        : ({ kind: "none" } as const);
+    // The mismatch deny never blocks a call the flag or `plan` path already admits.
+    if (
+      seatDecision.kind === "deny" &&
+      !isProcessOnlyCriticSpawn(input.payload, { host: input.host, toolName, environ })
+    ) {
+      return overlayGrokCriticSpawnNotReadyRecovery(
+        input,
+        toolName,
+        deny(input, "spawn-not-ready", toolName, seatDecision.message),
+      );
+    }
+    const seatId = seatDecision.kind === "match" ? seatDecision.seatId : null;
+    const seatInput: HookDispatchInput = { ...input, spawnSeatId: seatId };
     if (
       readOnly &&
       !isExploreSpawn(input.payload) &&
@@ -5107,6 +5343,7 @@ function routeHookDecision(
         host: input.host,
         toolName,
         environ,
+        spawnSeatId: seatId,
       })
     ) {
       return deny(
@@ -5142,12 +5379,13 @@ function routeHookDecision(
         host: input.host,
         toolName,
         environ,
+        spawnSeatId: seatId,
       })
     ) {
       const destNote = prepareProcessOnlyCriticDest(input.payload, projectRoot, seams);
       if (destNote !== null && destNote.ok === false) {
         return overlayGrokCriticSpawnNotReadyRecovery(
-          input,
+          seatInput,
           toolName,
           deny(input, "spawn-not-ready", toolName, destNote.message),
         );
@@ -5158,10 +5396,11 @@ function routeHookDecision(
           host: input.host,
           toolName,
           environ,
+          spawnSeatId: seatId,
         })
       ) {
         return overlayGrokCriticSpawnNotReadyRecovery(
-          input,
+          seatInput,
           toolName,
           deny(
             input,
@@ -5174,6 +5413,7 @@ function routeHookDecision(
         );
       }
       const pin = destNote?.ok ? ` ${destNote.record}` : "";
+      const seatNote = seatId !== null ? ` Admitted by minted spawn seat ${seatId}.` : "";
       return applyRoutingConjunct(
         input,
         toolName,
@@ -5186,7 +5426,7 @@ function routeHookDecision(
           projectRoot,
           message:
             `Directive allowed process-only critic ${toolName} spawn without dest occupancy ` +
-            `or implementation gates (subagent_type plan or process_only).${pin}`,
+            `or implementation gates (subagent_type plan or process_only).${seatNote}${pin}`,
           scopePath: null,
         },
         "process-only",
@@ -5236,6 +5476,16 @@ function routeHookDecision(
   const shellProxyUnwrap =
     isMcpProxyWrapper(toolName) && isShellTool(effectiveName) && !isShellTool(toolName);
   const shellToolName = shellProxyUnwrap ? effectiveName : toolName;
+  // #7660: wrapper and nested commands that disagree cannot be classified
+  // safely; fail closed instead of trusting either one.
+  if (shellProxyUnwrap && proxyWrapperCommandsDisagree(toolName, input.payload)) {
+    return deny(
+      input,
+      "invalid-input",
+      toolName,
+      "Directive denied this proxy tool call: the wrapper command and the nested command differ. Send one command.",
+    );
+  }
   const shellInput: HookDispatchInput = shellProxyUnwrap
     ? {
         ...input,
@@ -5667,6 +5917,35 @@ function admitCommitTargetRoot(
 }
 
 /**
+ * True when a `git commit` command carries `--amend` (git accepts any unique prefix
+ * down to `--am`). Quoted text, such as a commit message, is removed first so a
+ * message that mentions the flag does not count (#6235).
+ */
+export function commandAmendsCommit(command: string): boolean {
+  // One linear pass (no backtracking regex on shell text): drop quoted spans.
+  let unquoted = "";
+  let quote: string | null = null;
+  for (let i = 0; i < command.length; i++) {
+    const ch = command.charAt(i);
+    if (quote === null) {
+      if (ch === '"' || ch === "'") {
+        quote = ch;
+        unquoted += " ";
+      } else {
+        unquoted += ch;
+      }
+      continue;
+    }
+    if (quote === '"' && ch === "\\") {
+      i++;
+      continue;
+    }
+    if (ch === quote) quote = null;
+  }
+  return /(^|\s)--am(?:e(?:n(?:d)?)?)?(\s|=|$)/.test(unquoted);
+}
+
+/**
  * Shell `git commit` → prospective staged/index scope-cover (#5656 limb 3).
  * The target root is the checkout the commit names (`git -C <abs>` or one
  * `cd <abs> &&`), admitted through `admitEffectiveHookRoot`; a commit with
@@ -5764,6 +6043,7 @@ function decideProspectiveGitCommitScopeCover(
   const cover = evaluateProspectiveScopeCover({
     projectRoot: targetRoot,
     stagedRelPaths: staged,
+    commitAmend: commandAmendsCommit(command),
     ...(stagedEntries !== undefined ? { stagedEntries } : {}),
     ...(seams.readStagedBlob !== undefined ? { readStagedBlob: seams.readStagedBlob } : {}),
     ...(seams.readHeadTree !== undefined ? { readHeadTree: seams.readHeadTree } : {}),
@@ -5833,6 +6113,10 @@ export interface ProspectiveScopeCoverInput {
   readonly readHeadBlob?: BlobReader;
   /** Merge-commit excuse (#6379 item 6); defaults to {@link excuseMergeArrivals}. */
   readonly excuseMergeArrivals?: typeof excuseMergeArrivals;
+  /** Release-bump lane admission (#6235); defaults to {@link evaluateReleaseBumpAdmission}. */
+  readonly evaluateReleaseBumpAdmission?: typeof evaluateReleaseBumpAdmission;
+  /** True for `git commit --amend`; the release-bump lane never admits it (#6235). */
+  readonly commitAmend?: boolean;
 }
 
 export interface ProspectiveScopeCoverResult {
@@ -5895,6 +6179,25 @@ export function evaluateProspectiveScopeCover(
       uncovered: [],
       scopePath: null,
     };
+  }
+  // Release-bump lane (#6235 B4): a staged set that matches a live release-bump
+  // grant's use record is admitted before the story binding and the ready-scope
+  // check. Reserves under the authz store lock and spends nothing; any other
+  // set (and every refusal) falls through to the rails below unchanged.
+  if (input.stagedEntries !== undefined) {
+    const bump = (input.evaluateReleaseBumpAdmission ?? evaluateReleaseBumpAdmission)({
+      projectRoot,
+      entries: input.stagedEntries.map((entry) => ({
+        path: entry.path,
+        kind: entry.kind,
+        mode: entry.mode,
+        blob: entry.blob,
+      })),
+      ...(input.commitAmend === true ? { amend: true } : {}),
+    });
+    if (bump.admitted) {
+      return { ok: true, message: bump.message, uncovered: [], scopePath: null };
+    }
   }
   let productStaged = staged.filter((rel) => !isLifecycleOrInstallerRelPath(rel));
   if (productStaged.length === 0) {

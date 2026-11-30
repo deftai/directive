@@ -93,6 +93,26 @@ export function isAgyResearchSubagent(toolName: string | null, payload: unknown)
   return toolInput.TypeName === AGY_RESEARCH_SUBAGENT_TYPE;
 }
 
+/** The write-capable agy helper spawn pair (#7609): exactly `self` + `share`. */
+export const AGY_HELPER_SUBAGENT_TYPE = "self";
+export const AGY_HELPER_WORKSPACE = "share";
+
+/**
+ * True only for `invoke_subagent` with `TypeName` exactly `"self"` and `Workspace`
+ * exactly `"share"` (case-sensitive), read from a payload already passed through
+ * `normalizeAgyHookPayload`. Any other TypeName, and `Workspace` absent, `"inherit"`,
+ * `"branch"` or any other value, is not the pair (#7609). A true result only names the
+ * shape; admission needs the parent's ready ritual, live lease and an admitted story.
+ */
+export function isAgyHelperSpawnPair(toolName: string | null, payload: unknown): boolean {
+  if (toolName !== "invoke_subagent") return false;
+  const toolInput = record(record(payload)?.tool_input);
+  if (toolInput === null) return false;
+  return (
+    toolInput.TypeName === AGY_HELPER_SUBAGENT_TYPE && toolInput.Workspace === AGY_HELPER_WORKSPACE
+  );
+}
+
 /**
  * Fail-closed deny for a native agy spawn tool that is not a read-only research
  * child. The tool's `Workspace` mode does not name a child checkout and `Role` /
@@ -101,9 +121,13 @@ export function isAgyResearchSubagent(toolName: string | null, payload: unknown)
  */
 export function agyUnsupportedSpawnDenialMessage(toolName: string): string {
   return (
-    `Directive denied agy ${toolName}: a person opens a new Antigravity window on the ` +
-    "worktree allocated for the work (swarm skill, agy row), or you do the work in this " +
-    "session. Directive admits only invoke_subagent with " +
+    `Directive denied agy ${toolName}: for a write-capable helper, admit the story first ` +
+    "(`deft agy:admit-story`, with a ready ritual and a live lease), then spawn " +
+    'invoke_subagent with TypeName "self" and Workspace "share"; the helper claims the ' +
+    "story at its first session:start, renames its branch to the story branch, pushes and " +
+    "opens the PR (swarm skill, agy row). Each helper adds a worktree to the repo's count. " +
+    "Otherwise a person opens a new Antigravity window on the worktree allocated for the " +
+    "work, or you do the work in this session. Directive also admits invoke_subagent with " +
     'TypeName "research" and Workspace absent or "inherit" (a read-only research child). ' +
     "Other native Antigravity spawns are not gated (no child checkout and no process-only " +
     "class can be read from their arguments)."

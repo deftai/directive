@@ -60,6 +60,18 @@ const CONVERSATION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 /** `subagent-<Role>-self-<hex>`. */
 const HELPER_LEAF = /^subagent-[A-Za-z][A-Za-z0-9]*-self-[0-9A-Fa-f]+$/;
 
+/** True when the path has `.gemini`, `antigravity-cli`, `worktrees` as consecutive segments. */
+function hasFolderSegments(raw: string): boolean {
+  const segs = raw
+    .split(/[\\/]+/)
+    .filter((s) => s.length > 0)
+    .map((s) => s.toLowerCase());
+  for (let i = 0; i + AGY_WORKTREES_REL.length <= segs.length; i += 1) {
+    if (AGY_WORKTREES_REL.every((s, j) => segs[i + j] === s)) return true;
+  }
+  return false;
+}
+
 export const defaultAgyHelperShapeFs: AgyHelperShapeFs = {
   realpath(p) {
     try {
@@ -179,11 +191,7 @@ export function readAgyHelperShape(
   if (home === null) {
     // No home to anchor the folder: judge on the path text so a helper-looking path
     // still fails closed instead of passing as an ordinary session.
-    const looksLikeHelper = candidates.some(
-      (c) =>
-        typeof c === "string" &&
-        c.replace(/\\/g, "/").toLowerCase().includes("/.gemini/antigravity-cli/worktrees/"),
-    );
+    const looksLikeHelper = candidates.some((c) => typeof c === "string" && hasFolderSegments(c));
     return looksLikeHelper
       ? { kind: "unknown-helper-dir", reason: "home directory unresolvable" }
       : { kind: "not-helper" };
@@ -196,13 +204,10 @@ export function readAgyHelperShape(
     return n !== null && (key(f, n) === key(f, folder) || below(f, folder, n) !== null);
   };
   const anyUnder = candidates.some(under);
-  // A non-string or relative entry cannot be located; judge it by its text as well.
-  const textUnder = candidates.some(
-    (c) =>
-      typeof c === "string" &&
-      c.replace(/\\/g, "/").toLowerCase().includes("/.gemini/antigravity-cli/worktrees"),
-  );
-  if (!anyUnder && !textUnder) return { kind: "not-helper" };
+  // A relative entry cannot be located; judge it by its path segments (never a
+  // substring of the text).
+  const segUnder = candidates.some((c) => typeof c === "string" && hasFolderSegments(c));
+  if (!anyUnder && !segUnder) return { kind: "not-helper" };
 
   const unknown = (reason: string): AgyHelperShape => ({ kind: "unknown-helper-dir", reason });
   if (rawPaths === null || rawPaths.length !== 2) {
@@ -212,6 +217,16 @@ export function readAgyHelperShape(
   const parentRoot = canonical(f, fs, rawPaths[1]);
   if (payloadRoot === null || parentRoot === null)
     return unknown("a workspace path is not absolute");
+  // The helper's working folder must lie within its own root before the shape is trusted.
+  if (typeof input.cwd === "string") {
+    const cwd = canonical(f, fs, input.cwd);
+    if (
+      cwd === null ||
+      (key(f, cwd) !== key(f, payloadRoot) && below(f, payloadRoot, cwd) === null)
+    ) {
+      return unknown("cwd is not within the helper root");
+    }
+  }
   const segments = below(f, folder, payloadRoot);
   if (segments === null) return unknown("payload root is not under the agy worktrees folder");
   if (segments.length !== 2) return unknown("payload root is not <id>/<leaf> below the folder");
@@ -229,6 +244,40 @@ export function readAgyHelperShape(
     return unknown("payload root and parent root do not share one git common dir");
   }
   return { kind: "helper", payloadRoot, parentRoot, conversationId, leaf };
+}
+
+/** A checkout root that lies at `<home>/.gemini/antigravity-cli/worktrees/<id>/<leaf>`. */
+export interface AgyHelperRootIdentity {
+  readonly root: string;
+  readonly conversationId: string;
+  readonly leaf: string;
+  /** The git common dir shared with the parent repo. */
+  readonly commonDir: string;
+}
+
+/**
+ * Identify a checkout root as an agy helper worktree from its path alone (no hook
+ * payload), for `session:start`. Null when the root is not exactly
+ * `<id>/<leaf>` below the agy worktrees folder with a plain id, a helper leaf and a
+ * readable git common dir. A subfolder of a helper worktree is not a root.
+ */
+export function readAgyHelperRootIdentity(
+  rawRoot: string,
+  options: AgyHelperShapeOptions = {},
+): AgyHelperRootIdentity | null {
+  const f = flavorFor(options.platform ?? process.platform);
+  const fs = options.fs ?? defaultAgyHelperShapeFs;
+  const home = clean(f, options.home ?? homedir());
+  if (home === null) return null;
+  const folder = canonical(f, fs, f.p.join(home, ...AGY_WORKTREES_REL));
+  const root = canonical(f, fs, rawRoot);
+  if (folder === null || root === null) return null;
+  const segments = below(f, folder, root);
+  if (segments === null || segments.length !== 2) return null;
+  const [conversationId, leaf] = segments as [string, string];
+  if (!CONVERSATION_ID.test(conversationId) || !HELPER_LEAF.test(leaf)) return null;
+  const commonDir = gitCommonDir(f, fs, root);
+  return commonDir === null ? null : { root, conversationId, leaf, commonDir };
 }
 
 /** True when the tool can change state: a mutating disposition, or not catalogued. */
