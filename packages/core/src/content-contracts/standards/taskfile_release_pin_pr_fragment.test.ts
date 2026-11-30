@@ -20,7 +20,9 @@ describe("task release:pin-pr fragment name (#7614)", () => {
   it("takes --issue or resolves the merged release/v<version> PR via REST", () => {
     const body = pinPrBody();
     expect(body).toContain('t==="--issue"');
-    expect(body).toContain("repos/deftai/directive/pulls?state=closed&head=deftai:release/v$VERSION");
+    expect(body).toContain(
+      "repos/deftai/directive/pulls?state=closed&head=deftai:release/v$VERSION",
+    );
     expect(body).toContain("select(.merged_at != null)");
     expect(body).not.toMatch(/gh (pr|issue) view/);
   });
@@ -35,6 +37,6 @@ describe("task release:pin-pr fragment name (#7614)", () => {
   });
 
   it("passes the number to the node writer", () => {
-    expect(pinPrBody()).toContain("' \"$VERSION\" \"$ISSUE\"");
+    expect(pinPrBody()).toContain('\' "$VERSION" "$ISSUE"');
   });
 });
