@@ -1,0 +1,633 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7596",
+    "updated": "2026-11-30T02:20:08Z"
+  },
+  "plan": {
+    "title": "verify-ac: deft check re-walk of a completed brief should read the identity-joined merge commit (leftover of #7432)",
+    "status": "running",
+    "narratives": {
+      "Description": "After deft scope:complete closes a story, deft check walks the just-completed brief again and still reads each bound file from the working tree. A later change that moves, renames or deletes a quoted token then fails a story that has just closed, and only an operator grant clears it. This leftover of #7432 makes the re-walk read the merge commit that scope:complete proved, and refuse (never fall back to the working tree) when that proof cannot be re-confirmed.",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7596",
+      "Overview": "\n1. Record. When the delivery gate's provenance disposition is `delivered`, `scope:complete` adds to the session-completed marker (`.deft/cache/last-completed.json`) the gate-joined merge commit, repository, PR number, delivery branch and the sha256 of the completed brief bytes as last written by that run. The full story association proof (`verifyStoryPrMergeIdentity`, which includes the PR `merge_commit_sha` match and the story-to-PR association, plus delivery ancestry) has already passed at that point. A non-delivered completion records none of these fields.\n2. Select. The `deft check` just-completed selection gives the clause walk a merge tree only when all of these hold: the marker session is the current session, the marker path is the selected brief, the brief bytes hash to the marker digest, the marker identity equals the brief's `completionProvenance` (repository, PR, merge commit, delivery branch) and its disposition is `delivered`.\n3. Local check. Before the walk, the commit object must exist and `verifyDeliveryAncestry` must show it is an ancestor of the refreshed delivery ref. The walk then reads through the existing merge-tree reader (`clauseWalkMergeTree`).\n4. Three outcomes. No delivered provenance: the working-tree walk as today. Every check in items 2 and 3 passes: the merge-commit walk. Anything else for a delivered brief (no marker for it, other session, hash or identity mismatch, missing object, delivery ref unavailable, not an ancestor): refuse with a remedy that names the failed check. A refusal never reaches the working-tree walk.\n5. Unchanged: the `scope:complete` walk and reader (#7598), the identity join itself, the lands-with-product selection (#6277), the `merge <sha12>` row label and acceptance-disposition grants (#6644).\n\n## Acceptance Criteria\n\n- [ ] After `scope:complete` with delivered provenance, the session marker holds the merge commit, repository, PR number, delivery branch and the sha256 of the completed brief bytes; a non-delivered completion records none of them.\n- [ ] Given a just-completed delivered brief whose marker matches and whose bound file at the merge commit holds every quoted token, while a later commit in the working tree moved one token away, `deft check` passes the clause and the row names the merge commit.\n- [ ] Given a delivered brief whose provenance was edited after `scope:complete` to name another PR and that PR's real, reachable merge commit, `deft check` refuses.\n- [ ] Given a delivered brief whose marker is missing, from another session, or names another brief, `deft check` refuses with a remedy and does not walk the working tree.\n- [ ] Given a matching marker but a missing commit object, an unavailable delivery ref or a commit that is not an ancestor, `deft check` refuses with a remedy and does not walk the working tree.\n- [ ] A just-completed brief without delivered provenance keeps today's working-tree walk.\n\n\n",
+      "Constraint": "- PR `merge_commit_sha` match plus ancestry alone as the identity proof (critics 7266686570 finding 1, 7266686880 F1, 7266698552 first blocking finding).\n- Re-running the forge identity join inside `deft check` (operator-resume 7266735951; critic 7266698552 second blocking finding).\n- Falling back to the working tree for a delivered brief whose commit cannot be confirmed (issue criterion 3; critic 7266686570 finding 3).\n- A new authorization store, verb or gate.",
+      "Labels": "design-critique:ingest-ready",
+      "UserStory": "As a Directive operator, I want deft check to read the delivered merge commit when it re-walks a story that scope:complete just closed, so that a later refactor does not fail a shipped story and a forged brief cannot choose the commit that is read.",
+      "ImplementationPlan": "1. packages/core/src/check/session-completed-ac.ts: add optional delivery fields (merge commit, repository, PR number, delivery branch, brief sha256) to SessionCompletedMarker, read them leniently, and add resolveJustCompletedMergeTree: for a brief whose completionProvenance disposition is delivered, require the marker session to be the current session, the marker path to be the brief, the brief bytes to hash to the marker digest, the marker identity to equal the brief's provenance, the commit object to exist and verifyDeliveryAncestry to pass; return working-tree for a brief without delivered provenance, merge-tree on success, otherwise refuse with a remedy naming the failed check. 2. packages/core/src/scope/transition.ts: when the delivery gate disposition is delivered, write those fields in the marker written at completion (and at restamp); a non-delivered completion writes none. 3. packages/runtime/src/verify-ac.ts: selectJustCompleted calls the resolver, returns a refusal as a refusal (never the working-tree walk), and carries the merge tree to evaluateVerifyAcFromPath and the pre-pr controller walk as clauseWalkMergeTree. 4. Tests for each mismatch (PR, repository, brief hash, session, path, missing fields, missing object, non-ancestor, unavailable ref) and the pass paths. 5. content/docs/plan-acceptance.md and a changelog fragment; state that the ancestry refresh still fetches from origin. Out of scope: the scope:complete walk and reader (#7598), the identity join, lands-with-product selection (#6277), the merge sha12 row label, acceptance-disposition grants (#6644), any new store, verb or gate, and a forge re-join inside deft check.",
+      "Traces": "Issue #7596; arc comments 7266750694 (recut lean) and 7266800032 (record); leftover of #7432 / #7598."
+    },
+    "items": [
+      {
+        "title": "Record. When the delivery gate's provenance disposition is `delivered`, `scope:complete` adds to the session-completed marker (`.deft/cache/last-completed.json`) the gate-joined merge commit, repository, PR number, delivery branch and the sha256 of the completed brief bytes as last written by that run. The full story association proof (`verifyStoryPrMergeIdentity`, which includes the PR `merge_commit_sha` match and the story-to-PR association, plus delivery ancestry) has already passed at that point. A non-delivered completion records none of these fields.",
+        "status": "proposed",
+        "id": "clause.1",
+        "narrative": {
+          "Acceptance": "When the delivery gate disposition is delivered, scope:complete records the merge commit, repository, PR, delivery branch and brief sha256 in the session marker; a non-delivered completion records none"
+        }
+      },
+      {
+        "title": "Select. The `deft check` just-completed selection gives the clause walk a merge tree only when all of these hold: the marker session is the current session, the marker path is the selected brief, the brief bytes hash to the marker digest, the marker identity equals the brief's `completionProvenance` (repository, PR, merge commit, delivery branch) and its disposition is `delivered`.",
+        "status": "proposed",
+        "id": "clause.2",
+        "narrative": {
+          "Acceptance": "When the marker session, marker path, brief hash and recorded identity all match a delivered brief, the selection hands the clause walk the merge commit; any one differing is a refusal"
+        }
+      },
+      {
+        "title": "Local check. Before the walk, the commit object must exist and `verifyDeliveryAncestry` must show it is an ancestor of the refreshed delivery ref. The walk then reads through the existing merge-tree reader (`clauseWalkMergeTree`).",
+        "status": "proposed",
+        "id": "clause.3",
+        "narrative": {
+          "Acceptance": "When the commit object exists and verifyDeliveryAncestry shows it on the refreshed delivery ref, the walk reads it through clauseWalkMergeTree"
+        }
+      },
+      {
+        "title": "Three outcomes. No delivered provenance: the working-tree walk as today. Every check in items 2 and 3 passes: the merge-commit walk. Anything else for a delivered brief (no marker for it, other session, hash or identity mismatch, missing object, delivery ref unavailable, not an ancestor): refuse with a remedy that names the failed check. A refusal never reaches the working-tree walk.",
+        "status": "proposed",
+        "id": "clause.4",
+        "narrative": {
+          "Acceptance": "When a delivered brief fails any check, the selection refuses with a remedy naming the failed check and never reaches the working-tree walk"
+        }
+      },
+      {
+        "title": "Unchanged: the `scope:complete` walk and reader (#7598), the identity join itself, the lands-with-product selection (#6277), the `merge <sha12>` row label and acceptance-disposition grants (#6644).",
+        "status": "proposed",
+        "id": "clause.5",
+        "narrative": {
+          "Acceptance": "When this change lands, the scope:complete walk, the identity join, the lands-with-product selection, the merge row label and disposition grants behave as before"
+        }
+      },
+      {
+        "title": "After `scope:complete` with delivered provenance, the session marker holds the merge commit, repository, PR number, delivery branch and the sha256 of the completed brief bytes; a non-delivered completion records none of them.",
+        "status": "proposed",
+        "id": "clause.6",
+        "narrative": {
+          "Acceptance": "When scope:complete finishes with delivered provenance, the marker holds the five delivery fields; a non-delivered completion leaves them out"
+        }
+      },
+      {
+        "title": "Given a just-completed delivered brief whose marker matches and whose bound file at the merge commit holds every quoted token, while a later commit in the working tree moved one token away, `deft check` passes the clause and the row names the merge commit.",
+        "status": "proposed",
+        "id": "clause.7",
+        "narrative": {
+          "Acceptance": "When a later working-tree commit moved a quoted token but the merge commit holds it, deft check passes the clause and the row names the merge commit"
+        }
+      },
+      {
+        "title": "Given a delivered brief whose provenance was edited after `scope:complete` to name another PR and that PR's real, reachable merge commit, `deft check` refuses.",
+        "status": "proposed",
+        "id": "clause.8",
+        "narrative": {
+          "Acceptance": "When the brief provenance names another PR and that PR's real reachable merge commit, deft check refuses"
+        }
+      },
+      {
+        "title": "Given a delivered brief whose marker is missing, from another session, or names another brief, `deft check` refuses with a remedy and does not walk the working tree.",
+        "status": "proposed",
+        "id": "clause.9",
+        "narrative": {
+          "Acceptance": "When a delivered brief has no marker, a marker from another session, or a marker for another brief, deft check refuses with a remedy and does not walk the working tree"
+        }
+      },
+      {
+        "title": "Given a matching marker but a missing commit object, an unavailable delivery ref or a commit that is not an ancestor, `deft check` refuses with a remedy and does not walk the working tree.",
+        "status": "proposed",
+        "id": "clause.10",
+        "narrative": {
+          "Acceptance": "When the commit object is missing, the delivery ref is unavailable or the commit is not an ancestor, deft check refuses with a remedy and does not walk the working tree"
+        }
+      },
+      {
+        "title": "A just-completed brief without delivered provenance keeps today's working-tree walk.",
+        "status": "proposed",
+        "id": "clause.11",
+        "narrative": {
+          "Acceptance": "When a just-completed brief has no delivered provenance, deft check walks the working tree as today"
+        }
+      }
+    ],
+    "tags": [
+      "design-critique:ingest-ready"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7596",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7596: verify-ac: deft check re-walk of a completed brief should read the identity-joined merge commit (leftover of #7432)"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/7432",
+        "type": "x-xbrief/refs",
+        "title": "Issue #7432"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "merge <sha12>",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L8"
+        }
+      ],
+      "kind": "story",
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "file_scope": [
+          "packages/core/src/check/session-completed-ac.ts",
+          "packages/core/src/check/session-completed-ac.test.ts",
+          "packages/core/src/check/index.ts",
+          "packages/core/src/scope/transition.ts",
+          "packages/core/src/scope/transition.test.ts",
+          "packages/runtime/src/verify-ac.ts",
+          "packages/runtime/src/verify-ac.test.ts",
+          "content/docs/plan-acceptance.md",
+          "changelog.d/7596-check-rewalk-merge-commit.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6684630819.json"
+        ],
+        "verify_commands": [
+          "npx vitest run packages/core/src/check/session-completed-ac.test.ts packages/runtime/src/verify-ac.test.ts",
+          "npx vitest run packages/core/src/scope/transition.test.ts -t \"session marker\""
+        ],
+        "size": "medium",
+        "file_scope_confidence": "high",
+        "depends_on": [],
+        "expected_outputs": [
+          "scope:complete records merge commit, repository, PR, delivery branch and brief sha256 in the session marker when the gate disposition is delivered",
+          "deft check reads the merge commit only after the marker, brief hash, identity, object and ancestry checks pass",
+          "every failed check for a delivered brief refuses with a remedy and never walks the working tree"
+        ],
+        "conflict_group": "verify-ac-clause-walk",
+        "model_tier": "standard",
+        "acceptance_criteria_justification": "The six criteria and five contract items are the arc's accepted recut lean for #7596, harvested one clause each."
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "issueCommentThread": [
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: triage\n```\n\nStop 1 — Gate (arc 7596; no-ingest)\n\nmechanism-shaped: true\ndesign-critique: warranted, because the fix decides what proves that a commit named in an editable completed brief is the story's delivered code before `deft check` reads acceptance evidence from it; a wrong choice either credits a clause from another story's commit or keeps failing shipped stories.\n\nTarget-digest: sha256:025e7234a7e96a3b5d7430e9c395835efc123db766728ad236f9c4b6db9ca401\ndispatch-sha: 7cc7d244cad8249d9130c552a7fd89955e7c43d6\ndest: .deft-scratch/worktrees/arc-7596 (pinKind origin-default, process-only-no-install)\narc-mode: no-ingest\nyolo-standing: on\ncharter: open critique\nspend-recommend: N≥3\nspend: N≥3\nspend-ask: resolved\nspend-why: more than one remedy is plausible (re-run the full story/PR/merge identity join with forge reads inside `deft check`; check only the PR `merge_commit_sha` plus ancestry; or carry forward the identity that `scope:complete` already proved in the same session), and each sets a different trust and availability bar for a check gate. Three critics of three model families.\ndual-stop-reserved: first post-lean pain-audit of asserted coverage in-cap via evaluateDualStopParentPath; raise after reserved spent\nmateriality-bar: open\ntarget-kind: issue\nceiling-kind: comment-id\nverification-path: pin-read git show 7cc7d244cad8249d9130c552a7fd89955e7c43d6: + dest cwd-without-occupy\npain: P1\n\n## In plain English\nAfter #7432, `deft scope:complete` reads each acceptance clause's bound file from the merge commit that the delivery gate joined to the story's PR. Right after that, `deft check` in the same session walks the just-completed brief again, but it still reads the files from the current checkout. If a later PR has moved, renamed or deleted the quoted text, `deft check` fails a story that `scope:complete` has just closed, and the only way out is an operator grant. The open question is how `deft check` can read the merge commit safely: the commit is written in the completed brief, which anyone can edit, so the check must prove that the commit really is this story's delivered code, and it must refuse (not fall back to the checkout) when it cannot.\n\n## Pains\n- P1 — The `deft check` walk of a just-completed brief (#3357 selection) reads bound files from the working tree, so after a later change on the delivery branch moves a quoted token out of a bound file, or renames or deletes it, a story whose `scope:complete` passed at its merge commit fails `clause-walk-failed` and needs an `acceptance-disposition` grant.\n\n## Constraints carried from the #7432 audit (comment 7262120505 on #7432)\n- A local ancestry check alone does not prove the commit stamped in the brief belongs to this story.\n- When the commit is missing, the delivery ref is unavailable or the commit is not an ancestor, the walk refuses with a remedy; it does not fall back to the working tree.\n- A completed brief without delivered provenance keeps today's working-tree walk.\n\n## Out of this arc\n- The `scope:complete` clause walk and the merge-tree reader (shipped in #7598).\n- The delivery identity join itself (#3675 / #5710 / #6317); the arc may reuse it but does not redesign it.\n- The lands-with-product selection (#6277) of briefs this change set moves to `completed/`.\n- Quoted-token polarity (#7170 / #6269), acceptance-disposition grants (#6644) and the spec-drift guard.\n\n## Anchors at the dispatch SHA (claims, to be re-verified)\n- `packages/runtime/src/verify-ac.ts` 330-345 and 362-450: `selectJustCompleted` / `selectSoftMissingVerifyAcTargets` choose the just-completed brief for `deft check` (`--soft-missing-xbrief`, `packages/core/src/check/gate-lists.ts` 22-30); the walk gets no merge commit.\n- `packages/core/src/check/session-completed-ac.ts` 596-660: `resolveSessionCompletedVerifyAcTarget` picks the brief from `.deft/cache/last-completed.json` or from `completedSessionId` / time; it records no delivery identity.\n- `packages/core/src/product-first-done-gate/evaluate.ts` 290 and 1516: `clauseWalkMergeTree` is the only way a merge tree reaches the walk.\n- `packages/core/src/verify-ac/clauses.ts` 1723-1790 and 2219: `walkOne` reads the working tree unless a `mergeTree` is passed.\n- `packages/core/src/scope/transition.ts` 808 and 850-928, 1015: `scope:complete` discovers evidence, runs `evaluateDeliveryGate`, stamps provenance and passes `gateMergeCommit` only when the disposition is `delivered`.\n- `packages/core/src/scope/delivery-evidence.ts` 106-140 (`CompletionProvenance` fields: repository, prNumber, mergeCommit, deliveryBranch, identityBasis), 2064 (`mergeCommitMismatch`), 2703-2760 (`verifyStoryPrMergeIdentity`, forge reads), 2966 and 3006 (`refreshRemoteDeliveryRef`, `verifyDeliveryAncestry`).\n\n",
+          "id": 7266633038,
+          "html_url": "https://github.com/deftai/directive/issues/7596#issuecomment-7266633038",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T02:00:59Z",
+          "updated_at": "2026-11-30T02:00:59Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\npanel-deposit\nround: 1\nsiblings: 3\ninput-ceiling: 7266641499\nseat: codex launcher: codex (exec --ephemeral --sandbox read-only -C dest -o file)\nseat: grok launcher: grok (--cwd dest --prompt-file envelope --permission-mode auto --disable-web-search --no-subagents)\nseat: claude launcher: spawn_subagent (native Claude Code Agent, model opus, read-only)\n\ncharter: open critique\nspend: N≥3\narc-mode: no-ingest\nmateriality-bar: open\ndispatch-sha: 7cc7d244cad8249d9130c552a7fd89955e7c43d6\ndest: .deft-scratch/worktrees/arc-7596\nverification-path: pin-read git show 7cc7d244cad8249d9130c552a7fd89955e7c43d6: + dest cwd-without-occupy\naudit-targets: none\nStop 1 cite: comment 7266633038\n\n## Launch posture (disclosed)\n- The parent is Claude Code. The three seats are three model families (Codex, Grok, Claude), each run read-only against the dest. Launch probe with the critic argv class: Codex and Grok each answered `pong` before this deposit.\n- Codex and Grok have no GitHub access; all three seats read the same parent-written thread snapshot (issue body, Stop 1, this deposit) up to the input ceiling. The parent posts each critic's final message verbatim.\n- This deposit carries no design content. Critics read code with `git show <dispatch-sha>:<path>`.\n- This deposit was created and then edited once, only to record its own comment id as the input ceiling.\n\n",
+          "id": 7266641499,
+          "html_url": "https://github.com/deftai/directive/issues/7596#issuecomment-7266641499",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T02:01:34Z",
+          "updated_at": "2026-11-30T02:01:35Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: none\n\n## In plain English\n\nThe proposed change addresses a real mismatch: completion checks delivered code, but the subsequent check reads today’s checkout. The existing merge-tree reader can fix that mismatch.\n\nThe acceptance criteria need to name the full story-to-PR identity proof explicitly. Matching an editable PR number to its merge SHA, even with ancestry, proves which PR produced the commit; it does not prove that PR delivered this story. I favor repeating the existing identity proof and ancestry check before selecting the historical tree.\n\n## Bound remedy\n\n- Preserve existing target selection. Carry an explicit just-completed selection context into evaluation so this change does not silently alter active or lands-with-product checks.\n- For a selected completed brief claiming `delivered`, treat its provenance as candidate evidence. Reuse `verifyStoryPrMergeIdentity`, including its existing association mechanisms and dependency wiring, then `verifyDeliveryAncestry`. Do not trust stored `identityBasis` as proof.\n- Pass only the successfully joined merge SHA through `clauseWalkMergeTree` to the existing reader. Missing or malformed required delivered evidence, unavailable identity evidence, missing objects, and failed ancestry produce a nonzero refusal with remediation.\n- Keep the working-tree walk for completed records without delivered provenance. A failed verification of claimed delivered provenance never enters that compatibility path.\n- Cover a valid historical read after later refactoring, an unrelated PR with its own valid reachable merge SHA, missing identity/object/ref evidence, and unchanged legacy and lands-with-product behavior.\n\n## Findings\n\n### 1. PR-to-commit equality is only part of the identity join — blocks-the-design\n\nEvidence at dispatch SHA `7cc7d244cad8249d9130c552a7fd89955e7c43d6`: `packages/core/src/scope/delivery-evidence.ts:2703–2760` derives the expected issue, checks repository consistency, checks the PR’s merge SHA, and then calls `proveIssueAnchoredAssociation`. The delivery gate invokes that complete helper before ancestry (`:3434–3462`, `:3506–3511`).\n\nFailure mode: a completed brief names another story’s PR and that PR’s genuine merge commit. PR/SHA equality and delivery-branch ancestry both succeed. The acceptance evidence then comes from another story.\n\nDisposition consequence: the first AC’s parenthetical “PR `merge_commit_sha` match plus ancestry” is insufficient as a definition of the existing identity join. Bind the full existing story association proof explicitly. This requires reuse, not redesign, of the identity mechanism.\n\n### 2. Session correlation is selection evidence, not delivery authority — sharpens-framing\n\nEvidence: `packages/core/src/check/session-completed-ac.ts:596–657` returns a path selected through a session marker or completion metadata. `packages/runtime/src/verify-ac.ts:330–345` reduces that result to paths. In contrast, `packages/core/src/scope/transition.ts:916–927` takes the merge commit from a successful delivery-gate result.\n\nFailure mode: carrying “already verified this session” through the completion marker would let editable shared state stand in for the identity proof. Concurrent workers or changed brief contents can invalidate that inference even when the session identifier still matches.\n\nDisposition consequence: the design can bind with an explicit statement that session metadata selects the brief only. Historical-tree authorization must be recomputed for the selected brief’s current evidence; a session match must not bypass verification.\n\n### 3. Verification failure must remain distinct from legacy absence — sharpens-framing\n\nEvidence: `packages/core/src/scope/delivery-evidence.ts:2770–2793` provides a deliberately permissive read classifier, not a provenance validator. `packages/core/src/verify-ac/clauses.ts:1772–1782` chooses the working tree whenever `mergeTree` is undefined. The evaluator forwards this optional source at `packages/core/src/product-first-done-gate/evaluate.ts:1516`.\n\nFailure mode: an adapter translates invalid delivered evidence or a failed forge lookup into “no merge source.” The existing reader then performs a working-tree walk, potentially passing despite the failed identity check.\n\nDisposition consequence: retain the ACs, but specify separate outcomes for legacy working-tree selection, verified merge-tree selection, and refusal. Tests should establish that refusal never invokes the working-tree walk.\n\n## Road not taken\n\nA durable receipt from `scope:complete` could avoid repeated forge reads and improve availability during outages. That is the strongest alternative because completion already proves identity. However, the current completion fields and session marker are editable records, not independently protected receipts.\n\nI would change that choice if an existing receipt mechanism bound the repository, story, PR, merge SHA, delivery branch, and evaluated brief contents, with defined integrity and replay checks. Introducing that mechanism here would exceed the small reuse-based remedy.\n\nVerification was limited to SHA-pinned source reads; no tests or network operations were performed.",
+          "id": 7266686570,
+          "html_url": "https://github.com/deftai/directive/issues/7596#issuecomment-7266686570",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T02:04:44Z",
+          "updated_at": "2026-11-30T02:04:44Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: critic\n```\naudit-targets: none\n\n## In plain English\n`deft check` still walks a just-completed brief from the working tree after `scope:complete` already proved delivery and walked the merge tree. That is the leftover. The safe fix is to reuse the existing delivery identity join and ancestry helpers before any merge-tree read, then refuse without a working-tree fallback when proof fails. Trusting a brief-stamped SHA, or same-session memory alone, leaves an editable completed brief able to point the gate at another story’s delivered commit.\n\n## Bound remedy\n- For a `deft check` / soft-missing selection of a completed brief whose `plan.metadata.completionProvenance.disposition` is `delivered`, re-run `verifyStoryPrMergeIdentity` on the stamped repository / PR / mergeCommit (forge `merge_commit_sha` match plus story↔PR association) and `verifyDeliveryAncestry` after `refreshRemoteDeliveryRef`.\n- Only after both succeed, pass `clauseWalkMergeTree: { commit: proven mergeCommit }` into the existing `evaluateVerifyAcFromPath` → `applyClauseWalk` → `walkOne` path.\n- On missing object, unavailable delivery ref, non-ancestor, or identity mismatch: refuse with a remedy; do not fall back to the working tree.\n- Completed briefs without delivered provenance keep today’s working-tree walk.\n- Wire the proof in the check soft-missing evaluation path (`packages/runtime/src/verify-ac.ts` `evaluatePaths` / shared helper), because selection today returns only a path and never a merge tree.\n\n## Findings\n\n### F1 — blocks-the-design\n**Evidence:** `packages/core/src/scope/delivery-evidence.ts:2703-2758` (`verifyStoryPrMergeIdentity`), `:2064-2078` (`mergeCommitMismatch`), `:3006+` (`verifyDeliveryAncestry`); issue AC line “identity join (PR `merge_commit_sha` match plus ancestry)”.\n**Failure mode:** Prefer-A that implements only stamped `mergeCommit` ↔ PR `merge_commit_sha` plus ancestry, without re-proving story↔PR association, lets an edited completed brief swap `prNumber`+`mergeCommit` to another merged PR that is still an ancestor of `origin/<deliveryBranch>`. The check then credits clauses from another story’s tree.\n**Disposition:** Prefer-A must name the full existing join (`verifyStoryPrMergeIdentity` + ancestry), not SHA+ancestry alone. Injection/swarm lens applies: this gate chooses which commit identity-bearing evidence trusts.\n\n### F2 — sharpens-framing\n**Evidence:** `packages/core/src/scope/transition.ts:924` / `packages/core/src/scope/acceptance-evidence.ts:1699-1704` (`reuseValidatedAncestry` same-complete pass-through); `packages/core/src/check/session-completed-ac.ts:596-658` (path-only session marker).\n**Failure mode:** Carrying forward only the same-session complete-time proof does not cover a later lifecycle / CI `deft check` after tip churn—the stated P1.\n**Disposition:** Prefer-A is a durable re-proof on every check selection of a delivered completed brief. Same-session reuse may be an optional fast path after durable proof exists; it is not the sole remedy.\n\n### F3 — sharpens-framing\n**Evidence:** `packages/runtime/src/verify-ac.ts:291-300` (no `clauseWalkMergeTree`); `packages/core/src/product-first-done-gate/evaluate.ts:290` and `:1516` (option exists); `packages/core/src/scope/transition.ts:1015-1016` (only `scope:complete` sets it today); `packages/core/src/verify-ac/clauses.ts:1772-1782`.\n**Failure mode:** Proving identity in a helper that never reaches `evaluatePaths` leaves check still walking the working tree.\n**Disposition:** Bound the wire site to the check soft-missing evaluation of completed delivered briefs (and decide explicitly whether standalone `verify:ac` on `completed/` shares it).\n\n### F4 — footnote\n**Evidence:** `packages/core/src/scope/transition.ts:825-826` (in-PR complete skips delivered provenance); issue AC item 4.\nNon-delivered / lands-with-product completed briefs correctly stay on the working-tree walk; do not force forge re-join there.\n\n## Road not taken\n**Rejected:** same-session carry-forward of the complete-time join as the only trust bar (Stop 1 option C).\n**Steelman:** `scope:complete` just proved identity; forge re-reads inside `deft check` add outage/rate-limit refuse surface; `reuseValidatedAncestry` already encodes same-invocation trust for a sibling stamp.\n**Flip:** Prefer-A would shift if P1 were scoped to same-session only and completed-brief provenance were integrity-protected against edit between complete and check. The open AC and lifecycle re-walk keep durable re-join Prefer-A.\n\n",
+          "id": 7266686880,
+          "html_url": "https://github.com/deftai/directive/issues/7596#issuecomment-7266686880",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T02:04:45Z",
+          "updated_at": "2026-11-30T02:04:45Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: critic\n```\naudit-targets: none\n\n## In plain English\nTwo of the three triage options fail. Checking only the PR's `merge_commit_sha` plus ancestry does not tie the commit to this story: if someone edits the brief to name another story's real PR and its real merge commit, both checks pass. Running the whole forge identity join again inside `deft check` makes the check depend on the network, and it refuses stories that `scope:complete` admitted through the part-line route. The remedy that fits is the third: carry the identity that `scope:complete` just proved forward in the session marker it already writes. Bind that identity to the exact brief bytes, re-check the commit locally (the object exists and is an ancestor of the refreshed delivery ref), and refuse on any gap, with no fallback to the working tree. This is no stronger against a hostile local agent than today's local `deft check`. I say so plainly below rather than claim more.\n\n## Bound remedy\n1. When `scope:complete` writes the session marker (`packages/core/src/scope/transition.ts:1194-1198`, `:1588-1592`), also record `gateMergeCommit` (set at `:925-927`, delivered only), with `repository`, `prNumber`, `deliveryBranch`, `identityBasis` and the sha256 of the completed brief bytes it wrote. Extend `SessionCompletedMarker` (`packages/core/src/check/session-completed-ac.ts:59-63`). The marker has no merge commit when the disposition is not delivered.\n2. `resolveSessionCompletedVerifyAcTarget` returns `mergeTree` only on the marker branch (`session-completed-ac.ts:604-612`), and only when four conditions hold: the session id matches, the brief digest equals the marker digest, the marker identity equals `completionProvenance` in the brief, and the disposition is `delivered`.\n3. Before the walk, `selectJustCompleted` (`packages/runtime/src/verify-ac.ts:330-343`) runs `git cat-file -e <commit>^{commit}` and `verifyDeliveryAncestry` (`packages/core/src/scope/delivery-evidence.ts:3006`). It then passes `{commit, runGit}` as `mergeTree` (`packages/core/src/verify-ac/clauses.ts:2219`).\n4. A brief with delivered provenance whose identity cannot be confirmed returns `refuse` with a remedy. The remedy is to re-run `scope:complete`, or to run `verify:ac -- <path>` with an explicit path. Cases: the time or `completedSessionId` fallback selected the brief (`:614-660`), the digest or identity does not match, the object is missing, the fetch fails, or the commit is not an ancestor. None of these falls back to the working tree.\n5. A brief without delivered provenance keeps today's working-tree walk.\n\n## Findings\n- **blocks-the-design**: The remedy in AC1's parenthetical, \"PR `merge_commit_sha` match plus ancestry\", does not meet AC2. `mergeCommitMismatch` (`delivery-evidence.ts:2064`) compares only against the PR named in the evidence. The story binding lives in `proveIssueAnchoredAssociation` (`:2517`), which `verifyStoryPrMergeIdentity` calls after that check (`:2723-2760`). Failure mode: a completed brief is edited to name PR #X and #X's true merge commit. Both checks pass, and the walk credits clauses from another story's tree. Disposition: the bind must either carry the full join or replay it. It cannot use the parenthetical subset.\n- **blocks-the-design** (against a full forge re-join inside `deft check`): The part-line route is admitted only with `partLineAttestation === true` (`delivery-evidence.ts:2565-2570`), and `scope:complete` alone sets it. A plain re-join from `deft check` refuses that story as a \"partial delivery\". That brings back the `clause-walk-failed` pain for a story that shipped correctly. The re-join also needs `mergeTimeForge`. If the forge is unwired or down, it refuses (`:2543-2550`), and outages (#3422) turn a local gate red. Disposition: reject re-join, or record the route in provenance and replay it on that route. Replay is extra surface for no gain in the same session.\n- **sharpens-framing**: The write-guard checks only the shape of stored provenance (`evaluateStoredCompletionProvenanceForWriteGuard`, `delivery-evidence.ts:2874-2955`). Nothing re-proves `mergeCommit` after the write. The brief digest in bound item 2 is what makes a post-complete edit detectable. Without it, carry-forward trusts an edited brief. Disposition: the digest is required, not optional.\n- **sharpens-framing** (injection and swarm lens): The marker (`.deft/cache/last-completed.json`) and the brief are both locally writable, so an agent that wants a green local check can forge both. The remedy cures stale and cross-story mismatches and post-complete edits. It is not a defense against a local forger, and the bind must not claim one. The trust root stays CI `check:merge`. There, no session id resolves, the selector returns `none` (`session-completed-ac.ts:614-615`), and this path never fires. The marker is single-slot (`mode: \"replace\"`, `:118-123`). Two concurrent completes in one checkout leave one marker, and the path and digest match makes the other brief refuse rather than read the wrong commit. Linked worktrees each have their own `.deft/cache`.\n- **footnote**: `clauses.ts:1756-1758` already labels each row `merge <sha12>`. Keep that label so the operator sees which tree passed.\n- **footnote**: Grant replay is not a blocker for any option. A used attest grant replays for the same target (`packages/core/src/policy/delivery-identity-attest-grant.ts:244-276`).\n\n## Road not taken\nI rejected the full forge re-join. Its strongest case: it does not depend on local state, it proves identity independently each time, and it would also serve a cross-session or CI walk. My verdict flips if session-completed selection is extended past the same session or into CI, where there is no marker to carry forward. Then re-join, with the admitting route recorded in provenance and replayed, becomes the right design, and outage refusal is an acceptable cost. I also rejected matching only `merge_commit_sha` plus ancestry. It is cheap and needs no state, but it fails AC2 as shown above, and nothing short of a story-association proof fixes that.\n\n",
+          "id": 7266698552,
+          "html_url": "https://github.com/deftai/directive/issues/7596#issuecomment-7266698552",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T02:05:34Z",
+          "updated_at": "2026-11-30T02:05:34Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n**Lean:** take-offer for round 1 (3 siblings dispatched: Codex 7266686570, Grok 7266686880, Claude 7266698552). Supersedes Stop 1 write-back 7266633038. Not bind-capable yet: one design fork needs the operator.\n\n## In plain English\nAll three critics agree on one point: the issue's first criterion is too weak as written. Checking that a PR's merge commit matches and is on the delivery branch does not prove the PR delivered this story. Someone could name another story's PR and its real merge commit, and both checks pass. The full story-to-PR proof that `scope:complete` already runs is needed.\n\nThe critics split on where that proof comes from when `deft check` re-walks the brief:\n- **A (recommended): carry it forward.** `scope:complete` has just run the full proof in this session. It writes the proven merge commit, PR, repository and a hash of the completed brief into the session marker it already writes. `deft check` uses the commit only when the marker, the brief hash and the brief's provenance all match. It then checks locally that the commit exists and is on the delivery branch. Any gap refuses with a remedy. No network is needed.\n- **B: run the full proof again inside `deft check`.** This is independent of local state. But `deft check` then needs GitHub, so a forge outage turns it red. It also refuses part-line deliveries, because only `scope:complete` can admit that route.\n\nBoth options use local files that an agent can edit (the brief in B, the brief and the marker in A), so neither one stops a local forger. CI is the trust root, and in CI this walk does not run because no session is resolved. I recommend A: it removes a network dependency and a new refusal class, and it fits the fewer-gates direction.\n\n## Fork (operator decision)\n- A — carry forward the `scope:complete` proof in the session marker, bound to the brief hash (Claude 7266698552). Recommended.\n- B — re-run `verifyStoryPrMergeIdentity` plus ancestry in `deft check` (Codex 7266686570 finding 2 and road-not-taken; Grok 7266686880 bound remedy and F2).\n\n## Bound remedy (option A, proposed)\n1. When the delivery disposition is `delivered`, `scope:complete` records the gate-joined merge commit, repository, PR number, delivery branch and the sha256 of the completed brief bytes in the session-completed marker.\n2. The `deft check` just-completed selection gives the walk a merge tree only when four things match: the marker session, the brief hash, the marker identity against the brief's `completionProvenance`, and disposition `delivered`. The commit object must also exist and be an ancestor of the refreshed delivery ref (`verifyDeliveryAncestry`).\n3. The selection has three outcomes: legacy (no delivered provenance) walks the working tree; verified walks the merge commit; anything else refuses with a remedy (re-run `scope:complete`). A refusal never reaches the working-tree walk.\n4. Rows keep the `merge <sha12>` label.\n\n## Takes\n- Codex 7266686570 §1 (parenthetical join is insufficient): accept-into-contract.\n- Codex §2 (session correlation is selection, not authority): disagree under A. The brief hash plus identity match is the binding Codex said would flip its verdict. Accept under B.\n- Codex §3 (legacy, verified and refuse are separate outcomes): accept-into-contract (bound item 3).\n- Grok 7266686880 F1: accept-into-contract.\n- Grok F2 (durable re-proof for later or CI checks): disagree. Premise not substantiated: selection resolves only in the completing session (`session-completed-ac.ts` 149-170, 596-660), so no later or CI walk exists to cover. Accept under B.\n- Grok F3 (wire site in check evaluation): accept-into-contract.\n- Grok F4: accept (footnote).\n- Claude 7266698552 blocks 1: accept-into-contract. Blocks 2 (against re-join): accept under A. Substantiated: `partLineAttestation` gate at `delivery-evidence.ts` 2566-2568 and forge-unwired refusal at 2543-2550 (pin-read at 7cc7d244c).\n- Claude sharpens 1 (brief hash required): accept-into-contract. Sharpens 2 (no claim against a local forger; CI is the trust root): accept-into-contract. Footnotes: accept.\n\nStill open: the A/B fork. Both options need the issue's first criterion to name the full story association proof, not \"PR `merge_commit_sha` match plus ancestry\".\n\n",
+          "id": 7266710676,
+          "html_url": "https://github.com/deftai/directive/issues/7596#issuecomment-7266710676",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T02:06:26Z",
+          "updated_at": "2026-11-30T02:06:26Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\noperator-resume (arc 7596, after take-offer lean 7266710676)\n\nOperator decision (Scott, 2026-11-29 evening, relayed by the coordinator session, verbatim): \"a\". Option A: `scope:complete` records the proven merge commit, PR, repository and brief sha256 in the session marker it already writes; `deft check` reads that commit only when all match and the commit is a local ancestor of the delivery ref; any other case refuses with a remedy and never falls back to the working tree; briefs with no delivered provenance keep the working-tree walk.\n\nThe parent posts one recut lean that binds option A and names the full story association proof in place of criterion 1's parenthetical, then runs the pain-audit.\n\n## In plain English\nThe operator chose option A: `deft check` trusts the proof that `scope:complete` just made in the same session, instead of asking GitHub again.\n\n",
+          "id": 7266735951,
+          "html_url": "https://github.com/deftai/directive/issues/7596#issuecomment-7266735951",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T02:08:11Z",
+          "updated_at": "2026-11-30T02:08:11Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n**Lean:** recut successor lean under Stop 1 7266633038, superseding take-offer lean 7266710676 after operator-resume 7266735951 (round 1: 3 of 3 critics posted, comments 7266686570, 7266686880, 7266698552)\n\n## In plain English\nProblem: right after `deft scope:complete` closes a story, `deft check` walks the just-completed brief again. `scope:complete` now reads bound files at the story's merge commit, but this second walk still reads the checkout. If a later PR moved, renamed or deleted the quoted text, `deft check` fails a story that has just closed, and only an operator grant gets it through.\n\nWhat the critics found: all three agree that \"the PR's merge commit matches and is on the delivery branch\" is not enough. That check passes for another story's PR and its real merge commit. The commit is trusted only when the full story-to-PR proof has run. They split on where that proof comes from. The operator chose to carry it forward from `scope:complete` (operator-resume 7266735951).\n\nSolution: when `scope:complete` proves a delivered merge commit, it writes that commit, the PR, the repository, the delivery branch and a hash of the completed brief into the session marker it already writes. When `deft check` re-walks that brief, it uses the commit only when all of these match the brief and the commit is on the delivery branch locally. Every other case for a delivered brief refuses with a remedy; it never reads the checkout instead. Briefs without delivered provenance walk the checkout as today.\n\nLimits: the brief and the marker are local files. This design catches stale, mixed-up and edited records. It does not stop a local agent that forges both. CI is the trust root, and in CI this walk does not run.\n\nTarget-digest: sha256:025e7234a7e96a3b5d7430e9c395835efc123db766728ad236f9c4b6db9ca401\n**Spec-path:** Bound remedy on this lean\nStop 1: comment 7266633038. Sibling count: 3 (comments 7266686570, 7266686880, 7266698552). Panel deposit: comment 7266641499.\n\nrelieves: P1\n\n## Bound remedy\n1. Record. When the delivery gate's provenance disposition is `delivered`, `scope:complete` adds to the session-completed marker (`.deft/cache/last-completed.json`) the gate-joined merge commit, repository, PR number, delivery branch and the sha256 of the completed brief bytes as last written by that run. The full story association proof (`verifyStoryPrMergeIdentity`, which includes the PR `merge_commit_sha` match and the story-to-PR association, plus delivery ancestry) has already passed at that point. A non-delivered completion records none of these fields.\n2. Select. The `deft check` just-completed selection gives the clause walk a merge tree only when all of these hold: the marker session is the current session, the marker path is the selected brief, the brief bytes hash to the marker digest, the marker identity equals the brief's `completionProvenance` (repository, PR, merge commit, delivery branch) and its disposition is `delivered`.\n3. Local check. Before the walk, the commit object must exist and `verifyDeliveryAncestry` must show it is an ancestor of the refreshed delivery ref. The walk then reads through the existing merge-tree reader (`clauseWalkMergeTree`).\n4. Three outcomes. No delivered provenance: the working-tree walk as today. Every check in items 2 and 3 passes: the merge-commit walk. Anything else for a delivered brief (no marker for it, other session, hash or identity mismatch, missing object, delivery ref unavailable, not an ancestor): refuse with a remedy that names the failed check. A refusal never reaches the working-tree walk.\n5. Unchanged: the `scope:complete` walk and reader (#7598), the identity join itself, the lands-with-product selection (#6277), the `merge <sha12>` row label and acceptance-disposition grants (#6644).\n\n## Acceptance Criteria\n- [ ] After `scope:complete` with delivered provenance, the session marker holds the merge commit, repository, PR number, delivery branch and the sha256 of the completed brief bytes; a non-delivered completion records none of them.\n- [ ] Given a just-completed delivered brief whose marker matches and whose bound file at the merge commit holds every quoted token, while a later commit in the working tree moved one token away, `deft check` passes the clause and the row names the merge commit.\n- [ ] Given a delivered brief whose provenance was edited after `scope:complete` to name another PR and that PR's real, reachable merge commit, `deft check` refuses.\n- [ ] Given a delivered brief whose marker is missing, from another session, or names another brief, `deft check` refuses with a remedy and does not walk the working tree.\n- [ ] Given a matching marker but a missing commit object, an unavailable delivery ref or a commit that is not an ancestor, `deft check` refuses with a remedy and does not walk the working tree.\n- [ ] A just-completed brief without delivered provenance keeps today's working-tree walk.\n\n## Reject\n- PR `merge_commit_sha` match plus ancestry alone as the identity proof (critics 7266686570 finding 1, 7266686880 F1, 7266698552 first blocking finding).\n- Re-running the forge identity join inside `deft check` (operator-resume 7266735951; critic 7266698552 second blocking finding).\n- Falling back to the working tree for a delivered brief whose commit cannot be confirmed (issue criterion 3; critic 7266686570 finding 3).\n- A new authorization store, verb or gate.\n\n## Takes\n| Critic | Finding | Class | Take |\n|---|---|---|---|\n| comment 7266686570 | 1. PR-to-commit equality is only part of the identity join | blocks-the-design | accept-into-contract (item 1; Reject) |\n| comment 7266686570 | 2. Session correlation is selection evidence, not delivery authority | sharpens-framing | disagree (operator chose A; the brief hash plus identity match in item 2 is the binding the critic's road-not-taken said would flip it; Limits paragraph) |\n| comment 7266686570 | 3. Verification failure must remain distinct from legacy absence | sharpens-framing | accept-into-contract (item 4) |\n| comment 7266686880 | F1. Full join, not SHA plus ancestry | blocks-the-design | accept-into-contract (item 1; Reject) |\n| comment 7266686880 | F2. Durable re-proof for later or CI checks | sharpens-framing | disagree (selection resolves only in the completing session, `session-completed-ac.ts` 149-170 and 596-660; operator chose A) |\n| comment 7266686880 | F3. Wire the proof into check evaluation | sharpens-framing | accept-into-contract (items 2 and 3) |\n| comment 7266686880 | F4. Non-delivered briefs stay on the working tree | footnote | accept-into-contract (item 4) |\n| comment 7266698552 | Parenthetical subset fails criterion 2 | blocks-the-design | accept-into-contract (item 1; Reject) |\n| comment 7266698552 | Against a full forge re-join inside `deft check` | blocks-the-design | accept-into-contract (Reject) |\n| comment 7266698552 | Brief digest is required | sharpens-framing | accept-into-contract (items 1 and 2) |\n| comment 7266698552 | Injection and swarm lens: no claim against a local forger | sharpens-framing | accept-into-contract (Limits paragraph) |\n| comment 7266698552 | Keep the `merge <sha12>` row label | footnote | accept-into-contract (item 5) |\n| comment 7266698552 | Grant replay is not a blocker | footnote | accept-into-contract (unchanged) |\n\n## Parent-side substantiation\n- audit:A1 sha=7cc7d244cad8249d9130c552a7fd89955e7c43d6 pointer=packages/core/src/check/session-completed-ac.ts:59-63 reading=measured\n- audit:A2 sha=7cc7d244cad8249d9130c552a7fd89955e7c43d6 pointer=packages/core/src/scope/transition.ts:1190-1198 reading=measured\n- audit:A3 sha=7cc7d244cad8249d9130c552a7fd89955e7c43d6 pointer=packages/core/src/scope/transition.ts:922-927 reading=measured\n- audit:A4 sha=7cc7d244cad8249d9130c552a7fd89955e7c43d6 pointer=packages/core/src/scope/delivery-evidence.ts:2543-2568 reading=measured\n- audit:A5 sha=7cc7d244cad8249d9130c552a7fd89955e7c43d6 pointer=packages/core/src/check/session-completed-ac.ts:149-170 reading=measured\n\nA1 (item 1): `SessionCompletedMarker` holds only `path`, `sessionId` and `completedAt` today.\n\nA2 (item 1): `scope:complete` writes the marker after the completed brief, when a completion session id resolves.\n\nA3 (items 1 and 3): `gateMergeCommit` is set only from a successful delivery gate with disposition `delivered`.\n\nA4 (Reject, re-join): the identity join refuses when the merge-time forge is unwired, and admits the part-line route only with `partLineAttestation === true`.\n\nA5 (Limits): the selector's session comes from `DEFT_SESSION_ID` or the ritual state; with neither, no just-completed brief is selected.\n\nRelay disclosure: all critic bodies were posted verbatim by the parent. The Grok seat's narration lines before its `model:` line were removed; its shell was hook-blocked, so it read the dest files at the dispatch SHA directly.\n\nNon-self-arbitration: the parent wrote Stop 1 and this lean. The `relieves: P1` cite stays open until a later critic targets it.\n\n",
+          "id": 7266750694,
+          "html_url": "https://github.com/deftai/directive/issues/7596#issuecomment-7266750694",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T02:09:10Z",
+          "updated_at": "2026-11-30T02:09:10Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: pain-P1, A1, A2, A3, A4, A5\nfinding-classes: footnote\nharvest-changed: false\nharvest-digest: sha256:eb5d0621f65b8afe34f348d2138b5863c0342e2f91a5a788e6c558d183cda1c2\n\n## In plain English\n\nThe recut addresses P1: a valid same-session completion can be checked against its proven delivery commit instead of files that later changes have moved or deleted. The marker’s brief hash and identity checks preserve the connection to the proof performed by `scope:complete`; failed verification refuses instead of reading the checkout.\n\nThe bound remedy and acceptance criteria can bind as written under option A. One qualification remains: the ancestry helper fetches from `origin`. This avoids repeating the forge identity join, but does not make the check offline.\n\nAll evidence below was pin-read at `7cc7d244cad8249d9130c552a7fd89955e7c43d6`; no tests or network operations were run.\n\npain-P1: holds - Bound items 1–4 supply the missing historical-tree context and explicit refusal outcomes. `packages/runtime/src/verify-ac.ts:330–342` currently selects only a path; `packages/core/src/product-first-done-gate/evaluate.ts:1513–1516` forwards `clauseWalkMergeTree`; `packages/core/src/verify-ac/clauses.ts:1771–1782` selects the historical reader when that context exists. The recut’s criteria cover historical success, edited delivery identity, missing binding, unavailable evidence, and legacy behavior.\n\nA1: holds - `packages/core/src/check/session-completed-ac.ts:59–63` defines exactly `path`, `sessionId`, and `completedAt`. Carrying the proven identity and byte digest requires the proposed extension.\n\nA2: holds - `packages/core/src/scope/transition.ts:1186–1198` records the completed destination update before writing the marker, conditional on a resolved session. The restamp path likewise writes the brief at `:1572–1575` before the marker at `:1585–1592`.\n\nA3: holds - `packages/core/src/scope/transition.ts:916–927` stamps gate provenance and assigns `gateMergeCommit` only for delivered provenance with a nonempty merge commit. The delivery gate invokes the full identity helper at `packages/core/src/scope/delivery-evidence.ts:3433–3462`; that helper checks PR/SHA equality and story association at `:2731–2749`.\n\nA4: holds - `packages/core/src/scope/delivery-evidence.ts:2543–2550` refuses an unwired merge-time forge. At `:2566–2573`, the part-line route requires explicit attestation and absence of the conflicting full-story mark. Repeating the join without that route context would introduce refusals option A avoids.\n\nA5: holds - `packages/core/src/check/session-completed-ac.ts:149–168` resolves the session from an explicit injected value, environment, or ritual state. The live caller supplies no injected session (`packages/runtime/src/verify-ac.ts:331`). Without session identity or start time, the selector returns none (`session-completed-ac.ts:617–619`). This supports ordinary sessionless CI behavior; it is not an unconditional CI-specific exclusion.\n\n## Findings\n\n- **footnote — Refreshed ancestry still needs network access.** Evidence: `packages/core/src/scope/delivery-evidence.ts:3012–3014` calls `refreshRemoteDeliveryRef`, which executes the fetch and refuses failure at `:2976–2987`. Failure mode: a correctly completed story with matching local records still refuses during an origin outage. Disposition consequence: retain bound item 3 and its unavailable-ref refusal; describe option A as avoiding the forge identity re-join, not all network dependence. No harvest change is needed.\n\n- **footnote — The local trust and concurrency limits remain real.** Evidence: `packages/core/src/check/session-completed-ac.ts:118–123` replaces one local marker; `:605–615` selects its path when its session matches. Concurrent completions in one checkout therefore retain only one marker, not a completion ledger. An agent able to rewrite both brief and marker also remains outside the protection promised here. Disposition consequence: retain the lean’s explicit local-forger limitation and “just-completed” scope. The proposed path, identity, and digest checks address mismatched records without requiring a new authorization store or reopening option A.",
+          "id": 7266789726,
+          "html_url": "https://github.com/deftai/directive/issues/7596#issuecomment-7266789726",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T02:11:46Z",
+          "updated_at": "2026-11-30T02:11:46Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## Verified-claims table\n\nBound lean: comment 7266750694. Dispatch SHA: 7cc7d244cad8249d9130c552a7fd89955e7c43d6. Non-self-arbitration: the parent wrote Stop 1 and the lean. Each row names a parent pin-read (`git show <sha>:<path>`) and/or a critic read. No tests were run; every method is a source read at the pin.\n\n| # | Claim | Status | Method |\n|---|---|---|---|\n| 1 | The `deft check` just-completed selection returns only a path, and the walk gets no merge tree | verified | parent pin-read of `runtime/src/verify-ac.ts` 330-345 and `evaluate.ts` 290, 1516; critics 7266686880 F3, 7266698552; audit 7266789726 pain-P1 |\n| 2 | The session marker holds only `path`, `sessionId` and `completedAt`, and is a single replaced slot | verified | parent pin-read of `session-completed-ac.ts` 59-63 and 112-126; audit A1 and footnote 2 (7266789726) |\n| 3 | `scope:complete` writes the marker after the completed brief, when a session resolves | verified | parent pin-read of `transition.ts` 1190-1198 and 1585-1592; audit A2 |\n| 4 | `gateMergeCommit` comes only from a successful delivery gate with disposition `delivered`, after the full identity join (merge_commit_sha match plus story association) | verified | parent pin-read of `transition.ts` 922-927; audit A3 cites `delivery-evidence.ts` 2731-2749 and 3433-3462 |\n| 5 | PR `merge_commit_sha` match plus ancestry alone does not prove story association | verified | all three critics (7266686570 finding 1, 7266686880 F1, 7266698552); parent pin-read of `delivery-evidence.ts` 2064 and 2703-2760 |\n| 6 | A forge re-join inside `deft check` refuses when the forge is unwired and refuses part-line deliveries | verified | parent pin-read of `delivery-evidence.ts` 2543-2568; audit A4 |\n| 7 | With no session id or start time, no just-completed brief is selected | verified | parent pin-read of `session-completed-ac.ts` 149-170; audit A5 (sessionless runs, not a CI-specific exclusion) |\n| 8 | The recut Bound remedy relieves P1 under option A, with refusals that never fall back to the working tree | verified as design coverage | audit 7266789726 (`pain-P1: holds`, `finding-classes: footnote`, `harvest-changed: false`, digest equal to the recut lean's) |\n| 9 | Option A removes all network use from the re-walk | not claimed | audit 7266789726 footnote 1: `verifyDeliveryAncestry` refreshes the delivery ref from origin; an unavailable ref refuses (Bound remedy item 3) |\n| 10 | The design stops a local agent that forges both the brief and the marker | not claimed | lean Limits paragraph; critic 7266698552; audit footnote 2 |\n\n",
+          "id": 7266793412,
+          "html_url": "https://github.com/deftai/directive/issues/7596#issuecomment-7266793412",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T02:12:01Z",
+          "updated_at": "2026-11-30T02:12:01Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## In plain English\n\nProblem: right after `deft scope:complete` closes a story, `deft check` walks the just-completed brief again and reads bound files from the current checkout. A later PR that moves, renames or deletes quoted text then fails a story that has just closed, and only an operator grant gets it through.\n\nAccepted solution: when the delivery gate proves a delivered merge commit, `scope:complete` writes that commit, the PR, the repository, the delivery branch and a hash of the completed brief into the session marker it already writes. `deft check` reads bound files at that commit only when the marker session, the brief path, the brief hash and the brief's recorded identity all match, and the commit exists locally and is an ancestor of the refreshed delivery ref. Every other case for a delivered brief refuses with a remedy and never reads the checkout instead. Briefs without delivered provenance walk the checkout as today. A forge re-join inside `deft check`, and a PR-merge-commit match plus ancestry alone, are rejected.\n\nLimits accepted: the brief and the marker are local files, so the design catches stale, mixed-up and edited records but not a local agent that forges both; CI stays the trust root. Refreshing the delivery ref still needs origin, and an unavailable ref refuses. The design was checked by reading the source at the pinned commit; nothing was run.\n\ndesign-critique: synthesis accepted, because the operator chose option A (operator-resume 7266735951) and the pain-audit found no blocking or sharpening finding\n\nBound contract: successor lean 7266750694.\nverified-claims table 7266793412\n\nConfirm conjunct: yolo standing (Stop 1 7266633038, `yolo-standing: on`) plus the operator decision on the fork (7266735951). Round-1 critics: comments 7266686570 (Codex), 7266686880 (Grok), 7266698552 (Claude); the two takes marked disagree on the lean (Codex finding 2, Grok F2) are settled by that operator decision. Pain audit: 7266789726 (`finding-classes: footnote`, `harvest-changed: false`, harvest digest equal to the recut lean's). Critic posts used: 4. All critic answers were relayed verbatim by the parent from read-only seats.\n\n",
+          "id": 7266800032,
+          "html_url": "https://github.com/deftai/directive/issues/7596#issuecomment-7266800032",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T02:12:28Z",
+          "updated_at": "2026-11-30T02:12:28Z",
+          "author_association": "MEMBER"
+        }
+      ],
+      "issueBody": "Leftover from the #7432 design-critique arc (option A, operator decision 2026-11-29).\n\nAfter #7432, `scope:complete` reads a clause's bound file at the merge commit that the delivery gate joined to the story's PR. The `deft check` session-completed walk (#3357) of the just-completed brief still reads the working tree, so a lifecycle PR can still fail `clause-walk-failed` after a later refactor and need an `acceptance-disposition` grant. Until this issue lands, that re-walk keeps today's behavior.\n\nThe #7432 pain-audit (comment 7262120505) found two problems with the first proposal for this walk:\n- A local ancestry check alone does not prove the commit stamped in the brief belongs to this story. Any reachable commit on the delivery branch would pass.\n- Falling back to the working tree when the check fails or the commit is missing is not fail-closed.\n\n## Acceptance Criteria\n- [ ] The `deft check` re-walk of a completed brief with delivered provenance reads the stamped merge commit only after the existing identity join (PR `merge_commit_sha` match plus ancestry) confirms it.\n- [ ] A reachable commit that does not match the story's delivery identity is refused.\n- [ ] A missing commit object, an unavailable delivery ref or a non-ancestor commit is refused with a remedy; the walk does not fall back to the working tree.\n- [ ] A completed brief without delivered provenance keeps today's working-tree walk.\n\nRefs #7432\n\n",
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6684630819,
+        "origin": "deftai/directive#7596",
+        "id": "github.issue.6684630819"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "025e7234a7e96a3b5d7430e9c395835efc123db766728ad236f9c4b6db9ca401"
+      },
+      "x-directive/spec-path-source": {
+        "schema": "deft.scope.spec-path-source.v1",
+        "repo": "deftai/directive",
+        "issue": 7596,
+        "leanCommentId": 7266750694,
+        "harvestDigest": "eb5d0621f65b8afe34f348d2138b5863c0342e2f91a5a788e6c558d183cda1c2",
+        "slice": null
+      }
+    },
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per harvested lean item (11), in list order (#6333)",
+      "sentences": [
+        "Record. When the delivery gate's provenance disposition is `delivered`, `scope:complete` adds to the session-completed marker (`.deft/cache/last-completed.json`) the gate-joined merge commit, repository, PR number, delivery branch and the sha256 of the completed brief bytes as last written by that run. The full story association proof (`verifyStoryPrMergeIdentity`, which includes the PR `merge_commit_sha` match and the story-to-PR association, plus delivery ancestry) has already passed at that point. A non-delivered completion records none of these fields.",
+        "Select. The `deft check` just-completed selection gives the clause walk a merge tree only when all of these hold: the marker session is the current session, the marker path is the selected brief, the brief bytes hash to the marker digest, the marker identity equals the brief's `completionProvenance` (repository, PR, merge commit, delivery branch) and its disposition is `delivered`.",
+        "Local check. Before the walk, the commit object must exist and `verifyDeliveryAncestry` must show it is an ancestor of the refreshed delivery ref. The walk then reads through the existing merge-tree reader (`clauseWalkMergeTree`).",
+        "Three outcomes. No delivered provenance: the working-tree walk as today. Every check in items 2 and 3 passes: the merge-commit walk. Anything else for a delivered brief (no marker for it, other session, hash or identity mismatch, missing object, delivery ref unavailable, not an ancestor): refuse with a remedy that names the failed check. A refusal never reaches the working-tree walk.",
+        "Unchanged: the `scope:complete` walk and reader (#7598), the identity join itself, the lands-with-product selection (#6277), the `merge <sha12>` row label and acceptance-disposition grants (#6644).",
+        "After `scope:complete` with delivered provenance, the session marker holds the merge commit, repository, PR number, delivery branch and the sha256 of the completed brief bytes; a non-delivered completion records none of them.",
+        "Given a just-completed delivered brief whose marker matches and whose bound file at the merge commit holds every quoted token, while a later commit in the working tree moved one token away, `deft check` passes the clause and the row names the merge commit.",
+        "Given a delivered brief whose provenance was edited after `scope:complete` to name another PR and that PR's real, reachable merge commit, `deft check` refuses.",
+        "Given a delivered brief whose marker is missing, from another session, or names another brief, `deft check` refuses with a remedy and does not walk the working tree.",
+        "Given a matching marker but a missing commit object, an unavailable delivery ref or a commit that is not an ancestor, `deft check` refuses with a remedy and does not walk the working tree.",
+        "A just-completed brief without delivered provenance keeps today's working-tree walk."
+      ],
+      "admitted_source_sentences": [
+        "Record. When the delivery gate's provenance disposition is `delivered`, `scope:complete` adds to the session-completed marker (`.deft/cache/last-completed.json`) the gate-joined merge commit, repository, PR number, delivery branch and the sha256 of the completed brief bytes as last written by that run. The full story association proof (`verifyStoryPrMergeIdentity`, which includes the PR `merge_commit_sha` match and the story-to-PR association, plus delivery ancestry) has already passed at that point. A non-delivered completion records none of these fields.",
+        "Select. The `deft check` just-completed selection gives the clause walk a merge tree only when all of these hold: the marker session is the current session, the marker path is the selected brief, the brief bytes hash to the marker digest, the marker identity equals the brief's `completionProvenance` (repository, PR, merge commit, delivery branch) and its disposition is `delivered`.",
+        "Local check. Before the walk, the commit object must exist and `verifyDeliveryAncestry` must show it is an ancestor of the refreshed delivery ref. The walk then reads through the existing merge-tree reader (`clauseWalkMergeTree`).",
+        "Three outcomes. No delivered provenance: the working-tree walk as today. Every check in items 2 and 3 passes: the merge-commit walk. Anything else for a delivered brief (no marker for it, other session, hash or identity mismatch, missing object, delivery ref unavailable, not an ancestor): refuse with a remedy that names the failed check. A refusal never reaches the working-tree walk.",
+        "Unchanged: the `scope:complete` walk and reader (#7598), the identity join itself, the lands-with-product selection (#6277), the `merge <sha12>` row label and acceptance-disposition grants (#6644).",
+        "After `scope:complete` with delivered provenance, the session marker holds the merge commit, repository, PR number, delivery branch and the sha256 of the completed brief bytes; a non-delivered completion records none of them.",
+        "Given a just-completed delivered brief whose marker matches and whose bound file at the merge commit holds every quoted token, while a later commit in the working tree moved one token away, `deft check` passes the clause and the row names the merge commit.",
+        "Given a delivered brief whose provenance was edited after `scope:complete` to name another PR and that PR's real, reachable merge commit, `deft check` refuses.",
+        "Given a delivered brief whose marker is missing, from another session, or names another brief, `deft check` refuses with a remedy and does not walk the working tree.",
+        "Given a matching marker but a missing commit object, an unavailable delivery ref or a commit that is not an ancestor, `deft check` refuses with a remedy and does not walk the working tree.",
+        "A just-completed brief without delivered provenance keeps today's working-tree walk."
+      ],
+      "admitted_source_digest": "657faef1e8ef1d841cc876e95568618720e0a57c352583cec0d363345f25c291",
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Record. When the delivery gate's provenance disposition is `delivered`, `scope:complete` adds to the session-completed marker (`.deft/cache/last-completed.json`) the gate-joined merge commit, repository, PR number, delivery branch and the sha256 of the completed brief bytes as last written by that run. The full story association proof (`verifyStoryPrMergeIdentity`, which includes the PR `merge_commit_sha` match and the story-to-PR association, plus delivery ancestry) has already passed at that point. A non-delivered completion records none of these fields.",
+          "artifact_path": "packages/core/src/check/session-completed-ac.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Select. The `deft check` just-completed selection gives the clause walk a merge tree only when all of these hold: the marker session is the current session, the marker path is the selected brief, the brief bytes hash to the marker digest, the marker identity equals the brief's `completionProvenance` (repository, PR, merge commit, delivery branch) and its disposition is `delivered`.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "Local check. Before the walk, the commit object must exist and `verifyDeliveryAncestry` must show it is an ancestor of the refreshed delivery ref. The walk then reads through the existing merge-tree reader (`clauseWalkMergeTree`).",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "Three outcomes. No delivered provenance: the working-tree walk as today. Every check in items 2 and 3 passes: the merge-commit walk. Anything else for a delivered brief (no marker for it, other session, hash or identity mismatch, missing object, delivery ref unavailable, not an ancestor): refuse with a remedy that names the failed check. A refusal never reaches the working-tree walk.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "Unchanged: the `scope:complete` walk and reader (#7598), the identity join itself, the lands-with-product selection (#6277), the `merge <sha12>` row label and acceptance-disposition grants (#6644).",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 6,
+          "text": "After `scope:complete` with delivered provenance, the session marker holds the merge commit, repository, PR number, delivery branch and the sha256 of the completed brief bytes; a non-delivered completion records none of them.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 7,
+          "text": "Given a just-completed delivered brief whose marker matches and whose bound file at the merge commit holds every quoted token, while a later commit in the working tree moved one token away, `deft check` passes the clause and the row names the merge commit.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 8,
+          "text": "Given a delivered brief whose provenance was edited after `scope:complete` to name another PR and that PR's real, reachable merge commit, `deft check` refuses.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 9,
+          "text": "Given a delivered brief whose marker is missing, from another session, or names another brief, `deft check` refuses with a remedy and does not walk the working tree.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 10,
+          "text": "Given a matching marker but a missing commit object, an unavailable delivery ref or a commit that is not an ancestor, `deft check` refuses with a remedy and does not walk the working tree.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 11,
+          "text": "A just-completed brief without delivered provenance keeps today's working-tree walk.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "id": "github.issue.6684630819",
+    "updated": "2026-11-30T02:20:08Z"
+  }
+}
