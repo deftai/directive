@@ -1,0 +1,152 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7699",
+    "updated": "2026-11-30T20:53:50Z"
+  },
+  "plan": {
+    "title": "bug(hooks,agy): cached hook entry deadlocks live session (slice s3-skew)",
+    "status": "running",
+    "narratives": {
+      "Description": "bug(hooks,agy): cached hook entry deadlocks live session (slice s3-skew)",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7699",
+      "Overview": "- Runtime versus pin first, then protocol skew. Before spawning `hook-bin.js`, the outer reads the pinned version (root `package.json`) and the installed runtime version. When they differ, the outer blocks with the existing `pin-mismatch` row and lets through the exact project install, as its missing-runtime admit does today, without spawning the installed `hook-bin.js`. When they match and the installed runtime is older than a named minimum-runtime-protocol constant in the outer, it blocks with a new row (\"Directive's hook files are newer than this project's pinned runtime; a person runs `directive install --repair`, or removes the untracked hook files\"). Otherwise unchanged. No new admit.\n- With runtime ≠ pin, the outer blocks with the `pin-mismatch` row, lets through exactly `npm install`, `npm ci` or `pnpm install --frozen-lockfile` at the project root (including on agy), and does not spawn the installed `hook-bin.js`.\n- With runtime = pin and runtime older than the minimum-runtime-protocol constant, every tool call blocks with the new skew row; with runtime = pin at or above it, behaviour is unchanged.\n\n",
+      "Constraint": "- Allowing a call when the hook file is missing (all three critics, answer 1).\n- Any glob or registration-named fallback (all three critics, answer 4).\n- Adding `--legacy-peer-deps` variants to the recovery lists (all three critics, answer 6); it would need an AC9.12 amendment.\n- Narrowing the agy matcher so status tools pass (7287556456 and 7287557609 answer 6).\n- Deleting legacy hashed files on the switching upgrade (7287556456 finding 3; 7287557143 finding 1).\n- A writer-version check in place of a protocol floor (7287556456 finding 1; 7287557143 finding 2).\n- The pin's own copy of the outer as a fallback (7287556456 road not taken): it needs root detection changes that touch the #7580 helper checks; a later issue if the person-only residual is judged the bug."
+    },
+    "items": [
+      {
+        "title": "Runtime versus pin first, then protocol skew. Before spawning `hook-bin.js`, the outer reads the pinned version (root `package.json`) and the installed runtime version. When they differ, the outer blocks with the existing `pin-mismatch` row and lets through the exact project install, as its missing-runtime admit does today, without spawning the installed `hook-bin.js`. When they match and the installed runtime is older than a named minimum-runtime-protocol constant in the outer, it blocks with a new row (\"Directive's hook files are newer than this project's pinned runtime; a person runs `directive install --repair`, or removes the untracked hook files\"). Otherwise unchanged. No new admit.",
+        "status": "proposed",
+        "id": "clause.1"
+      },
+      {
+        "title": "With runtime ≠ pin, the outer blocks with the `pin-mismatch` row, lets through exactly `npm install`, `npm ci` or `pnpm install --frozen-lockfile` at the project root (including on agy), and does not spawn the installed `hook-bin.js`.",
+        "status": "proposed",
+        "id": "clause.2"
+      },
+      {
+        "title": "With runtime = pin and runtime older than the minimum-runtime-protocol constant, every tool call blocks with the new skew row; with runtime = pin at or above it, behaviour is unchanged.",
+        "status": "proposed",
+        "id": "clause.3"
+      }
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7699",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7699: bug(hooks,agy): cached hook entry deadlocks live session (slice s3-skew)"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/7560",
+        "type": "x-xbrief/refs",
+        "title": "Issue #7560"
+      }
+    ],
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per harvested lean item (3), in list order (#6333)",
+      "sentences": [
+        "Runtime versus pin first, then protocol skew. Before spawning `hook-bin.js`, the outer reads the pinned version (root `package.json`) and the installed runtime version. When they differ, the outer blocks with the existing `pin-mismatch` row and lets through the exact project install, as its missing-runtime admit does today, without spawning the installed `hook-bin.js`. When they match and the installed runtime is older than a named minimum-runtime-protocol constant in the outer, it blocks with a new row (\"Directive's hook files are newer than this project's pinned runtime; a person runs `directive install --repair`, or removes the untracked hook files\"). Otherwise unchanged. No new admit.",
+        "With runtime ≠ pin, the outer blocks with the `pin-mismatch` row, lets through exactly `npm install`, `npm ci` or `pnpm install --frozen-lockfile` at the project root (including on agy), and does not spawn the installed `hook-bin.js`.",
+        "With runtime = pin and runtime older than the minimum-runtime-protocol constant, every tool call blocks with the new skew row; with runtime = pin at or above it, behaviour is unchanged."
+      ],
+      "admitted_source_sentences": [
+        "Runtime versus pin first, then protocol skew. Before spawning `hook-bin.js`, the outer reads the pinned version (root `package.json`) and the installed runtime version. When they differ, the outer blocks with the existing `pin-mismatch` row and lets through the exact project install, as its missing-runtime admit does today, without spawning the installed `hook-bin.js`. When they match and the installed runtime is older than a named minimum-runtime-protocol constant in the outer, it blocks with a new row (\"Directive's hook files are newer than this project's pinned runtime; a person runs `directive install --repair`, or removes the untracked hook files\"). Otherwise unchanged. No new admit.",
+        "With runtime ≠ pin, the outer blocks with the `pin-mismatch` row, lets through exactly `npm install`, `npm ci` or `pnpm install --frozen-lockfile` at the project root (including on agy), and does not spawn the installed `hook-bin.js`.",
+        "With runtime = pin and runtime older than the minimum-runtime-protocol constant, every tool call blocks with the new skew row; with runtime = pin at or above it, behaviour is unchanged."
+      ],
+      "admitted_source_digest": "fb0e5329363253e5627e050e00935c8ba13c67db0c49771127f383790aa397af",
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Runtime versus pin first, then protocol skew. Before spawning `hook-bin.js`, the outer reads the pinned version (root `package.json`) and the installed runtime version. When they differ, the outer blocks with the existing `pin-mismatch` row and lets through the exact project install, as its missing-runtime admit does today, without spawning the installed `hook-bin.js`. When they match and the installed runtime is older than a named minimum-runtime-protocol constant in the outer, it blocks with a new row (\"Directive's hook files are newer than this project's pinned runtime; a person runs `directive install --repair`, or removes the untracked hook files\"). Otherwise unchanged. No new admit.",
+          "artifact_path": "packages/core/src/init-deposit/host-hook-outer.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "With runtime ≠ pin, the outer blocks with the `pin-mismatch` row, lets through exactly `npm install`, `npm ci` or `pnpm install --frozen-lockfile` at the project root (including on agy), and does not spawn the installed `hook-bin.js`.",
+          "artifact_path": "packages/core/src/init-deposit/host-hook-outer.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "With runtime = pin and runtime older than the minimum-runtime-protocol constant, every tool call blocks with the new skew row; with runtime = pin at or above it, behaviour is unchanged.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "file_scope": [
+          "packages/core/src/init-deposit/host-hook-outer.ts",
+          "packages/core/src/init-deposit/host-hook-outer.test.ts",
+          "packages/core/src/init-deposit/runtime-skew.test.ts",
+          "packages/core/src/install-health/recovery-admit.ts",
+          "packages/core/src/install-health/recovery-admit.test.ts",
+          "packages/core/src/install-health/pin-mismatch-guidance.ts",
+          "packages/core/src/install-health/pin-mismatch-guidance.test.ts",
+          "packages/core/src/install-health/constants.ts",
+          "packages/cli/src/entry-guard.ts",
+          "packages/cli/src/entry-guard-parity.test.ts",
+          "changelog.d/7560-runtime-pin-skew-check.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6705918517.json"
+        ],
+        "verify_commands": [
+          "npx vitest run packages/core/src/init-deposit/runtime-skew.test.ts packages/core/src/init-deposit/host-hook-outer.test.ts",
+          "npx vitest run packages/core/src/install-health/recovery-admit.test.ts packages/core/src/install-health/pin-mismatch-guidance.test.ts packages/cli/src/entry-guard-parity.test.ts"
+        ],
+        "size": "medium",
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "conflict_group": "host-hook-outer",
+        "model_tier": "standard",
+        "expected_outputs": [
+          "with runtime differing from the pin the outer blocks with pin-mismatch, admits only the exact project install, and does not spawn hook-bin.js",
+          "with runtime equal to the pin and older than the minimum-runtime-protocol constant every tool call blocks with the new skew row"
+        ]
+      },
+      "kind": "story",
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "issueBody": "Slice s3-skew of #7560.\n\nRefs #7560\n\ndeft-slice: #7560 s3-skew\n\n",
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6705918517,
+        "origin": "deftai/directive#7699",
+        "id": "github.issue.6705918517"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "6be06a6d395bd1480b655f6bc3ab24982c9be1e91adbcbe079bba434c6163bb4"
+      },
+      "x-directive/spec-path-source": {
+        "schema": "deft.scope.spec-path-source.v1",
+        "repo": "deftai/directive",
+        "issue": 7560,
+        "leanCommentId": 7289426881,
+        "harvestDigest": "7060be678ae79dc20c3de3e7f0a002bd751f0aeb8e8f9351ce510e3822bfbcd4",
+        "slice": "s3-skew"
+      }
+    },
+    "id": "github.issue.6705918517",
+    "updated": "2026-11-30T20:53:50Z"
+  }
+}
