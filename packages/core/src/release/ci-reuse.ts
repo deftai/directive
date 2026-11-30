@@ -28,6 +28,7 @@ import { type CheckRunRecord, defaultRunGh, fetchCheckRunsRest } from "../pr-mer
 import type { RunGhFn } from "../pr-merge-readiness/types.js";
 import { MERGE_GATE_TASK_CHECK_NAME } from "../pr-wait-mergeable/constants.js";
 import { resolvePnpm, sanitizeTsLaneEnv } from "../ts-check-lane/run-lane.js";
+import { releaseFetchArgv } from "./base-branch.js";
 import { RELEASE_CHECK_TIMEOUT_MS } from "./constants.js";
 import { runGit } from "./git.js";
 import {
@@ -678,7 +679,11 @@ export function evaluateCiReuse(
         : "the Step 5 input tree is not clean",
     );
   }
-  const fetch = runGit(projectRoot, ["fetch", "origin", baseBranch], seams);
+  const fetchArgv = releaseFetchArgv(baseBranch);
+  if (!fetchArgv.ok) {
+    return full(fetchArgv.error);
+  }
+  const fetch = runGit(projectRoot, fetchArgv.argv, seams);
   if (fetch.status !== 0) {
     return full(`git fetch origin ${baseBranch} failed: ${fetch.stderr.trim()}`);
   }

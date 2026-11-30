@@ -39,6 +39,7 @@ import {
   evaluateReleasePromoteLatestGate,
   evaluateReleasePublishGate,
 } from "../release-publish/pipeline.js";
+import { releaseFetchArgv, validateReleaseBaseBranch } from "./base-branch.js";
 import { sectionForVersion } from "./changelog.js";
 import { runBoundTarget } from "./closed-verb-gate.js";
 import { DEFAULT_BASE_BRANCH, EXIT_CONFIG_ERROR, EXIT_OK, EXIT_VIOLATION } from "./constants.js";
@@ -145,8 +146,11 @@ export function parseReleaseRunFlags(args: readonly string[]): ReleaseRunFlags {
     if (flag === "--expires") expires = value;
     else if (flag === "--summary") summary = value;
     else if (flag === "--repo") repo = value;
-    else if (flag === "--base-branch") baseBranch = value;
-    else projectRoot = value;
+    else if (flag === "--base-branch") {
+      const safe = validateReleaseBaseBranch(value);
+      if (safe.ok) baseBranch = safe.branch;
+      else unknown.push(`--base-branch (${safe.error})`);
+    } else projectRoot = value;
   };
   for (let i = 0; i < args.length; i += 1) {
     const token = args[i] ?? "";
@@ -424,7 +428,12 @@ function phaseSetup(ctx: Ctx): number {
     }
     return setupRitual(ctx);
   }
-  const fetch = git(ctx, ["fetch", "origin", baseBranch]);
+  const fetchArgv = releaseFetchArgv(baseBranch);
+  if (!fetchArgv.ok) {
+    line(ctx, "setup", `FAIL (${fetchArgv.error})`);
+    return EXIT_VIOLATION;
+  }
+  const fetch = git(ctx, fetchArgv.argv);
   if (!fetch.ok) {
     line(ctx, "setup", `FAIL (git fetch origin ${baseBranch}: ${fetch.out})`);
     return EXIT_VIOLATION;

@@ -1,4 +1,5 @@
 import { existsSync, lstatSync, statSync } from "node:fs";
+import { validateReleaseBaseBranch } from "./base-branch.js";
 import {
   BRANCH_GATE_BYPASS_ENV,
   DESTRUCTIVE_GH_GATE_BYPASS_ENV,
@@ -153,9 +154,13 @@ export function pushRelease(
   seams: ReleaseSeams = {},
 ): [boolean, string] {
   const tag = `v${version}`;
+  const safe = validateReleaseBaseBranch(baseBranch);
+  if (!safe.ok) {
+    return [false, safe.error];
+  }
   const result = runGit(
     projectRoot,
-    ["push", "--atomic", "origin", baseBranch, tag],
+    ["push", "--atomic", "origin", "--", baseBranch, tag],
     seams,
     releaseSubprocessEnv(),
   );

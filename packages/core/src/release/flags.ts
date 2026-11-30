@@ -1,4 +1,5 @@
 import { parseCoverageDebtIssueNumber } from "../vitest-runner/coverage-debt.js";
+import { validateReleaseBaseBranch } from "./base-branch.js";
 import { DEFAULT_BASE_BRANCH, RELEASE_HELP } from "./constants.js";
 import { parseAllowUnpaidSkipCiArgv, parseSkipCiIncidentArgv } from "./skip-ci-incident.js";
 import type { ReleaseFlags } from "./types.js";
@@ -106,13 +107,18 @@ export function parseReleaseFlags(args: readonly string[]): ReleaseFlags {
     } else if (token === "--base-branch") {
       const v = takeValue(token, i);
       if (v !== null) {
-        baseBranch = v;
+        const safe = validateReleaseBaseBranch(v);
+        if (safe.ok) baseBranch = safe.branch;
+        else unknown.push(`--base-branch (${safe.error})`);
         i += 1;
       }
     } else if (token.startsWith("--base-branch=")) {
       const v = token.slice("--base-branch=".length);
-      if (v) baseBranch = v;
-      else unknown.push("--base-branch= (empty value)");
+      if (v) {
+        const safe = validateReleaseBaseBranch(v);
+        if (safe.ok) baseBranch = safe.branch;
+        else unknown.push(`--base-branch= (${safe.error})`);
+      } else unknown.push("--base-branch= (empty value)");
     } else if (token === "--project-root") {
       projectRoot = takeValue(token, i);
       if (projectRoot !== null) i += 1;

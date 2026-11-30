@@ -15,6 +15,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fetchCheckRunsRest } from "../pr-merge-readiness/gh.js";
 import type { RunGhFn } from "../pr-merge-readiness/types.js";
+import { releaseFetchArgv } from "./base-branch.js";
 import {
   applyNightlyConjunct,
   type CiReuseDecision,
@@ -144,7 +145,11 @@ export function ciReuseAtTip(
       tipSha: null,
     };
   }
-  const fetch = runGit(projectRoot, ["fetch", "origin", baseBranch], seams);
+  const fetchArgv = releaseFetchArgv(baseBranch);
+  if (!fetchArgv.ok) {
+    return { kind: "full", reason: fetchArgv.error, tipSha: null };
+  }
+  const fetch = runGit(projectRoot, fetchArgv.argv, seams);
   if (fetch.status !== 0) {
     return {
       kind: "full",
