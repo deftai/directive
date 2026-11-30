@@ -377,7 +377,7 @@ function applyCiGateForHead(
     options.requiredWorkflows === undefined && typeof baseRef === "string"
       ? {
           ...options,
-          requiredWorkflows: fetchRequiredWorkflowAbsences(repo, baseRef, headSha, runGh),
+          requiredWorkflows: fetchRequiredWorkflowAbsences(repo, baseRef, headSha, runGh, prNumber),
         }
       : options;
   const outcome = evaluateCiAndSlizard(

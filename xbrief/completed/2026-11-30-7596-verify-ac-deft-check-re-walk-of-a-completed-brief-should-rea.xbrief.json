@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7596",
-    "updated": "2026-11-30T02:20:08Z"
+    "updated": "2026-11-30T03:45:07Z"
   },
   "plan": {
     "title": "verify-ac: deft check re-walk of a completed brief should read the identity-joined merge commit (leftover of #7432)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "After deft scope:complete closes a story, deft check walks the just-completed brief again and still reads each bound file from the working tree. A later change that moves, renames or deletes a quoted token then fails a story that has just closed, and only an operator grant clears it. This leftover of #7432 makes the re-walk read the merge commit that scope:complete proved, and refuse (never fall back to the working tree) when that proof cannot be re-confirmed.",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7596",
@@ -20,90 +20,167 @@
     "items": [
       {
         "title": "Record. When the delivery gate's provenance disposition is `delivered`, `scope:complete` adds to the session-completed marker (`.deft/cache/last-completed.json`) the gate-joined merge commit, repository, PR number, delivery branch and the sha256 of the completed brief bytes as last written by that run. The full story association proof (`verifyStoryPrMergeIdentity`, which includes the PR `merge_commit_sha` match and the story-to-PR association, plus delivery ancestry) has already passed at that point. A non-delivered completion records none of these fields.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.1",
         "narrative": {
           "Acceptance": "When the delivery gate disposition is delivered, scope:complete records the merge commit, repository, PR, delivery branch and brief sha256 in the session marker; a non-delivered completion records none"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8d8c3af4a19576a1e3bd9208409392ed4d5e7b2b",
+          "recorded_at": "2026-11-30T03:45:07Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Select. The `deft check` just-completed selection gives the clause walk a merge tree only when all of these hold: the marker session is the current session, the marker path is the selected brief, the brief bytes hash to the marker digest, the marker identity equals the brief's `completionProvenance` (repository, PR, merge commit, delivery branch) and its disposition is `delivered`.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.2",
         "narrative": {
           "Acceptance": "When the marker session, marker path, brief hash and recorded identity all match a delivered brief, the selection hands the clause walk the merge commit; any one differing is a refusal"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8d8c3af4a19576a1e3bd9208409392ed4d5e7b2b",
+          "recorded_at": "2026-11-30T03:45:07Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Local check. Before the walk, the commit object must exist and `verifyDeliveryAncestry` must show it is an ancestor of the refreshed delivery ref. The walk then reads through the existing merge-tree reader (`clauseWalkMergeTree`).",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.3",
         "narrative": {
           "Acceptance": "When the commit object exists and verifyDeliveryAncestry shows it on the refreshed delivery ref, the walk reads it through clauseWalkMergeTree"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8d8c3af4a19576a1e3bd9208409392ed4d5e7b2b",
+          "recorded_at": "2026-11-30T03:45:07Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Three outcomes. No delivered provenance: the working-tree walk as today. Every check in items 2 and 3 passes: the merge-commit walk. Anything else for a delivered brief (no marker for it, other session, hash or identity mismatch, missing object, delivery ref unavailable, not an ancestor): refuse with a remedy that names the failed check. A refusal never reaches the working-tree walk.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.4",
         "narrative": {
           "Acceptance": "When a delivered brief fails any check, the selection refuses with a remedy naming the failed check and never reaches the working-tree walk"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8d8c3af4a19576a1e3bd9208409392ed4d5e7b2b",
+          "recorded_at": "2026-11-30T03:45:07Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Unchanged: the `scope:complete` walk and reader (#7598), the identity join itself, the lands-with-product selection (#6277), the `merge <sha12>` row label and acceptance-disposition grants (#6644).",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.5",
         "narrative": {
           "Acceptance": "When this change lands, the scope:complete walk, the identity join, the lands-with-product selection, the merge row label and disposition grants behave as before"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8d8c3af4a19576a1e3bd9208409392ed4d5e7b2b",
+          "recorded_at": "2026-11-30T03:45:07Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "After `scope:complete` with delivered provenance, the session marker holds the merge commit, repository, PR number, delivery branch and the sha256 of the completed brief bytes; a non-delivered completion records none of them.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.6",
         "narrative": {
           "Acceptance": "When scope:complete finishes with delivered provenance, the marker holds the five delivery fields; a non-delivered completion leaves them out"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8d8c3af4a19576a1e3bd9208409392ed4d5e7b2b",
+          "recorded_at": "2026-11-30T03:45:07Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Given a just-completed delivered brief whose marker matches and whose bound file at the merge commit holds every quoted token, while a later commit in the working tree moved one token away, `deft check` passes the clause and the row names the merge commit.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.7",
         "narrative": {
           "Acceptance": "When a later working-tree commit moved a quoted token but the merge commit holds it, deft check passes the clause and the row names the merge commit"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8d8c3af4a19576a1e3bd9208409392ed4d5e7b2b",
+          "recorded_at": "2026-11-30T03:45:07Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Given a delivered brief whose provenance was edited after `scope:complete` to name another PR and that PR's real, reachable merge commit, `deft check` refuses.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.8",
         "narrative": {
           "Acceptance": "When the brief provenance names another PR and that PR's real reachable merge commit, deft check refuses"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8d8c3af4a19576a1e3bd9208409392ed4d5e7b2b",
+          "recorded_at": "2026-11-30T03:45:07Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Given a delivered brief whose marker is missing, from another session, or names another brief, `deft check` refuses with a remedy and does not walk the working tree.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.9",
         "narrative": {
           "Acceptance": "When a delivered brief has no marker, a marker from another session, or a marker for another brief, deft check refuses with a remedy and does not walk the working tree"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8d8c3af4a19576a1e3bd9208409392ed4d5e7b2b",
+          "recorded_at": "2026-11-30T03:45:07Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "Given a matching marker but a missing commit object, an unavailable delivery ref or a commit that is not an ancestor, `deft check` refuses with a remedy and does not walk the working tree.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.10",
         "narrative": {
           "Acceptance": "When the commit object is missing, the delivery ref is unavailable or the commit is not an ancestor, deft check refuses with a remedy and does not walk the working tree"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8d8c3af4a19576a1e3bd9208409392ed4d5e7b2b",
+          "recorded_at": "2026-11-30T03:45:07Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "A just-completed brief without delivered provenance keeps today's working-tree walk.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.11",
         "narrative": {
           "Acceptance": "When a just-completed brief has no delivered provenance, deft check walks the working tree as today"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "8d8c3af4a19576a1e3bd9208409392ed4d5e7b2b",
+          "recorded_at": "2026-11-30T03:45:07Z",
+          "recorded_by": "scope:complete"
         }
       }
     ],
@@ -512,6 +589,35 @@
         "leanCommentId": 7266750694,
         "harvestDigest": "eb5d0621f65b8afe34f348d2138b5863c0342e2f91a5a788e6c558d183cda1c2",
         "slice": null
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "1f1623f3fc1a1c5dd61bbdec59d86749bc162fc3",
+        "prNumber": 7638,
+        "prBase": "master",
+        "mergeCommit": "8d8c3af4a19576a1e3bd9208409392ed4d5e7b2b",
+        "deliveryBranch": "master",
+        "deliveryCommit": "7fde01d2392de1137d14299c4ca2b19f710b0841",
+        "verifiedAt": "2026-11-30T03:45:07Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7628
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T03:45:07Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T03:45:07Z"
       }
     },
     "acceptance": {
@@ -628,6 +734,6 @@
       "ambiguity_attestation": "none_found"
     },
     "id": "github.issue.6684630819",
-    "updated": "2026-11-30T02:20:08Z"
+    "updated": "2026-11-30T03:45:07Z"
   }
 }

@@ -436,7 +436,9 @@ describe("host-hook-outer bytes stay put (#6613)", () => {
     // bc294904 -> eb73f41c.
     // #7347 changed them on purpose (agy missing-runtime install admit reads the
     // real `run_command` / `toolCall.args.CommandLine` payload): eb73f41c -> aee61ba9.
-    expect(hostHookOuterSha8()).toBe("aee61ba9");
+    // #7607 changed them on purpose (agy helper calls: runtime and kill record from
+    // the parent root, byte check of the helper's copied hook files): aee61ba9 -> a2441b22.
+    expect(hostHookOuterSha8()).toBe("a2441b22");
   });
 });
 

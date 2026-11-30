@@ -88,6 +88,31 @@ function mergeInput(options: DecisionWriteInput, projectRoot: string): Record<st
 }
 
 /**
+ * Why a scope file cannot take a pointer, or null when it is a readable JSON file.
+ * Names the file and the underlying parse error (#7582). Returns a reason, never throws.
+ */
+export function scopeUnreadableReason(projectRoot: string, scopeRelPath: string): string | null {
+  const scopeAbs = resolve(projectRoot, scopeRelPath);
+  if (!existsSync(scopeAbs)) {
+    return `scope xBRIEF not found: ${scopeRelPath}`;
+  }
+  if (!/\.json$/i.test(scopeAbs)) {
+    return `scope xBRIEF is not a JSON file (expected *.json): ${scopeRelPath}`;
+  }
+  try {
+    JSON.parse(readFileSync(scopeAbs, "utf8"));
+    return null;
+  } catch (err) {
+    return `could not parse ${scopeRelPath} as JSON: ${err instanceof Error ? err.message : String(err)}`;
+  }
+}
+
+/** True for an issue-style ref (`#7582`, `7582`) that names no xBRIEF file (#7582). */
+export function isIssueRefScope(scopeRef: string): boolean {
+  return /^#?\d+$/.test(scopeRef.trim());
+}
+
+/**
  * Append a pointer line to plan.narratives.Decisions on a scope xBRIEF without
  * removing existing narratives (validators accept unknown narrative keys as strings).
  *
@@ -271,12 +296,24 @@ export function runDecisionWrite(options: DecisionWriteInput): DecisionWriteResu
     });
 
     let scopePath: string | null = null;
-    if (record.activeScopeRefs.length > 0 && options.standalone !== true) {
-      const scopeRel = record.activeScopeRefs[0] as string;
-      try {
-        appendScopeDecisionPointer(projectRoot, scopeRel, relPath, record.decision);
-        scopePath = scopeRel;
-      } catch (err) {
+    let issueRefNote = "";
+    const firstScope = record.activeScopeRefs[0];
+    if (firstScope !== undefined && options.standalone !== true && isIssueRefScope(firstScope)) {
+      issueRefNote =
+        `  note: scope ref ${firstScope} is an issue ref, not an xBRIEF path; ` +
+        "no scope pointer attached.\n";
+    } else if (firstScope !== undefined && options.standalone !== true) {
+      const scopeRel = firstScope;
+      let attachFailure = scopeUnreadableReason(projectRoot, scopeRel);
+      if (attachFailure === null) {
+        try {
+          appendScopeDecisionPointer(projectRoot, scopeRel, relPath, record.decision);
+          scopePath = scopeRel;
+        } catch (err) {
+          attachFailure = err instanceof Error ? err.message : String(err);
+        }
+      }
+      if (attachFailure !== null) {
         return {
           outcome: "error-io",
           exitCode: 2,
@@ -284,8 +321,11 @@ export function runDecisionWrite(options: DecisionWriteInput): DecisionWriteResu
           scopePath: null,
           record: recordOut,
           message:
-            `[deft decision] Wrote ${relPath} but failed to attach scope pointer: ` +
-            `${err instanceof Error ? err.message : String(err)}\n`,
+            `[deft decision] Decision file WAS written: ${relPath}\n` +
+            `Error: failed to attach scope pointer to ${scopeRel}: ${attachFailure}\n` +
+            "  To retry: fix the --scope path and re-run with the same --id and " +
+            `--timestamp ${record.timestamp} plus --force, or add the line ` +
+            `"- ${relPath}" to plan.narratives.Decisions in the scope xBRIEF by hand.\n`,
         };
       }
     }
@@ -297,7 +337,7 @@ export function runDecisionWrite(options: DecisionWriteInput): DecisionWriteResu
       path: relPath,
       scopePath,
       record: recordOut,
-      message: `[deft decision] Wrote ${relPath}${scopeNote}\n`,
+      message: `[deft decision] Wrote ${relPath}${scopeNote}\n${issueRefNote}`,
     };
   } catch (err) {
     if (err instanceof ContainedWriteError || err instanceof ProjectionContainmentError) {

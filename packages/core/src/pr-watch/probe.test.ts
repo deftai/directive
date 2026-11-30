@@ -11,6 +11,10 @@ import {
   BODY_TIER2_P1_ONLY,
 } from "../content-contracts/skills/greptile-detector.js";
 import { GREPTILE_ERRORED_SENTINEL } from "../pr-merge-readiness/constants.js";
+import {
+  MERGE_GROUP_REMEDIATION,
+  REQUIRED_WORKFLOW_REMEDIATION,
+} from "../pr-merge-readiness/required-workflows.js";
 import type { RunGhResult } from "../pr-merge-readiness/types.js";
 import { printWatchHuman, watchResultToJson } from "./main.js";
 import { fetchCommitStatusStates, fetchPrLifecycleRest, probeOnce } from "./probe.js";
@@ -892,6 +896,9 @@ describe("pr:watch names the CI cause (#6336)", () => {
         ];
         return { returncode: 0, stdout: JSON.stringify(rules), stderr: "" };
       }
+      if (joined.includes("/git/matching-refs/")) {
+        return { returncode: 0, stdout: "[]", stderr: "" };
+      }
       if (joined.includes("/actions/runs")) {
         return { returncode: 0, stdout: JSON.stringify({ workflow_runs: [] }), stderr: "" };
       }
@@ -902,6 +909,69 @@ describe("pr:watch names the CI cause (#6336)", () => {
     expect(probe.ciAbsentRequired).toEqual([`workflow ${wf} (ruleset 9)`]);
     expect(probe.isClean).toBe(false);
     expect(probe.cleanGateHoldout).toBe("ci_absent_required");
+    // #7615: the remediation text is shown in text and --json output.
+    expect(probe.ciRemediation).toEqual([REQUIRED_WORKFLOW_REMEDIATION]);
+    const result = watch(7601, "deftai/directive", { oneShot: true, runGh });
+    expect(result.verdict).not.toBe("CLEAN");
+    expect(printWatchHuman(result)).toContain(
+      `Remediation:        ${REQUIRED_WORKFLOW_REMEDIATION}`,
+    );
+    expect(watchResultToJson(result).ci_remediation).toEqual([REQUIRED_WORKFLOW_REMEDIATION]);
+  });
+
+  it("reports ci_never_scheduled for a queued PR whose workflow has no merge-group run (#7615)", () => {
+    const inner = fakeWithBase(
+      { headSha: FIXTURE_SHA, body: BODY_AC4_MARKDOWN_LINK_CLEAN, checkRuns: GREEN_CI },
+      [],
+    );
+    const wf = ".github/workflows/audit-required.yml";
+    const mergeGroupSha = "b".repeat(40);
+    const runGh = (cmd: readonly string[]): RunGhResult => {
+      const joined = cmd.join(" ");
+      if (joined.includes("/rules/branches/")) {
+        const rules = [
+          {
+            type: "workflows",
+            ruleset_id: 9,
+            parameters: { workflows: [{ path: wf, repository_id: 5 }] },
+          },
+        ];
+        return { returncode: 0, stdout: JSON.stringify(rules), stderr: "" };
+      }
+      if (joined.includes("repositories/5/contents/")) {
+        const content = Buffer.from("on:\n  pull_request:\n", "utf8").toString("base64");
+        return {
+          returncode: 0,
+          stdout: JSON.stringify({ encoding: "base64", content }),
+          stderr: "",
+        };
+      }
+      if (joined.includes("/git/matching-refs/")) {
+        const queue = [
+          {
+            ref: `refs/heads/gh-readonly-queue/master/pr-7615-${mergeGroupSha}`,
+            object: { sha: mergeGroupSha },
+          },
+        ];
+        return { returncode: 0, stdout: JSON.stringify(queue), stderr: "" };
+      }
+      if (joined.includes("/actions/runs")) {
+        // The PR head has the run; the merge-group head has none.
+        const runs = joined.includes(mergeGroupSha) ? [] : [{ path: wf }];
+        return { returncode: 0, stdout: JSON.stringify({ workflow_runs: runs }), stderr: "" };
+      }
+      return inner(cmd);
+    };
+    const probe = probeOnce(7615, "deftai/directive", runGh);
+    expect(probe.ciReadyState).toBe("ci_never_scheduled");
+    expect(probe.isClean).toBe(false);
+    expect(probe.cleanGateHoldout).toBe("ci_never_scheduled");
+    expect(probe.ciAbsentRequired).toEqual([`workflow ${wf} (ruleset 9)`]);
+    expect(probe.ciRemediation).toEqual([MERGE_GROUP_REMEDIATION]);
+    const result = watch(7615, "deftai/directive", { oneShot: true, runGh });
+    expect(result.verdict).toBe("CI_NEVER_SCHEDULED");
+    expect(printWatchHuman(result)).toContain("merge_group trigger");
+    expect(watchResultToJson(result).ci_remediation).toEqual([MERGE_GROUP_REMEDIATION]);
   });
 
   it("is not CLEAN when the workflow runs list is unreadable after a workflows rule (#7601)", () => {

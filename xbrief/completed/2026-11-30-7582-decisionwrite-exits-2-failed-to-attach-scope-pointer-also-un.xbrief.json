@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7582",
-    "updated": "2026-11-30T02:23:35Z"
+    "updated": "2026-11-30T03:37:26Z"
   },
   "plan": {
     "title": "decision:write exits 2 \"failed to attach scope pointer\" (also \"Unexpected token #\")",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "decision:write exits 2 \"failed to attach scope pointer\" (also \"Unexpected token #\")",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7582",
@@ -18,23 +18,51 @@
     "items": [
       {
         "title": "The error names the file it tried to parse and the underlying parse error.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4ea08c79b7d6ee5c16b19177230474d19355a4f0",
+          "recorded_at": "2026-11-30T03:37:26Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "The scope-pointer step never parses non-JSON input as JSON; `#N` refs are handled.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4ea08c79b7d6ee5c16b19177230474d19355a4f0",
+          "recorded_at": "2026-11-30T03:37:26Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "On failure the command says whether the decision file was written and how to retry or attach the pointer.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4ea08c79b7d6ee5c16b19177230474d19355a4f0",
+          "recorded_at": "2026-11-30T03:37:26Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "A test covers a scope ref containing `#` and a failed attach.",
-        "status": "proposed",
-        "id": "clause.4"
+        "status": "completed",
+        "id": "clause.4",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4ea08c79b7d6ee5c16b19177230474d19355a4f0",
+          "recorded_at": "2026-11-30T03:37:26Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -135,9 +163,38 @@
         "github_issue_id": 6683039325,
         "origin": "deftai/directive#7582",
         "id": "github.issue.6683039325"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "3b62f0031535f4ee0d26793918a605c3f60bbe80",
+        "prNumber": 7633,
+        "prBase": "master",
+        "mergeCommit": "4ea08c79b7d6ee5c16b19177230474d19355a4f0",
+        "deliveryBranch": "master",
+        "deliveryCommit": "f873903a5af7162ea7ba68815c614de0a5f3f579",
+        "verifiedAt": "2026-11-30T03:37:26Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7630
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T03:37:26Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T03:37:26Z"
       }
     },
     "id": "github.issue.6683039325",
-    "updated": "2026-11-30T02:23:35Z"
+    "updated": "2026-11-30T03:37:26Z"
   }
 }

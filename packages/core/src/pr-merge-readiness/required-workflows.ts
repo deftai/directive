@@ -13,6 +13,10 @@ export interface RequiredWorkflowRule {
   /** Workflow file path from the rule, for example `.github/workflows/x.yml`. */
   readonly path: string;
   readonly rulesetId: number | null;
+  /** Repository holding the workflow file, when the rule names it (#7615). */
+  readonly repositoryId?: number;
+  /** Ref of the workflow file, when the rule names it (#7615). */
+  readonly ref?: string;
 }
 
 export interface RequiredWorkflowAbsence {
@@ -20,6 +24,11 @@ export interface RequiredWorkflowAbsence {
   readonly label: string;
   /** Remediation text for the failure line. */
   readonly remediation: string;
+  /**
+   * Set only for a queued PR whose required workflow has no run on the
+   * merge-group head (#7615); the CI gate reports it as `ci_never_scheduled`.
+   */
+  readonly kind?: "merge_group_missing";
 }
 
 export interface RequiredWorkflowsResult {
@@ -31,6 +40,19 @@ export interface RequiredWorkflowsResult {
 export const REQUIRED_WORKFLOW_REMEDIATION =
   "Push a new commit to trigger it if this PR predates the ruleset. " +
   "If the PR is in a merge queue, the workflow needs a merge_group trigger.";
+
+/** Remediation for a queued PR whose required workflow cannot run on the merge-group head (#7615). */
+export const MERGE_GROUP_REMEDIATION =
+  "The workflow has no run on the merge-group head: it lacks a merge_group trigger. " +
+  "Add a merge_group trigger to the workflow, or exclude this repository from the ruleset.";
+
+/**
+ * Queued PR, required workflow not yet run on the merge-group head, and the
+ * workflow does have (or may have) a merge_group trigger: keep waiting (#7615).
+ */
+export const MERGE_GROUP_PENDING_REMEDIATION =
+  "The PR is queued and the required workflow has no run on the merge-group head yet. " +
+  "Wait for it to start. If it never does, check that the workflow has a merge_group trigger.";
 
 const NONE: RequiredWorkflowsResult = { absences: [], unknown: "" };
 
@@ -61,9 +83,15 @@ export function workflowsFromBranchRules(payload: unknown): RequiredWorkflowRule
       if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
         continue;
       }
-      const path = (entry as Record<string, unknown>).path;
+      const e = entry as Record<string, unknown>;
+      const path = e.path;
       if (typeof path === "string" && path.length > 0) {
-        out.push({ path, rulesetId });
+        out.push({
+          path,
+          rulesetId,
+          ...(typeof e.repository_id === "number" ? { repositoryId: e.repository_id } : {}),
+          ...(typeof e.ref === "string" ? { ref: e.ref } : {}),
+        });
       }
     }
   }
@@ -120,6 +148,7 @@ export function fetchRequiredWorkflowAbsences(
   branch: string,
   headSha: string,
   runGh: RunGhFn,
+  prNumber?: number | null,
 ): RequiredWorkflowsResult {
   const rulesRc = runGh([
     "gh",
@@ -144,15 +173,147 @@ export function fetchRequiredWorkflowAbsences(
     return NONE;
   }
 
-  // Read every page of runs for the head SHA: stop when a page is empty or the
-  // reported total is reached, so a required workflow on a later page is seen.
+  // #7615: a queued PR is judged on its merge-group head, where the workflow
+  // needs a `merge_group` trigger. The queue branch is read over REST.
+  let runSha = headSha;
+  let queued = false;
+  if (prNumber !== null && prNumber !== undefined) {
+    const queue = findMergeGroupSha(repo, branch, prNumber, runGh);
+    if (typeof queue !== "string" && queue !== null) {
+      return queue;
+    }
+    if (typeof queue === "string") {
+      runSha = queue;
+      queued = true;
+    }
+  }
+
+  const fetched = fetchRunPaths(repo, runSha, runGh);
+  if ("unknown" in fetched) {
+    return fetched;
+  }
+  const absences: RequiredWorkflowAbsence[] = [];
+  for (const rule of rules) {
+    if (!fetched.paths.some((path) => runPathMatchesWorkflow(path, rule.path))) {
+      if (!queued) {
+        absences.push({ label: ruleLabel(rule), remediation: REQUIRED_WORKFLOW_REMEDIATION });
+      } else if (workflowLacksMergeGroupTrigger(repo, rule, runGh)) {
+        absences.push({
+          label: ruleLabel(rule),
+          remediation: MERGE_GROUP_REMEDIATION,
+          kind: "merge_group_missing",
+        });
+      } else {
+        // The trigger is present or unreadable: the run may only be slow to
+        // start, so stay not-ready (ci_absent_required) instead of a terminal state.
+        absences.push({ label: ruleLabel(rule), remediation: MERGE_GROUP_PENDING_REMEDIATION });
+      }
+    }
+  }
+  return { absences, unknown: "" };
+}
+
+/**
+ * True only when the required workflow file was read (REST `repositories/{id}/contents`)
+ * and holds no `merge_group` trigger. An unreadable file or a rule that does not
+ * name its repository is not proof, so it returns false (#7615).
+ */
+function workflowLacksMergeGroupTrigger(
+  repo: string,
+  rule: RequiredWorkflowRule,
+  runGh: RunGhFn,
+): boolean {
+  if (rule.repositoryId === undefined) {
+    return false;
+  }
+  const refQuery = rule.ref === undefined ? "" : `?ref=${encodeURIComponent(rule.ref)}`;
+  const rc = runGh([
+    "gh",
+    "api",
+    `repositories/${rule.repositoryId}/contents/${rule.path}${refQuery}`,
+  ]);
+  if (rc.returncode !== 0) {
+    return false;
+  }
+  try {
+    const parsed = JSON.parse(rc.stdout) as Record<string, unknown>;
+    if (typeof parsed.content !== "string" || parsed.encoding !== "base64") {
+      return false;
+    }
+    const text = Buffer.from(parsed.content, "base64").toString("utf8");
+    return !/\bmerge_group\b/.test(text);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Merge-group head SHA for a queued PR: the `gh-readonly-queue/<base>/pr-<N>-<sha>`
+ * branch (REST `git/matching-refs`). Returns the sha when queued, null when the PR
+ * is not queued, or an unknown result when the read fails (not ready, not silent).
+ */
+function findMergeGroupSha(
+  repo: string,
+  branch: string,
+  prNumber: number,
+  runGh: RunGhFn,
+): string | RequiredWorkflowsResult | null {
+  const prefix = `gh-readonly-queue/${branch}/pr-${prNumber}-`;
+  const rc = runGh(["gh", "api", `repos/${repo}/git/matching-refs/heads/${prefix}`]);
+  if (rc.returncode !== 0) {
+    const err = rc.stderr.trim();
+    if (/404|Not Found/i.test(err)) {
+      return null;
+    }
+    return unknownResult(`git/matching-refs: ${err || `exit ${rc.returncode}`}`);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rc.stdout) as unknown;
+  } catch (exc: unknown) {
+    const message = exc instanceof Error ? exc.message : String(exc);
+    return unknownResult(`git/matching-refs parse: ${message}`);
+  }
+  if (!Array.isArray(parsed)) {
+    return unknownResult("git/matching-refs: unexpected payload shape");
+  }
+  for (const entry of parsed) {
+    if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
+      continue;
+    }
+    const ref = (entry as Record<string, unknown>).ref;
+    const object = (entry as Record<string, unknown>).object;
+    const sha =
+      object !== null && typeof object === "object" && !Array.isArray(object)
+        ? (object as Record<string, unknown>).sha
+        : undefined;
+    if (
+      typeof ref === "string" &&
+      ref.startsWith(`refs/heads/${prefix}`) &&
+      typeof sha === "string"
+    ) {
+      return sha;
+    }
+  }
+  return null;
+}
+
+/**
+ * Read every page of runs for a SHA: stop when a page is empty or the reported
+ * total is reached, so a required workflow on a later page is seen.
+ */
+function fetchRunPaths(
+  repo: string,
+  sha: string,
+  runGh: RunGhFn,
+): { readonly paths: string[] } | RequiredWorkflowsResult {
   const runPaths: string[] = [];
   let page = 1;
   for (;;) {
     const runsRc = runGh([
       "gh",
       "api",
-      `repos/${repo}/actions/runs?head_sha=${headSha}&per_page=100&page=${page}`,
+      `repos/${repo}/actions/runs?head_sha=${sha}&per_page=100&page=${page}`,
     ]);
     if (runsRc.returncode !== 0) {
       const err = runsRc.stderr.trim();
@@ -176,12 +337,5 @@ export function fetchRequiredWorkflowAbsences(
     }
     page += 1;
   }
-
-  const absences: RequiredWorkflowAbsence[] = [];
-  for (const rule of rules) {
-    if (!runPaths.some((path) => runPathMatchesWorkflow(path, rule.path))) {
-      absences.push({ label: ruleLabel(rule), remediation: REQUIRED_WORKFLOW_REMEDIATION });
-    }
-  }
-  return { absences, unknown: "" };
+  return { paths: runPaths };
 }

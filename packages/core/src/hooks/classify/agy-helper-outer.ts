@@ -1,0 +1,188 @@
+/**
+ * Outer-side judgement of Antigravity (`agy`) helper calls (#7607, slice s2-outer of #7580).
+ *
+ * agy runs the workspace `.agents/hooks.json` twice for a helper call: first from the
+ * helper worktree (a copy of the parent's untracked files), then from the parent repo.
+ * The deposited outer carries the plain-JavaScript block below (the same pattern as
+ * agy-hook-order.ts), so the bytes do not depend on the build tool. On an agy call it:
+ *
+ * - treats a call as a helper candidate when the outer's own folder, the payload `cwd`
+ *   or a `workspacePaths` entry lies under `<home>/.gemini/antigravity-cli/worktrees/`
+ *   (links and junctions resolved; no text-substring guess);
+ * - takes the parent root from `workspacePaths` (exactly `[helper root, parent root]`) or
+ *   denies; the kill record, the pin runtime and the child's working folder all come from
+ *   the parent root, so a runtime or `node_modules/` copied into the helper is never run;
+ * - denies when the parent's `.agents/hooks.json` is missing, unparseable, has no
+ *   `zzzz-directive` entry, holds an entry that is not a whole Directive agy outer
+ *   command, or names an outer file that is missing or whose bytes do not match its
+ *   sha8 name;
+ * - denies when the helper's `zzzz-directive` entry, or any outer file it names, is not
+ *   identical to the parent's;
+ * - never admits the missing-pin install exception for a helper call;
+ * - strips `overwrite` from a decision produced by a run that started in the helper root.
+ *
+ * The full shape judgement (helper vs unknown shape, claim, fences) stays in the
+ * runtime (agy-helper-shape.ts and later slices). Ordinary sessions take the old path.
+ */
+
+/**
+ * Source of the helper block. Needs `lstatSync`, `readFileSync`, `realpathSync`,
+ * `homedir`, `join`, `resolve`, `relative`, `isAbsolute` and `createHash` in scope, and
+ * `AGY_DIRECTIVE_HOOK_NAME` from the hook-order block.
+ */
+export function agyHelperOuterSource(): string {
+  return String.raw`const AGY_WORKTREES_SEGMENTS = [".gemini", "antigravity-cli", "worktrees"];
+const AGY_OUTER_COMMAND_RE = /^node (?:\.\/)?(?:\.agents\/)?(deft-hook-[a-f0-9]{8}\.mjs)(?: --[A-Za-z0-9_.:=-]+(?: [A-Za-z0-9_.:=][A-Za-z0-9_.:=-]*)?)*$/;
+
+function agyKey(p) {
+  return process.platform === "win32" || process.platform === "darwin" ? p.toLowerCase() : p;
+}
+
+function agyCanon(p) {
+  try {
+    return realpathSync(resolve(p));
+  } catch {
+    return resolve(p);
+  }
+}
+
+/** True when p is the agy worktrees folder or lies below it (links resolved). */
+function agyUnderWorktrees(p) {
+  if (typeof p !== "string" || p.length === 0 || p.includes("\0") || !isAbsolute(p)) return false;
+  let folder;
+  try {
+    folder = agyCanon(join(homedir(), ...AGY_WORKTREES_SEGMENTS));
+  } catch {
+    return false;
+  }
+  const rel = relative(agyKey(folder), agyKey(agyCanon(p)));
+  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+}
+
+function agyIsDir(p) {
+  try {
+    return lstatSync(p).isDirectory() || lstatSync(realpathSync(p)).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * null: not a helper candidate. Otherwise { deny } or { parentRoot, helperRoot }.
+ * ownRoot is the folder the running outer was deposited in.
+ */
+function agyHelperContext(payload, ownRoot) {
+  const rec = payload !== null && typeof payload === "object" && !Array.isArray(payload) ? payload : {};
+  const wp = Array.isArray(rec.workspacePaths) ? rec.workspacePaths : null;
+  const candidates = [rec.cwd, ...(wp === null ? [] : wp), ownRoot];
+  if (!candidates.some((c) => agyUnderWorktrees(c))) return null;
+  const unknown = (why) => ({
+    deny:
+      "Directive denied this agy call: it runs under the Antigravity worktrees folder but does not match the helper shape (" +
+      why +
+      "). It is not judged as an ordinary session, and no runtime or state copied into the helper is used. Do the work in the parent session.",
+  });
+  if (wp === null || wp.length !== 2 || !wp.every((s) => typeof s === "string" && isAbsolute(s))) {
+    return unknown("workspacePaths is not exactly [helper root, parent root]");
+  }
+  const helperRoot = wp[0];
+  const parentRoot = wp[1];
+  if (!agyUnderWorktrees(helperRoot)) return unknown("the first workspace is not under the worktrees folder");
+  if (agyUnderWorktrees(parentRoot)) return unknown("the parent root lies under the worktrees folder");
+  if (agyKey(agyCanon(helperRoot)) === agyKey(agyCanon(parentRoot))) return unknown("parent root equals helper root");
+  if (!agyIsDir(parentRoot)) return unknown("the parent root is missing");
+  if (agyUnderWorktrees(ownRoot) && agyKey(agyCanon(ownRoot)) !== agyKey(agyCanon(helperRoot))) {
+    return unknown("this hook file does not belong to the helper root");
+  }
+  return { parentRoot, helperRoot };
+}
+
+function agyStable(value) {
+  if (Array.isArray(value)) return "[" + value.map(agyStable).join(",") + "]";
+  if (value !== null && typeof value === "object") {
+    return "{" + Object.keys(value).sort().map((k) => JSON.stringify(k) + ":" + agyStable(value[k])).join(",") + "}";
+  }
+  return JSON.stringify(value);
+}
+
+/** Every command text of one named agy entry (flat or grouped handlers). */
+function agyEntryCommandTexts(entry) {
+  const out = [];
+  if (entry === null || typeof entry !== "object" || Array.isArray(entry)) return out;
+  for (const groups of Object.values(entry)) {
+    if (!Array.isArray(groups)) continue;
+    for (const group of groups) {
+      const handlers = group !== null && typeof group === "object" && Array.isArray(group.hooks) ? group.hooks : [group];
+      for (const h of handlers) {
+        if (h !== null && typeof h === "object" && typeof h.command === "string") out.push(h.command);
+      }
+    }
+  }
+  return out;
+}
+
+function agyReadHookEntry(root) {
+  let text;
+  try {
+    text = readFileSync(join(root, ".agents", "hooks.json"), "utf8");
+  } catch {
+    return { err: "the hook file .agents/hooks.json is missing or unreadable" };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { err: "the hook file .agents/hooks.json is not valid JSON" };
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { err: "the hook file .agents/hooks.json is not a JSON object" };
+  }
+  const entry = parsed[AGY_DIRECTIVE_HOOK_NAME];
+  if (entry === undefined) return { err: "the hook file has no " + AGY_DIRECTIVE_HOOK_NAME + " entry" };
+  const commands = agyEntryCommandTexts(entry);
+  const names = new Set();
+  for (const command of commands) {
+    const m = AGY_OUTER_COMMAND_RE.exec(command.trim());
+    if (m === null || !/ --host agy(?: |$)/.test(command)) {
+      return { err: "the " + AGY_DIRECTIVE_HOOK_NAME + " entry holds a command that is not a whole Directive agy outer command" };
+    }
+    names.add(m[1]);
+  }
+  if (names.size === 0) return { err: "the " + AGY_DIRECTIVE_HOOK_NAME + " entry holds no command" };
+  return { entry, names: [...names].sort() };
+}
+
+function agyReadOuterFile(root, name) {
+  const path = join(root, ".agents", name);
+  try {
+    if (!lstatSync(path).isFile()) return null;
+    return readFileSync(path);
+  } catch {
+    return null;
+  }
+}
+
+/** "" when the parent registration and outer files are sound and the helper copy matches. */
+function agyHelperIntegrityProblem(parentRoot, helperRoot) {
+  const parent = agyReadHookEntry(parentRoot);
+  if (parent.err !== undefined) return "the parent repo's Directive hook is broken: " + parent.err;
+  const parentFiles = new Map();
+  for (const name of parent.names) {
+    const bytes = agyReadOuterFile(parentRoot, name);
+    if (bytes === null) return "the parent repo's outer hook file " + name + " is missing or not a regular file";
+    const sha8 = createHash("sha256").update(bytes.toString("utf8").replace(/\r\n/g, "\n"), "utf8").digest("hex").slice(0, 8);
+    if (name !== "deft-hook-" + sha8 + ".mjs") return "the parent repo's outer hook file " + name + " does not match its name";
+    parentFiles.set(name, bytes);
+  }
+  const helper = agyReadHookEntry(helperRoot);
+  if (helper.err !== undefined) return "the helper's copy differs from the parent's deposit: " + helper.err;
+  if (agyStable(helper.entry) !== agyStable(parent.entry)) {
+    return "the helper's " + AGY_DIRECTIVE_HOOK_NAME + " entry differs from the parent's deposit";
+  }
+  for (const [name, bytes] of parentFiles) {
+    const copy = agyReadOuterFile(helperRoot, name);
+    if (copy === null || !copy.equals(bytes)) return "the helper's outer hook file " + name + " differs from the parent's deposit";
+  }
+  return "";
+}`;
+}

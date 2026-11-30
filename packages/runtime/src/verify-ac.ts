@@ -10,7 +10,10 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { resolveSessionCompletedVerifyAcTarget } from "@deftai/directive-core/check";
+import {
+  resolveJustCompletedMergeTree,
+  resolveSessionCompletedVerifyAcTarget,
+} from "@deftai/directive-core/check";
 import { formatRejectedLedger } from "@deftai/directive-core/literal-acceptance";
 import {
   applyAcceptanceDispositionGrants,
@@ -276,6 +279,8 @@ function evaluatePaths(
     readonly projectRoot: string;
     readonly quiet: boolean;
     readonly softMissingXbrief: boolean;
+    /** Briefs whose bound files are read at a proven merge commit (#7596). */
+    readonly mergeTrees?: MergeTreeBySelectedPath;
   },
 ): number {
   let worst = 0;
@@ -297,6 +302,9 @@ function evaluatePaths(
       reuseMode: profile.reuseMode,
       env: process.env,
       ...(fetchAdmittedSourceText !== undefined ? { fetchAdmittedSourceText } : {}),
+      ...(options.mergeTrees?.has(path) === true
+        ? { clauseWalkMergeTree: options.mergeTrees.get(path) }
+        : {}),
     });
     if (result.message.length > 0) {
       if (result.ok) {
@@ -323,17 +331,34 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 
 /** Selection of a just-completed brief when no active brief is selected (#3357 / #5855). */
 type CompletedSelection =
-  | { readonly kind: "paths"; readonly paths: readonly string[]; readonly note: string }
+  | {
+      readonly kind: "paths";
+      readonly paths: readonly string[];
+      readonly note: string;
+      readonly mergeTrees?: MergeTreeBySelectedPath;
+    }
   | { readonly kind: "refuse"; readonly message: string }
   | { readonly kind: "none" };
+
+/** Selected brief path to the proven merge commit its bound files are read at (#7596). */
+export type MergeTreeBySelectedPath = ReadonlyMap<string, { readonly commit: string }>;
 
 function selectJustCompleted(projectRoot: string, env: NodeJS.ProcessEnv): CompletedSelection {
   const completed = resolveSessionCompletedVerifyAcTarget({ projectRoot, env });
   if (completed.kind === "target") {
+    // #7596: a delivered brief is walked at the merge commit scope:complete proved, or the
+    // selection refuses. A refusal never reaches the working-tree walk.
+    const tree = resolveJustCompletedMergeTree({ projectRoot, briefPath: completed.path, env });
+    if (tree.kind === "refuse") {
+      return { kind: "refuse", message: tree.message };
+    }
     return {
       kind: "paths",
       paths: [completed.path],
       note: `verify:ac targeting just-completed brief (#3357): ${completed.path}`,
+      ...(tree.kind === "merge-tree"
+        ? { mergeTrees: new Map([[completed.path, { commit: tree.commit }]]) }
+        : {}),
     };
   }
   if (completed.kind === "cannot") {
@@ -356,6 +381,8 @@ export type SoftMissingSelection =
       readonly kind: "paths";
       readonly paths: readonly string[];
       readonly notes: readonly string[];
+      /** Just-completed delivered brief read at its proven merge commit (#7596). */
+      readonly mergeTrees?: MergeTreeBySelectedPath;
     }
   | { readonly kind: "untied"; readonly message: string }
   | { readonly kind: "no-target"; readonly message: string }
@@ -400,7 +427,12 @@ export function selectSoftMissingVerifyAcTargets(
       // #5855 P3: completed-target precedence, then soft-missing no-obligation.
       const completed = selectJustCompleted(projectRoot, env);
       if (completed.kind === "paths") {
-        return { kind: "paths", paths: completed.paths, notes: [completed.note] };
+        return {
+          kind: "paths",
+          paths: completed.paths,
+          notes: [completed.note],
+          ...(completed.mergeTrees !== undefined ? { mergeTrees: completed.mergeTrees } : {}),
+        };
       }
       if (completed.kind === "refuse") return completed;
       return { kind: "untied", message: selected.message };
@@ -423,7 +455,12 @@ export function selectSoftMissingVerifyAcTargets(
   }
   const completed = selectJustCompleted(projectRoot, env);
   if (completed.kind === "paths") {
-    return { kind: "paths", paths: completed.paths, notes: [completed.note] };
+    return {
+      kind: "paths",
+      paths: completed.paths,
+      notes: [completed.note],
+      ...(completed.mergeTrees !== undefined ? { mergeTrees: completed.mergeTrees } : {}),
+    };
   }
   if (completed.kind === "refuse") return completed;
   return {
@@ -447,6 +484,7 @@ export function run(argv: string[]): number {
 
   const projectRoot = resolve(args.projectRoot);
   let paths: string[] = [];
+  let mergeTrees: MergeTreeBySelectedPath | undefined;
   if (args.xbriefPath !== null) {
     paths = [resolve(projectRoot, args.xbriefPath)];
   } else if (args.softMissingXbrief && !args.captureOnly) {
@@ -470,6 +508,7 @@ export function run(argv: string[]): number {
       }
     }
     paths = [...selection.paths];
+    mergeTrees = selection.mergeTrees;
   } else {
     // #6277 Bound 6: lands-with-product targeting (see selectSoftMissingVerifyAcTargets).
     const pin = process.env.DEFT_ACTIVE_SCOPE?.trim() ?? "";
@@ -630,6 +669,7 @@ export function run(argv: string[]): number {
     projectRoot,
     quiet: args.quiet,
     softMissingXbrief: args.softMissingXbrief,
+    ...(mergeTrees !== undefined ? { mergeTrees } : {}),
   });
 }
 
@@ -697,6 +737,9 @@ export function resolveControllerVerifyAc(
       reuseMode: profile.reuseMode,
       env,
       grantedClauses,
+      ...(selection.mergeTrees?.has(path) === true
+        ? { clauseWalkMergeTree: selection.mergeTrees.get(path) }
+        : {}),
       persistRequirementSourcesAutofix: () => {},
       ...(fetchAdmittedSourceText !== undefined ? { fetchAdmittedSourceText } : {}),
     });

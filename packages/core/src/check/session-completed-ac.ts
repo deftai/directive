@@ -11,11 +11,13 @@
  * Membership is positive and literal (engine-constant).
  */
 
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { isChangelogEntryPath } from "../changelog/entry-path.js";
 import { containedWrite } from "../fs/contained-write.js";
 import { resolveDeliveryBranch } from "../policy/delivery-branch.js";
+import { verifyDeliveryAncestry } from "../scope/delivery-evidence.js";
 import { defaultGitRunner, type GitRunner } from "../session/git.js";
 import { readRitualState } from "../session/ritual-sentinel.js";
 import { parseTimestamp } from "../session/time.js";
@@ -56,10 +58,34 @@ export const LIFECYCLE_MAINTENANCE_DIR_PREFIXES = [
   "vbrief/cancelled/",
 ] as const;
 
+/**
+ * The delivery identity `scope:complete` proved, carried in the session marker
+ * (`.deft/cache/last-completed.json`) so the `deft check` re-walk can read the
+ * proven merge commit (#7596). Written only when the delivery gate's
+ * provenance disposition is `delivered`: the story association proof
+ * (`verifyStoryPrMergeIdentity`, which includes the PR `merge_commit_sha`
+ * match) and delivery ancestry have already passed at that point.
+ */
+export interface SessionCompletedDelivery {
+  readonly mergeCommit: string;
+  readonly repository: string;
+  readonly prNumber: number;
+  readonly deliveryBranch: string;
+  /** sha256 (hex) of the completed brief bytes as last written by that run. */
+  readonly briefSha256: string;
+}
+
 export interface SessionCompletedMarker {
   readonly path: string;
   readonly sessionId: string;
   readonly completedAt: string;
+  /** Present only for a delivered completion (#7596). */
+  readonly delivery?: SessionCompletedDelivery;
+}
+
+/** sha256 (hex) of a brief file's bytes, as recorded in the marker (#7596). */
+export function sha256OfFile(path: string): string {
+  return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
 
 export type SessionCompletedAcTarget =
@@ -124,6 +150,30 @@ export function writeSessionCompletedMarker(
   });
 }
 
+/** Strict parse: any missing or mistyped field makes the whole delivery block absent (#7596). */
+function parseMarkerDelivery(value: unknown): SessionCompletedDelivery | null {
+  const rec = asRecord(value);
+  if (rec === null) return null;
+  const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
+  const mergeCommit = str(rec.mergeCommit);
+  const repository = str(rec.repository);
+  const deliveryBranch = str(rec.deliveryBranch);
+  const briefSha256 = str(rec.briefSha256);
+  const prNumber = rec.prNumber;
+  if (
+    mergeCommit.length === 0 ||
+    repository.length === 0 ||
+    deliveryBranch.length === 0 ||
+    briefSha256.length === 0 ||
+    typeof prNumber !== "number" ||
+    !Number.isInteger(prNumber) ||
+    prNumber <= 0
+  ) {
+    return null;
+  }
+  return { mergeCommit, repository, prNumber, deliveryBranch, briefSha256 };
+}
+
 function readSessionCompletedMarker(
   projectRoot: string,
 ): SessionCompletedMarker | "invalid" | null {
@@ -140,7 +190,10 @@ function readSessionCompletedMarker(
     if (briefPath.length === 0 || sessionId.length === 0) {
       return "invalid";
     }
-    return { path: briefPath, sessionId, completedAt };
+    const delivery = parseMarkerDelivery(rec?.delivery);
+    return delivery === null
+      ? { path: briefPath, sessionId, completedAt }
+      : { path: briefPath, sessionId, completedAt, delivery };
   } catch {
     return "invalid";
   }
@@ -588,6 +641,195 @@ export function evaluateLifecycleMaintenanceEligibility(input: {
     return { kind: "in-diff-completed-overlay", walkTargetRel: walkRel };
   }
   return { kind: "keep-targeting", reason: "walk target added or renamed" };
+}
+
+/** What the `deft check` re-walk of a just-completed brief reads bound files from (#7596). */
+export type JustCompletedMergeTree =
+  | { readonly kind: "working-tree" }
+  | { readonly kind: "merge-tree"; readonly commit: string }
+  | { readonly kind: "refuse"; readonly check: string; readonly message: string };
+
+export interface ResolveJustCompletedMergeTreeInput {
+  readonly projectRoot: string;
+  /** The selected just-completed brief (absolute or project-relative). */
+  readonly briefPath: string;
+  readonly sessionId?: string | null;
+  readonly env?: NodeJS.ProcessEnv;
+  readonly runGit?: GitRunner;
+  /** Test seam; default is `verifyDeliveryAncestry` (fetches the delivery ref from origin). */
+  readonly verifyAncestry?: typeof verifyDeliveryAncestry;
+}
+
+const COMMIT_ID_SHAPE = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i;
+
+function samePath(a: string, b: string): boolean {
+  const ra = resolve(a);
+  const rb = resolve(b);
+  return process.platform === "win32" ? ra.toLowerCase() === rb.toLowerCase() : ra === rb;
+}
+
+interface DeliveredProvenanceRead {
+  readonly repository: string;
+  readonly prNumber: number | null;
+  readonly mergeCommit: string;
+  readonly deliveryBranch: string;
+}
+
+/** `null`: the brief carries no delivered provenance. `"unreadable"`: cannot tell. */
+function readDeliveredProvenance(briefPath: string): DeliveredProvenanceRead | null | "unreadable" {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(briefPath, "utf8"));
+  } catch {
+    return "unreadable";
+  }
+  const metadata = asRecord(asRecord(asRecord(parsed)?.plan)?.metadata);
+  const prov = asRecord(metadata?.completionProvenance);
+  if (prov === null || prov.disposition !== "delivered") {
+    return null;
+  }
+  const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
+  return {
+    repository: str(prov.repository),
+    prNumber: typeof prov.prNumber === "number" ? prov.prNumber : null,
+    mergeCommit: str(prov.mergeCommit),
+    deliveryBranch: str(prov.deliveryBranch),
+  };
+}
+
+/**
+ * Decide the tree the `deft check` re-walk of the just-completed brief reads
+ * (#7596). Three outcomes:
+ * - `working-tree`: the brief carries no delivered provenance (today's walk).
+ * - `merge-tree`: every check passed; read bound files at the proven commit.
+ * - `refuse`: a delivered brief failed a check. The caller must refuse and
+ *   never fall back to the working tree.
+ *
+ * Trust comes from the identity `scope:complete` already proved and recorded
+ * in this session's marker. The forge join is not re-run here. The brief and
+ * the marker are local files: this catches stale, mixed-up and edited records,
+ * not a local agent that forges both. CI is the trust root.
+ * The ancestry refresh still fetches the delivery ref from origin.
+ */
+export function resolveJustCompletedMergeTree(
+  input: ResolveJustCompletedMergeTreeInput,
+): JustCompletedMergeTree {
+  const projectRoot = resolve(input.projectRoot);
+  const briefPath = resolve(projectRoot, input.briefPath);
+  const brief = readDeliveredProvenance(briefPath);
+  const refuse = (check: string, detail: string, remedy: string): JustCompletedMergeTree => ({
+    kind: "refuse",
+    check,
+    message:
+      `deft check: cannot read the delivered merge commit for ${input.briefPath} ` +
+      `(${check}: ${detail}); the working tree is not used as a fallback (#7596). ${remedy}`,
+  });
+  const rerun =
+    "Remedy: re-run `deft scope:complete` for this brief in this session, or run " +
+    "`task verify:ac -- <brief>` with the brief path to walk it explicitly.";
+  if (brief === "unreadable") {
+    return refuse("brief-unreadable", "the brief cannot be read or parsed", rerun);
+  }
+  const { sessionId } = resolveSession({
+    projectRoot,
+    sessionId: input.sessionId,
+    env: input.env,
+  });
+  const marker = readSessionCompletedMarker(projectRoot);
+  if (brief === null) {
+    // A brief edited to drop delivered provenance must not reach the working-tree
+    // walk when this session's marker says scope:complete proved a delivery for it.
+    if (
+      marker !== null &&
+      marker !== "invalid" &&
+      marker.delivery !== undefined &&
+      sessionId !== null &&
+      marker.sessionId === sessionId &&
+      samePath(marker.path, briefPath)
+    ) {
+      return refuse(
+        "brief-provenance",
+        "the brief no longer records delivered provenance, but scope:complete recorded a delivery for it in this session",
+        rerun,
+      );
+    }
+    return { kind: "working-tree" };
+  }
+  if (marker === null || marker === "invalid") {
+    return refuse("marker-missing", "no usable session-completed marker", rerun);
+  }
+  if (sessionId === null || marker.sessionId !== sessionId) {
+    return refuse("marker-session", "the marker belongs to another session", rerun);
+  }
+  if (!samePath(marker.path, briefPath)) {
+    return refuse("marker-path", `the marker names another brief (${marker.path})`, rerun);
+  }
+  const delivery = marker.delivery;
+  if (delivery === undefined) {
+    return refuse("marker-delivery-fields", "the marker holds no delivery identity", rerun);
+  }
+  let digest: string;
+  try {
+    digest = sha256OfFile(briefPath);
+  } catch {
+    return refuse("brief-unreadable", "the brief cannot be read to hash it", rerun);
+  }
+  if (digest.toLowerCase() !== delivery.briefSha256.toLowerCase()) {
+    return refuse("brief-hash", "the brief changed after scope:complete wrote the marker", rerun);
+  }
+  const mismatches: string[] = [];
+  if (brief.repository.toLowerCase() !== delivery.repository.toLowerCase()) {
+    mismatches.push("repository");
+  }
+  if (brief.prNumber !== delivery.prNumber) {
+    mismatches.push("PR number");
+  }
+  if (brief.mergeCommit.toLowerCase() !== delivery.mergeCommit.toLowerCase()) {
+    mismatches.push("merge commit");
+  }
+  if (brief.deliveryBranch !== delivery.deliveryBranch) {
+    mismatches.push("delivery branch");
+  }
+  if (mismatches.length > 0) {
+    return refuse(
+      "identity-mismatch",
+      `the brief provenance differs from the marker on ${mismatches.join(", ")}`,
+      rerun,
+    );
+  }
+  const commit = delivery.mergeCommit;
+  if (!COMMIT_ID_SHAPE.test(commit)) {
+    return refuse("commit-shape", `not a commit id: ${commit}`, rerun);
+  }
+  const runGit = input.runGit ?? defaultGitRunner;
+  const present = runGit(projectRoot, [
+    "--no-optional-locks",
+    "--no-replace-objects",
+    "cat-file",
+    "-e",
+    `${commit}^{commit}`,
+  ]);
+  if (present.code !== 0) {
+    return refuse(
+      "commit-object",
+      `the commit object ${commit} is not present locally`,
+      `Remedy: run \`git fetch origin ${commit}\` (or \`git fetch origin\`) and retry.`,
+    );
+  }
+  const ancestry = (input.verifyAncestry ?? verifyDeliveryAncestry)(
+    projectRoot,
+    commit,
+    delivery.deliveryBranch,
+    runGit,
+  );
+  if (!ancestry.ok) {
+    return refuse(
+      "delivery-ancestry",
+      ancestry.error ?? "the commit is not an ancestor of the delivery ref",
+      "Remedy: check that origin is reachable and the delivery branch is fetched, then retry.",
+    );
+  }
+  return { kind: "merge-tree", commit };
 }
 
 /**
