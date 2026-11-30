@@ -1,0 +1,158 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7659",
+    "updated": "2026-11-30T09:53:15Z"
+  },
+  "plan": {
+    "title": "[AppSec] HIGH subprocess-scm-02",
+    "status": "running",
+    "narratives": {
+      "Description": "[AppSec] HIGH subprocess-scm-02",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7659",
+      "UserStory": "As a Directive operator, I want release --base-branch checked against the branch-name grammar before any git fetch or push, so that release verbs only act on valid branch names.",
+      "Traces": "#7659",
+      "ImplementationPlan": "Validate the release --base-branch value with assertSafeBranchName (packages/core/src/policy/delivery-branch.ts, #5364 grammar) in packages/core/src/release/flags.ts for both the spaced and = forms, and in the release:run flag parser in run.ts; an invalid value is reported as a config error before any git argv is built. In cmdRelease (main.ts) and the release:run entry the value is re-checked where baseBranch enters config. Replace the `git fetch origin <name>` calls in run.ts phaseSetup, run-readiness.ts, ci-reuse.ts, finish.ts and release-pr.ts with trackingFetchArgv (fail closed when it returns an error). In git.ts pushRelease put `--` before the ref names. Tests: invalid names (leading dash, colon) are refused before any spawn; master, main and release/vX still work; existing fetch-argv assertions are updated. OUT OF SCOPE: release-rollback flags, other git call sites outside packages/core/src/release, any change to the grammar itself.",
+      "Overview": "AppSec subprocess-scm-02 (high): the release --base-branch value is used as a git fetch and push argument without the #5364 branch-name grammar check. Do not close until the control is in the default branch; the next weekly scan re-checks it.\n\n## Acceptance Criteria\n\n- [ ] `release --base-branch` (both `--base-branch v` and `--base-branch=v`) and `release:run` refuse a value that fails the #5364 branch-name grammar (`assertSafeBranchName`) before any git argv is built. Artifact: packages/core/src/release/flags.ts\n- [ ] Release fetch sites (run, run-readiness, ci-reuse, finish, release-pr) use `trackingFetchArgv`, and the release push places `--` before the ref names. Artifact: packages/core/src/release/git.ts\n- [ ] Tests show leading-dash and colon-shaped names are refused before any spawn, and normal names (master, main, release/vX) still work. Artifact: packages/core/src/release/flags.test.ts\n\n",
+      "Labels": "bug, security"
+    },
+    "items": [
+      {
+        "title": "`release --base-branch` (both `--base-branch v` and `--base-branch=v`) and `release:run` refuse a value that fails the #5364 branch-name grammar (`assertSafeBranchName`) before any git argv is built. Artifact: packages/core/src/release/flags.ts",
+        "status": "proposed",
+        "id": "clause.1"
+      },
+      {
+        "title": "Release fetch sites (run, run-readiness, ci-reuse, finish, release-pr) use `trackingFetchArgv`, and the release push places `--` before the ref names. Artifact: packages/core/src/release/git.ts",
+        "status": "proposed",
+        "id": "clause.2"
+      },
+      {
+        "title": "Tests show leading-dash and colon-shaped names are refused before any spawn, and normal names (master, main, release/vX) still work. Artifact: packages/core/src/release/flags.test.ts",
+        "status": "proposed",
+        "id": "clause.3"
+      }
+    ],
+    "tags": [
+      "bug",
+      "security"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7659",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7659: [AppSec] HIGH subprocess-scm-02"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "release --base-branch",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L16"
+        },
+        {
+          "command": "--base-branch v",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L16"
+        }
+      ],
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "release-base-branch-7659",
+        "size": "small",
+        "file_scope": [
+          "packages/core/src/release/flags.ts",
+          "packages/core/src/release/flags.test.ts",
+          "packages/core/src/release/main.ts",
+          "packages/core/src/release/run.ts",
+          "packages/core/src/release/run.test.ts",
+          "packages/core/src/release/run-readiness.ts",
+          "packages/core/src/release/run-readiness.test.ts",
+          "packages/core/src/release/ci-reuse.ts",
+          "packages/core/src/release/ci-reuse.test.ts",
+          "packages/core/src/release/finish.ts",
+          "packages/core/src/release/finish.test.ts",
+          "packages/core/src/release/release-pr.ts",
+          "packages/core/src/release/release-pr.test.ts",
+          "packages/core/src/release/git.ts",
+          "packages/core/src/release/pipeline-branches.test.ts",
+          "packages/core/src/release/base-branch-grammar.test.ts",
+          "changelog.d/7659-release-base-branch-grammar.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6692999666.json"
+        ],
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "verify_commands": [
+          "pnpm exec vitest run --reporter=dot packages/core/src/release/base-branch-grammar.test.ts packages/core/src/release/flags.test.ts"
+        ],
+        "expected_outputs": [
+          "release --base-branch values that fail the branch-name grammar are refused before any git spawn, and release fetch/push argv uses trackingFetchArgv and -- before refs"
+        ],
+        "model_tier": "standard"
+      },
+      "kind": "story",
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6692999666,
+        "origin": "deftai/directive#7659",
+        "id": "github.issue.6692999666"
+      }
+    },
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (3), in order (#6333)",
+      "sentences": [
+        "`release --base-branch` (both `--base-branch v` and `--base-branch=v`) and `release:run` refuse a value that fails the #5364 branch-name grammar (`assertSafeBranchName`) before any git argv is built. Artifact: packages/core/src/release/flags.ts",
+        "Release fetch sites (run, run-readiness, ci-reuse, finish, release-pr) use `trackingFetchArgv`, and the release push places `--` before the ref names. Artifact: packages/core/src/release/git.ts",
+        "Tests show leading-dash and colon-shaped names are refused before any spawn, and normal names (master, main, release/vX) still work. Artifact: packages/core/src/release/flags.test.ts"
+      ],
+      "admitted_source_sentences": [
+        "`release --base-branch` (both `--base-branch v` and `--base-branch=v`) and `release:run` refuse a value that fails the #5364 branch-name grammar (`assertSafeBranchName`) before any git argv is built. Artifact: packages/core/src/release/flags.ts",
+        "Release fetch sites (run, run-readiness, ci-reuse, finish, release-pr) use `trackingFetchArgv`, and the release push places `--` before the ref names. Artifact: packages/core/src/release/git.ts",
+        "Tests show leading-dash and colon-shaped names are refused before any spawn, and normal names (master, main, release/vX) still work. Artifact: packages/core/src/release/flags.test.ts"
+      ],
+      "admitted_source_digest": "c40ab558b6e9d32b071be9e4566dc2b58d85bdb7098ee324cb115855c341c014",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "`release --base-branch` (both `--base-branch v` and `--base-branch=v`) and `release:run` refuse a value that fails the #5364 branch-name grammar (`assertSafeBranchName`) before any git argv is built. Artifact: packages/core/src/release/flags.ts",
+          "artifact_path": "packages/core/src/release/flags.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Release fetch sites (run, run-readiness, ci-reuse, finish, release-pr) use `trackingFetchArgv`, and the release push places `--` before the ref names. Artifact: packages/core/src/release/git.ts",
+          "artifact_path": "packages/core/src/release/git.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "Tests show leading-dash and colon-shaped names are refused before any spawn, and normal names (master, main, release/vX) still work. Artifact: packages/core/src/release/flags.test.ts",
+          "artifact_path": "packages/core/src/release/flags.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "id": "github.issue.6692999666",
+    "updated": "2026-11-30T09:53:15Z"
+  }
+}
