@@ -41,6 +41,7 @@ import {
   MERGE_TIME_SCAN_WALL_CLOCK_MS,
   type MergedPrListNode,
   type MergeTimeForge,
+  makeScanBudget,
   movedBriefNamesFromPaths,
   NON_DELIVERY_DISPOSITIONS,
   type OpenPrListNode,
@@ -3190,11 +3191,46 @@ describe("default merge-time forge (#5710)", () => {
       graphqlRemaining: 300,
       coreRemaining: 4000,
     });
-    expect(defaultMergeTimeForge(gh({ rate_limit: "FAIL" })).probeRateLimit()).toBeNull();
-    expect(defaultMergeTimeForge(gh({ rate_limit: "nope" })).probeRateLimit()).toBeNull();
+    const noSleep = () => undefined;
+    expect(defaultMergeTimeForge(gh({ rate_limit: "FAIL" }), noSleep).probeRateLimit()).toBeNull();
+    expect(defaultMergeTimeForge(gh({ rate_limit: "nope" }), noSleep).probeRateLimit()).toBeNull();
     expect(
-      defaultMergeTimeForge(gh({ rate_limit: { resources: {} } })).probeRateLimit(),
+      defaultMergeTimeForge(gh({ rate_limit: { resources: {} } }), noSleep).probeRateLimit(),
     ).toBeNull();
+  });
+
+  it("retries a transient rate-limit probe failure and the scan budget proceeds (#7581)", () => {
+    const body = JSON.stringify({
+      resources: { core: { remaining: 4000 }, graphql: { remaining: 300 } },
+    });
+    let calls = 0;
+    const flaky: RunGhFn = () => {
+      calls += 1;
+      return calls === 1
+        ? { returncode: 1, stdout: "", stderr: "HTTP 502 bad gateway" }
+        : { returncode: 0, stdout: body, stderr: "" };
+    };
+    const sleeps: number[] = [];
+    const forge = defaultMergeTimeForge(flaky, (ms) => sleeps.push(ms));
+    const budget = makeScanBudget(forge);
+    expect(budget.beforeGraphql()).toBeNull();
+    expect(calls).toBe(2);
+    expect(sleeps).toEqual([500]);
+    expect(forge.probeRateLimitError?.()).toBeNull();
+  });
+
+  it("refuses with gh's exit code, stderr and the retry hint when every probe attempt fails (#7581)", () => {
+    const calls: string[][] = [];
+    const down: RunGhFn = (cmd) => {
+      calls.push([...cmd]);
+      return { returncode: 4, stdout: "", stderr: "HTTP 502 bad gateway" };
+    };
+    const forge = defaultMergeTimeForge(down, () => undefined);
+    const reason = makeScanBudget(forge).beforeRest();
+    expect(calls).toHaveLength(3);
+    expect(reason).toContain("scan budget unknown: live rate-limit probe failed");
+    expect(reason).toContain("gh exited 4: HTTP 502 bad gateway");
+    expect(reason).toContain("re-run the same `deft scope:complete` command");
   });
 });
 
