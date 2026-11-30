@@ -222,6 +222,34 @@ export function effectiveHookToolName(toolName: string, payload: unknown): strin
   return innerMcpToolName(payload) ?? toolName;
 }
 
+function nonEmptyCommand(bag: Record<string, unknown> | null): string | null {
+  if (bag === null) return null;
+  // Same command fields, in the same order, as hookShellCommand.
+  for (const key of ["command", "cmd", "shell_command"] as const) {
+    const value = bag[key];
+    if (typeof value === "string" && value.trim().length > 0) return value.trim();
+  }
+  return null;
+}
+
+/**
+ * True when an MCP proxy wrapper carries a wrapper-level command AND a nested
+ * (arguments / tool_input / params) command that differ. The dispatcher denies
+ * that shape (#7660): the classified and executed commands could diverge.
+ */
+export function proxyWrapperCommandsDisagree(toolName: string, payload: unknown): boolean {
+  if (!isMcpProxyWrapper(toolName)) return false;
+  const input = record(payload);
+  if (input === null) return false;
+  const toolInput = toolInputRecord(input);
+  if (toolInput === null) return false;
+  const nested =
+    record(toolInput.arguments) ?? record(toolInput.tool_input) ?? record(toolInput.params);
+  const outer = nonEmptyCommand(toolInput);
+  const inner = nonEmptyCommand(nested);
+  return outer !== null && inner !== null && outer !== inner;
+}
+
 /**
  * Project nested proxy arguments so shell/write extractors see command/path
  * at tool_input.* (#5366 Prefer-A). Name unwrap alone leaves
@@ -234,11 +262,14 @@ export function effectiveHookArgumentView(toolName: string, payload: unknown): u
   if (input === null) return payload;
   const toolInput = toolInputRecord(input);
   if (toolInput === null) return payload;
-  if (typeof toolInput.command === "string" && toolInput.command.trim().length > 0) {
-    return payload;
-  }
   const nested =
     record(toolInput.arguments) ?? record(toolInput.tool_input) ?? record(toolInput.params);
+  // A wrapper-level command stays authoritative only when the nested bag
+  // carries none; otherwise the nested command is the one the host executes
+  // (#7660; same precedence as remapProxyShellUpdatedInput).
+  if (nonEmptyCommand(toolInput) !== null && nonEmptyCommand(nested) === null) {
+    return payload;
+  }
   if (nested === null) return payload;
   return {
     ...input,

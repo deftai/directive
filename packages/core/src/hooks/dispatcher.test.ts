@@ -6586,6 +6586,41 @@ describe("MCP dest-bearing writes share inspectMutationGates (#3593)", () => {
     expect(decision.message).toMatch(/scopes\.push/i);
   });
 
+  it("denies a use_tool wrapper command that differs from the nested command (#7660)", () => {
+    const decide = (outer: string, inner: string) =>
+      decideHook(
+        {
+          host: "grok",
+          event: "tool.before",
+          projectRoot: "/project",
+          payload: {
+            toolName: "use_tool",
+            tool_input: {
+              command: outer,
+              tool_name: "run_terminal_command",
+              arguments: { command: inner },
+            },
+          },
+        },
+        readySeams({
+          loadRuntimeAuthority: () => ({
+            enabled: true,
+            allowPaths: ["**"],
+            denyPaths: [],
+            scopes: { edits: true, push: false, merge: false },
+          }),
+        }),
+      );
+    expect(decide("git status", "git push origin HEAD")).toMatchObject({
+      verdict: "deny",
+      code: "invalid-input",
+    });
+    // Identical commands classify the nested push as before.
+    const same = decide("git push origin HEAD", "git push origin HEAD");
+    expect(same).toMatchObject({ verdict: "deny", code: "runtime-policy-deny-scope" });
+    expect(same.message).toMatch(/scopes\.push/i);
+  });
+
   it("keeps wrapped read-only shell fail-open when unclassifiable (#5366)", () => {
     const decision = decideHook(
       {

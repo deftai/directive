@@ -316,6 +316,7 @@ import {
   isMcpWriteShaped,
   isShellTool,
   isSpawnTool,
+  proxyWrapperCommandsDisagree,
 } from "./tools.js";
 
 // Pure parse/classify helpers are defined in ./classify/ and re-exported from
@@ -5475,6 +5476,16 @@ function routeHookDecision(
   const shellProxyUnwrap =
     isMcpProxyWrapper(toolName) && isShellTool(effectiveName) && !isShellTool(toolName);
   const shellToolName = shellProxyUnwrap ? effectiveName : toolName;
+  // #7660: wrapper and nested commands that disagree cannot be classified
+  // safely; fail closed instead of trusting either one.
+  if (shellProxyUnwrap && proxyWrapperCommandsDisagree(toolName, input.payload)) {
+    return deny(
+      input,
+      "invalid-input",
+      toolName,
+      "Directive denied this proxy tool call: the wrapper command and the nested command differ. Send one command.",
+    );
+  }
   const shellInput: HookDispatchInput = shellProxyUnwrap
     ? {
         ...input,
