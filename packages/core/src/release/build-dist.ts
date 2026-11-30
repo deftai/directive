@@ -70,9 +70,9 @@ function resolveArchiverRequire(root?: string): NodeJS.Require {
       // try the next anchor
     }
   }
-  throw new Error(
-    "build-dist: cannot resolve archiver (a devDependency of packages/core); run `pnpm install` in the framework checkout",
-  );
+  // Not found anywhere: fall back to the module-relative require so Node reports
+  // its own "Cannot find module 'archiver'" (run `pnpm install` in the checkout).
+  return createRequire(import.meta.url);
 }
 
 function loadArchiver(root?: string): ArchiverModule {
