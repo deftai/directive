@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7355",
-    "updated": "2026-11-30T19:42:15Z"
+    "updated": "2026-11-30T22:09:53Z"
   },
   "plan": {
     "title": "Windows tests: tmpdir 8.3 spelling, tsx spawn, and autocrlf LF mismatch",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "Canonicalize Windows worker TEMP/TMP in vitest.config.ts so nightly windows-latest runs stop failing 8.3 short-path assertions across 15 test files and absorbed #7202. Also harden occupancy.test.ts worktree cleanup against alias spellings, spawn tsx via process.execPath and tsx/cli in wave2q-gen-rebuild-session.test.ts, and pin core.autocrlf false in dispatcher-story-binding.test.ts.",
       "UserStory": "As a Directive maintainer running Windows nightly CI, I want test workers and fixtures to use canonical Windows temp paths, cross-platform tsx spawning, safe worktree cleanup, and LF-pinned fixture config, so that the 17 Windows test-harness suites pass reliably without false negatives.",
@@ -19,58 +19,107 @@
     "items": [
       {
         "title": "relieves: P1 — Add a win32 branch on vitest.config.ts testEnvironment that sets TEMP and TMP to realpathSync.native(tmpdir()), mirroring the darwin TMPDIR canonicalize (#2526), so the listed 42 tmpdir fails and the open #7202 seven-file subset inherit the long spelling without a per-file helper march.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.1",
         "narrative": {
           "Acceptance": "When vitest runs on win32, vitest.config.ts testEnvironment returns TEMP and TMP set to realpathSync.native(tmpdir()), mirroring the darwin TMPDIR canonicalize (#2526), so the listed 42 tmpdir tests and #7202 seven-file subset receive canonical long paths."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5beb6ef1e75d2a32496f963b5b16acd513f9b552",
+          "recorded_at": "2026-11-30T22:09:53Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "relieves: P1 — Add one vitest-runner fail-closed test that asserts worker tmpdir() equals realpathSync.native(tmpdir()) on win32 (and the darwin realpath form), so removal of the env branch cannot silently reopen the nightly class.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.2",
         "narrative": {
           "Acceptance": "When packages/core/src/vitest-runner/win32-tmpdir-canonical.test.ts runs, it validates that worker tmpdir() equals realpathSync.native(tmpdir()) on win32 (and realpathSync(tmpdir()) on darwin) and fails if the env branch is removed."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5beb6ef1e75d2a32496f963b5b16acd513f9b552",
+          "recorded_at": "2026-11-30T22:09:53Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "relieves: P1 — Absorb open #7202 into this Bound: keep resolveOccupancyLeaseRoot returning git worktreePath/toplevel spelling (no product change); fix expectations with the env canonicalize and/or samePathIdentity; close #7202 when the nightly shows its files green under this Bound.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.3",
         "narrative": {
           "Acceptance": "When the absorbed #7202 suites run, resolveOccupancyLeaseRoot continues returning git worktreePath/toplevel spelling with no product change and expectations pass under canonicalized TEMP/TMP or samePathIdentity."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5beb6ef1e75d2a32496f963b5b16acd513f9b552",
+          "recorded_at": "2026-11-30T22:09:53Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "relieves: P2 — In occupancy.test.ts pruneExtraWorktrees, never remove the first git worktree list --porcelain block (main worktree) and also skip any later block when sameWorktreePath(wt, root) is true, so spelling cannot move the primary into the delete path on any OS.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.4",
         "narrative": {
           "Acceptance": "When occupancy.test.ts pruneExtraWorktrees executes, it blocks removal of porcelain block 0 (main worktree) and skips any later block where sameWorktreePath(wt, root) returns true."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5beb6ef1e75d2a32496f963b5b16acd513f9b552",
+          "recorded_at": "2026-11-30T22:09:53Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "relieves: P2 — Add a focused cleanup regression that presents the primary through an alias (win32 8.3 shortSpelling or POSIX symlink) plus a real extra linked worktree and asserts the primary .git/sentinel survive while the extra worktree is removed.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.5",
         "narrative": {
           "Acceptance": "When the ephemeral-repo alias cleanup regression runs in occupancy.test.ts, it validates that the primary .git and sentinel survive while the extra linked worktree is deleted."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5beb6ef1e75d2a32496f963b5b16acd513f9b552",
+          "recorded_at": "2026-11-30T22:09:53Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "relieves: P3 — In wave2q-gen-rebuild-session.test.ts, spawn process.execPath with fileURLToPath(import.meta.resolve(\"tsx/cli\")) argv, preserve --eval and dual-child assertions, and reject the Promise on child error events so ENOENT fails the test instead of becoming an unhandled spawn error.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.6",
         "narrative": {
           "Acceptance": "When wave2q-gen-rebuild-session.test.ts runs on Windows, it spawns process.execPath with tsx/cli argv, validates dual-child readiness/JSON assertions, and rejects the Promise on child error events."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5beb6ef1e75d2a32496f963b5b16acd513f9b552",
+          "recorded_at": "2026-11-30T22:09:53Z",
+          "recorded_by": "scope:complete"
         }
       },
       {
         "title": "relieves: P4 — In dispatcher-story-binding.test.ts fixture, set core.autocrlf false immediately after primary git init and before the seed commit or any worktree add/checkout that feeds the untouched-bytes master\\n assert.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.7",
         "narrative": {
           "Acceptance": "When dispatcher-story-binding.test.ts runs under core.autocrlf=true, the fixture updates repo-local core.autocrlf to false before the seed commit and worktree checkout so the untouched-bytes master\\n assertion passes."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5beb6ef1e75d2a32496f963b5b16acd513f9b552",
+          "recorded_at": "2026-11-30T22:09:53Z",
+          "recorded_by": "scope:complete"
         }
       }
     ],
@@ -725,9 +774,38 @@
         "size": "medium",
         "file_scope_confidence": "high",
         "depends_on": []
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "60a92093213f896fb1cfc15c54c6e910f12a2833",
+        "prNumber": 7694,
+        "prBase": "master",
+        "mergeCommit": "5beb6ef1e75d2a32496f963b5b16acd513f9b552",
+        "deliveryBranch": "master",
+        "deliveryCommit": "d1981d47a67ff791c5b6353bc4562363f0385ba9",
+        "verifiedAt": "2026-11-30T22:09:53Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7691
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T22:09:53Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T22:09:53Z"
       }
     },
     "id": "github.issue.6611596668",
-    "updated": "2026-11-30T19:42:15Z"
+    "updated": "2026-11-30T22:09:53Z"
   }
 }
