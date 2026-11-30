@@ -579,7 +579,8 @@
           "changelog.d/7354-windows-canonical-path-identity-adoption.md"
         ],
         "verify_commands": [
-          "pnpm exec vitest run packages/core/src/hooks/dispatcher-write-gate.test.ts packages/core/src/platform/branch-coverage.test.ts packages/core/src/orphan-active/candidate-scope.test.ts packages/runtime/src/setup-wiring-hookspath-worktree.test.ts packages/cli/src/security-containment.test.ts packages/cli/src/hook-launcher.test.ts packages/core/src/tutorial/cli.test.ts packages/cli/src/uninstall-bookend.test.ts"
+          "pnpm exec vitest run packages/core/src/hooks/dispatcher-write-gate.test.ts packages/core/src/hooks/dispatcher-continue-checkpoint.test.ts packages/core/src/hooks/dispatcher-extra-path-budget.test.ts packages/core/src/doctor/agents-md-branches.test.ts packages/runtime/src/session-start.test.ts packages/core/src/platform/branch-coverage.test.ts packages/core/src/orphan-active/candidate-scope.test.ts",
+          "pnpm exec vitest run packages/runtime/src/setup-wiring-hookspath-worktree.test.ts packages/cli/src/security-containment.test.ts packages/cli/src/hook-launcher.test.ts packages/core/src/tutorial/cli.test.ts packages/cli/src/uninstall-bookend.test.ts packages/cli/src/path-identity.test.ts packages/runtime/src/dispatch-pack-root.test.ts packages/runtime/src/plan-sequence-bound-push.test.ts"
         ],
         "size": "medium",
         "file_scope_confidence": "high",
