@@ -121,6 +121,7 @@ export const CLI_MODULE_VERBS = [
   "preflight-gh",
   "probe-session",
   "release",
+  "release-bump",
   "release-e2e",
   "release-publish",
   "release-rollback",
@@ -610,6 +611,7 @@ export const VERB_ALIASES: Readonly<Record<string, string>> = {
   "scm:status": "scm-readiness",
   "scm:readiness": "scm-readiness",
   "scm:sync-default": "scm-sync-default",
+  "release:bump": "release-bump",
   "release:wait-npm": "release-wait-npm",
   "release:run": "release-run",
 };

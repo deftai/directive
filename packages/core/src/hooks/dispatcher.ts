@@ -71,6 +71,7 @@ import {
 } from "../policy/write-fence.js";
 import { resolveStoryWriteAllow } from "../policy/write-fence-budget.js";
 import type { RunGhFn } from "../pr-merge-readiness/types.js";
+import { evaluateReleaseBumpAdmission } from "../release-bump/admission.js";
 import { HOOK_COMPACT_HEAL_TRIGGER } from "../run-summary/types.js";
 import { SCOPE_NOT_READY_PROMOTE_THEN_ACTIVATE } from "../scope/transition-hint.js";
 import {
@@ -5667,6 +5668,35 @@ function admitCommitTargetRoot(
 }
 
 /**
+ * True when a `git commit` command carries `--amend` (git accepts any unique prefix
+ * down to `--am`). Quoted text, such as a commit message, is removed first so a
+ * message that mentions the flag does not count (#6235).
+ */
+export function commandAmendsCommit(command: string): boolean {
+  // One linear pass (no backtracking regex on shell text): drop quoted spans.
+  let unquoted = "";
+  let quote: string | null = null;
+  for (let i = 0; i < command.length; i++) {
+    const ch = command.charAt(i);
+    if (quote === null) {
+      if (ch === '"' || ch === "'") {
+        quote = ch;
+        unquoted += " ";
+      } else {
+        unquoted += ch;
+      }
+      continue;
+    }
+    if (quote === '"' && ch === "\\") {
+      i++;
+      continue;
+    }
+    if (ch === quote) quote = null;
+  }
+  return /(^|\s)--am(?:e(?:n(?:d)?)?)?(\s|=|$)/.test(unquoted);
+}
+
+/**
  * Shell `git commit` → prospective staged/index scope-cover (#5656 limb 3).
  * The target root is the checkout the commit names (`git -C <abs>` or one
  * `cd <abs> &&`), admitted through `admitEffectiveHookRoot`; a commit with
@@ -5764,6 +5794,7 @@ function decideProspectiveGitCommitScopeCover(
   const cover = evaluateProspectiveScopeCover({
     projectRoot: targetRoot,
     stagedRelPaths: staged,
+    commitAmend: commandAmendsCommit(command),
     ...(stagedEntries !== undefined ? { stagedEntries } : {}),
     ...(seams.readStagedBlob !== undefined ? { readStagedBlob: seams.readStagedBlob } : {}),
     ...(seams.readHeadTree !== undefined ? { readHeadTree: seams.readHeadTree } : {}),
@@ -5833,6 +5864,10 @@ export interface ProspectiveScopeCoverInput {
   readonly readHeadBlob?: BlobReader;
   /** Merge-commit excuse (#6379 item 6); defaults to {@link excuseMergeArrivals}. */
   readonly excuseMergeArrivals?: typeof excuseMergeArrivals;
+  /** Release-bump lane admission (#6235); defaults to {@link evaluateReleaseBumpAdmission}. */
+  readonly evaluateReleaseBumpAdmission?: typeof evaluateReleaseBumpAdmission;
+  /** True for `git commit --amend`; the release-bump lane never admits it (#6235). */
+  readonly commitAmend?: boolean;
 }
 
 export interface ProspectiveScopeCoverResult {
@@ -5895,6 +5930,25 @@ export function evaluateProspectiveScopeCover(
       uncovered: [],
       scopePath: null,
     };
+  }
+  // Release-bump lane (#6235 B4): a staged set that matches a live release-bump
+  // grant's use record is admitted before the story binding and the ready-scope
+  // check. Reserves under the authz store lock and spends nothing; any other
+  // set (and every refusal) falls through to the rails below unchanged.
+  if (input.stagedEntries !== undefined) {
+    const bump = (input.evaluateReleaseBumpAdmission ?? evaluateReleaseBumpAdmission)({
+      projectRoot,
+      entries: input.stagedEntries.map((entry) => ({
+        path: entry.path,
+        kind: entry.kind,
+        mode: entry.mode,
+        blob: entry.blob,
+      })),
+      ...(input.commitAmend === true ? { amend: true } : {}),
+    });
+    if (bump.admitted) {
+      return { ok: true, message: bump.message, uncovered: [], scopePath: null };
+    }
   }
   let productStaged = staged.filter((rel) => !isLifecycleOrInstallerRelPath(rel));
   if (productStaged.length === 0) {
