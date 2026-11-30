@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7555-because-it-removes-the-ha",
+  "decision": "design-critique: not warranted for #7555, because it removes the hardcoded 1000 cap at five cache enumeration sites so the existing paginator runs unbounded unless --limit is given; no gate trust, authority or merge change",
+  "governingRule": {
+    "description": "Before issue:ingest record arc or design-critique: not warranted, because ... (AGENTS.md)",
+    "path": null,
+    "rfc2119": null
+  },
+  "alternativesConsidered": [
+    {
+      "option": "run a design-critique arc on #7555"
+    },
+    {
+      "option": "raise the default cap to a larger number"
+    }
+  ],
+  "whyWinner": "Paginator already supports undefined limit and fails loud past its page cap; no new constant or policy",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-11-30T18:01:45Z",
+  "revisitTrigger": "If cache enumeration gains a second bounded-listing caller",
+  "tags": [
+    "cache"
+  ],
+  "relatedIssues": [
+    7555
+  ]
+}
