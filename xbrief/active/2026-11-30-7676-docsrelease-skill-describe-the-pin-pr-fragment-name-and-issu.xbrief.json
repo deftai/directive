@@ -1,0 +1,131 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7676",
+    "updated": "2026-11-30T18:22:41Z"
+  },
+  "plan": {
+    "title": "docs(release skill): describe the pin-pr fragment name and --issue (#7614 follow-up)",
+    "status": "running",
+    "narratives": {
+      "Description": "The release skill says only that release:pin-pr writes the pin fragment, although #7614 now names the fragment after the release PR number. This story updates the pack source and its rendered SKILL.md to state the fragment name, the --issue option and the stop-without-writing case.",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7676",
+      "Overview": "Follow-up to #7614 (merged in #7674): `task release:pin-pr -- <version> [--issue N]` now names its changelog fragment `changelog.d/<release-pr-number>-pin-directive-<version>.md`, resolving the merged `release/v<version>` PR or taking `--issue`, and stops without writing when neither resolves. The release skill still says only \"writes the pin fragment\". The skill text lives in the pack source `content/packs/skills/skills-pack-0.1.json` (rendered into `content/skills/deft-directive-release/SKILL.md`), which #7614's scope did not include.\n\nProposed text: replace \"writes the pin fragment,\" with \"writes the pin fragment as `changelog.d/<release-pr-number>-pin-directive-<version>.md` (the merged `release/v<version>` PR, or pass `--issue <N>`; it stops and writes nothing when neither resolves, #7614),\".\n\n## Acceptance Criteria\n- [ ] The release skill pack source describes the pin fragment name and the `--issue` option as above.\n- [ ] The rendered `content/skills/deft-directive-release/SKILL.md` matches the pack (`deft verify:pack-drift` is clean).\n\n",
+      "Labels": "documentation",
+      "ImplementationPlan": "No arc (decision record landed in its own PR). In the pack source content/packs/skills/skills-pack-0.1.json, in the deft-directive-release body, replace 'writes the pin fragment,' with the text proposed in the issue. Then run `task packs:render` so content/skills/deft-directive-release/SKILL.md is regenerated, and confirm `deft verify:pack-drift` is clean. Add a changelog fragment. Out of scope: any change to Taskfile.yml release:pin-pr, other skills, and the release flow itself.",
+      "Traces": "clause.1 -> content/packs/skills/skills-pack-0.1.json; clause.2 -> content/skills/deft-directive-release/SKILL.md",
+      "UserStory": "As a release operator, I want the release skill to state the pin fragment name and the --issue option, so that I do not hit the pin-pr stop without knowing why."
+    },
+    "items": [
+      {
+        "title": "The release skill pack source describes the pin fragment name and the `--issue` option as above.",
+        "status": "proposed",
+        "id": "clause.1",
+        "narrative": {
+          "Acceptance": "The pack body names changelog.d/<release-pr-number>-pin-directive-<version>.md, the --issue option and the stop-without-writing case."
+        }
+      },
+      {
+        "title": "The rendered `content/skills/deft-directive-release/SKILL.md` matches the pack (`deft verify:pack-drift` is clean).",
+        "status": "proposed",
+        "id": "clause.2",
+        "narrative": {
+          "Acceptance": "deft verify:pack-drift exits 0 and the rendered SKILL.md carries the same sentence."
+        }
+      }
+    ],
+    "tags": [
+      "documentation"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7676",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7676: docs(release skill): describe the pin-pr fragment name and --issue (#7614 follow-up)"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "deft verify:pack-drift",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L9"
+        }
+      ],
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "release-skill-text",
+        "size": "small",
+        "file_scope": [
+          "content/packs/skills/skills-pack-0.1.json",
+          "content/skills/deft-directive-release/SKILL.md",
+          "changelog.d/7676-release-skill-pin-fragment.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6696966274.json"
+        ],
+        "file_scope_confidence": "high",
+        "depends_on": [],
+        "verify_commands": [
+          "deft verify:pack-drift"
+        ],
+        "expected_outputs": [
+          "release skill pack source and rendered SKILL.md describe the pin fragment name, --issue and the stop-without-writing case"
+        ],
+        "model_tier": "standard",
+        "cohesion_exemption": "The pack source content/packs/skills/skills-pack-0.1.json is a single generated-source file over the size trigger and is the only home of the release skill text; the change is one sentence edited in place. The listed disclosure files (docs/RULE-MAP.md, xbrief/evaluator-surface-disposition.json, xbrief/PROJECT-DEFINITION.xbrief.json) are predicted generated files that this docs-only change is not expected to touch; splitting any of them is out of scope."
+      },
+      "kind": "story",
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6696966274,
+        "origin": "deftai/directive#7676",
+        "id": "github.issue.6696966274"
+      }
+    },
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (2), in order (#6333)",
+      "sentences": [
+        "The release skill pack source describes the pin fragment name and the `--issue` option as above.",
+        "The rendered `content/skills/deft-directive-release/SKILL.md` matches the pack (`deft verify:pack-drift` is clean)."
+      ],
+      "admitted_source_sentences": [
+        "The release skill pack source describes the pin fragment name and the `--issue` option as above.",
+        "The rendered `content/skills/deft-directive-release/SKILL.md` matches the pack (`deft verify:pack-drift` is clean)."
+      ],
+      "admitted_source_digest": "a3d4397780f8c702df1ca5669c87f17cf36dd219e19dddf4bd36f10da2a9d33f",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "The release skill pack source describes the pin fragment name and the `--issue` option as above.",
+          "artifact_path": "content/packs/skills/skills-pack-0.1.json",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "The rendered `content/skills/deft-directive-release/SKILL.md` matches the pack (`deft verify:pack-drift` is clean).",
+          "artifact_path": "content/skills/deft-directive-release/SKILL.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "id": "github.issue.6696966274",
+    "updated": "2026-11-30T18:22:41Z"
+  }
+}
