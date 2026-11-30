@@ -21,16 +21,8 @@
  */
 
 import { createHash, randomBytes } from "node:crypto";
-import {
-  existsSync,
-  linkSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  unlinkSync,
-  writeFileSync,
-} from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { existsSync, linkSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
+import { join, resolve } from "node:path";
 import {
   ContainedWriteError,
   ContainedWriteErrorCode,
@@ -298,10 +290,16 @@ type ClaimResult = AgyHelperRecordResult<{
  */
 function takeSetupLock(commonDir: string, lockRel: string): "taken" | "busy" | "error" {
   const lockPath = join(commonDir, lockRel);
-  const tmp = `${lockPath}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
+  const tmpRel = `${lockRel}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
+  const tmp = join(commonDir, tmpRel);
   try {
-    mkdirSync(dirname(lockPath), { recursive: true });
-    writeFileSync(tmp, JSON.stringify({ pid: process.pid }));
+    containedWrite({
+      root: commonDir,
+      target: tmpRel,
+      data: JSON.stringify({ pid: process.pid }),
+      mode: "create",
+      mutation: false,
+    });
     linkSync(tmp, lockPath);
     return "taken";
   } catch (err) {
