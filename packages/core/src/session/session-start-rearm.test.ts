@@ -56,7 +56,7 @@ function tempRoot(): string {
     join(root, "xbrief", "PROJECT-DEFINITION.xbrief.json"),
     JSON.stringify({
       xBRIEFInfo: { version: "0.8" },
-      plan: { policy: { sessionRitualStalenessHours: 4 } },
+      plan: { policy: { sessionRitualStalenessHours: 4, hookEnforcement: "strict" } },
     }),
     "utf8",
   );

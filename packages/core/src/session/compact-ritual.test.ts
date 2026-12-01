@@ -86,7 +86,7 @@ function freshRitualRoot(): { root: string; head: string } {
     join(root, "xbrief", "PROJECT-DEFINITION.xbrief.json"),
     JSON.stringify({
       xBRIEFInfo: { version: "0.8" },
-      plan: { policy: { sessionRitualStalenessHours: 4 } },
+      plan: { policy: { sessionRitualStalenessHours: 4, hookEnforcement: "strict" } },
     }),
     "utf8",
   );
@@ -419,7 +419,7 @@ function healRoot(
     join(root, "xbrief", "PROJECT-DEFINITION.xbrief.json"),
     JSON.stringify({
       xBRIEFInfo: { version: "0.8" },
-      plan: { policy: { sessionRitualStalenessHours: 4 } },
+      plan: { policy: { sessionRitualStalenessHours: 4, hookEnforcement: "strict" } },
     }),
     "utf8",
   );
