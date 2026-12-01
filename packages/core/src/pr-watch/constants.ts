@@ -90,6 +90,7 @@ export const WATCH_HELP =
   "\n" +
   "options:\n" +
   "  -h, --help            Show this help and exit 0\n" +
+  "  --pr N                GitHub pull request number (alias for positional pr_number)\n" +
   "  --one-shot            Single probe (PENDING with no terminal verdict → exit 2)\n" +
   "  --json                Emit the AC-4 JSON shape on stdout\n" +
   "  --max-wait-minutes N  Cap for the blocking poll (default: 30).\n" +

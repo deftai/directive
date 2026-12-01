@@ -931,8 +931,36 @@ export interface FeedbackFileCliArgs {
   onClosed?: OnClosedDisposition;
   repo?: string;
   projectRoot?: string;
+  help?: boolean;
   error?: string;
 }
+
+/** Usage text for `deft feedback:file --help` / `-h` (#7719). */
+export const FEEDBACK_FILE_HELP =
+  "usage: deft feedback:file [options] [summary]\n" +
+  "\n" +
+  "Draft or file an upstream Directive framework-gap issue (#1709).\n" +
+  "\n" +
+  "options:\n" +
+  "  -h, --help                 Show this help and exit 0\n" +
+  "  --summary TEXT             Short one-line summary of the framework gap\n" +
+  "  --context TEXT             Context line (repeatable; joined with newlines)\n" +
+  "  --expected TEXT            Expected behavior\n" +
+  "  --actual TEXT              Actual behavior\n" +
+  "  --notes, --session-notes TEXT\n" +
+  "                             Additional session notes\n" +
+  "  --flow, --flow-and-version TEXT\n" +
+  "                             Workflow and version information\n" +
+  "  --alternatives TEXT        Workarounds or alternatives tried\n" +
+  "  --recovery-cost TEXT       Time/effort cost to recover\n" +
+  "  --blocker                  Mark title with advisory BLOCKER token\n" +
+  "  --on-closed comment|create-anyway\n" +
+  "                             Action when matching a closed duplicate\n" +
+  "  --repo OWNER/REPO          Override upstream repository\n" +
+  "  --project-root PATH        Project root path\n" +
+  "  --dry-run                  Preview without creating or commenting\n" +
+  "  --confirm                  Actually file or comment upstream\n" +
+  "  --json                     Emit structured JSON output\n";
 
 /** Join repeated --context values; schema stays `context?: string` (#3454). */
 const CONTEXT_JOIN = "\n";
@@ -955,7 +983,8 @@ export function parseFeedbackFileArgs(argv: readonly string[]): FeedbackFileCliA
   const contextValues: string[] = [];
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i] as string;
-    if (arg === "--confirm") out.confirm = true;
+    if (arg === "--help" || arg === "-h") out.help = true;
+    else if (arg === "--confirm") out.confirm = true;
     else if (arg === "--dry-run") out.dryRun = true;
     else if (arg === "--json") out.json = true;
     else if (arg === "--blocker") out.adoptionBlocker = true;
@@ -1036,6 +1065,10 @@ export function feedbackFileMain(argv: readonly string[]): number {
   if (args.error !== undefined) {
     process.stderr.write(`feedback:file: ${args.error}\n`);
     return 2;
+  }
+  if (args.help) {
+    process.stdout.write(FEEDBACK_FILE_HELP);
+    return 0;
   }
 
   const result = runFeedbackFile({
