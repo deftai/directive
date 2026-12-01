@@ -134,20 +134,54 @@ process.stdout.write(JSON.stringify({ decision: "allow", argv: process.argv.slic
     });
     rmSync(join(root, ".agents", "deft-hook.mjs"), { recursive: true, force: true });
 
+    let linkCreated = false;
     try {
       symlinkSync(
         join(root, ".agents", "deft-hook-cafebabe.mjs"),
         join(root, ".agents", "deft-hook.mjs"),
       );
+      linkCreated = true;
+    } catch {
+      // Symlink creation may require privilege on some Windows hosts.
+    }
+    if (linkCreated) {
       const linkRes = runShellCommand(cmd, join(root, ".agents"));
       expect(linkRes.status).toBe(0);
       expect(JSON.parse(String(linkRes.stdout))).toEqual({
         decision: "deny",
         reason: expectedReason,
       });
-    } catch {
-      // Symlink creation may require privilege on some Windows hosts.
     }
+  });
+
+  it("works from .agents/ before git init (no .git directory)", () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "deft-agy-nogit-")));
+    temps.push(root);
+    mkdirSync(join(root, ".agents"), { recursive: true });
+    const cmd = agyHookCommand("tool.before");
+    const expectedReason = formatEntryGuardMessage("missing-hook", { checkout: root });
+
+    // Present before git init: runs the deposited hook from .agents/.
+    writeFileSync(
+      join(root, ".agents", "deft-hook.mjs"),
+      "process.stdout.write(JSON.stringify({ reached: true, argv: process.argv.slice(2) }));\n",
+      "utf8",
+    );
+    const hit = runShellCommand(cmd, join(root, ".agents"));
+    expect(hit.status).toBe(0);
+    expect(JSON.parse(String(hit.stdout))).toEqual({
+      reached: true,
+      argv: ["--host", "agy", "--event", "tool.before"],
+    });
+
+    // Missing before git init: denies with missing-hook naming project root (not .agents).
+    rmSync(join(root, ".agents", "deft-hook.mjs"));
+    const miss = runShellCommand(cmd, join(root, ".agents"));
+    expect(miss.status).toBe(0);
+    expect(JSON.parse(String(miss.stdout))).toEqual({
+      decision: "deny",
+      reason: expectedReason,
+    });
   });
 
   it("also executes cleanly under POSIX sh -c when available on PATH", () => {

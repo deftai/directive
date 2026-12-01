@@ -446,8 +446,8 @@ describe("host-hook-outer bytes stay put (#6613)", () => {
     // be691623 -> b47ef9ff.
     // #7698 changed them on purpose (agy helper check accepts shell-safe agy locator
     // with exact SHA-256 verification alongside legacy bare deft-hook*.mjs):
-    // b47ef9ff -> 09af6ffb.
-    expect(hostHookOuterSha8()).toBe("09af6ffb");
+    // b47ef9ff -> b4ce6863.
+    expect(hostHookOuterSha8()).toBe("b4ce6863");
   });
 });
 

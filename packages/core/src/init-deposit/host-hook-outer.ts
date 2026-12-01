@@ -483,7 +483,7 @@ function toShellSafeLocatorExpr(template: string, checkoutIdent: string): string
 export const AGY_HOOK_LOCATOR_SOURCE = [
   "const f=require('node:fs'),p=require('node:path'),u=require('node:url'),c=String.fromCharCode,[r,...a]=process.argv.slice(1);",
   "let d=process.cwd();",
-  "for(;f.existsSync(p.join(d,'.git'))===false;d=p.dirname(d))if(p.dirname(d)===d){d=process.cwd();break}",
+  "for(;f.existsSync(p.join(d,'.git'))===false;d=p.dirname(d))if(p.dirname(d)===d){d=process.cwd();if(p.basename(d)==='.agents')d=p.dirname(d);break}",
   `const o=p.join(d,r),ms=${toShellSafeLocatorExpr(ENTRY_GUARD_MESSAGES["missing-hook"], "d")};`,
   "function no(m){if(a.includes('tool.before')){process.stdout.write(JSON.stringify({decision:'deny',reason:m})+c(10));process.exit(0)}process.stderr.write(m+c(10));process.exit(1)}",
   "let ok=false;try{const s=f.lstatSync(o);if(s.isSymbolicLink()===false)if(s.isFile())ok=true}catch{}",

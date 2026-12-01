@@ -177,7 +177,7 @@ function hasOnlyPlainFlags(args: readonly string[]): boolean {
  * mirroring core `AGY_HOOK_LOCATOR_SHA256` (AC3.1: launcher cannot import core).
  */
 export const AGY_HOOK_LOCATOR_SHA256 =
-  "41d24d6c00836a618bc67abec3a1e5aff0db668678acb895557c1d59cf2332e7";
+  "9046f82d98bb7d8609b93f759c41906a8e49cc3d4913241cf84f001c999147ea";
 
 const AGY_LOCATOR_COMMAND_RE = /^node[ \t]+-e[ \t]+"([^"\r\n]+)"[ \t]+--[ \t]+(.+)$/;
 
