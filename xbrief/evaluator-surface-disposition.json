@@ -1,10 +1,10 @@
 {
   "schema": "deft.evaluator-surface-disposition.v1",
   "kind": "disclosure",
-  "issue": 7355,
+  "issue": 7697,
   "surfaces": [
-    "vitest.config.ts",
+    "packages/core/src/class-checks/evaluate.test.ts",
     "xbrief/evaluator-surface-disposition.json"
   ],
-  "note": "Disclosure for #7355: vitest.config.ts adds a win32 branch to testEnvironment setting TEMP and TMP to realpathSync.native(tmpdir()), mirroring the existing darwin TMPDIR canonicalization (#2526). No coverage floor, gate threshold, or evaluator semantics change. Disclosure only; not #3164 authorization."
+  "note": "Disclosure for #7697 (slice s1-stable-name of #7560): updates class-checks/evaluate.test.ts fixture from legacy hashed deft-hook-<sha8>.mjs to stable deft-hook.mjs after writeAgentHookDeposit switches to the stable outer name. No coverage floor, gate threshold, or evaluator semantics change. Disclosure only; not #3164 authorization."
 }
