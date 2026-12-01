@@ -335,6 +335,7 @@ export const POLICY_ACTION_ALIAS_SUBCOMMANDS: Readonly<Record<string, string>> =
   "policy:enable-value-feedback": "enable-value-feedback",
   "policy:set-spec-guard-enforcement": "set-spec-guard-enforcement",
   "policy:set-one-pr-scope-proof": "set-one-pr-scope-proof",
+  "policy:set-hook-enforcement": "set-hook-enforcement",
   "policy:disable-host-hooks": "disable-host-hooks",
   "policy:set-ceremony-dial": "set-ceremony-dial",
   "policy:set-coverage-mode": "set-coverage-mode",

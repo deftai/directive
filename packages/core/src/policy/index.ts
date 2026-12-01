@@ -54,6 +54,11 @@ import {
   FIELD_FORGE_OUTAGE_RETRY_MINUTES_CLI_ALIAS,
   inspectForgeOutageRetryMinutes,
 } from "./forge-outage-retry.js";
+import {
+  FIELD_HOOK_ENFORCEMENT,
+  FIELD_HOOK_ENFORCEMENT_CLI_ALIAS,
+  inspectHookEnforcement,
+} from "./hook-enforcement.js";
 import { FIELD_HOST_HOOKS, FIELD_HOST_HOOKS_CLI_ALIAS, inspectHostHooks } from "./host-hooks.js";
 import {
   FIELD_HOST_SLASH_COMMANDS,
@@ -148,6 +153,7 @@ export * from "./destructive-gh-verbs.js";
 export * from "./disclosure.js";
 export * from "./file-size-thresholds.js";
 export * from "./forge-outage-retry.js";
+export * from "./hook-enforcement.js";
 export * from "./host-hooks.js";
 export * from "./host-slash-commands.js";
 export * from "./hotfix-criteria.js";
@@ -555,6 +561,19 @@ function inspectRuntimeAuthorityField(data: Record<string, unknown> | null): Pol
   };
 }
 
+function inspectHookEnforcementField(
+  data: Record<string, unknown> | null,
+  projectRoot?: string,
+): PolicyField {
+  const field = inspectHookEnforcement(data, projectRoot);
+  return {
+    name: field.name,
+    current: field.current,
+    default: field.default,
+    source: field.source,
+  };
+}
+
 function inspectHostHooksField(data: Record<string, unknown> | null): PolicyField {
   const field = inspectHostHooks(data);
   return {
@@ -785,6 +804,7 @@ const REGISTERED_POLICIES: readonly Inspector[] = [
   inspectBaseBranchField,
   inspectMinGreptileConfidenceField,
   inspectReviewersField,
+  inspectHookEnforcementField,
   inspectHostHooksField,
   inspectHostSlashCommandsField,
   inspectOpenClawProductCommandsField,
@@ -834,6 +854,11 @@ export function inspectOnePolicy(name: string, projectRoot: string): PolicyField
   if (name === FIELD_ONE_PR_SCOPE_PROOF_CLI_ALIAS || name === FIELD_ONE_PR_SCOPE_PROOF) {
     const [data] = loadProjectDefinition(projectRoot);
     return inspectOnePrScopeProofField(data, projectRoot);
+  }
+  // hookEnforcement (#7745): `policy:show --field=hookEnforcement`.
+  if (name === FIELD_HOOK_ENFORCEMENT_CLI_ALIAS || name === FIELD_HOOK_ENFORCEMENT) {
+    const [data] = loadProjectDefinition(projectRoot);
+    return inspectHookEnforcementField(data, projectRoot);
   }
   const normalized =
     name === FIELD_ALLOW_DESTRUCTIVE_GH_VERBS_CLI_ALIAS || name === FIELD_ALLOW_DESTRUCTIVE_GH_VERBS

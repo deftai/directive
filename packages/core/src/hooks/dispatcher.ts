@@ -44,6 +44,10 @@ import {
   detectDeftDirectiveDisable,
   formatDeftDirectiveDisableMessage,
 } from "../policy/deft-directive-disable.js";
+import {
+  type HookEnforcementResolved,
+  resolveHookEnforcement,
+} from "../policy/hook-enforcement.js";
 import { evaluateIntentCeilingFromEnv, type IntentCeilingOp } from "../policy/intent-ceiling.js";
 import {
   detectNoDeftDirective,
@@ -842,6 +846,8 @@ export interface HookPolicySeams {
     message: string;
   };
   readonly loadRuntimeAuthority?: (projectRoot: string) => RuntimeAuthorityPolicy;
+  /** Test seam for #7745 plan.policy.hookEnforcement (`"advisory" | "strict"`). */
+  readonly resolveHookEnforcement?: (projectRoot: string) => HookEnforcementResolved;
   /**
    * Test seam for #516 / #2443 / #4956 story write fence.
    * Defaults to merge-base brief file_scope (not working-tree head).
@@ -5004,6 +5010,57 @@ export function decideHook(input: HookDispatchInput, seams: HookPolicySeams = {}
   );
 }
 
+/**
+ * Irreversible safety rails that stay fail-closed (`verdict: "deny"`) even when
+ * `plan.policy.hookEnforcement` is `"advisory"` (#7745). Process and ceremony
+ * gates outside this set downgrade to `verdict: "allow"` with a `Warning:`
+ * advisory in `"advisory"` mode.
+ */
+export const HOOK_ENFORCEMENT_SAFETY_RAIL_CODES: ReadonlySet<HookDecisionCode> = new Set([
+  "git-destructive-deny",
+  "runtime-policy-deny-path",
+  "runtime-policy-deny-scope",
+  "authz-uat-deny",
+  "authz-grant-missing",
+  "authz-grant-origin-reject",
+  "authz-grant-scope-deny",
+  "authz-grant-expired",
+  "authz-grant-revoked",
+  "authz-grant-single-use-spent",
+  "kill-attestation-deny",
+  "foreign-repository-deny",
+  "read-only-deny",
+  "installation-identity-deny",
+  "stdin-empty",
+  "invalid-input",
+]);
+
+/**
+ * Apply `plan.policy.hookEnforcement` at the `tool.before` exit boundary (#7745).
+ *
+ * - Safety-rail codes in `HOOK_ENFORCEMENT_SAFETY_RAIL_CODES` always stay denied.
+ * - In `"strict"` mode (or when `PROJECT-DEFINITION` is absent/unreadable), all
+ *   denials stay fail-closed.
+ * - In `"advisory"` mode (the consumer default), process/ceremony denials
+ *   downgrade to `verdict: "allow"` with a `Warning:` prefix so host renderers
+ *   surface the advisory without hard-blocking the tool call.
+ */
+function applyHookEnforcementPolicy(decision: HookDecision, seams: HookPolicySeams): HookDecision {
+  if (decision.verdict !== "deny" || decision.event !== "tool.before") return decision;
+  if (HOOK_ENFORCEMENT_SAFETY_RAIL_CODES.has(decision.code)) return decision;
+  const resolved = (seams.resolveHookEnforcement ?? resolveHookEnforcement)(decision.projectRoot);
+  if (resolved.mode !== "advisory") return decision;
+  const trimmed = decision.message.trim();
+  const advisoryMessage = /\bWarning:/.test(trimmed)
+    ? trimmed
+    : `Warning: [advisory hookEnforcement, ${decision.code}] ${trimmed}`;
+  return {
+    ...decision,
+    verdict: "allow",
+    message: advisoryMessage,
+  };
+}
+
 function decideHookWithSignals(input: HookDispatchInput, seams: HookPolicySeams): HookDecision {
   if (input.event === "session.end") {
     // #6274: shutdown must not restamp liveness or run policy; the runtime
@@ -5027,7 +5084,7 @@ function decideHookWithSignals(input: HookDispatchInput, seams: HookPolicySeams)
       input.host === "agy" ? normalizeAgyHookPayload(input.payload) : input.payload,
     ),
   };
-  const decision = routeHookDecision(landed, seams, observation);
+  const decision = applyHookEnforcementPolicy(routeHookDecision(landed, seams, observation), seams);
   // Skipped for the #3039 kill-switch and #2926 opt-out, which short-circuit
   // before any Directive enforcement runs — including this bookkeeping.
   if (decision.code !== "directive-disabled" && decision.code !== "session-start-disabled") {

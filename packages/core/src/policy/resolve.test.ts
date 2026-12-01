@@ -570,7 +570,7 @@ describe("inspectAllPolicies", () => {
     // + baseBranch (#3388) + syncMaxFiles (#3390) + forgeOutageRetryMinutes (#3422)
     // + projectInvariants (#3425) + allowDestructiveGhVerbs (#4384)
     // + specGuard (#1589) + coverageMode (#5791).
-    expect(inspectAllPolicies(r)).toHaveLength(34);
+    expect(inspectAllPolicies(r)).toHaveLength(35);
   });
 
   it("surfaces typed allowDirectCommits", () => {
@@ -632,6 +632,7 @@ describe("inspectAllPolicies", () => {
     expect(registeredPolicyNames()).toContain("plan.policy.forgeOutageRetryMinutes");
     expect(registeredPolicyNames()).toContain("plan.policy.projectInvariants");
     expect(registeredPolicyNames()).toContain("plan.policy.allowDestructiveGhVerbs");
+    expect(registeredPolicyNames()).toContain("plan.policy.hookEnforcement");
   });
 
   it("python repr helpers match Python style", () => {
