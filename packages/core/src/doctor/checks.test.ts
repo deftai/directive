@@ -1623,6 +1623,166 @@ describe("checkDanglingNodeModulesLinks (#3749)", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it("downgrades non-Directive @deftai/* file: optionalDependencies to advisory even in scratch worktrees (#7732)", () => {
+    const root = mkdtempSync(join(tmpdir(), "deft-dangling-opt-file-"));
+    try {
+      const worktreeRoot = join(root, ".deft-scratch", "worktrees", "wt-7732");
+      const nm = join(worktreeRoot, "node_modules");
+      const scopeDir = join(nm, "@deftai");
+      const pkgJson = JSON.stringify({
+        name: "consumer-app",
+        optionalDependencies: {
+          "@deftai/agent-toolkits": "file:../evolution/packages/agent-toolkits",
+          "@deftai/rivet-os": "FILE:../evolution/packages/rivet-os",
+        },
+      });
+      const result = checkDanglingNodeModulesLinks(worktreeRoot, {
+        packageManager: "npm",
+        isDir: (p) => p === worktreeRoot || p === nm || p === scopeDir,
+        readText: (p) => (p === join(worktreeRoot, "package.json") ? pkgJson : null),
+        readdirWithFileTypes: (dir) => {
+          if (dir === nm) {
+            return [
+              {
+                name: "@deftai",
+                isDirectory: () => true,
+                isSymbolicLink: () => false,
+              },
+            ];
+          }
+          if (dir === scopeDir) {
+            return [
+              {
+                name: "agent-toolkits",
+                isDirectory: () => false,
+                isSymbolicLink: () => true,
+              },
+              {
+                name: "rivet-os",
+                isDirectory: () => false,
+                isSymbolicLink: () => true,
+              },
+            ];
+          }
+          return [];
+        },
+        readlink: (p) =>
+          p.endsWith("agent-toolkits")
+            ? "../../evolution/packages/agent-toolkits"
+            : "../../evolution/packages/rivet-os",
+        targetExists: () => false,
+      });
+      expect(result.status).toBe("fail");
+      expect(isDoctorAdvisoryFail(result.name, result.data)).toBe(true);
+      expect(deriveExitCode([result], [])).toBe(0);
+      expect(result.detail).toContain("@deftai/agent-toolkits");
+      expect(result.detail).toContain("@deftai/rivet-os");
+      expect(result.detail).toContain("optional local file: dependencies");
+      expect(result.detail).not.toContain("Broken install");
+      expect(result.data?.optional_file_dependencies).toEqual([
+        "@deftai/agent-toolkits",
+        "@deftai/rivet-os",
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("treats non-Directive @deftai/* packages outside scratch worktrees as advisory (#7732)", () => {
+    const root = mkdtempSync(join(tmpdir(), "deft-dangling-org-pkg-"));
+    try {
+      const nm = join(root, "node_modules");
+      const scopeDir = join(nm, "@deftai");
+      const result = checkDanglingNodeModulesLinks(root, {
+        packageManager: "npm",
+        isDir: (p) => p === root || p === nm || p === scopeDir,
+        readText: () => null,
+        readdirWithFileTypes: (dir) => {
+          if (dir === nm) {
+            return [{ name: "@deftai", isDirectory: () => true, isSymbolicLink: () => false }];
+          }
+          if (dir === scopeDir) {
+            return [
+              { name: "agent-toolkits", isDirectory: () => false, isSymbolicLink: () => true },
+            ];
+          }
+          return [];
+        },
+        readlink: () => "/missing/sibling/agent-toolkits",
+        targetExists: () => false,
+      });
+      expect(result.status).toBe("fail");
+      expect(isDoctorAdvisoryFail(result.name, result.data)).toBe(true);
+      expect(deriveExitCode([result], [])).toBe(0);
+      expect(result.detail).not.toContain("Broken install");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("still hard-fails dangling Directive packages even if listed in optionalDependencies file: (#7732)", () => {
+    const root = mkdtempSync(join(tmpdir(), "deft-dangling-directive-hard-"));
+    try {
+      const nm = join(root, "node_modules");
+      const scopeDir = join(nm, "@deftai");
+      const pkgJson = JSON.stringify({
+        name: "consumer-app",
+        optionalDependencies: {
+          "@deftai/directive-runtime": "file:../directive/packages/runtime",
+        },
+      });
+      const result = checkDanglingNodeModulesLinks(root, {
+        packageManager: "npm",
+        isDir: (p) => p === root || p === nm || p === scopeDir,
+        readText: (p) => (p === join(root, "package.json") ? pkgJson : null),
+        readdirWithFileTypes: (dir) => {
+          if (dir === nm) {
+            return [{ name: "@deftai", isDirectory: () => true, isSymbolicLink: () => false }];
+          }
+          if (dir === scopeDir) {
+            return [
+              { name: "directive-runtime", isDirectory: () => false, isSymbolicLink: () => true },
+            ];
+          }
+          return [];
+        },
+        readlink: () => "../directive/packages/runtime",
+        targetExists: () => false,
+      });
+      expect(result.status).toBe("fail");
+      expect(isDoctorAdvisoryFail(result.name, result.data)).toBe(false);
+      expect(deriveExitCode([result], [])).toBe(1);
+      expect(result.detail).toContain("Broken install");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("falls back safely when root package.json is malformed (#7732)", () => {
+    const root = mkdtempSync(join(tmpdir(), "deft-dangling-bad-pkg-"));
+    try {
+      const nm = join(root, "node_modules");
+      const result = checkDanglingNodeModulesLinks(root, {
+        packageManager: "npm",
+        isDir: (p) => p === root || p === nm,
+        readText: (p) => (p === join(root, "package.json") ? "{not-json" : null),
+        readdirWithFileTypes: (dir) => {
+          if (dir === nm) {
+            return [{ name: "broken-opt", isDirectory: () => false, isSymbolicLink: () => true }];
+          }
+          return [];
+        },
+        readlink: () => join(root, ".deft-scratch", "worktrees", "wt-1", "pkg"),
+        targetExists: () => false,
+      });
+      expect(result.status).toBe("fail");
+      expect(isDoctorAdvisoryFail(result.name, result.data)).toBe(false);
+      expect(deriveExitCode([result], [])).toBe(1);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("checkPrePrSecretTracked (#6271)", () => {
