@@ -100,6 +100,15 @@ describe("resolveVersion (#7722)", () => {
     expect(resolveVersion(root)).toBe("9.9.9");
   });
 
+  it("falls through from a whitespace-only VERSION file to package.json", () => {
+    const root = freshDir();
+    const emptyCwd = freshDir();
+    vi.spyOn(process, "cwd").mockReturnValue(emptyCwd);
+    writeFileSync(join(root, "VERSION"), "   \n\t  ", "utf8");
+    writeFileSync(join(root, "package.json"), JSON.stringify({ version: "0.132.4" }), "utf8");
+    expect(resolveVersion(root)).toBe("0.132.4");
+  });
+
   it("ignores 0.0.0, blank, non-string, and malformed package.json versions and returns dev", () => {
     const emptyCwd = freshDir();
     vi.spyOn(process, "cwd").mockReturnValue(emptyCwd);
