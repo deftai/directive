@@ -411,7 +411,7 @@ function scanDanglingNodeModulesLinks(
  * (such as `.pnpm/node_modules/@deftai/directive-runtime`).
  */
 function extractPackageNameFromNodeModulesRel(rel: string): string | null {
-  const normalized = rel.split("\\").join("/").replace(/^\/+/, "");
+  const normalized = rel.split("\\").join("/");
   const nestedMarker = "node_modules/";
   const nestedIdx = normalized.lastIndexOf(nestedMarker);
   const tail = nestedIdx >= 0 ? normalized.slice(nestedIdx + nestedMarker.length) : normalized;
@@ -437,8 +437,13 @@ function isDirectivePackageLink(rel: string): boolean {
 
 /** Normalize a resolved filesystem path for cross-platform equality comparison. */
 function normalizeResolvedTargetPath(targetPath: string, platform: NodeJS.Platform): string {
-  const resolved = resolvePath(targetPath).replace(/[\\/]+$/, "");
-  return platform === "win32" ? resolved.toLowerCase() : resolved;
+  const resolved = resolvePath(targetPath);
+  let end = resolved.length;
+  while (end > 0 && (resolved[end - 1] === "/" || resolved[end - 1] === "\\")) {
+    end -= 1;
+  }
+  const trimmed = resolved.slice(0, end);
+  return platform === "win32" ? trimmed.toLowerCase() : trimmed;
 }
 
 /**
