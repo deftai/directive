@@ -565,13 +565,13 @@ describe("runSetup convert-via-removals (WAVE3-V2 3f)", () => {
     const gen = JSON.parse(readFileSync(join(root, ".deft", "GENERATION.json"), "utf8")) as {
       ownership: Array<{ path: string; kind: string }>;
     };
-    const outers = gen.ownership.filter((o) => /deft-hook-[a-f0-9]{8}\.mjs$/.test(o.path));
-    expect(outers.map((o) => o.path.replace(/deft-hook-[a-f0-9]{8}/, "X")).sort()).toEqual([
-      ".agents/X.mjs",
-      ".claude/X.mjs",
-      ".codex/X.mjs",
-      ".cursor/hooks/X.mjs",
-      ".grok/hooks/X.mjs",
+    const outers = gen.ownership.filter((o) => /deft-hook\.mjs$/.test(o.path));
+    expect(outers.map((o) => o.path).sort()).toEqual([
+      ".agents/deft-hook.mjs",
+      ".claude/deft-hook.mjs",
+      ".codex/deft-hook.mjs",
+      ".cursor/hooks/deft-hook.mjs",
+      ".grok/hooks/deft-hook.mjs",
     ]);
     expect(outers.every((o) => o.kind === "whole-file")).toBe(true);
     for (const o of outers) expect(existsSync(join(root, o.path))).toBe(true);
@@ -822,7 +822,7 @@ describe("setup and retired .deft/core lines (#5961)", { timeout: 240_000 }, () 
     }
     expect(readRel(root, ".gitattributes").startsWith("*.png binary\n")).toBe(true);
     expect(readRel(root, ".prettierignore")).toBe(
-      "dist/\n\n# Deft managed wiring: Directive's committed hook files are not formatted (AC13.3).\n**/deft-hook-*.mjs\n",
+      "dist/\n\n# Deft managed wiring: Directive's committed hook files are not formatted (AC13.3).\n**/deft-hook*.mjs\n",
     );
     expect(readRel(root, "greptile.json")).toBe('{\n  "ignorePatterns": "dist/**",\n  "x": 1\n}\n');
     expect(readRel(root, CODEQL_REL)).toBe(
@@ -865,7 +865,7 @@ describe("setup and retired .deft/core lines (#5961)", { timeout: 240_000 }, () 
     const result = runSetup({ operation: "upgrade", from: "0.0.0", root });
 
     expect(result.modified).toContain(".prettierignore");
-    expect(readRel(root, ".prettierignore")).toContain("**/deft-hook-*.mjs");
+    expect(readRel(root, ".prettierignore")).toContain("**/deft-hook*.mjs");
     expect(git(root, ["status", "--porcelain", "--", ".prettierignore"]).trim()).toBe(
       "?? .prettierignore",
     );
@@ -886,5 +886,44 @@ describe("setup and retired .deft/core lines (#5961)", { timeout: 240_000 }, () 
       "na-retired-copy-model",
     );
     expect(inventoryEntry("prettierignore-hook-files")?.disposition).toBe("conditional");
+  });
+
+  it("switching upgrade rewrites legacy hashed outers as owned forwarders, later run removes them, third run changes nothing (#7697)", () => {
+    const root = committedProject();
+    writeRel(root, ".agents/deft-hook-1a2b3c4d.mjs", "// pre-switch legacy agy outer\n");
+    writeRel(root, ".claude/deft-hook-deadbeef.mjs", "// pre-switch legacy claude outer\n");
+    commitAll(root);
+
+    // Run 1: switching upgrade writes stable deft-hook.mjs, turns legacy files into owned forwarders, never deletes them.
+    const first = runSetup({ operation: "upgrade", from: "0.132.4", root });
+    expect(first.removed).not.toContain(".agents/deft-hook-1a2b3c4d.mjs");
+    expect(first.removed).not.toContain(".claude/deft-hook-deadbeef.mjs");
+    expect(readRel(root, ".agents/deft-hook-1a2b3c4d.mjs")).toContain(
+      "// deft-hook-legacy-forwarder:v1",
+    );
+    expect(readRel(root, ".claude/deft-hook-deadbeef.mjs")).toContain(
+      "// deft-hook-legacy-forwarder:v1",
+    );
+    const gen1 = JSON.parse(readRel(root, ".deft/GENERATION.json")) as {
+      ownership: Array<{ path: string; kind: string; fingerprint: string }>;
+    };
+    const paths1 = gen1.ownership.map((o) => o.path);
+    expect(paths1).toContain(".agents/deft-hook.mjs");
+    expect(paths1).toContain(".agents/deft-hook-1a2b3c4d.mjs");
+    expect(paths1).toContain(".claude/deft-hook.mjs");
+    expect(paths1).toContain(".claude/deft-hook-deadbeef.mjs");
+
+    // Run 2: later upgrade removes unreferenced forwarders and lists them in removed.
+    const second = runSetup({ operation: "upgrade", from: "0.132.4", root });
+    expect(second.removed).toContain(".agents/deft-hook-1a2b3c4d.mjs");
+    expect(second.removed).toContain(".claude/deft-hook-deadbeef.mjs");
+    expect(existsSync(join(root, ".agents/deft-hook-1a2b3c4d.mjs"))).toBe(false);
+    expect(existsSync(join(root, ".claude/deft-hook-deadbeef.mjs"))).toBe(false);
+
+    // Run 3: subsequent run changes nothing.
+    const third = runSetup({ operation: "upgrade", from: "0.132.4", root });
+    expect(third.created).toEqual([]);
+    expect(third.modified).toEqual([]);
+    expect(third.removed).toEqual([]);
   });
 });

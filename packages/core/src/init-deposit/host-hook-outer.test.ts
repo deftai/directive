@@ -438,7 +438,10 @@ describe("host-hook-outer bytes stay put (#6613)", () => {
     // real `run_command` / `toolCall.args.CommandLine` payload): eb73f41c -> aee61ba9.
     // #7607 changed them on purpose (agy helper calls: runtime and kill record from
     // the parent root, byte check of the helper's copied hook files): aee61ba9 -> a2441b22.
-    expect(hostHookOuterSha8()).toBe("a2441b22");
+    // #7697 changed them on purpose (agy helper check accepts stable deft-hook.mjs and
+    // verifies parent outer LF-normalized SHA-256 against .deft/GENERATION.json):
+    // a2441b22 -> be691623.
+    expect(hostHookOuterSha8()).toBe("be691623");
   });
 });
 

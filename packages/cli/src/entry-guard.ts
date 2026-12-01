@@ -26,6 +26,7 @@ export type EntrySituation =
   | "wiring-damaged"
   | "data-behind"
   | "launcher-missing"
+  | "missing-hook"
   | "hook-failed";
 
 export const ENTRY_GUARD_MESSAGES: Readonly<Record<EntrySituation, string>> = {
@@ -50,6 +51,8 @@ export const ENTRY_GUARD_MESSAGES: Readonly<Record<EntrySituation, string>> = {
   "wiring-damaged": "Directive's wiring is damaged. Run `directive install --repair`.",
   "data-behind": "Project data schema is behind the runtime; run `directive upgrade`.",
   "launcher-missing": "Install the Directive launcher: `npm i -g @deftai/directive`.",
+  "missing-hook":
+    "Directive's hook file is missing in {checkout}; a person restores it or runs `directive install --repair`.",
   "hook-failed":
     "Directive hooks: the hook could not reach a decision. Run directive doctor in this project to see the fix.",
 };
@@ -70,6 +73,7 @@ export interface EntryGuardMessageValues {
   readonly spec?: string;
   /** `, like \`"@deftai/directive-runtime": "<version>"\`` or empty (pin-invalid, D-042). */
   readonly like?: string;
+  readonly checkout?: string;
 }
 
 export function formatEntryGuardMessage(
@@ -82,12 +86,14 @@ export function formatEntryGuardMessage(
   const installed = values.installed ?? "?";
   const spec = values.spec ?? "";
   const like = values.like ?? "";
+  const checkout = values.checkout ?? "<checkout>";
   return ENTRY_GUARD_MESSAGES[situation]
     .replaceAll("{install}", () => install)
     .replaceAll("{pin}", () => pin)
     .replaceAll("{installed}", () => installed)
     .replaceAll("{spec}", () => spec)
-    .replaceAll("{like}", () => like);
+    .replaceAll("{like}", () => like)
+    .replaceAll("{checkout}", () => checkout);
 }
 
 /**

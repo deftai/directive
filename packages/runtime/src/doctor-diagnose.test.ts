@@ -294,7 +294,7 @@ describe("doctor checks the agy hook file only while it holds Directive's entry 
     runSetup({ operation: "install", from: "none", root: installed });
     const files = directiveFilesToCheck(installed);
     expect(files).toContain(".agents/hooks.json");
-    expect(files.some((rel) => /^\.agents\/deft-hook-[a-f0-9]{8}\.mjs$/.test(rel))).toBe(true);
+    expect(files.some((rel) => /^\.agents\/deft-hook\.mjs$/.test(rel))).toBe(true);
 
     const foreign = tempRoot();
     mkdirSync(join(foreign, ".agents"), { recursive: true });

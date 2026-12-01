@@ -10,7 +10,6 @@ import { AGY_DIRECTIVE_HOOK_NAME } from "@deftai/directive-core/dist/hooks/class
 import {
   hostHookConfigEntryLines,
   hostHookOuterRelPath,
-  hostHookOuterSha8,
   isHostHookOuterCommand,
   isManagedAgyHookEntry,
 } from "@deftai/directive-core/dist/init-deposit/host-hook-outer.js";
@@ -138,12 +137,11 @@ export function directiveFilesToCheck(projectRoot: string): string[] {
     if (entry.path === ".agents/hooks.json" && !holdsDirectiveAgyEntry(abs)) continue;
     out.add(entry.path);
   }
-  const sha8 = hostHookOuterSha8();
   for (const { config, host } of HOST_CONFIGS) {
     const abs = join(projectRoot, config);
     if (!existsSync(abs)) continue;
     if (host === "agy" && !holdsDirectiveAgyEntry(abs)) continue;
-    out.add(hostHookOuterRelPath(host, sha8));
+    out.add(hostHookOuterRelPath(host));
   }
   return [...out].filter((rel) => !rel.startsWith("node_modules/")).sort();
 }

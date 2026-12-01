@@ -391,7 +391,7 @@ describe("init-deposit scaffold", () => {
   it("adds missing managed lines inside the managed block when it ends the file (#6167)", () => {
     const project = freshRoot("scaffold-gitattributes-extend-");
     const { io } = captureIo();
-    const older = MANAGED_WIRING_GITATTRIBUTES_LINES.filter((l) => !l.includes("deft-hook-"));
+    const older = MANAGED_WIRING_GITATTRIBUTES_LINES.filter((l) => !l.includes("deft-hook"));
     const customer = "# customer head\n*.go diff=golang\n\n";
     writeFileSync(
       join(project, ".gitattributes"),
@@ -410,7 +410,7 @@ describe("init-deposit scaffold", () => {
     const project = freshRoot("scaffold-gitattributes-tail-");
     const { io } = captureIo();
     execFileSync("git", ["init", "-q"], { cwd: project });
-    const older = MANAGED_WIRING_GITATTRIBUTES_LINES.filter((l) => !l.includes("deft-hook-"));
+    const older = MANAGED_WIRING_GITATTRIBUTES_LINES.filter((l) => !l.includes("deft-hook"));
     writeFileSync(
       join(project, ".gitattributes"),
       `${gitattributesDepositComment()}${older.join("\n")}\n\n# customer tail\n* text=auto eol=crlf\n`,

@@ -103,9 +103,10 @@ export const MANAGED_WIRING_GITATTRIBUTES_LINES = [
   ".githooks/** text=auto eol=lf",
   ".grok/hooks/** text=auto eol=lf",
   "AGENTS.md text=auto eol=lf",
-  ".claude/deft-hook-*.mjs text=auto eol=lf",
-  ".codex/deft-hook-*.mjs text=auto eol=lf",
-  ".cursor/hooks/deft-hook-*.mjs text=auto eol=lf",
+  ".agents/deft-hook*.mjs text=auto eol=lf",
+  ".claude/deft-hook*.mjs text=auto eol=lf",
+  ".codex/deft-hook*.mjs text=auto eol=lf",
+  ".cursor/hooks/deft-hook*.mjs text=auto eol=lf",
 ] as const;
 
 /**

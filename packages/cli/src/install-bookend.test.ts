@@ -1459,7 +1459,7 @@ describe("presentRepairPlan host-hook opt-out disclosure (#7349 P3)", () => {
     const expected = hostHookRepairOptOutDisclosureBullet("claude");
     expect(expected).toBe(coreHostHookRepairOptOutDisclosureBullet("claude"));
     expect(expected).toContain(".claude/settings.json");
-    expect(expected).toContain(".claude/deft-hook-*.mjs");
+    expect(expected).toContain(".claude/deft-hook*.mjs");
     expect(capturePlan(false)).toContain(expected);
     expect(capturePlan(true)).toContain(expected);
   });
@@ -1468,7 +1468,7 @@ describe("presentRepairPlan host-hook opt-out disclosure (#7349 P3)", () => {
     const expected = hostHookRepairOptOutDisclosureBullet("agy");
     expect(expected).toBe(coreHostHookRepairOptOutDisclosureBullet("agy"));
     expect(expected).toContain(".agents/hooks.json");
-    expect(expected).toContain(".agents/deft-hook-*.mjs");
+    expect(expected).toContain(".agents/deft-hook*.mjs");
     expect(capturePlan(false)).toContain(expected);
     expect(capturePlan(true)).toContain(expected);
   });

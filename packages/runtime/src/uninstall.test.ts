@@ -120,7 +120,9 @@ describe("runUninstall (AC11.5 / AC11.7)", () => {
 
     function agyOuters(root: string): string[] {
       return existsSync(join(root, ".agents"))
-        ? readdirSync(join(root, ".agents")).filter((n) => /^deft-hook-[a-f0-9]{8}\.mjs$/.test(n))
+        ? readdirSync(join(root, ".agents")).filter((n) =>
+            /^deft-hook(?:-[a-f0-9]{8})?\.mjs$/.test(n),
+          )
         : [];
     }
 
@@ -137,7 +139,9 @@ describe("runUninstall (AC11.5 / AC11.7)", () => {
       const result = runUninstall({ root });
       expect(JSON.parse(readFileSync(join(root, AGY), "utf8"))).toEqual(FOREIGN);
       expect(agyOuters(root)).toEqual([]);
-      expect(result.removed.filter((p) => p.startsWith(".agents/deft-hook-"))).toHaveLength(1);
+      expect(
+        result.removed.filter((p) => /^\.agents\/deft-hook(?:-[a-f0-9]{8})?\.mjs$/.test(p)),
+      ).toHaveLength(1);
       expect(result.remaining).toEqual([]);
     });
 
@@ -313,14 +317,14 @@ describe("runUninstall (AC11.5 / AC11.7)", () => {
     const outers = mjsOuters(root);
     expect(outers.length).toBe(5);
     for (const rel of HOST_HOOK_CONFIG_RELS) {
-      expect(readFileSync(join(root, rel), "utf8")).toMatch(/deft-hook-[a-f0-9]{8}\.mjs/);
+      expect(readFileSync(join(root, rel), "utf8")).toMatch(/deft-hook(?:-[a-f0-9]{8})?\.mjs/);
     }
 
     const result = runUninstall({ root });
     expect(result.remaining).toEqual([]);
     for (const rel of HOST_HOOK_CONFIG_RELS) {
       const body = existsSync(join(root, rel)) ? readFileSync(join(root, rel), "utf8") : "";
-      expect(body, rel).not.toMatch(/deft-hook-[a-f0-9]{8}\.mjs/);
+      expect(body, rel).not.toMatch(/deft-hook(?:-[a-f0-9]{8})?\.mjs/);
     }
     expect(mjsOuters(root)).toEqual([]);
   });
@@ -333,7 +337,7 @@ describe("runUninstall (AC11.5 / AC11.7)", () => {
     expect(mjsOuters(root)).toEqual([]);
     for (const rel of HOST_HOOK_CONFIG_RELS) {
       const body = existsSync(join(root, rel)) ? readFileSync(join(root, rel), "utf8") : "";
-      expect(body, rel).not.toMatch(/deft-hook-[a-f0-9]{8}\.mjs/);
+      expect(body, rel).not.toMatch(/deft-hook(?:-[a-f0-9]{8})?\.mjs/);
     }
   });
 
@@ -369,7 +373,7 @@ describe("runUninstall (AC11.5 / AC11.7)", () => {
     const rel = join(root, ".codex", "hooks.json");
     const body = readFileSync(rel, "utf8");
     const chained = body.replace(
-      /("command": "node \.codex\/deft-hook-[a-f0-9]{8}\.mjs[^"]*)"/,
+      /("command": "node \.codex\/deft-hook(?:-[a-f0-9]{8})?\.mjs[^"]*)"/,
       '$1 && node scripts/check.mjs"',
     );
     expect(chained).not.toBe(body);
@@ -400,7 +404,7 @@ function mjsOuters(root: string): string[] {
     const abs = join(root, dir);
     if (!existsSync(abs)) continue;
     for (const name of readdirSync(abs)) {
-      if (/^deft-hook-[a-f0-9]{8}\.mjs$/.test(name)) out.push(`${dir}/${name}`);
+      if (/^deft-hook(?:-[a-f0-9]{8})?\.mjs$/.test(name)) out.push(`${dir}/${name}`);
     }
   }
   return out;

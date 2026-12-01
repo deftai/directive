@@ -31,15 +31,18 @@ import {
   hostHookEntryText,
   hostHookOuterCommand,
   hostHookOuterRelPath,
-  hostHookOuterSha8,
   hostHookOuterSource,
   isGrokWrapperCommand,
   isHostHookOuterCommand,
   mergeAgyConfig,
 } from "@deftai/directive-core/dist/init-deposit/agent-hooks.js";
 import {
+  hostHookRegistrationRelPath,
+  reconcileLegacyHostHookOuters,
   referencedHostHookOuterNames,
+  removeHostHookOuterModules,
   stripAgyHostHookConfig,
+  writeHostHookOuterAtomic,
 } from "@deftai/directive-core/dist/init-deposit/host-hook-outer.js";
 import {
   DESIRED_GITATTRIBUTES_LINES,
@@ -738,8 +741,7 @@ export function ensureOpenClawIntegrations(projectRoot: string): {
 }
 
 function hookCommand(host: string, event: string): string {
-  const sha8 = hostHookOuterSha8();
-  return `${hostHookEntryPrefix(host as HookHost, sha8)} --host ${host} --event ${event}`;
+  return `${hostHookEntryPrefix(host as HookHost)} --host ${host} --event ${event}`;
 }
 
 /** Rewrite bare `deft-hook` / legacy `deft hook:dispatch` to package-relative (AC9.2). */
@@ -750,9 +752,8 @@ export function rewriteBareDeftHookCommand(command: string): string {
   const eventMatch = trimmed.match(/--event\s+([\w.]+)/);
   const host = hostMatch?.[1];
   const event = eventMatch?.[1];
-  const sha8 = hostHookOuterSha8();
   const toOuter = (h: string, e: string) =>
-    `${hostHookOuterCommand(h as HookHost, sha8)} --host ${h} --event ${e}`;
+    `${hostHookOuterCommand(h as HookHost)} --host ${h} --event ${e}`;
   // Legacy Grok .sh wrapper → outer
   if (isGrokWrapperCommand(trimmed) && host && event) {
     return toOuter(host, event);
@@ -1085,10 +1086,12 @@ export function ensureHostHooks(
 ): {
   created: string[];
   modified: string[];
+  removed: string[];
   warnings: string[];
 } {
   const created: string[] = [];
   const modified: string[] = [];
+  const removed: string[] = [];
   const warnings: string[] = [];
 
   for (const spec of HOST_HOOK_SPECS) {
@@ -1114,23 +1117,31 @@ export function ensureHostHooks(
     else modified.push(spec.rel);
   }
 
-  // #5994: deposit content-hashed `.mjs` outers; strip legacy Grok `.sh`.
+  // #5994 / #7697: deposit stable `<dir>/deft-hook.mjs` atomically, rewrite pre-switch
+  // legacy `deft-hook-<sha8>.mjs` files as forwarders (never deleting on the switching
+  // run), remove unreferenced forwarders on later runs, and strip legacy Grok `.sh`.
   const outerSource = hostHookOuterSource();
-  const outerSha8 = hostHookOuterSha8(outerSource);
   for (const host of ["claude", "grok", "cursor", "codex"] as const) {
-    const rel = hostHookOuterRelPath(host, outerSha8);
+    const rel = hostHookOuterRelPath(host);
+    const regAbs = join(projectRoot, hostHookRegistrationRelPath(host));
+    const keep = existsSync(regAbs)
+      ? referencedHostHookOuterNames(readJsonObject(regAbs))
+      : new Set<string>();
     const enabled = isHostHookDepositEnabled(host, hostHooksPolicy);
     if (enabled) {
       const prior = readText(join(projectRoot, rel));
       if (prior === null || !contentsEqualIgnoringEol(prior, outerSource)) {
-        writeContained(projectRoot, rel, outerSource);
+        writeHostHookOuterAtomic(projectRoot, rel, outerSource);
         if (prior === null) created.push(rel);
         else modified.push(rel);
       }
-    } else if (existsSync(join(projectRoot, rel))) {
+      const legacy = reconcileLegacyHostHookOuters(projectRoot, host, keep);
+      modified.push(...legacy.forwarded);
+      removed.push(...legacy.removed);
+    } else {
       try {
-        containedRemove({ root: projectRoot, target: rel });
-        modified.push(rel);
+        const stripped = removeHostHookOuterModules(projectRoot, host, keep);
+        removed.push(...stripped);
       } catch {
         /* best-effort strip */
       }
@@ -1140,9 +1151,9 @@ export function ensureHostHooks(
     projectRoot,
     hostHooksPolicy,
     outerSource,
-    outerSha8,
     created,
     modified,
+    removed,
     warnings,
   );
   const wrapperRel = GROK_PRETOOLUSE_WRAPPER_REL_PATH;
@@ -1155,7 +1166,7 @@ export function ensureHostHooks(
     }
   }
 
-  return { created, modified, warnings };
+  return { created, modified, removed, warnings };
 }
 
 /** agy hook file as written, with no command rewrite: the file is shared with the user's hooks. */
@@ -1183,25 +1194,25 @@ function readAgyHookConfig(
 }
 
 /**
- * agy deposit (#7347 / #7438): the `zzzz-directive` entry of `.agents/hooks.json` and the
- * `.agents/deft-hook-<sha8>.mjs` outer. Deposits only when policy enables agy and the
- * committed admission verdict admits it. The hook file is entry-owned: foreign entries stay,
- * and an opt-out removes only Directive's entry (the file goes when nothing else is left).
+ * agy deposit (#7347 / #7438 / #7697): the `zzzz-directive` entry of `.agents/hooks.json`
+ * and the stable `.agents/deft-hook.mjs` outer. Deposits only when policy enables agy and
+ * the committed admission verdict admits it. The hook file is entry-owned: foreign entries
+ * stay, and an opt-out removes only Directive's entry (the file goes when nothing else is left).
  */
 function ensureAgyHostHook(
   projectRoot: string,
   hostHooksPolicy: HostHooksPolicy,
   outerSource: string,
-  outerSha8: string,
   created: string[],
   modified: string[],
+  removed: string[],
   warnings: string[],
 ): void {
   const enabled =
     isHostHookDepositEnabled("agy", hostHooksPolicy) && agyDepositAdmitted(outerSource);
   const abs = join(projectRoot, AGY_HOOK_PATH);
   const prior = readText(abs);
-  const outerRel = hostHookOuterRelPath("agy", outerSha8);
+  const outerRel = hostHookOuterRelPath("agy");
   if (enabled) {
     const read = prior === null ? { ok: true as const, config: {} } : readAgyHookConfig(abs);
     if (!read.ok) {
@@ -1209,7 +1220,7 @@ function ensureAgyHostHook(
       return;
     }
     const base = read.config;
-    const merged = mergeAgyConfig(base, outerSha8);
+    const merged = mergeAgyConfig(base);
     // A foreign hook that uses Directive's name is left as is (same object back).
     if (prior === null || merged !== base) {
       const next = `${JSON.stringify(merged, null, 2)}\n`;
@@ -1221,10 +1232,14 @@ function ensureAgyHostHook(
     }
     const priorOuter = readText(join(projectRoot, outerRel));
     if (priorOuter === null || !contentsEqualIgnoringEol(priorOuter, outerSource)) {
-      writeContained(projectRoot, outerRel, outerSource);
+      writeHostHookOuterAtomic(projectRoot, outerRel, outerSource);
       if (priorOuter === null) created.push(outerRel);
       else modified.push(outerRel);
     }
+    const keep = referencedHostHookOuterNames(merged);
+    const legacy = reconcileLegacyHostHookOuters(projectRoot, "agy", keep);
+    modified.push(...legacy.forwarded);
+    removed.push(...legacy.removed);
     return;
   }
   let keptConfig: Record<string, unknown> | null = null;
@@ -1247,14 +1262,12 @@ function ensureAgyHostHook(
     }
   }
   // A kept entry (a user command chained onto Directive's) still runs the outer: keep the file.
-  const stillReferenced = referencedHostHookOuterNames(keptConfig).has(basename(outerRel));
-  if (!stillReferenced && existsSync(join(projectRoot, outerRel))) {
-    try {
-      containedRemove({ root: projectRoot, target: outerRel });
-      modified.push(outerRel);
-    } catch {
-      /* best-effort strip */
-    }
+  const keep = referencedHostHookOuterNames(keptConfig);
+  try {
+    const strippedOuters = removeHostHookOuterModules(projectRoot, "agy", keep);
+    removed.push(...strippedOuters);
+  } catch {
+    /* best-effort strip */
   }
 }
 

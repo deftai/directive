@@ -11,26 +11,48 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   agyHookCommand,
-  hostHookOuterFileName,
-  hostHookOuterSha8,
+  HOST_HOOK_OUTER_STABLE_NAME,
+  hostHookOuterContentHash,
   hostHookOuterSource,
 } from "./host-hook-outer.js";
 
-const OUTER_NAME = hostHookOuterFileName(hostHookOuterSha8());
+const OUTER_NAME = HOST_HOOK_OUTER_STABLE_NAME;
 
 function hooksJson(): Record<string, unknown> {
-  const sha8 = hostHookOuterSha8();
   return {
     "zzzz-directive": {
-      SessionStart: [{ command: agyHookCommand(sha8, "session.start"), timeout: 30 }],
+      SessionStart: [{ command: agyHookCommand("session.start"), timeout: 30 }],
       PreToolUse: [
         {
           matcher: "*",
-          hooks: [{ command: agyHookCommand(sha8, "tool.before"), timeout: 30 }],
+          hooks: [{ command: agyHookCommand("tool.before"), timeout: 30 }],
         },
       ],
     },
   };
+}
+
+function writeGeneration(root: string, outerHash: string = hostHookOuterContentHash()): void {
+  mkdirSync(join(root, ".deft"), { recursive: true });
+  writeFileSync(
+    join(root, ".deft", "GENERATION.json"),
+    `${JSON.stringify(
+      {
+        schemaVersion: 1,
+        runtimeVersion: "0.132.4",
+        packageManager: "pnpm",
+        ownership: [
+          {
+            path: `.agents/${OUTER_NAME}`,
+            kind: "whole-file",
+            fingerprint: outerHash,
+          },
+        ],
+      },
+      null,
+      2,
+    )}\n`,
+  );
 }
 
 interface Fixture {
@@ -81,6 +103,7 @@ function makeFixture(): Fixture {
     writeFileSync(join(root, ".agents", OUTER_NAME), hostHookOuterSource());
     writeFileSync(join(root, ".agents", "hooks.json"), JSON.stringify(hooksJson()));
   }
+  writeGeneration(parent);
   writeRuntime(parent, runtimeBody("parent"));
   writeRuntime(helper, runtimeBody("helper"));
   return { base, home, parent, helper };
@@ -211,12 +234,38 @@ describe("agy helper calls: missing or broken parent hook denies (#7607)", () =>
     expectDeny(runOuter(f, f.helper, payload(f)), /not a whole Directive agy outer command/);
   });
 
-  it("denies when the parent's outer file is missing or does not match its name", () => {
+  it("denies when the parent's outer file is missing or does not match GENERATION.json (#7697)", () => {
     const f = makeFixture();
     appendFileSync(join(f.parent, ".agents", OUTER_NAME), "\n// tampered\n");
-    expectDeny(runOuter(f, f.helper, payload(f)), /does not match its name/);
+    expectDeny(
+      runOuter(f, f.helper, payload(f)),
+      /does not match the hash in \.deft\/GENERATION\.json/,
+    );
     rmSync(join(f.parent, ".agents", OUTER_NAME));
     expectDeny(runOuter(f, f.helper, payload(f)), /missing or not a regular file/);
+  });
+
+  it("denies when the parent's GENERATION.json is missing, unreadable, invalid JSON, or missing the outer entry (#7697)", () => {
+    const f = makeFixture();
+    rmSync(join(f.parent, ".deft", "GENERATION.json"));
+    expectDeny(runOuter(f, f.helper, payload(f)), /GENERATION\.json is missing or unreadable/);
+
+    writeFileSync(join(f.parent, ".deft", "GENERATION.json"), "{ invalid");
+    expectDeny(runOuter(f, f.helper, payload(f)), /GENERATION\.json is not valid JSON/);
+
+    writeFileSync(
+      join(f.parent, ".deft", "GENERATION.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        runtimeVersion: "0.132.4",
+        packageManager: "pnpm",
+        ownership: [],
+      }),
+    );
+    expectDeny(
+      runOuter(f, f.helper, payload(f)),
+      /has no hash record for \.agents\/deft-hook\.mjs/,
+    );
   });
 
   it("denies when the parent's runtime is missing, even for a project install command", () => {

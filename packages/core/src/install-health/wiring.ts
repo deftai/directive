@@ -365,7 +365,7 @@ export const KILL_SWITCH_READER_REDEPOSIT =
   "Run `directive upgrade` (or `directive install --repair`) to redeposit it.";
 
 const OUTER_REL_PATTERN =
-  /(?:^|[\s"'`])((?:\.claude|\.cursor\/hooks|\.codex|\.grok\/hooks)\/deft-hook-[a-f0-9]{8}\.mjs)(?=[\s"'`]|$)/g;
+  /(?:^|[\s"'`])((?:\.claude|\.cursor\/hooks|\.codex|\.grok\/hooks|\.agents)\/deft-hook(?:-[a-f0-9]{8})?\.mjs)(?=[\s"'`]|$)/g;
 
 function defaultShowToplevel(projectRoot: string): string | null {
   try {
