@@ -5067,14 +5067,17 @@ function evaluateSafetyRailsBeforeAdvisoryAllow(
   const effectiveRoot = resolve(decision.projectRoot);
 
   if (isDirectWriteTool(toolName)) {
+    const pendingConsume: string[] = [];
     const authzDeny = authzForMutationTargets(input, toolName, seams, {
       isDirectWrite: true,
       scopePath: decision.scopePath,
       projectRoot,
+      deferGrantConsume: true,
+      pendingConsumeOut: pendingConsume,
     });
     if (authzDeny !== null) return authzDeny;
 
-    let basePolicy: RuntimeAuthorityPolicy = DEFAULT_RUNTIME_AUTHORITY_POLICY;
+    let basePolicy: RuntimeAuthorityPolicy;
     try {
       basePolicy = (seams.loadRuntimeAuthority ?? loadRuntimeAuthorityFromProject)(projectRoot);
     } catch {
@@ -5129,6 +5132,7 @@ function evaluateSafetyRailsBeforeAdvisoryAllow(
         }
       }
     }
+    consumePendingSingleUseGrants(projectRoot, pendingConsume);
     return null;
   }
 
@@ -5146,10 +5150,13 @@ function evaluateSafetyRailsBeforeAdvisoryAllow(
           ),
         }
       : input;
+    const pendingConsume: string[] = [];
     const authzDeny = authzForMutation(shellInput, shellToolName, seams, {
       isDirectWrite: false,
       relPath: null,
       scopePath: decision.scopePath,
+      consumeSingleUse: false,
+      pendingConsume,
     });
     if (authzDeny !== null) return authzDeny;
 
@@ -5177,6 +5184,7 @@ function evaluateSafetyRailsBeforeAdvisoryAllow(
         }
       }
     }
+    consumePendingSingleUseGrants(projectRoot, pendingConsume);
   }
   return null;
 }

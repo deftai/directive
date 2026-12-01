@@ -3,6 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { loadGrant, saveGrant } from "../authz/store.js";
+import type { HumanOriginGrant } from "../authz/types.js";
 import {
   decideHook,
   HOOK_ENFORCEMENT_SAFETY_RAIL_CODES,
@@ -380,6 +382,102 @@ describe("dispatcher plan.policy.hookEnforcement (#7745)", () => {
       expect(denied.verdict, cmd).toBe("deny");
       expect(denied.code, cmd).toMatch(/^authz-/);
     }
+
+    // Rejected direct writes under runtimeAuthority must NOT spend a single-use UAT grant (#7745).
+    const singleUseGrant: HumanOriginGrant = {
+      schemaVersion: 1,
+      id: "g-single-7745",
+      origin: {
+        kind: "operator-cli",
+        actor: "operator",
+        mintedAt: "2026-12-01T00:00:00.000Z",
+        mintedVia: "cli",
+        eventRef: null,
+      },
+      scope: {
+        planRef: null,
+        repo: null,
+        branch: null,
+        worktree: null,
+        surfaces: ["src/**"],
+        operations: ["edit", "implement"],
+        storyIds: [],
+        issueIds: [],
+        cohortId: "cohort-7745",
+      },
+      semantics: {
+        expiresAt: "2099-01-01T00:00:00.000Z",
+        singleUse: true,
+        usedAt: null,
+        revokedAt: null,
+      },
+    };
+    saveGrant(root, singleUseGrant);
+    const grantPinnedUatSeams: HookPolicySeams = {
+      ...activeUatSeams,
+      loadAuthzState: () => ({
+        schemaVersion: 1,
+        uat: {
+          active: true,
+          campaignId: "uat-7745",
+          startedAt: "2026-12-01T00:00:00.000Z",
+          startedBy: {
+            kind: "operator-cli",
+            actor: "operator",
+            mintedAt: "2026-12-01T00:00:00.000Z",
+            mintedVia: "cli",
+            eventRef: null,
+          },
+          suspendedAt: null,
+          note: null,
+        },
+        activeGrantIds: ["g-single-7745"],
+      }),
+      loadAuthzGrants: () => [singleUseGrant],
+    };
+    const rejectedWithGrant = decideHook(
+      {
+        host: "claude",
+        event: "tool.before",
+        projectRoot: root,
+        payload: writePayload("claude", secret),
+        environ: {},
+      },
+      {
+        ...grantPinnedUatSeams,
+        loadRuntimeAuthority: () => ({
+          enabled: true,
+          denyPaths: ["src/secret.ts"],
+          allowPaths: [],
+          scopes: { edits: true, push: true, merge: true },
+        }),
+      },
+    );
+    expect(rejectedWithGrant.verdict).toBe("deny");
+    expect(rejectedWithGrant.code).toBe("runtime-policy-deny-path");
+    expect(loadGrant(root, "g-single-7745")?.semantics.usedAt).toBeNull();
+
+    // Once runtimeAuthority admits an allowed path, the single-use grant IS spent.
+    const allowedWithGrant = decideHook(
+      {
+        host: "claude",
+        event: "tool.before",
+        projectRoot: root,
+        payload: writePayload("claude", resolve(root, "src", "ok.ts")),
+        environ: {},
+      },
+      {
+        ...grantPinnedUatSeams,
+        loadRuntimeAuthority: () => ({
+          enabled: true,
+          denyPaths: ["src/secret.ts"],
+          allowPaths: [],
+          scopes: { edits: true, push: true, merge: true },
+        }),
+      },
+    );
+    expect(allowedWithGrant.verdict).toBe("allow");
+    expect(loadGrant(root, "g-single-7745")?.semantics.usedAt).not.toBeNull();
   });
 
   it("keeps full fail-closed denials when plan.policy.hookEnforcement is explicitly strict", () => {
