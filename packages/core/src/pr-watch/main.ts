@@ -116,10 +116,44 @@ export function parseWatchArgs(argv: readonly string[]): ParsedWatchArgs {
     return { value: parsed };
   };
 
+  const parsePrNumber = (
+    raw: string | undefined,
+    label?: string,
+  ): { value: number } | { error: string } => {
+    if (raw === undefined) {
+      return { error: `argument ${label ?? "--pr"}: expected one argument` };
+    }
+    const trimmed = raw.trim();
+    const n = Number(trimmed);
+    if (trimmed.length === 0 || !Number.isInteger(n) || n <= 0) {
+      return { error: `invalid PR number: ${raw}` };
+    }
+    return { value: n };
+  };
+
+  const assignPrNumber = (raw: string | undefined, label?: string): string | null => {
+    const parsed = parsePrNumber(raw, label);
+    if ("error" in parsed) {
+      return parsed.error;
+    }
+    if (prNumber !== null && prNumber !== parsed.value) {
+      return `conflicting PR numbers: ${prNumber} and ${parsed.value}`;
+    }
+    prNumber = parsed.value;
+    return null;
+  };
+
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--help" || arg === "-h") {
       help = true;
+    } else if (arg === "--pr") {
+      const err = assignPrNumber(argv[i + 1], "--pr");
+      if (err !== null) return fail(acc, err);
+      i += 1;
+    } else if (arg?.startsWith("--pr=")) {
+      const err = assignPrNumber(arg.slice("--pr=".length), "--pr");
+      if (err !== null) return fail(acc, err);
     } else if (arg === "--json") {
       emitJson = true;
     } else if (arg === "--one-shot") {
@@ -172,13 +206,17 @@ export function parseWatchArgs(argv: readonly string[]): ParsedWatchArgs {
     } else if (arg?.startsWith("-")) {
       return fail(acc, `unrecognized arguments: ${arg}`);
     } else if (prNumber === null) {
-      const n = Number(arg);
-      if (!Number.isInteger(n) || n <= 0) {
-        return fail(acc, `invalid PR number: ${arg}`);
-      }
-      prNumber = n;
+      const err = assignPrNumber(arg);
+      if (err !== null) return fail(acc, err);
     } else {
-      return fail(acc, `unrecognized arguments: ${arg}`);
+      const parsed = parsePrNumber(arg);
+      if ("value" in parsed) {
+        if (parsed.value !== prNumber) {
+          return fail(acc, `conflicting PR numbers: ${prNumber} and ${parsed.value}`);
+        }
+      } else {
+        return fail(acc, `unrecognized arguments: ${arg}`);
+      }
     }
   }
 

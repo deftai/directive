@@ -199,6 +199,38 @@ describe("parseWatchArgs", () => {
     expect(parseWatchArgs(["1", "--nope"]).error).toContain("unrecognized");
   });
 
+  it("accepts --pr <N> and --pr=<N> alongside positional <N> (#7719)", () => {
+    const space = parseWatchArgs(["--pr", "7719", "--one-shot"]);
+    expect(space.error).toBeUndefined();
+    expect(space.prNumber).toBe(7719);
+    expect(space.oneShot).toBe(true);
+
+    const eq = parseWatchArgs(["--pr=7719", "--json"]);
+    expect(eq.error).toBeUndefined();
+    expect(eq.prNumber).toBe(7719);
+    expect(eq.emitJson).toBe(true);
+
+    // Matching duplicate (flag + positional or repeated flag) is accepted.
+    expect(parseWatchArgs(["7719", "--pr", "7719"]).prNumber).toBe(7719);
+    expect(parseWatchArgs(["--pr=7719", "7719"]).error).toBeUndefined();
+    expect(parseWatchArgs(["--pr", "7719", "--pr=7719"]).error).toBeUndefined();
+
+    // Missing, non-positive, non-integer, or conflicting PR numbers fail closed.
+    expect(parseWatchArgs(["--pr"]).error).toContain("expected one argument");
+    expect(parseWatchArgs(["--pr="]).error).toContain("invalid PR number");
+    expect(parseWatchArgs(["--pr", "0"]).error).toContain("invalid PR number");
+    expect(parseWatchArgs(["--pr", "-5"]).error).toContain("invalid PR number");
+    expect(parseWatchArgs(["--pr", "abc"]).error).toContain("invalid PR number");
+    expect(parseWatchArgs(["--pr", "12.5"]).error).toContain("invalid PR number");
+    expect(parseWatchArgs(["7719", "--pr", "7720"]).error).toContain("conflicting PR numbers");
+    expect(parseWatchArgs(["--pr", "7719", "7720"]).error).toContain("conflicting PR numbers");
+    expect(parseWatchArgs(["--pr", "7719", "--pr=7720"]).error).toContain("conflicting PR numbers");
+  });
+
+  it("documents --pr in WATCH_HELP (#7719)", () => {
+    expect(WATCH_HELP).toContain("--pr N");
+  });
+
   it("accepts --help / -h without a PR number (#2652)", () => {
     expect(parseWatchArgs(["--help"]).help).toBe(true);
     expect(parseWatchArgs(["--help"]).error).toBeUndefined();

@@ -482,6 +482,29 @@ describe("feedback-file CLI", () => {
     expect(parseFeedbackFileArgs(["--bogus"]).error).toMatch(/unrecognized/);
   });
 
+  it("accepts --help and -h and exits 0 with usage text without network (#7719)", () => {
+    expect(parseFeedbackFileArgs(["--help"]).help).toBe(true);
+    expect(parseFeedbackFileArgs(["--help"]).error).toBeUndefined();
+    expect(parseFeedbackFileArgs(["-h"]).help).toBe(true);
+    expect(parseFeedbackFileArgs(["-h"]).error).toBeUndefined();
+
+    const chunks: string[] = [];
+    const writeSpy = vi.spyOn(process.stdout, "write").mockImplementation((chunk: unknown) => {
+      chunks.push(String(chunk));
+      return true;
+    });
+    try {
+      expect(feedbackFileMain(["--help"])).toBe(0);
+      expect(feedbackFileMain(["-h"])).toBe(0);
+    } finally {
+      writeSpy.mockRestore();
+    }
+    const output = chunks.join("");
+    expect(output).toContain("usage: deft feedback:file");
+    expect(output).toContain("--help");
+    expect(output).toContain("--summary");
+  });
+
   it("skips dedup when DEFT_NO_NETWORK=1 and dry-runs after confirm (#3144)", () => {
     const root = makeConsumerProject();
     const prev = process.env.DEFT_NO_NETWORK;
