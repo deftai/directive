@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7722",
-    "updated": "2026-12-01T03:04:13Z"
+    "updated": "2026-12-01T04:20:54Z"
   },
   "plan": {
     "title": "bug(doctor): resolveVersion prints Deft CLI vdev - Doctor on OVPR repos without .deft-version",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "bug(doctor): resolveVersion prints Deft CLI vdev - Doctor on OVPR repos without .deft-version",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7722",
@@ -17,13 +17,27 @@
     "items": [
       {
         "title": "`resolveVersion(frameworkRoot)` falls back to `frameworkRoot/package.json` `version` (when present, non-empty, and not `0.0.0`) after `VERSION`, `scripts/VERSION`, and `cwd/.deft-version`, returning `dev` only when none provides a version.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "21ce5262e2069ae37dd588a25d531116e8ef457d",
+          "recorded_at": "2026-12-01T04:20:54Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Read-only change only; no OVPR decision reversed (`AC8.8` / `AC9.10` doctor remains read-only).",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "21ce5262e2069ae37dd588a25d531116e8ef457d",
+          "recorded_at": "2026-12-01T04:20:54Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -110,9 +124,39 @@
         "github_issue_id": 6711308626,
         "origin": "deftai/directive#7722",
         "id": "github.issue.6711308626"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "a564d3a2f62073326636553606338f8be6f9529b",
+        "prNumber": 7726,
+        "prBase": "master",
+        "mergeCommit": "21ce5262e2069ae37dd588a25d531116e8ef457d",
+        "deliveryBranch": "master",
+        "deliveryCommit": "608d10d334f61dfde9d0dee498be05432490ea13",
+        "verifiedAt": "2026-12-01T04:20:54Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7723,
+          7724
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-12-01T04:20:54Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-01T04:20:54Z"
       }
     },
     "id": "github.issue.6711308626",
-    "updated": "2026-12-01T03:04:13Z"
+    "updated": "2026-12-01T04:20:54Z"
   }
 }
