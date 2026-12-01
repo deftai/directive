@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7734",
-    "updated": "2026-12-01T21:02:55Z"
+    "updated": "2026-12-01T22:03:03Z"
   },
   "plan": {
     "title": "enhancement(hooks/agy): admit native invoke_subagent multi-agent child spawns without manual window jump-start",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "enhancement(hooks/agy): admit native invoke_subagent multi-agent child spawns without manual window jump-start",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7734",
@@ -16,18 +16,39 @@
     "items": [
       {
         "title": "Design-critique arc defines the `agy` native child-spawn admission and binding contract (covering `invoke_subagent`, occupancy isolation, and scope-fence preservation).",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "7bdbd6c5f081e3b6c49de3b5c8ee6b0c80f39b6a",
+          "recorded_at": "2026-12-01T22:00:14Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Parent `agy` session can spawn scoped implementation/verification child agents natively without manual window jump-start.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "7bdbd6c5f081e3b6c49de3b5c8ee6b0c80f39b6a",
+          "recorded_at": "2026-12-01T22:00:14Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Unscoped or unallocated spawns remain fail-closed.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "7bdbd6c5f081e3b6c49de3b5c8ee6b0c80f39b6a",
+          "recorded_at": "2026-12-01T22:00:14Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -50,7 +71,7 @@
     ],
     "acceptance": {
       "commands": [
-        "pnpm --filter @deftai/directive-core exec vitest run src/hooks/classify/host-session-identity.test.ts src/hooks/dispatcher-agy-helper-admit.test.ts src/hooks/dispatcher-agy-helper-fences.test.ts src/content-contracts/skills/swarm_skill.test.ts"
+        "pnpm exec vitest run packages/core/src/hooks/classify/host-session-identity.test.ts packages/core/src/hooks/dispatcher-agy-helper-admit.test.ts packages/core/src/hooks/dispatcher-agy-helper-fences.test.ts packages/core/src/content-contracts/skills/swarm_skill.test.ts"
       ],
       "source_rung": "derived",
       "derived_reason": "one clause per sentence-list entry (3), in order (#6333)",
@@ -70,21 +91,21 @@
         {
           "id": 1,
           "text": "Design-critique arc defines the `agy` native child-spawn admission and binding contract (covering `invoke_subagent`, occupancy isolation, and scope-fence preservation).",
-          "artifact_path": null,
+          "artifact_path": "packages/core/src/hooks/classify/agy-wire.ts",
           "ambiguous": false,
           "provenance": "statement"
         },
         {
           "id": 2,
           "text": "Parent `agy` session can spawn scoped implementation/verification child agents natively without manual window jump-start.",
-          "artifact_path": null,
+          "artifact_path": "packages/core/src/hooks/dispatcher.ts",
           "ambiguous": false,
           "provenance": "statement"
         },
         {
           "id": 3,
           "text": "Unscoped or unallocated spawns remain fail-closed.",
-          "artifact_path": null,
+          "artifact_path": "packages/core/src/hooks/dispatcher-agy-helper-admit.test.ts",
           "ambiguous": false,
           "provenance": "statement"
         }
@@ -104,7 +125,7 @@
           "changelog.d/7734-agy-native-multi-agent-spawns.md"
         ],
         "verify_commands": [
-          "pnpm --filter @deftai/directive-core exec vitest run src/hooks/classify/host-session-identity.test.ts src/hooks/dispatcher-agy-helper-admit.test.ts src/hooks/dispatcher-agy-helper-fences.test.ts src/content-contracts/skills/swarm_skill.test.ts"
+          "pnpm exec vitest run packages/core/src/hooks/classify/host-session-identity.test.ts packages/core/src/hooks/dispatcher-agy-helper-admit.test.ts packages/core/src/hooks/dispatcher-agy-helper-fences.test.ts packages/core/src/content-contracts/skills/swarm_skill.test.ts"
         ],
         "depends_on": [],
         "conflict_group": "agy-hooks-dispatcher",
@@ -165,9 +186,39 @@
         "github_issue_id": 6720146831,
         "origin": "deftai/directive#7734",
         "id": "github.issue.6720146831"
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "e718f5ea1373ac6a7e047b072829659bfe5b8602",
+        "prNumber": 7750,
+        "prBase": "master",
+        "mergeCommit": "7bdbd6c5f081e3b6c49de3b5c8ee6b0c80f39b6a",
+        "deliveryBranch": "master",
+        "deliveryCommit": "7bdbd6c5f081e3b6c49de3b5c8ee6b0c80f39b6a",
+        "verifiedAt": "2026-12-01T22:03:03Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7747,
+          7749
+        ]
+      },
+      "completedAt": "2026-12-01T22:03:03Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-01T22:03:03Z"
       }
     },
     "id": "github.issue.6720146831",
-    "updated": "2026-12-01T21:02:55Z"
+    "updated": "2026-12-01T22:03:03Z"
   }
 }
