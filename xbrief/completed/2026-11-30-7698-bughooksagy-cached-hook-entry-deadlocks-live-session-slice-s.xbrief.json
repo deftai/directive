@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7698",
-    "updated": "2026-11-30T20:53:46Z"
+    "updated": "2026-12-01T13:30:02Z"
   },
   "plan": {
     "title": "bug(hooks,agy): cached hook entry deadlocks live session (slice s2-agy-entry)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "bug(hooks,agy): cached hook entry deadlocks live session (slice s2-agy-entry)",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7698",
@@ -17,13 +17,27 @@
     "items": [
       {
         "title": "Missing hook file denies, with its own message. The agy registration uses a shell-safe locator: one double-quoted `node -e` string with only single-quoted JS inside and no `\"`, `$`, backtick, backslash, `%` or `!`, that walks from the current folder to the checkout top and runs `.agents/deft-hook.mjs`. When that file is missing, it emits agy's deny JSON with a new `ENTRY_GUARD_MESSAGES` row (\"Directive's hook file is missing in <checkout>; a person restores it or runs `directive install --repair`\"), not the `no-runtime-pin` row. The Claude locator uses the same row. A missing hook file never allows a call. If the exact registered string cannot pass the tests in criterion 6, this slice does not merge.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "439965d3b6d76f80f8e3f994b3ec15e6b1168607",
+          "recorded_at": "2026-12-01T13:30:02Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "The exact registered agy string runs under `cmd /c` (win32) and `/bin/sh -c` (darwin/linux) from `.agents/` and from a subfolder: with the hook file present it runs it; with it missing it emits agy's deny JSON with the new missing-hook row; never an allow and never `MODULE_NOT_FOUND`.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "439965d3b6d76f80f8e3f994b3ec15e6b1168607",
+          "recorded_at": "2026-12-01T13:30:02Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "references": [
@@ -138,9 +152,40 @@
         "leanCommentId": 7289426881,
         "harvestDigest": "7060be678ae79dc20c3de3e7f0a002bd751f0aeb8e8f9351ce510e3822bfbcd4",
         "slice": "s2-agy-entry"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "8dd227e24b399c34762fda719234c39d8d31ffe8",
+        "prNumber": 7736,
+        "prBase": "master",
+        "mergeCommit": "439965d3b6d76f80f8e3f994b3ec15e6b1168607",
+        "deliveryBranch": "master",
+        "deliveryCommit": "439965d3b6d76f80f8e3f994b3ec15e6b1168607",
+        "verifiedAt": "2026-12-01T13:30:02Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7702,
+          7703,
+          7735
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-12-01T13:30:02Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-01T13:30:02Z"
       }
     },
     "id": "github.issue.6705918282",
-    "updated": "2026-11-30T20:53:46Z"
+    "updated": "2026-12-01T13:30:02Z"
   }
 }
