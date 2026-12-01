@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7732",
-    "updated": "2026-12-01T15:22:45Z"
+    "updated": "2026-12-01T17:33:07Z"
   },
   "plan": {
     "title": "[framework-gap] deft doctor dangling-node-modules-links fails gated session ritual on local file:../ optionalDependencies in worktrees",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "[framework-gap] deft doctor dangling-node-modules-links fails gated session ritual on local file:../ optionalDependencies in worktrees",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7732",
@@ -17,15 +17,111 @@
     "items": [
       {
         "title": "Narrow Directive-package dangling-link detection in checkDanglingNodeModulesLinks from @deftai/* org scope to Directive packages (@deftai/directive and @deftai/directive-*) and treat dangling symlinks for declared file: optionalDependencies in root package.json as advisory (exit 0), even inside agent scratch worktrees.",
-        "status": "pending",
+        "status": "completed",
         "id": "clause.1",
-        "x-directive/requires": "merge"
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d64ca827f3ad8ccf4d57bef98cd87509f1470e60",
+          "recorded_at": "2026-12-01T17:33:07Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Add unit tests in packages/core/src/doctor/checks.test.ts verifying non-Directive @deftai/* packages and file: optionalDependencies return advisory exit 0 while @deftai/directive and @deftai/directive-runtime dangling links still hard-fail, keeping doctor strictly read-only (AC8.8 / AC9.10).",
-        "status": "pending",
+        "status": "completed",
         "id": "clause.2",
-        "x-directive/requires": "merge"
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d64ca827f3ad8ccf4d57bef98cd87509f1470e60",
+          "recorded_at": "2026-12-01T17:33:07Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "id": "clause.3",
+        "title": "clause.3",
+        "status": "completed",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d64ca827f3ad8ccf4d57bef98cd87509f1470e60",
+          "recorded_at": "2026-12-01T17:33:07Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "id": "clause.4",
+        "title": "clause.4",
+        "status": "completed",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d64ca827f3ad8ccf4d57bef98cd87509f1470e60",
+          "recorded_at": "2026-12-01T17:33:07Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "id": "clause.5",
+        "title": "clause.5",
+        "status": "completed",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d64ca827f3ad8ccf4d57bef98cd87509f1470e60",
+          "recorded_at": "2026-12-01T17:33:07Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "id": "clause.6",
+        "title": "clause.6",
+        "status": "completed",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d64ca827f3ad8ccf4d57bef98cd87509f1470e60",
+          "recorded_at": "2026-12-01T17:33:07Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "id": "clause.7",
+        "title": "clause.7",
+        "status": "completed",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d64ca827f3ad8ccf4d57bef98cd87509f1470e60",
+          "recorded_at": "2026-12-01T17:33:07Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "id": "clause.8",
+        "title": "clause.8",
+        "status": "completed",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d64ca827f3ad8ccf4d57bef98cd87509f1470e60",
+          "recorded_at": "2026-12-01T17:33:07Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "id": "clause.9",
+        "title": "clause.9",
+        "status": "completed",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d64ca827f3ad8ccf4d57bef98cd87509f1470e60",
+          "recorded_at": "2026-12-01T17:33:07Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -210,9 +306,40 @@
         "github_issue_id": 6716123318,
         "origin": "deftai/directive#7732",
         "id": "github.issue.6716123318"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "3f772497c07f29e57c5a8ceeb6a9ca0c56fc557f",
+        "prNumber": 7743,
+        "prBase": "master",
+        "mergeCommit": "d64ca827f3ad8ccf4d57bef98cd87509f1470e60",
+        "deliveryBranch": "master",
+        "deliveryCommit": "d64ca827f3ad8ccf4d57bef98cd87509f1470e60",
+        "verifiedAt": "2026-12-01T17:33:07Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7739,
+          7741,
+          7742
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-12-01T17:33:07Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-01T17:33:07Z"
       }
     },
     "id": "github.issue.6716123318",
-    "updated": "2026-12-01T15:22:45Z"
+    "updated": "2026-12-01T17:33:07Z"
   }
 }
