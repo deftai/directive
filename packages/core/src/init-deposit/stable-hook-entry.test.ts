@@ -26,6 +26,7 @@ import {
   hostHookOuterPathPattern,
   isDirectiveHookCommand,
 } from "../install-health/owned-paths.js";
+import { checkKillSwitchReaderMarkers } from "../install-health/wiring.js";
 import { writeAgentHookDeposit } from "./agent-hooks.js";
 import {
   agyHookCommand,
@@ -45,6 +46,7 @@ import {
   reconcileLegacyHostHookOuters,
   referencedHostHookOuterNames,
   removeHostHookOuterModules,
+  stripHostHookRegistrationInPlace,
   writeHostHookOuterAtomic,
 } from "./host-hook-outer.js";
 import { isInstallerManagedPath } from "./hygiene.js";
@@ -494,5 +496,76 @@ describe("matchers, ownership, and RC-7293223883 surfaces (#7697 clauses 3, 7)",
     expect(attrs).toContain(".claude/deft-hook*.mjs text=auto eol=lf");
     expect(attrs).not.toContain("deft-hook-*.mjs");
     expect(ensureGitattributes(root, { printf: () => {} })).toBe(false);
+  });
+
+  it("keeps sibling deft-hook.mjs during opt-out strip when a preserved chained hook names a legacy forwarder", () => {
+    const root = tempRepo();
+    const agentsDir = join(root, ".agents");
+    mkdirSync(agentsDir, { recursive: true });
+    writeFileSync(
+      join(agentsDir, "hooks.json"),
+      JSON.stringify(
+        {
+          "zzzz-directive": {
+            PreToolUse: [
+              {
+                matcher: "*",
+                hooks: [
+                  {
+                    command:
+                      "node deft-hook-1a2b3c4d.mjs --host agy --event tool.before && node mine.mjs",
+                  },
+                ],
+              },
+            ],
+          },
+        },
+        null,
+        2,
+      ),
+    );
+    writeFileSync(join(agentsDir, "deft-hook.mjs"), hostHookOuterSource());
+    writeFileSync(join(agentsDir, "deft-hook-1a2b3c4d.mjs"), hostHookLegacyForwarderSource());
+    writeFileSync(join(agentsDir, "deft-hook-deadbeef.mjs"), hostHookLegacyForwarderSource());
+
+    const res = stripHostHookRegistrationInPlace(root, "agy");
+    expect(res.error).toBeUndefined();
+    expect(existsSync(join(agentsDir, "deft-hook-1a2b3c4d.mjs"))).toBe(true);
+    expect(existsSync(join(agentsDir, "deft-hook.mjs"))).toBe(true);
+    expect(existsSync(join(agentsDir, "deft-hook-deadbeef.mjs"))).toBe(false);
+  });
+
+  it("follows a registered legacy forwarder to sibling deft-hook.mjs in kill-switch reader marker checks", () => {
+    const root = tempRepo();
+    const claudeDir = join(root, ".claude");
+    mkdirSync(claudeDir, { recursive: true });
+    writeFileSync(
+      join(claudeDir, "settings.json"),
+      JSON.stringify({
+        hooks: {
+          PreToolUse: [
+            {
+              matcher: "*",
+              hooks: [
+                {
+                  type: "command",
+                  command: "node .claude/deft-hook-1a2b3c4d.mjs --host claude --event tool.before",
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+    writeFileSync(join(claudeDir, "deft-hook-1a2b3c4d.mjs"), hostHookLegacyForwarderSource());
+    writeFileSync(join(claudeDir, "deft-hook.mjs"), hostHookOuterSource());
+
+    expect(checkKillSwitchReaderMarkers(root, { showToplevel: () => root })).toEqual([]);
+
+    // When sibling deft-hook.mjs is missing or outdated, doctor still reports a finding.
+    rmSync(join(claudeDir, "deft-hook.mjs"));
+    expect(checkKillSwitchReaderMarkers(root, { showToplevel: () => root })).toHaveLength(1);
+    writeFileSync(join(claudeDir, "deft-hook.mjs"), "// outdated outer without reader flag\n");
+    expect(checkKillSwitchReaderMarkers(root, { showToplevel: () => root })).toHaveLength(1);
   });
 });

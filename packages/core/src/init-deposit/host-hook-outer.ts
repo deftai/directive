@@ -298,7 +298,8 @@ export function reconcileLegacyHostHookOuters(
 
 /**
  * Delete every `deft-hook.mjs` and `deft-hook-<sha8>.mjs` under the host deposit dir (#7349 / #7697).
- * Returns relative paths that were removed.
+ * When a kept legacy filename is a forwarder on disk, also keep sibling `deft-hook.mjs` so the
+ * preserved registration does not lose its target. Returns relative paths that were removed.
  */
 export function removeHostHookOuterModules(
   projectRoot: string,
@@ -308,10 +309,30 @@ export function removeHostHookOuterModules(
   const dirRel = hostHookOuterDepositDir(host);
   const dirAbs = join(projectRoot, dirRel);
   if (!existsSync(dirAbs)) return [];
+  const effectiveKeep = new Set(keep);
+  if (!effectiveKeep.has(HOST_HOOK_OUTER_STABLE_NAME)) {
+    for (const keptName of keep) {
+      if (!HOST_HOOK_OUTER_LEGACY_RE.test(keptName)) continue;
+      const keptAbs = join(dirAbs, keptName);
+      try {
+        const st = lstatSync(keptAbs);
+        if (
+          !st.isSymbolicLink() &&
+          st.isFile() &&
+          isHostHookLegacyForwarder(readFileSync(keptAbs, "utf8"))
+        ) {
+          effectiveKeep.add(HOST_HOOK_OUTER_STABLE_NAME);
+          break;
+        }
+      } catch {
+        /* unreadable or absent kept file */
+      }
+    }
+  }
   const removed: string[] = [];
   for (const name of readdirSync(dirAbs)) {
     if (!HOST_HOOK_OUTER_FILE_RE.test(name)) continue;
-    if (keep.has(name)) continue;
+    if (effectiveKeep.has(name)) continue;
     const rel = `${dirRel}/${name}`;
     const abs = join(projectRoot, rel);
     if (
