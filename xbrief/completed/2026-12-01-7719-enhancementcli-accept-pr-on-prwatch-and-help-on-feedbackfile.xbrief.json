@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7719",
-    "updated": "2026-12-01T03:03:08Z"
+    "updated": "2026-12-01T04:03:15Z"
   },
   "plan": {
     "title": "enhancement(cli): accept --pr on pr:watch and --help on feedback:file",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "enhancement(cli): accept --pr on pr:watch and --help on feedback:file",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7719",
@@ -16,13 +16,27 @@
     "items": [
       {
         "title": "`deft pr:watch` accepts `--pr <N>` and `--pr=<N>` alongside positional `<N>`, rejecting missing, non-positive, or conflicting PR numbers with exit 2.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "182833161c3a27b2fc80aea50e84706b11483189",
+          "recorded_at": "2026-12-01T04:03:15Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "`deft feedback:file` accepts `--help` and `-h`, prints usage text, and exits 0 without invoking network or issue creation.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "182833161c3a27b2fc80aea50e84706b11483189",
+          "recorded_at": "2026-12-01T04:03:15Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -98,6 +112,36 @@
         "github_issue_id": 6710693347,
         "origin": "deftai/directive#7719",
         "id": "github.issue.6710693347"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "99111c0f8612721ab145db5edd35496b60277a80",
+        "prNumber": 7727,
+        "prBase": "master",
+        "mergeCommit": "182833161c3a27b2fc80aea50e84706b11483189",
+        "deliveryBranch": "master",
+        "deliveryCommit": "182833161c3a27b2fc80aea50e84706b11483189",
+        "verifiedAt": "2026-12-01T04:03:15Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7723,
+          7724
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-12-01T04:03:15Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-01T04:03:15Z"
       }
     },
     "acceptance": {
@@ -134,6 +178,6 @@
       "ambiguity_attestation": "none_found"
     },
     "id": "github.issue.6710693347",
-    "updated": "2026-12-01T03:03:08Z"
+    "updated": "2026-12-01T04:03:15Z"
   }
 }
