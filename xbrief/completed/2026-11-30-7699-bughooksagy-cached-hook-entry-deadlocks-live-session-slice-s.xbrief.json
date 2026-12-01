@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7699",
-    "updated": "2026-11-30T20:53:50Z"
+    "updated": "2026-12-01T03:04:40Z"
   },
   "plan": {
     "title": "bug(hooks,agy): cached hook entry deadlocks live session (slice s3-skew)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "bug(hooks,agy): cached hook entry deadlocks live session (slice s3-skew)",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7699",
@@ -17,18 +17,39 @@
     "items": [
       {
         "title": "Runtime versus pin first, then protocol skew. Before spawning `hook-bin.js`, the outer reads the pinned version (root `package.json`) and the installed runtime version. When they differ, the outer blocks with the existing `pin-mismatch` row and lets through the exact project install, as its missing-runtime admit does today, without spawning the installed `hook-bin.js`. When they match and the installed runtime is older than a named minimum-runtime-protocol constant in the outer, it blocks with a new row (\"Directive's hook files are newer than this project's pinned runtime; a person runs `directive install --repair`, or removes the untracked hook files\"). Otherwise unchanged. No new admit.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "05b5bc41b2cfdffc2a00aa651db47083105ebd5c",
+          "recorded_at": "2026-12-01T03:04:40Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "With runtime ≠ pin, the outer blocks with the `pin-mismatch` row, lets through exactly `npm install`, `npm ci` or `pnpm install --frozen-lockfile` at the project root (including on agy), and does not spawn the installed `hook-bin.js`.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "05b5bc41b2cfdffc2a00aa651db47083105ebd5c",
+          "recorded_at": "2026-12-01T03:04:40Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "With runtime = pin and runtime older than the minimum-runtime-protocol constant, every tool call blocks with the new skew row; with runtime = pin at or above it, behaviour is unchanged.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "05b5bc41b2cfdffc2a00aa651db47083105ebd5c",
+          "recorded_at": "2026-12-01T03:04:40Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "references": [
@@ -145,9 +166,40 @@
         "leanCommentId": 7289426881,
         "harvestDigest": "7060be678ae79dc20c3de3e7f0a002bd751f0aeb8e8f9351ce510e3822bfbcd4",
         "slice": "s3-skew"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "ce6d9750410328076753754aa952b9829d7dedce",
+        "prNumber": 7721,
+        "prBase": "master",
+        "mergeCommit": "05b5bc41b2cfdffc2a00aa651db47083105ebd5c",
+        "deliveryBranch": "master",
+        "deliveryCommit": "05b5bc41b2cfdffc2a00aa651db47083105ebd5c",
+        "verifiedAt": "2026-12-01T03:04:40Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7702,
+          7703,
+          7711
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-12-01T03:04:40Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-01T03:04:40Z"
       }
     },
     "id": "github.issue.6705918517",
-    "updated": "2026-11-30T20:53:50Z"
+    "updated": "2026-12-01T03:04:40Z"
   }
 }
