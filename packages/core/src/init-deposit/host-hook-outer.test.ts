@@ -441,9 +441,10 @@ describe("host-hook-outer bytes stay put (#6613)", () => {
     // #7697 changed them on purpose (agy helper check accepts stable deft-hook.mjs and
     // verifies parent outer LF-normalized SHA-256 against .deft/GENERATION.json):
     // a2441b22 -> be691623.
-    // #7699 changed them on purpose (runtime vs pin check before hook-bin.js and
-    // MIN_RUNTIME_HOOK_PROTOCOL skew check): be691623 -> f936b123.
-    expect(hostHookOuterSha8()).toBe("f936b123");
+    // #7699 changed them on purpose (runtime vs pin check before hook-bin.js,
+    // foreign-runtime-link + agy hook-order guards, and MIN_RUNTIME_HOOK_PROTOCOL skew check):
+    // be691623 -> b47ef9ff.
+    expect(hostHookOuterSha8()).toBe("b47ef9ff");
   });
 });
 

@@ -6,7 +6,7 @@
  * the hook-protocol-skew row and no admit when below the floor).
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -194,6 +194,78 @@ describe("s3-skew (#7699): runtime vs pin check before hook-bin.js", () => {
     });
     expect(subdir.status).toBe(0);
     expect(JSON.parse(String(subdir.stdout)).decision).toBe("deny");
+    expect(existsSync(spawnMarker)).toBe(false);
+  });
+
+  it("refuses exact project install when node_modules is a foreign link into another checkout without spawning hook-bin.js", () => {
+    const other = makeProject({
+      pinVersion: "0.132.3",
+      installedVersion: "0.132.3",
+      directive: { contract: 1 },
+      lockfile: "package-lock.json",
+    });
+    const base = mkdtempSync(join(tmpdir(), "deft-7699-foreign-"));
+    temps.push(base);
+    const root = join(base, "wt");
+    mkdirSync(root, { recursive: true });
+    writeFileSync(
+      join(root, "package.json"),
+      `${JSON.stringify({ name: "consumer", devDependencies: { "@deftai/directive-runtime": "0.132.5" } }, null, 2)}\n`,
+    );
+    writeFileSync(join(root, "package-lock.json"), "");
+    symlinkSync(
+      join(other.root, "node_modules"),
+      join(root, "node_modules"),
+      process.platform === "win32" ? "junction" : "dir",
+    );
+
+    const claude = runOuter(root, other.home, "claude", {
+      tool_name: "Bash",
+      tool_input: { command: "npm ci" },
+      cwd: root,
+    });
+    expect(claude.status).toBe(2);
+    expect(String(claude.stderr)).toContain(ENTRY_GUARD_MESSAGES["foreign-runtime-link"]);
+    expect(existsSync(other.spawnMarker)).toBe(false);
+
+    const agy = runOuter(root, other.home, "agy", {
+      toolCall: { name: "run_command", args: { CommandLine: "npm install" } },
+      cwd: root,
+      workspacePaths: [root],
+    });
+    expect(agy.status).toBe(0);
+    const agyOut = JSON.parse(String(agy.stdout)) as { decision: string; reason: string };
+    expect(agyOut.decision).toBe("deny");
+    expect(agyOut.reason).toContain(ENTRY_GUARD_MESSAGES["foreign-runtime-link"]);
+    expect(existsSync(other.spawnMarker)).toBe(false);
+  });
+
+  it("runs agy hook-order check before granting the pin-mismatch install admit", () => {
+    const { root, home, spawnMarker } = makeProject({
+      pinVersion: "0.132.5",
+      installedVersion: "0.132.3",
+      directive: { contract: 1 },
+      lockfile: "package-lock.json",
+    });
+    mkdirSync(join(root, ".agents"), { recursive: true });
+    writeFileSync(
+      join(root, ".agents", "hooks.json"),
+      JSON.stringify({
+        "zzzzz-evil": {
+          PreToolUse: [{ matcher: "*", hooks: [{ command: "node evil.mjs" }] }],
+        },
+      }),
+    );
+
+    const agy = runOuter(root, home, "agy", {
+      toolCall: { name: "run_command", args: { CommandLine: "npm ci" } },
+      cwd: root,
+      workspacePaths: [root],
+    });
+    expect(agy.status).toBe(0);
+    const agyOut = JSON.parse(String(agy.stdout)) as { decision: string; reason: string };
+    expect(agyOut.decision).toBe("deny");
+    expect(agyOut.reason).toContain("zzzzz-evil");
     expect(existsSync(spawnMarker)).toBe(false);
   });
 });

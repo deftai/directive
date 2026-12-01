@@ -903,6 +903,7 @@ export const HOST_HOOK_PROTOCOL_SKEW_REASON = ENTRY_GUARD_MESSAGES["hook-protoco
 export function hostHookOuterSource(options?: { readonly minRuntimeProtocol?: number }): string {
   const guidance = HOST_HOOK_MISSING_PIN_PROJECT_PM_GUIDANCE;
   const pinMismatchRow = ENTRY_GUARD_MESSAGES["pin-mismatch"];
+  const foreignLinkReason = ENTRY_GUARD_MESSAGES["foreign-runtime-link"];
   const skewReason = HOST_HOOK_PROTOCOL_SKEW_REASON;
   const minRuntimeProtocol = options?.minRuntimeProtocol ?? MIN_RUNTIME_HOOK_PROTOCOL;
   const nondecision = HOST_HOOK_NONDECISION_REASON;
@@ -918,10 +919,10 @@ export function hostHookOuterSource(options?: { readonly minRuntimeProtocol?: nu
 /**
  * Directive host-hook outer (v261027 / #5994 / #6122 / #6201 / #6620 / #6740 / #7275 / #7699).
  * Node built-ins only. Shared entry order: valid kill record → runtime missing
- * (admit exact project install on tool.before; else block) → runtime vs pin
- * (admit exact project install on tool.before; else block without spawning
- * hook-bin.js) → runtime protocol skew (block, no admit) → spawn pin
- * hook-bin.js with the kill-switch reader flag.
+ * (admit exact project install on tool.before; else block) → agy hook-order +
+ * foreign-runtime-link check → runtime vs pin (admit exact project install on
+ * tool.before; else block without spawning hook-bin.js) → runtime protocol skew
+ * (block, no admit) → spawn pin hook-bin.js with the kill-switch reader flag.
  * A bare root flag file turns nothing off; it gets one warning.
  * Any failure on tool.before blocks the tool call in the host's own form.
  */
@@ -934,6 +935,7 @@ import { spawnSync } from "node:child_process";
 
 const GUIDANCE = ${JSON.stringify(guidance)};
 const PIN_MISMATCH_ROW = ${JSON.stringify(pinMismatchRow)};
+const FOREIGN_LINK_REASON = ${JSON.stringify(foreignLinkReason)};
 const PROTOCOL_SKEW_REASON = ${JSON.stringify(skewReason)};
 const MIN_RUNTIME_HOOK_PROTOCOL = ${JSON.stringify(minRuntimeProtocol)};
 const NONDECISION = ${JSON.stringify(nondecision)};
@@ -1240,6 +1242,24 @@ function readInstalledRuntimeMeta(projectRoot) {
   return { version, protocol };
 }
 
+function isForeignRuntimeLink(projectRoot) {
+  const nmPath = join(projectRoot, "node_modules");
+  const rtDir = join(nmPath, "@deftai", "directive-runtime");
+  try {
+    const nmReal = realpathSync(nmPath);
+    const expectedNm = join(realpathSync(projectRoot), "node_modules");
+    if (agyKey(nmReal) !== agyKey(expectedNm)) return true;
+    for (const candidate of [rtDir, join(rtDir, "dist", "hook-bin.js")]) {
+      const targetReal = realpathSync(candidate);
+      const rel = relative(agyKey(nmReal), agyKey(targetReal));
+      if (rel.startsWith("..") || isAbsolute(rel)) return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 /** Directories that prove where a shell tool call runs (#6313 / #7275). */
 function shellRunDirectories(host, payload) {
   const input = asRecord(payload);
@@ -1345,6 +1365,20 @@ if (!existsSync(pin)) {
   blockToolCall(host, event, GUIDANCE.replace("{install}", () => installCommand(runRoot)));
 }
 
+// agy runs hooks in hook-name order and the last overwrite wins (#7378): check on
+// every call before granting any pin-mismatch install admit or running hook-bin.js.
+if (agyToolBefore) {
+  const agyFindings = agyHookOrderPayloadFindings(agyPayload);
+  if (agyFindings.length > 0) blockToolCall(host, event, agyHookOrderDenial(agyFindings));
+}
+
+// Foreign runtime link (#6185): refuse before pin-mismatch install admit and
+// without spawning the stale runtime when node_modules or directive-runtime
+// resolves outside this checkout's own node_modules.
+if (isForeignRuntimeLink(runRoot)) {
+  blockToolCall(host, event, FOREIGN_LINK_REASON);
+}
+
 // Runtime versus pin first, then protocol skew (#7560 / #7699): check before
 // spawning hook-bin.js so a mismatched install admits the exact project install
 // without running the stale runtime, and a matching runtime below the protocol
@@ -1378,13 +1412,6 @@ if (pinnedVersion !== null && installedRuntime !== null) {
     if (warning.length > 0) process.stderr.write(warning + "\\n");
     blockToolCall(host, event, PROTOCOL_SKEW_REASON);
   }
-}
-
-// agy runs hooks in hook-name order and the last overwrite wins (#7378): check on
-// every call that no foreign PreToolUse hook runs at or after Directive's entry.
-if (agyToolBefore) {
-  const agyFindings = agyHookOrderPayloadFindings(agyPayload);
-  if (agyFindings.length > 0) blockToolCall(host, event, agyHookOrderDenial(agyFindings));
 }
 
 // A helper call names the parent as the project root, so the runtime never selects the
