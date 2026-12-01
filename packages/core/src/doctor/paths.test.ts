@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { resolveFrameworkRootForProject } from "./paths.js";
+import { resolveFrameworkRootForProject, resolveVersion } from "./paths.js";
 
 describe("resolveFrameworkRootForProject (#2146)", () => {
   const created: string[] = [];
@@ -60,5 +60,67 @@ describe("resolveFrameworkRootForProject (#2146)", () => {
     );
     mkdirSync(join(project, ".deft", "core"), { recursive: true });
     expect(resolveFrameworkRootForProject(project)).toBe(project);
+  });
+});
+
+describe("resolveVersion (#7722)", () => {
+  const created: string[] = [];
+
+  afterEach(() => {
+    for (const dir of created.splice(0)) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    vi.restoreAllMocks();
+  });
+
+  function freshDir(): string {
+    const dir = mkdtempSync(join(tmpdir(), "resolve-version-"));
+    created.push(dir);
+    return dir;
+  }
+
+  it("falls back to frameworkRoot/package.json version when VERSION and .deft-version are absent", () => {
+    const root = freshDir();
+    const emptyCwd = freshDir();
+    vi.spyOn(process, "cwd").mockReturnValue(emptyCwd);
+    writeFileSync(
+      join(root, "package.json"),
+      JSON.stringify({ name: "@deftai/directive-runtime", version: "0.132.4" }),
+      "utf8",
+    );
+    expect(resolveVersion(root)).toBe("0.132.4");
+  });
+
+  it("keeps VERSION precedence over package.json", () => {
+    const root = freshDir();
+    const emptyCwd = freshDir();
+    vi.spyOn(process, "cwd").mockReturnValue(emptyCwd);
+    writeFileSync(join(root, "VERSION"), "9.9.9\n", "utf8");
+    writeFileSync(join(root, "package.json"), JSON.stringify({ version: "0.132.4" }), "utf8");
+    expect(resolveVersion(root)).toBe("9.9.9");
+  });
+
+  it("ignores 0.0.0, blank, non-string, and malformed package.json versions and returns dev", () => {
+    const emptyCwd = freshDir();
+    vi.spyOn(process, "cwd").mockReturnValue(emptyCwd);
+
+    const zero = freshDir();
+    writeFileSync(join(zero, "package.json"), JSON.stringify({ version: "0.0.0" }), "utf8");
+    expect(resolveVersion(zero)).toBe("dev");
+
+    const blank = freshDir();
+    writeFileSync(join(blank, "package.json"), JSON.stringify({ version: "   " }), "utf8");
+    expect(resolveVersion(blank)).toBe("dev");
+
+    const nonString = freshDir();
+    writeFileSync(join(nonString, "package.json"), JSON.stringify({ version: 123 }), "utf8");
+    expect(resolveVersion(nonString)).toBe("dev");
+
+    const broken = freshDir();
+    writeFileSync(join(broken, "package.json"), "{not json", "utf8");
+    expect(resolveVersion(broken)).toBe("dev");
+
+    const empty = freshDir();
+    expect(resolveVersion(empty)).toBe("dev");
   });
 });

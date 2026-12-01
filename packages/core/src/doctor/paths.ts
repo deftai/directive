@@ -26,11 +26,31 @@ export function resolveVersion(frameworkRoot?: string): string {
   for (const cand of candidates) {
     try {
       if (existsSync(cand)) {
-        return readFileSync(cand, "utf8").trim();
+        const value = readFileSync(cand, "utf8").trim();
+        if (value.length > 0) {
+          return value;
+        }
       }
     } catch {
       // continue
     }
+  }
+  const pkgPath = join(root, "package.json");
+  try {
+    if (existsSync(pkgPath)) {
+      const parsed: unknown = JSON.parse(readFileSync(pkgPath, "utf8"));
+      if (typeof parsed === "object" && parsed !== null && "version" in parsed) {
+        const raw = (parsed as { version?: unknown }).version;
+        if (typeof raw === "string") {
+          const trimmed = raw.trim();
+          if (trimmed.length > 0 && trimmed !== "0.0.0") {
+            return trimmed;
+          }
+        }
+      }
+    }
+  } catch {
+    // continue
   }
   return "dev";
 }
