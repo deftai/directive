@@ -480,6 +480,57 @@ describe("dispatcher plan.policy.hookEnforcement (#7745)", () => {
     expect(loadGrant(root, "g-single-7745")?.semantics.usedAt).not.toBeNull();
   });
 
+  it("keeps destructive-git denied on compound launcher commands in advisory mode (Greptile P1)", () => {
+    const root = createRepo();
+    const d = decideHook({
+      host: "claude",
+      event: "tool.before",
+      projectRoot: root,
+      payload: {
+        tool_name: "Bash",
+        tool_input: { command: 'git reset --hard HEAD~1; codex exec "review"' },
+      },
+      environ: {},
+    });
+    expect(d.verdict).toBe("deny");
+    expect(d.code).toBe("git-destructive-deny");
+  });
+
+  it("checks runtimeAuthority.denyPaths against the admitted linked worktree root in advisory mode (Greptile P1)", () => {
+    const root = createRepo();
+    execFileSync("git", ["-C", root, "config", "user.email", "t@t.local"]);
+    execFileSync("git", ["-C", root, "config", "user.name", "T"]);
+    writeFileSync(join(root, "README.md"), "init\n", "utf8");
+    execFileSync("git", ["-C", root, "add", "-A"]);
+    execFileSync("git", ["-C", root, "commit", "-q", "-m", "init"]);
+
+    const wtParent = mkdtempSync(join(tmpdir(), "deft-hook-enf-wt-"));
+    temps.push(wtParent);
+    const siblingWt = join(wtParent, "sibling-wt");
+    execFileSync("git", ["-C", root, "worktree", "add", "-q", "-b", "feature/sibling", siblingWt]);
+
+    const secretInSibling = resolve(siblingWt, "src", "secret.ts");
+    const d = decideHook(
+      {
+        host: "claude",
+        event: "tool.before",
+        projectRoot: root,
+        payload: writePayload("claude", secretInSibling),
+        environ: {},
+      },
+      {
+        loadRuntimeAuthority: () => ({
+          enabled: true,
+          denyPaths: ["src/secret.ts"],
+          allowPaths: [],
+          scopes: { edits: true, push: true, merge: true },
+        }),
+      },
+    );
+    expect(d.verdict).toBe("deny");
+    expect(d.code).toBe("runtime-policy-deny-path");
+  });
+
   it("keeps full fail-closed denials when plan.policy.hookEnforcement is explicitly strict", () => {
     const root = createRepo({ hookEnforcement: "strict" });
     const target = resolve(root, "src", "app.ts");

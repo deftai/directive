@@ -2199,6 +2199,15 @@ function authzForMutation(
   ) {
     ops = ["unknown", ...ops];
   }
+  // #7745: `policy:set-hook-enforcement` mutates authority-class policy.
+  // Classify as `"settings"` here so `authz/classify.ts` stays untouched (#4980).
+  if (
+    shellCommand !== null &&
+    !ops.includes("settings") &&
+    /\bpolicy[:\s]+set-hook-enforcement\b/i.test(shellCommand)
+  ) {
+    ops = [...ops, "settings"];
+  }
 
   // No classifiable authz ops (unrelated tools) — leave to other gates,
   // except corrupt state still fails closed on direct writes / classifiable shell.
@@ -5048,6 +5057,7 @@ function evaluateSafetyRailsBeforeAdvisoryAllow(
   input: HookDispatchInput,
   decision: HookDecision,
   seams: HookPolicySeams,
+  observation: DispatchObservation,
 ): HookDecision | null {
   const environ = input.environ ?? process.env;
   const toolName = decision.toolName ?? hookToolName(input.payload, input.host);
@@ -5064,7 +5074,15 @@ function evaluateSafetyRailsBeforeAdvisoryAllow(
   }
 
   const projectRoot = resolve(input.projectRoot);
-  const effectiveRoot = resolve(decision.projectRoot);
+  // #7745 Greptile P1: evaluate direct-write paths against the admitted
+  // linked worktree root (when target admission selected one), while still
+  // loading project policy and authz context from payloadRoot.
+  const effectiveRoot =
+    observation.effectiveRoots.length > 0
+      ? resolve(
+          observation.effectiveRoots[observation.effectiveRoots.length - 1] ?? decision.projectRoot,
+        )
+      : resolve(decision.projectRoot);
 
   if (isDirectWriteTool(toolName)) {
     const pendingConsume: string[] = [];
@@ -5150,6 +5168,13 @@ function evaluateSafetyRailsBeforeAdvisoryAllow(
           ),
         }
       : input;
+    // #7745 Greptile P1: compound launcher commands (e.g. `git reset --hard; codex exec ...`)
+    // return `spawn-not-ready` before `decideGitDestructive` runs; re-run the
+    // destructive-git rail here before converting any refusal to advisory allow.
+    if (isShellTool(shellToolName)) {
+      const destructive = decideGitDestructive(shellInput, shellToolName);
+      if (destructive !== null) return destructive;
+    }
     const pendingConsume: string[] = [];
     const authzDeny = authzForMutation(shellInput, shellToolName, seams, {
       isDirectWrite: false,
@@ -5204,12 +5229,13 @@ function applyHookEnforcementPolicy(
   decision: HookDecision,
   input: HookDispatchInput,
   seams: HookPolicySeams,
+  observation: DispatchObservation,
 ): HookDecision {
   if (decision.verdict !== "deny" || decision.event !== "tool.before") return decision;
   if (HOOK_ENFORCEMENT_SAFETY_RAIL_CODES.has(decision.code)) return decision;
   const resolved = (seams.resolveHookEnforcement ?? resolveHookEnforcement)(decision.projectRoot);
   if (resolved.mode !== "advisory") return decision;
-  const safetyDeny = evaluateSafetyRailsBeforeAdvisoryAllow(input, decision, seams);
+  const safetyDeny = evaluateSafetyRailsBeforeAdvisoryAllow(input, decision, seams, observation);
   if (safetyDeny !== null) return safetyDeny;
   const trimmed = decision.message.trim();
   const advisoryMessage = /\bWarning:/.test(trimmed)
@@ -5249,6 +5275,7 @@ function decideHookWithSignals(input: HookDispatchInput, seams: HookPolicySeams)
     routeHookDecision(landed, seams, observation),
     landed,
     seams,
+    observation,
   );
   // Skipped for the #3039 kill-switch and #2926 opt-out, which short-circuit
   // before any Directive enforcement runs — including this bookkeeping.
