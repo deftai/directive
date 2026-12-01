@@ -104,7 +104,7 @@ describe("stable host hook entry name (#7697 clauses 1, 5)", () => {
     }
 
     expect(readFileSync(join(root, ".agents/hooks.json"), "utf8")).toContain(
-      "node deft-hook.mjs --host agy --event tool.before",
+      JSON.stringify(agyHookCommand("tool.before")),
     );
     expect(readFileSync(join(root, ".claude/settings.json"), "utf8")).toContain(
       ".claude/deft-hook.mjs",

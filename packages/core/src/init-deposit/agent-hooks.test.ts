@@ -60,6 +60,7 @@ import {
   writeAgentHookDeposit,
 } from "./agent-hooks.js";
 import {
+  agyHookCommand,
   hostHookEntryPrefix,
   hostHookEntryText,
   hostHookOuterFileName,
@@ -1520,7 +1521,7 @@ describe("agy deposit, activation gate and doctor (#7347)", () => {
     expect(hooks["aaaa-user"]).toEqual(PRE);
     expect(isManagedAgyHookEntry(hooks[AGY_DIRECTIVE_HOOK_NAME])).toBe(true);
     expect(JSON.stringify(hooks[AGY_DIRECTIVE_HOOK_NAME])).toContain(
-      `node ${hostHookOuterFileName()} --host agy --event tool.before`,
+      JSON.stringify(agyHookCommand("tool.before")),
     );
     expect(existsSync(outerPath(root))).toBe(true);
     expect(inspectAgentHookDeposit(root).find((entry) => entry.host === "agy")?.status).toBe(

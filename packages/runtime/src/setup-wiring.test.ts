@@ -15,6 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  agyHookCommand,
   hostHookConfigEntryLines,
   hostHookEntryPrefix,
 } from "@deftai/directive-core/dist/init-deposit/host-hook-outer.js";
@@ -554,7 +555,7 @@ describe("agy host hooks and Claude SessionEnd on install and upgrade (#7438)", 
     runSetup({ operation: "install", from: "none", root });
     expect(Object.keys(readJson(root, AGY))).toEqual(["zzzz-directive"]);
     expect(readFileSync(join(root, AGY), "utf8")).toContain(
-      "node deft-hook.mjs --host agy --event tool.before",
+      JSON.stringify(agyHookCommand("tool.before")),
     );
     expect(existsSync(join(root, AGY_OUTER))).toBe(true);
     // Claude registers through the no-shell locator, so the event is one of its `args`.

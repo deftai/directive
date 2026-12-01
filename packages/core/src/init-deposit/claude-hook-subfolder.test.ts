@@ -10,11 +10,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { gitCheckoutTop, projectRootFromHookPayload } from "../hooks/dispatcher.js";
+import { formatEntryGuardMessage } from "../install-health/constants.js";
 import { isDirectiveHookCommand } from "../install-health/owned-paths.js";
 import { hasDirectiveWiringEvidence } from "../install-health/wiring.js";
 import { writeAgentHookDeposit } from "./agent-hooks.js";
 import {
-  HOST_HOOK_LOCATOR_NO_OUTER_MESSAGE,
   HOST_HOOK_LOCATOR_SOURCE,
   hostHookConfigEntryLines,
   hostHookEntryFields,
@@ -188,7 +188,7 @@ describe("Claude locator from any folder (#5959 / #6594)", () => {
     mkdirSync(join(top, "sub"));
     const run = runEntry(join(top, "sub"));
     expect(run.status).toBe(2);
-    expect(run.stderr).toContain(HOST_HOOK_LOCATOR_NO_OUTER_MESSAGE);
+    expect(run.stderr).toContain(formatEntryGuardMessage("missing-hook", { checkout: top }));
     expect(run.decision).toBeNull();
   });
 
@@ -201,7 +201,7 @@ describe("Claude locator from any folder (#5959 / #6594)", () => {
     mkdirSync(join(sub, "src"));
     const run = runEntry(join(sub, "src"));
     expect(run.status).toBe(2);
-    expect(run.stderr).toContain(HOST_HOOK_LOCATOR_NO_OUTER_MESSAGE);
+    expect(run.stderr).toContain(formatEntryGuardMessage("missing-hook", { checkout: sub }));
   });
 });
 

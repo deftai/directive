@@ -31,10 +31,30 @@
  * `homedir`, `join`, `resolve`, `relative`, `isAbsolute` and `createHash` in scope, and
  * `AGY_DIRECTIVE_HOOK_NAME` from the hook-order block.
  */
-export function agyHelperOuterSource(): string {
-  return String.raw`const AGY_WORKTREES_SEGMENTS = [".gemini", "antigravity-cli", "worktrees"];
-const AGY_OUTER_COMMAND_RE = /^node (?:\.\/)?(?:\.agents\/)?(deft-hook(?:-[a-f0-9]{8})?\.mjs)(?: --[A-Za-z0-9_.:=-]+(?: [A-Za-z0-9_.:=][A-Za-z0-9_.:=-]*)?)*$/;
+export function agyHelperOuterSource(agyLocatorSha256: string): string {
+  return (
+    `const AGY_WORKTREES_SEGMENTS = [".gemini", "antigravity-cli", "worktrees"];
+const AGY_LOCATOR_SHA256 = ${JSON.stringify(agyLocatorSha256)};
+const AGY_OUTER_COMMAND_RE = /^node (?:\\.\\/)?(?:\\.agents\\/)?(deft-hook(?:-[a-f0-9]{8})?\\.mjs)(?: --[A-Za-z0-9_.:=-]+(?: [A-Za-z0-9_.:=][A-Za-z0-9_.:=-]*)?)*$/;
+const AGY_LOCATOR_REST_RE = /^(?:\\.\\/)?(?:\\.agents\\/)?(deft-hook(?:-[a-f0-9]{8})?\\.mjs)(?: --[A-Za-z0-9_.:=-]+(?: [A-Za-z0-9_.:=][A-Za-z0-9_.:=-]*)?)*$/;
 
+function agyMatchOuterCommand(command) {
+  const trimmed = command.trim();
+  if (trimmed.startsWith('node -e "')) {
+    const endQuote = trimmed.indexOf('" -- ', 9);
+    if (endQuote > 9) {
+      const locatorSrc = trimmed.slice(9, endQuote);
+      const sha = createHash("sha256").update(locatorSrc, "utf8").digest("hex");
+      if (sha === AGY_LOCATOR_SHA256) {
+        return AGY_LOCATOR_REST_RE.exec(trimmed.slice(endQuote + 5));
+      }
+    }
+    return null;
+  }
+  return AGY_OUTER_COMMAND_RE.exec(trimmed);
+}
+` +
+    String.raw`
 function agyKey(p) {
   return process.platform === "win32" || process.platform === "darwin" ? p.toLowerCase() : p;
 }
@@ -143,7 +163,7 @@ function agyReadHookEntry(root) {
   const commands = agyEntryCommandTexts(entry);
   const names = new Set();
   for (const command of commands) {
-    const m = AGY_OUTER_COMMAND_RE.exec(command.trim());
+    const m = agyMatchOuterCommand(command);
     if (m === null || !/ --host agy(?: |$)/.test(command)) {
       return { err: "the " + AGY_DIRECTIVE_HOOK_NAME + " entry holds a command that is not a whole Directive agy outer command" };
     }
@@ -246,5 +266,6 @@ function agyHelperIntegrityProblem(parentRoot, helperRoot) {
     if (copy === null || !copy.equals(bytes)) return "the helper's outer hook file " + name + " differs from the parent's deposit";
   }
   return "";
-}`;
+}`
+  );
 }

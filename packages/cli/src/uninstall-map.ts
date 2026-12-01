@@ -173,13 +173,39 @@ function hasOnlyPlainFlags(args: readonly string[]): boolean {
 }
 
 /**
- * True when the whole command is Directive's agy outer: agy runs hooks from `.agents/`,
- * so the command names the bare file (`node deft-hook-<sha8>.mjs --host agy --event …`).
+ * SHA-256 of Directive's shell-safe agy hook locator expression (#7698 / s2-agy-entry),
+ * mirroring core `AGY_HOOK_LOCATOR_SHA256` (AC3.1: launcher cannot import core).
+ */
+export const AGY_HOOK_LOCATOR_SHA256 =
+  "9046f82d98bb7d8609b93f759c41906a8e49cc3d4913241cf84f001c999147ea";
+
+const AGY_LOCATOR_COMMAND_RE = /^node[ \t]+-e[ \t]+"([^"\r\n]+)"[ \t]+--[ \t]+(.+)$/;
+
+/**
+ * True when the whole command is Directive's agy outer: either the #7698
+ * shell-safe `node -e "<locator>" -- .agents/deft-hook.mjs --host agy --event …`
+ * form or the legacy bare `node deft-hook*.mjs --host agy --event …` form.
  * Mirrors core `isManagedAgyHookEntry` per command (AC3.1: no core import).
  */
 function isAgyOuterCommand(command: string): boolean {
   if (/[\r\n]/.test(command)) return false;
-  const tokens = command.trim().split(/[ \t]+/);
+  const trimmed = command.trim();
+  const locatorMatch = AGY_LOCATOR_COMMAND_RE.exec(trimmed);
+  if (locatorMatch !== null) {
+    const expr = locatorMatch[1] ?? "";
+    if (createHash("sha256").update(expr, "utf8").digest("hex") !== AGY_HOOK_LOCATOR_SHA256) {
+      return false;
+    }
+    const rest = (locatorMatch[2] ?? "").trim().split(/[ \t]+/);
+    const rel = (rest[0] ?? "").replace(/^\.\//, "");
+    if (!rel.startsWith(".agents/")) return false;
+    const file = rel.slice(".agents/".length);
+    if (!HOST_HOOK_OUTER_FILE_RE.test(file)) return false;
+    const args = rest.slice(1);
+    const host = args.indexOf("--host");
+    return host >= 0 && args[host + 1] === "agy" && hasOnlyPlainFlags(args);
+  }
+  const tokens = trimmed.split(/[ \t]+/);
   const target = (tokens[1] ?? "").replace(/^\.\//, "");
   if (tokens[0] !== "node" || !HOST_HOOK_OUTER_FILE_RE.test(target)) return false;
   const args = tokens.slice(2);
@@ -616,12 +642,16 @@ function object(value: unknown): Record<string, unknown> | null {
  * equal to core's.
  */
 export const DIRECTIVE_HOOK_LOCATOR_SHA256 =
-  "e3b58aa1a0311f26d8c74ff56ceb335f4653cabc09c979ef7b13403f12fd5d66";
+  "462cac8b3025374dde377ab7e2c394f2711fd95651e1cff7ea93411a3dc7238b";
+
+/** Prior locator hashes kept so uninstall cleans pre-#7698 Claude entries too. */
+const RETIRED_DIRECTIVE_HOOK_LOCATOR_SHA256S = new Set([
+  "e3b58aa1a0311f26d8c74ff56ceb335f4653cabc09c979ef7b13403f12fd5d66",
+]);
 
 function isDirectiveHookLocator(source: string): boolean {
-  return (
-    createHash("sha256").update(source, "utf8").digest("hex") === DIRECTIVE_HOOK_LOCATOR_SHA256
-  );
+  const hash = createHash("sha256").update(source, "utf8").digest("hex");
+  return hash === DIRECTIVE_HOOK_LOCATOR_SHA256 || RETIRED_DIRECTIVE_HOOK_LOCATOR_SHA256S.has(hash);
 }
 
 /**
