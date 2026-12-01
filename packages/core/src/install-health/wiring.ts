@@ -13,7 +13,9 @@ import { join } from "node:path";
 import { parseTaskfileIncludes } from "../check/consumer-gate-integrity.js";
 import { AGY_DIRECTIVE_HOOK_NAME } from "../hooks/classify/agy-hook-order.js";
 import {
+  HOST_HOOK_OUTER_STABLE_NAME,
   hostHookConfigEntryLines,
+  isHostHookLegacyForwarder,
   isHostHookOuterCommand,
   isManagedAgyHookEntry,
 } from "../init-deposit/host-hook-outer.js";
@@ -365,7 +367,7 @@ export const KILL_SWITCH_READER_REDEPOSIT =
   "Run `directive upgrade` (or `directive install --repair`) to redeposit it.";
 
 const OUTER_REL_PATTERN =
-  /(?:^|[\s"'`])((?:\.claude|\.cursor\/hooks|\.codex|\.grok\/hooks)\/deft-hook-[a-f0-9]{8}\.mjs)(?=[\s"'`]|$)/g;
+  /(?:^|[\s"'`])((?:\.claude|\.cursor\/hooks|\.codex|\.grok\/hooks|\.agents)\/deft-hook(?:-[a-f0-9]{8})?\.mjs)(?=[\s"'`]|$)/g;
 
 function defaultShowToplevel(projectRoot: string): string | null {
   try {
@@ -430,6 +432,18 @@ export function checkKillSwitchReaderMarkers(
         if (!isFile(outerPath)) continue;
         const outerText = readText(outerPath);
         if (outerText === null || outerText.includes(KILL_SWITCH_READER_FLAG)) continue;
+        if (isHostHookLegacyForwarder(outerText)) {
+          const slash = outerRel.lastIndexOf("/");
+          const siblingRel =
+            slash >= 0
+              ? `${outerRel.slice(0, slash)}/${HOST_HOOK_OUTER_STABLE_NAME}`
+              : HOST_HOOK_OUTER_STABLE_NAME;
+          const siblingPath = join(projectRoot, siblingRel);
+          if (isFile(siblingPath)) {
+            const siblingText = readText(siblingPath);
+            if (siblingText !== null && siblingText.includes(KILL_SWITCH_READER_FLAG)) continue;
+          }
+        }
         findings.push({
           rel: outerRel,
           message:

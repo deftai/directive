@@ -498,7 +498,7 @@ function outersOnDisk(root: string): string[] {
   for (const dir of HOST_HOOK_OUTER_DIRS) {
     if (!existsSync(join(root, dir))) continue;
     for (const name of readdirSync(join(root, dir))) {
-      if (/^deft-hook-[a-f0-9]{8}\.mjs$/.test(name)) out.push(`${dir}/${name}`);
+      if (/^deft-hook(?:-[a-f0-9]{8})?\.mjs$/.test(name)) out.push(`${dir}/${name}`);
     }
   }
   return out;
@@ -869,7 +869,7 @@ describe("v261027 .mjs outers through the launcher fallback (#6615 / AC11.4)", (
 
     for (const rel of HOST_HOOK_CONFIG_RELS) {
       const body = existsSync(join(root, rel)) ? readFileSync(join(root, rel), "utf8") : "";
-      expect(body, rel).not.toMatch(/deft-hook-[a-f0-9]{8}\.mjs/);
+      expect(body, rel).not.toMatch(/deft-hook(?:-[a-f0-9]{8})?\.mjs/);
     }
     expect(outersOnDisk(root)).toEqual([]);
     expect(existsSync(join(root, ".cursor", "hooks", "consumer-custom.mjs"))).toBe(true);
@@ -948,7 +948,7 @@ describe("v261027 .mjs outers through the launcher fallback (#6615 / AC11.4)", (
     const rel = join(root, ".codex", "hooks.json");
     const body = readFileSync(rel, "utf8");
     const chained = body.replace(
-      /("command": "node \.codex\/deft-hook-[a-f0-9]{8}\.mjs[^"]*)"/,
+      /("command": "node \.codex\/deft-hook(?:-[a-f0-9]{8})?\.mjs[^"]*)"/,
       '$1 && node scripts/check.mjs"',
     );
     expect(chained).not.toBe(body);

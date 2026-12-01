@@ -120,7 +120,7 @@ export const INSTALLER_OUTPUT_INVENTORY: readonly InstallerOutputInventoryEntry[
     id: "gitattributes-managed-wiring-lf",
     legacyOutputs: [".gitattributes # Deft managed wiring: LF lines (#5995)"],
     ovprTarget:
-      ".gitattributes managed block: LF for host commands, skills, .githooks, AGENTS.md and the deft-hook-*.mjs outers",
+      ".gitattributes managed block: LF for host commands, skills, .githooks, AGENTS.md and the deft-hook*.mjs outers",
     disposition: "retained",
     justification:
       "AC8.10 / AC9.1: Windows autocrlf checkouts keep Directive's committed files LF (#5995 / #6167).",
@@ -137,7 +137,7 @@ export const INSTALLER_OUTPUT_INVENTORY: readonly InstallerOutputInventoryEntry[
   {
     id: "prettierignore-hook-files",
     legacyOutputs: [],
-    ovprTarget: ".prettierignore **/deft-hook-*.mjs, only when the file already exists",
+    ovprTarget: ".prettierignore **/deft-hook*.mjs, only when the file already exists",
     disposition: "conditional",
     justification:
       "AC13.3: one managed line keeps the committed hook files out of the project's formatter check (#6167).",

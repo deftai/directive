@@ -162,7 +162,7 @@ interface ResolvedProbeHook {
 function registeredOuterNames(projectRoot: string, host: HookHost): Set<string> {
   try {
     const text = readFileSync(join(projectRoot, hostHookRegistrationRelPath(host)), "utf8");
-    return new Set(text.match(/deft-hook-[a-f0-9]{8}\.mjs/g) ?? []);
+    return new Set(text.match(/deft-hook(?:-[a-f0-9]{8})?\.mjs/g) ?? []);
   } catch {
     return new Set();
   }
@@ -181,6 +181,8 @@ function defaultResolveWiredHook(
       const present = names.find((name) => existsSync(join(dir, name)));
       return { script: join(dir, present ?? (names[0] as string)), source: "wired-outer" };
     }
+    const stable = join(dir, "deft-hook.mjs");
+    if (existsSync(stable)) return { script: stable, source: "wired-outer" };
     const outers = readdirSync(dir)
       .filter((name) => /^deft-hook-[0-9a-f]+\.mjs$/.test(name))
       .map((name) => ({ path: join(dir, name), mtimeMs: statSync(join(dir, name)).mtimeMs }))

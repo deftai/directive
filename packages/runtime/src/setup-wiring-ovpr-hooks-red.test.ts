@@ -132,7 +132,7 @@ describe("OVPR hooks red #5807 dual PreToolUse / stale deft-hook wrapper", () =>
         `matcher ${matcher} must have exactly one PreToolUse group after upgrade (#5807)`,
       ).toHaveLength(1);
       const command = forMatcher[0]?.hooks?.[0]?.command ?? "";
-      const isOuter = /deft-hook-[a-f0-9]{8}\.mjs/.test(command) && command.includes("--host grok");
+      const isOuter = /deft-hook\.mjs/.test(command) && command.includes("--host grok");
       expect(
         isOuter,
         `matcher ${matcher} command must be current .mjs outer (#5994 / #5807); got ${command}`,
@@ -143,11 +143,7 @@ describe("OVPR hooks red #5807 dual PreToolUse / stale deft-hook wrapper", () =>
     }
 
     expect(existsSync(join(root, ".grok/hooks/deft-pretooluse-wrapper.sh"))).toBe(false);
-    expect(
-      readdirSync(join(root, ".grok/hooks")).some(
-        (f) => f.startsWith("deft-hook-") && f.endsWith(".mjs"),
-      ),
-    ).toBe(true);
+    expect(readdirSync(join(root, ".grok/hooks")).some((f) => f === "deft-hook.mjs")).toBe(true);
   });
 
   it("preserves custom commands co-located with the Grok wrapper in one PreToolUse group (Greptile P1 #5886)", () => {
@@ -214,7 +210,7 @@ describe("OVPR hooks red #5807 dual PreToolUse / stale deft-hook wrapper", () =>
       customCmd,
     );
     expect(
-      mergeCommands.some((cmd) => /deft-hook-[a-f0-9]{8}\.mjs/.test(cmd)),
+      mergeCommands.some((cmd) => /deft-hook\.mjs/.test(cmd)),
       "merge must redeposit Grok .mjs outer",
     ).toBe(true);
 

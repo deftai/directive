@@ -16,12 +16,15 @@ import { assertDestinationNotSymlink } from "../fs/projection-containment.js";
 
 const RETIRED_CORE_GLOB = ".deft/core/**";
 
-/** `.gitattributes` lines the copied-layout writer deposited (#1430 / #5245 / #5463). */
+/** `.gitattributes` lines the copied-layout or pre-stable-name writer deposited (#1430 / #5245 / #5463 / #7697). */
 export const RETIRED_COPY_MODEL_GITATTRIBUTES_LINES: readonly string[] = [
   `${RETIRED_CORE_GLOB} text=auto eol=lf`,
   `${RETIRED_CORE_GLOB} linguist-generated=true`,
   `${RETIRED_CORE_GLOB} linguist-vendored=true`,
   `${RETIRED_CORE_GLOB} text eol=lf`,
+  ".claude/deft-hook-*.mjs text=auto eol=lf",
+  ".codex/deft-hook-*.mjs text=auto eol=lf",
+  ".cursor/hooks/deft-hook-*.mjs text=auto eol=lf",
 ];
 
 /** Starts of the comment lines written above the retired `.gitattributes` lines. */
@@ -46,11 +49,12 @@ export function isRetiredGitattributesLine(line: string): boolean {
   );
 }
 
-/** `.prettierignore` entries that covered the copied layout (#2534). */
+/** `.prettierignore` entries that covered the copied layout (#2534) or pre-stable-name hook glob (#7697). */
 export const RETIRED_PRETTIERIGNORE_LINES: readonly string[] = [
   ".deft/core/",
   ".deft/core",
   ".deft/core/**",
+  "**/deft-hook-*.mjs",
 ];
 
 /** Header Directive wrote above the retired `.prettierignore` entry (#2534). */
@@ -247,8 +251,11 @@ export function removeRetiredCopyModelLines(projectRoot: string): string[] {
   return changed;
 }
 
-/** The one `.prettierignore` line for Directive's committed hook files (AC13.3). */
-export const PRETTIERIGNORE_HOOK_FILES_LINE = "**/deft-hook-*.mjs";
+/** The one `.prettierignore` line for Directive's committed hook files (AC13.3 / #7697). */
+export const PRETTIERIGNORE_HOOK_FILES_LINE = "**/deft-hook*.mjs";
+
+/** Prior AC13.3 `.prettierignore` hook line replaced in place by {@link PRETTIERIGNORE_HOOK_FILES_LINE}. */
+const RETIRED_PRETTIERIGNORE_HOOK_FILES_LINE = "**/deft-hook-*.mjs";
 
 /** Header above {@link PRETTIERIGNORE_HOOK_FILES_LINE} (AC13.3). */
 export const PRETTIERIGNORE_MANAGED_HEADER =
@@ -256,12 +263,31 @@ export const PRETTIERIGNORE_MANAGED_HEADER =
 
 /**
  * `.prettierignore` text with the hook-file line under the managed header;
- * null when the line is already there (AC13.3).
+ * null when the line is already there and no retired hook glob remains (AC13.3).
  */
 export function addPrettierIgnoreHookLine(text: string): string | null {
   const { lines } = splitLines(text);
-  if (lines.some((line) => line.trim() === PRETTIERIGNORE_HOOK_FILES_LINE)) return null;
+  const hasCurrent = lines.some((line) => line.trim() === PRETTIERIGNORE_HOOK_FILES_LINE);
+  const hasRetiredHookLine = lines.some(
+    (line) => line.trim() === RETIRED_PRETTIERIGNORE_HOOK_FILES_LINE,
+  );
+  if (hasCurrent && !hasRetiredHookLine) return null;
   const eol = eolOf(text);
+  if (hasRetiredHookLine) {
+    let replaced = hasCurrent;
+    const out: string[] = [];
+    for (const line of lines) {
+      if (line.trim() === RETIRED_PRETTIERIGNORE_HOOK_FILES_LINE) {
+        if (!replaced) {
+          out.push(PRETTIERIGNORE_HOOK_FILES_LINE);
+          replaced = true;
+        }
+        continue;
+      }
+      out.push(line);
+    }
+    return joinLines(out, eol, true);
+  }
   const headerAt = lines.findIndex((line) => line.trim() === PRETTIERIGNORE_MANAGED_HEADER);
   let out: string[];
   if (headerAt >= 0) {

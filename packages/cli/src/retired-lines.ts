@@ -29,9 +29,12 @@ const RETIRED_GITATTRIBUTES_LINES = [
   `${CORE_GLOB} linguist-generated=true`,
   `${CORE_GLOB} linguist-vendored=true`,
   `${CORE_GLOB} text eol=lf`,
+  ".claude/deft-hook-*.mjs text=auto eol=lf",
+  ".codex/deft-hook-*.mjs text=auto eol=lf",
+  ".cursor/hooks/deft-hook-*.mjs text=auto eol=lf",
 ] as const;
 
-/** Core `MANAGED_WIRING_GITATTRIBUTES_LINES` (#5995). */
+/** Core `MANAGED_WIRING_GITATTRIBUTES_LINES` (#5995 / #7697). */
 const MANAGED_WIRING_GITATTRIBUTES_LINES = [
   ".claude/commands/** text=auto eol=lf",
   ".cursor/commands/** text=auto eol=lf",
@@ -45,9 +48,10 @@ const MANAGED_WIRING_GITATTRIBUTES_LINES = [
   ".githooks/** text=auto eol=lf",
   ".grok/hooks/** text=auto eol=lf",
   "AGENTS.md text=auto eol=lf",
-  ".claude/deft-hook-*.mjs text=auto eol=lf",
-  ".codex/deft-hook-*.mjs text=auto eol=lf",
-  ".cursor/hooks/deft-hook-*.mjs text=auto eol=lf",
+  ".agents/deft-hook*.mjs text=auto eol=lf",
+  ".claude/deft-hook*.mjs text=auto eol=lf",
+  ".codex/deft-hook*.mjs text=auto eol=lf",
+  ".cursor/hooks/deft-hook*.mjs text=auto eol=lf",
 ] as const;
 
 /** Every comment line core `gitattributesDepositComment` writes or wrote. */
@@ -70,6 +74,7 @@ const PRETTIERIGNORE_LINES = [
   ".deft/core/**",
   "# Deft framework: the vendored payload is outside the consumer Prettier gate (#2534).",
   "**/deft-hook-*.mjs",
+  "**/deft-hook*.mjs",
   "# Deft managed wiring: Directive's committed hook files are not formatted (AC13.3).",
 ] as const;
 

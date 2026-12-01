@@ -124,10 +124,10 @@ export const HOST_HOOK_OUTER_DIRS = [
   ".agents",
 ] as const;
 
-const HOST_HOOK_OUTER_FILE_RE = /^deft-hook-[a-f0-9]{8}\.mjs$/;
+const HOST_HOOK_OUTER_FILE_RE = /^deft-hook(?:-[a-f0-9]{8})?\.mjs$/;
 
 /** Any mention of an outer file name inside a host config's text. */
-const HOST_HOOK_OUTER_TEXT_RE = /deft-hook-[a-f0-9]{8}\.mjs/;
+const HOST_HOOK_OUTER_TEXT_RE = /deft-hook(?:-[a-f0-9]{8})?\.mjs/;
 
 /** True for `<host dir>/deft-hook-<sha8>.mjs` in one of the four host dirs. */
 function isHostHookOuterRel(rel: string): boolean {

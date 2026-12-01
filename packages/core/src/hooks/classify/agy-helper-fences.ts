@@ -200,7 +200,8 @@ function protectedReason(segs: readonly string[]): string | null {
   if (lower[0] === ".git") return "git metadata (.git)";
   if (lower[0] === ".deft") return "a .deft/ store";
   if (lower[0] === ".agents" && lower[1] === "hooks.json") return "a Directive hook file";
-  if ((lower[lower.length - 1] ?? "").startsWith("deft-hook-")) return "a Directive hook file";
+  const last = lower[lower.length - 1] ?? "";
+  if (last === "deft-hook.mjs" || last.startsWith("deft-hook-")) return "a Directive hook file";
   return null;
 }
 

@@ -22,8 +22,9 @@ import {
   hostHookEntryFields,
   hostHookEntryPrefix,
   hostHookEntryText,
-  hostHookOuterSha8,
+  hostHookLegacyForwarderSource,
   hostHookOuterSource,
+  isHostHookLegacyForwarder,
   NESTED_HOOK_TIMEOUT_SECONDS,
   NESTED_TOOL_BEFORE_TIMEOUT_SECONDS,
 } from "../init-deposit/agent-hooks.js";
@@ -869,8 +870,7 @@ function isPayloadRunPath(path: string): boolean {
 }
 
 function deftHookCommand(host: HookHost, event: string): string {
-  const sha8 = hostHookOuterSha8();
-  return `${hostHookEntryPrefix(host, sha8)} --host ${host} --event ${event}`;
+  return `${hostHookEntryPrefix(host)} --host ${host} --event ${event}`;
 }
 
 function hostForRegistrationPath(path: string): HookHost | null {
@@ -1263,7 +1263,7 @@ function isLegacyDirectiveHostMigration(
 }
 
 const HOST_HOOK_OUTER_PATH_RE =
-  /^\.(grok\/hooks|cursor\/hooks|claude|codex)\/deft-hook-[a-f0-9]{8}\.mjs$/;
+  /^\.(grok\/hooks|cursor\/hooks|claude|codex|agents)\/deft-hook(?:-[a-f0-9]{8})?\.mjs$/;
 
 function isHostHookOuterDepositPath(path: string): boolean {
   return HOST_HOOK_OUTER_PATH_RE.test(posixPath(path));
@@ -1335,9 +1335,10 @@ function proveHostRegistrationManagedProjectionInert(
  */
 function looksLikeHostHookOuterSource(text: string): boolean {
   return (
-    text.includes("Directive host-hook outer") &&
-    text.includes(".deft-directive-disable") &&
-    text.includes("hook-bin")
+    isHostHookLegacyForwarder(text) ||
+    (text.includes("Directive host-hook outer") &&
+      text.includes(".deft-directive-disable") &&
+      text.includes("hook-bin"))
   );
 }
 
@@ -1347,6 +1348,7 @@ function proveHostHookOuterDepositInert(
   runGit: (args: readonly string[], cwd: string) => GitRunResult,
 ): ClassifiedChange[] {
   const expected = hostHookOuterSource().replace(/\r\n/g, "\n");
+  const expectedForwarder = hostHookLegacyForwarderSource().replace(/\r\n/g, "\n");
   return changes.map((change) => {
     if (!isHostHookOuterDepositPath(change.path)) return change;
     if (change.classification === "inert") return change;
@@ -1362,7 +1364,8 @@ function proveHostHookOuterDepositInert(
     }
     const blob = readBlobText(runGit, input.projectRoot, input.headSha, change.path);
     if (!blob.ok) return change;
-    if (blob.text.replace(/\r\n/g, "\n") !== expected) return change;
+    const norm = blob.text.replace(/\r\n/g, "\n");
+    if (norm !== expected && norm !== expectedForwarder) return change;
     return {
       status: change.status,
       path: change.path,

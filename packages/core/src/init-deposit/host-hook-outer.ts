@@ -20,7 +20,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { containedRemove, containedRename, containedWrite } from "../fs/contained-write.js";
 import { agyHelperOuterSource } from "../hooks/classify/agy-helper-outer.js";
@@ -64,12 +64,44 @@ export const HOST_HOOK_MISSING_PIN_PROJECT_PM_GUIDANCE = `${ENTRY_GUARD_MESSAGES
 export const HOST_HOOK_OUTER_PIN_HOOK_BIN_REL =
   "node_modules/@deftai/directive-runtime/dist/hook-bin.js";
 
-/** Filename stem + content-hash suffix (AC9.1). */
-export function hostHookOuterFileName(sha8: string): string {
-  return `deft-hook-${sha8}.mjs`;
+/** Stable host-hook outer filename (AC9.1 / #7560 / #7697). */
+export const HOST_HOOK_OUTER_STABLE_NAME = "deft-hook.mjs";
+
+/** Legacy content-hashed outer filename (`deft-hook-<sha8>.mjs`). */
+export const HOST_HOOK_OUTER_LEGACY_RE = /^deft-hook-[a-f0-9]{8}\.mjs$/;
+
+/** Stable or legacy content-hashed outer filename (`deft-hook.mjs` or `deft-hook-<sha8>.mjs`). */
+export const HOST_HOOK_OUTER_FILE_RE = /^deft-hook(?:-[a-f0-9]{8})?\.mjs$/;
+
+/** Marker embedded in legacy `deft-hook-<sha8>.mjs` forwarders written on the switching run. */
+export const HOST_HOOK_LEGACY_FORWARDER_MARKER = "// deft-hook-legacy-forwarder:v1";
+
+/** True when `name` is the stable outer filename or a legacy `deft-hook-<sha8>.mjs` filename. */
+export function isHostHookOuterFileName(name: string): boolean {
+  return HOST_HOOK_OUTER_FILE_RE.test(name);
 }
 
-/** Deposit directory that holds `deft-hook-<sha8>.mjs` for `host` (#7349). */
+/** True when `name` is a legacy `deft-hook-<sha8>.mjs` filename. */
+export function isLegacyHostHookOuterFileName(name: string): boolean {
+  return HOST_HOOK_OUTER_LEGACY_RE.test(name);
+}
+
+/** True when `text` is a Directive legacy forwarder written on a switching upgrade/repair. */
+export function isHostHookLegacyForwarder(text: string): boolean {
+  return text.includes(HOST_HOOK_LEGACY_FORWARDER_MARKER);
+}
+
+/**
+ * Outer filename (AC9.1 / #7697): returns the stable `deft-hook.mjs` when `sha8`
+ * is omitted, or the legacy hashed `deft-hook-<sha8>.mjs` when a `sha8` is given.
+ */
+export function hostHookOuterFileName(sha8?: string): string {
+  return sha8 !== undefined && sha8.length > 0
+    ? `deft-hook-${sha8}.mjs`
+    : HOST_HOOK_OUTER_STABLE_NAME;
+}
+
+/** Deposit directory that holds `deft-hook.mjs` (and legacy forwarders) for `host` (#7349). */
 export function hostHookOuterDepositDir(host: HookHost): string {
   switch (host) {
     case "grok":
@@ -109,9 +141,9 @@ export function hostHookRegistrationRelPath(host: HookHost): string {
   }
 }
 
-/** Glob operators use when verifying leftover outers for `host` (#7349). */
+/** Glob operators use when verifying outer files for `host` (#7349 / #7697). */
 export function hostHookOuterGlobRel(host: HookHost): string {
-  return `${hostHookOuterDepositDir(host)}/deft-hook-*.mjs`;
+  return `${hostHookOuterDepositDir(host)}/deft-hook*.mjs`;
 }
 
 /**
@@ -128,14 +160,146 @@ export function hostHookRepairOptOutDisclosureBullet(host: HookHost = "claude"):
   return `rewrite or remove Directive host hooks when plan.policy.hostHooks opts out (${paths})`;
 }
 
-/** Deposit-relative path for the committed outer (per host). */
-export function hostHookOuterRelPath(host: HookHost, sha8: string): string {
+/** Deposit-relative path for the committed outer (stable `deft-hook.mjs` when `sha8` omitted). */
+export function hostHookOuterRelPath(host: HookHost, sha8?: string): string {
   return `${hostHookOuterDepositDir(host)}/${hostHookOuterFileName(sha8)}`;
 }
 
+let atomicOuterCounter = 0;
+
 /**
- * Delete every `deft-hook-<sha8>.mjs` under the host deposit dir (#7349).
- * Returns relative paths that were removed.
+ * Write a host-hook outer or forwarder atomically (temp file in the same dir + rename)
+ * under project containment (#7560 / #7697).
+ */
+export function writeHostHookOuterAtomic(
+  projectRoot: string,
+  relPath: string,
+  source: string,
+  mutationKind: "wrote" | "stripped" = "wrote",
+): void {
+  const root = resolve(projectRoot);
+  const absPath = join(root, relPath);
+  const parent = dirname(absPath);
+  atomicOuterCounter += 1;
+  const temporary = join(
+    parent,
+    `${basename(absPath)}.deft-${process.pid}-${atomicOuterCounter}.tmp`,
+  );
+  let renamed = false;
+  try {
+    containedWrite({
+      root,
+      target: temporary,
+      data: source,
+      mode: "replace",
+      mutation: { kind: mutationKind, path: relPath },
+    });
+    containedRename({
+      root,
+      from: temporary,
+      to: absPath,
+      mutation: false,
+    });
+    renamed = true;
+  } finally {
+    if (!renamed) {
+      try {
+        containedRemove({ root, target: temporary, mutation: false });
+      } catch {
+        /* best-effort cleanup */
+      }
+    }
+  }
+}
+
+/**
+ * List existing Directive outer/forwarder regular files (`deft-hook.mjs` and
+ * `deft-hook-<sha8>.mjs`) under `host`'s deposit dir, sorted POSIX-relative.
+ */
+export function listHostHookOuterFiles(projectRoot: string, host: HookHost): string[] {
+  const dirRel = hostHookOuterDepositDir(host);
+  const dirAbs = join(projectRoot, dirRel);
+  if (!existsSync(dirAbs)) return [];
+  const out: string[] = [];
+  for (const name of readdirSync(dirAbs)) {
+    if (!HOST_HOOK_OUTER_FILE_RE.test(name)) continue;
+    const rel = `${dirRel}/${name}`;
+    try {
+      const lst = lstatSync(join(projectRoot, rel));
+      if (!lst.isSymbolicLink() && lst.isFile()) out.push(rel);
+    } catch {
+      /* skip unreadable */
+    }
+  }
+  return out.sort();
+}
+
+export interface ReconcileLegacyOutersResult {
+  /** Legacy `deft-hook-<sha8>.mjs` files atomically rewritten as forwarders (switching run). */
+  readonly forwarded: string[];
+  /** Previously-forwarded `deft-hook-<sha8>.mjs` files removed because no registration names them. */
+  readonly removed: string[];
+}
+
+/**
+ * Reconcile legacy `deft-hook-<sha8>.mjs` files under `host`'s deposit dir (#7560 / #7697):
+ * - On the switching run (legacy file is not yet a forwarder): rewrite atomically as a
+ *   forwarder that runs sibling `deft-hook.mjs`; do NOT delete it.
+ * - On a later run (legacy file is already a forwarder): remove it when no registration in
+ *   `keep` names it, and report it in `removed`; keep and refresh if still referenced.
+ */
+export function reconcileLegacyHostHookOuters(
+  projectRoot: string,
+  host: HookHost,
+  keep: ReadonlySet<string> = new Set(),
+): ReconcileLegacyOutersResult {
+  const dirRel = hostHookOuterDepositDir(host);
+  const dirAbs = join(projectRoot, dirRel);
+  if (!existsSync(dirAbs)) return { forwarded: [], removed: [] };
+  const forwarderSource = hostHookLegacyForwarderSource();
+  const forwarderLf = forwarderSource.replace(/\r\n/g, "\n");
+  const forwarded: string[] = [];
+  const removed: string[] = [];
+  for (const name of readdirSync(dirAbs).sort()) {
+    if (!HOST_HOOK_OUTER_LEGACY_RE.test(name)) continue;
+    const rel = `${dirRel}/${name}`;
+    const abs = join(projectRoot, rel);
+    let prior: string;
+    try {
+      const lst = lstatSync(abs);
+      if (lst.isSymbolicLink() || !lst.isFile()) continue;
+      prior = readFileSync(abs, "utf8");
+    } catch {
+      continue;
+    }
+    if (isHostHookLegacyForwarder(prior)) {
+      if (!keep.has(name)) {
+        if (
+          containedRemove({
+            root: projectRoot,
+            target: abs,
+            mutation: { path: rel },
+          }).removed
+        ) {
+          removed.push(rel);
+        }
+      } else if (prior.replace(/\r\n/g, "\n") !== forwarderLf) {
+        writeHostHookOuterAtomic(projectRoot, rel, forwarderSource);
+        forwarded.push(rel);
+      }
+      continue;
+    }
+    // Switching run: rewrite pre-switch hashed outer atomically as a forwarder; never delete.
+    writeHostHookOuterAtomic(projectRoot, rel, forwarderSource);
+    forwarded.push(rel);
+  }
+  return { forwarded, removed };
+}
+
+/**
+ * Delete every `deft-hook.mjs` and `deft-hook-<sha8>.mjs` under the host deposit dir (#7349 / #7697).
+ * When a kept legacy filename is a forwarder on disk, also keep sibling `deft-hook.mjs` so the
+ * preserved registration does not lose its target. Returns relative paths that were removed.
  */
 export function removeHostHookOuterModules(
   projectRoot: string,
@@ -145,10 +309,30 @@ export function removeHostHookOuterModules(
   const dirRel = hostHookOuterDepositDir(host);
   const dirAbs = join(projectRoot, dirRel);
   if (!existsSync(dirAbs)) return [];
+  const effectiveKeep = new Set(keep);
+  if (!effectiveKeep.has(HOST_HOOK_OUTER_STABLE_NAME)) {
+    for (const keptName of keep) {
+      if (!HOST_HOOK_OUTER_LEGACY_RE.test(keptName)) continue;
+      const keptAbs = join(dirAbs, keptName);
+      try {
+        const st = lstatSync(keptAbs);
+        if (
+          !st.isSymbolicLink() &&
+          st.isFile() &&
+          isHostHookLegacyForwarder(readFileSync(keptAbs, "utf8"))
+        ) {
+          effectiveKeep.add(HOST_HOOK_OUTER_STABLE_NAME);
+          break;
+        }
+      } catch {
+        /* unreadable or absent kept file */
+      }
+    }
+  }
   const removed: string[] = [];
   for (const name of readdirSync(dirAbs)) {
-    if (!/^deft-hook-[a-f0-9]{8}\.mjs$/.test(name)) continue;
-    if (keep.has(name)) continue;
+    if (!HOST_HOOK_OUTER_FILE_RE.test(name)) continue;
+    if (effectiveKeep.has(name)) continue;
     const rel = `${dirRel}/${name}`;
     const abs = join(projectRoot, rel);
     if (
@@ -254,12 +438,20 @@ function stripCursorHostHookConfig(config: Record<string, unknown>): Record<stri
 }
 
 /**
- * agy hook command (#7347). agy runs a hook through the shell with the working
- * folder set to `.agents/` (observed, #7345 s01), so the outer path is the bare
- * file name, not `.agents/<file>`.
+ * agy hook command (#7347 / #7697). agy runs a hook through the shell with the
+ * working folder set to `.agents/` (observed, #7345 s01), so the outer path is
+ * the bare file name, not `.agents/<file>`.
  */
-export function agyHookCommand(sha8: string, event: "session.start" | "tool.before"): string {
-  return `node ${hostHookOuterFileName(sha8)} --host agy --event ${event}`;
+export function agyHookCommand(event: "session.start" | "tool.before"): string;
+export function agyHookCommand(sha8: string, event: "session.start" | "tool.before"): string;
+export function agyHookCommand(
+  sha8OrEvent: string,
+  maybeEvent?: "session.start" | "tool.before",
+): string {
+  if (maybeEvent === undefined) {
+    return `node ${HOST_HOOK_OUTER_STABLE_NAME} --host agy --event ${sha8OrEvent}`;
+  }
+  return `node ${hostHookOuterFileName(sha8OrEvent)} --host agy --event ${maybeEvent}`;
 }
 
 /**
@@ -284,12 +476,12 @@ export function agyEntryCommands(entry: unknown): string[] {
 }
 
 /**
- * A whole agy outer command: `node deft-hook-<sha8>.mjs` followed only by plain
- * `--flag [value]` pairs. A command chained after it (`&& …`, `;`, extra words) is not
- * Directive's, so install keeps it and uninstall never deletes it (#7438).
+ * A whole agy outer command: `node deft-hook.mjs` (or legacy `node deft-hook-<sha8>.mjs`)
+ * followed only by plain `--flag [value]` pairs. A command chained after it (`&& …`, `;`,
+ * extra words) is not Directive's, so install keeps it and uninstall never deletes it (#7438).
  */
 const AGY_OUTER_COMMAND_RE =
-  /^node (?:\.\/)?(?:\.agents\/)?deft-hook-[a-f0-9]{8}\.mjs(?: --[A-Za-z0-9_.:=-]+(?: [A-Za-z0-9_.:=][A-Za-z0-9_.:=-]*)?)*$/;
+  /^node (?:\.\/)?(?:\.agents\/)?deft-hook(?:-[a-f0-9]{8})?\.mjs(?: --[A-Za-z0-9_.:=-]+(?: [A-Za-z0-9_.:=][A-Za-z0-9_.:=-]*)?)*$/;
 
 /**
  * True when a named agy entry is Directive's: it has commands, and every one is
@@ -310,7 +502,7 @@ export function isManagedAgyHookEntry(entry: unknown): boolean {
 
 /** Outer file names a registration still names (a kept entry runs them). */
 export function referencedHostHookOuterNames(config: unknown): Set<string> {
-  const found = JSON.stringify(config ?? null).match(/deft-hook-[a-f0-9]{8}\.mjs/g);
+  const found = JSON.stringify(config ?? null).match(/deft-hook(?:-[a-f0-9]{8})?\.mjs/g);
   return new Set(found ?? []);
 }
 
@@ -446,17 +638,22 @@ export function stripHostHookRegistrationInPlace(
 }
 
 /** Registered command prefix: `node <rel>` (host/event args appended by callers). */
-export function hostHookOuterCommand(host: HookHost, sha8: string): string {
+export function hostHookOuterCommand(host: HookHost, sha8?: string): string {
   return `node ${hostHookOuterRelPath(host, sha8)}`;
 }
 
-export function hostHookOuterSha8(source: string = hostHookOuterSource()): string {
-  return createHash("sha256").update(source, "utf8").digest("hex").slice(0, 8);
+/** Full LF-normalized SHA-256 hex digest of the committed outer source (#7697). */
+export function hostHookOuterContentHash(source: string = hostHookOuterSource()): string {
+  return createHash("sha256").update(source.replace(/\r\n/g, "\n"), "utf8").digest("hex");
 }
 
-/** True when a registered command string is the v261027 `.mjs` outer form. */
+export function hostHookOuterSha8(source: string = hostHookOuterSource()): string {
+  return hostHookOuterContentHash(source).slice(0, 8);
+}
+
+/** True when a registered command string is the stable or legacy `.mjs` outer form. */
 export function isHostHookOuterCommand(commandText: string): boolean {
-  return /(?:^|[\s/])deft-hook-[a-f0-9]{8}\.mjs(?:\s|$)/.test(commandText);
+  return /(?:^|[\s/])deft-hook(?:-[a-f0-9]{8})?\.mjs(?:\s|$)/.test(commandText);
 }
 
 /**
@@ -501,7 +698,7 @@ export function hostHookUsesLocator(host: HookHost): boolean {
  * Registered entry prefix as text (host/event args appended by callers):
  * `node -e <locator> -- <rel>` for locator hosts, `node <rel>` otherwise.
  */
-export function hostHookEntryPrefix(host: HookHost, sha8: string): string {
+export function hostHookEntryPrefix(host: HookHost, sha8?: string): string {
   const rel = hostHookOuterRelPath(host, sha8);
   return hostHookUsesLocator(host) ? `${HOST_HOOK_LOCATOR_TEXT} ${rel}` : `node ${rel}`;
 }
@@ -578,6 +775,106 @@ export function hostHookConfigEntryLines(configText: string): string {
  * or malformed Grok output): the `hook-failed` row (#6201 / #6166).
  */
 export const HOST_HOOK_NONDECISION_REASON = ENTRY_GUARD_MESSAGES["hook-failed"];
+
+/**
+ * Legacy `deft-hook-<sha8>.mjs` forwarder written on the switching upgrade/repair (#7560 / #7697).
+ * Uses Node built-ins only, runs ONLY its sibling `deft-hook.mjs` with the same arguments,
+ * searches for nothing else, and blocks in the host's own form with the `missing-hook` row
+ * when sibling `deft-hook.mjs` is missing or not a regular file (never MODULE_NOT_FOUND, never allow).
+ */
+export function hostHookLegacyForwarderSource(): string {
+  const missingHook = ENTRY_GUARD_MESSAGES["missing-hook"];
+  const hookFailed = HOST_HOOK_NONDECISION_REASON;
+  return `#!/usr/bin/env node
+${HOST_HOOK_LEGACY_FORWARDER_MARKER}
+/**
+ * Legacy Directive host-hook forwarder (#7560 / #7697 / AC9.1).
+ * Node built-ins only. Runs only sibling deft-hook.mjs with the same arguments.
+ * Searches for nothing else and reads no registration file.
+ */
+import { existsSync, lstatSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const MISSING_HOOK = ${JSON.stringify(missingHook)};
+const HOOK_FAILED = ${JSON.stringify(hookFailed)};
+const STABLE_NAME = ${JSON.stringify(HOST_HOOK_OUTER_STABLE_NAME)};
+
+const here = dirname(fileURLToPath(import.meta.url));
+const target = join(here, STABLE_NAME);
+const argv = process.argv.slice(2);
+
+function parseArg(args, name) {
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === name && args[i + 1]) return args[i + 1];
+    if (args[i].startsWith(name + "=")) return args[i].slice(name.length + 1);
+  }
+  return "";
+}
+
+function findCheckout(start) {
+  let dir = resolve(start);
+  for (;;) {
+    if (existsSync(join(dir, ".git"))) return dir;
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  dir = resolve(start);
+  for (;;) {
+    if (existsSync(join(dir, "package.json"))) return dir;
+    const parent = dirname(dir);
+    if (parent === dir) return resolve(start, "..");
+    dir = parent;
+  }
+}
+
+function isRegularFile(path) {
+  try {
+    const lst = lstatSync(path);
+    return !lst.isSymbolicLink() && lst.isFile();
+  } catch {
+    return false;
+  }
+}
+
+function blockToolCall(host, event, reason) {
+  if (host === "agy" && event === "tool.before") {
+    process.stdout.write(JSON.stringify({ decision: "deny", reason }) + "\\n");
+    process.exit(0);
+  }
+  if (host === "grok") {
+    process.stdout.write(JSON.stringify({ decision: "deny", reason }) + "\\n");
+    process.exit(0);
+  }
+  if (event === "tool.before" && host === "cursor") {
+    process.stdout.write(
+      JSON.stringify({ permission: "deny", user_message: reason, agent_message: reason }) + "\\n",
+    );
+    process.exit(0);
+  }
+  process.stderr.write(reason + "\\n");
+  process.exit(event === "tool.before" ? 2 : 1);
+}
+
+const host = parseArg(argv, "--host");
+const event = parseArg(argv, "--event");
+const missingReason = MISSING_HOOK.replace("{checkout}", () => findCheckout(here));
+
+if (!isRegularFile(target)) {
+  blockToolCall(host, event, missingReason);
+}
+
+process.argv = [process.argv[0], target, ...argv];
+import(pathToFileURL(target).href).catch((err) => {
+  const code = err && typeof err === "object" ? err.code : "";
+  if (!isRegularFile(target) || code === "ERR_MODULE_NOT_FOUND" || code === "ENOENT") {
+    blockToolCall(host, event, missingReason);
+  }
+  blockToolCall(host, event, HOOK_FAILED + " (" + String(err) + ")");
+});
+`;
+}
 
 /**
  * Pure ESM outer source deposited under each host dir.

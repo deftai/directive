@@ -72,7 +72,9 @@ function fallbackLists(root: string): FallbackLists {
     outerPatterns: owned.filter(
       (p) =>
         p.pattern !== undefined &&
-        HOST_HOOK_OUTER_DIRS.some((dir) => p.path.startsWith(`${dir}/deft-hook-`)),
+        HOST_HOOK_OUTER_DIRS.some(
+          (dir) => p.path === `${dir}/deft-hook.mjs` || p.path.startsWith(`${dir}/deft-hook-`),
+        ),
     ),
   };
 }
@@ -448,7 +450,7 @@ export function runUninstall(options: { readonly root: string }): UninstallResul
     ...new Set([...deferredOuters, ...listHostHookOuters(root, fallback.outerPatterns)]),
   ];
   const stillRegistered = fallback.hostHookConfigs.filter((rel) =>
-    /deft-hook-[a-f0-9]{8}\.mjs/.test(readText(join(root, rel)) ?? ""),
+    /deft-hook(?:-[a-f0-9]{8})?\.mjs/.test(readText(join(root, rel)) ?? ""),
   );
   if (stillRegistered.length > 0) {
     remaining.push(...stillRegistered.map((rel) => `${rel}#hooks`));

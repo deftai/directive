@@ -126,16 +126,16 @@ Do not compose global-install + repair for any doctor red. `npm i -g @deftai/dir
 ### AC9.1 registered host hooks
 
 ```text
-Host (Grok / Claude / Cursor / Codex)
-  → node <host-deposit>/deft-hook-<sha8>.mjs --host … --event …
+Host (Grok / Claude / Cursor / Codex / agy)
+  → node <host-deposit>/deft-hook.mjs --host … --event …
        → entry guards (AC9.12)
        → load node_modules/@deftai/directive-runtime/dist/hook-bin.js
             → policy / allow-deny (dispatcher)   ← Scott ownership starts HERE
 ```
 
-Locked form:
+Locked form (amended v261130):
 
-- Committed per-host Node **`.mjs` outer** (e.g. `.grok/hooks/deft-hook-<sha8>.mjs`)
+- Committed per-host Node **`.mjs` outer** at one stable path `<host-deposit>/deft-hook.mjs` (e.g. `.grok/hooks/deft-hook.mjs`, `.agents/deft-hook.mjs`), written atomically (temp file + rename), with its LF-normalized SHA-256 recorded in `.deft/GENERATION.json`; the switching upgrade/repair turns existing legacy `deft-hook-<sha8>.mjs` files into Node-only forwarders to sibling `deft-hook.mjs` (never deleting them on the switching run; unreferenced forwarders are removed on a later run)
 - Node only — **no** shell `.sh` as registered command
 - **No** bare `deft-hook` on PATH as registered command
 - **No** direct registered `hook-bin.js` as the host command (direct pin registration cannot run guards when pin absent)

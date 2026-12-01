@@ -14,8 +14,9 @@
  *   the parent root, so a runtime or `node_modules/` copied into the helper is never run;
  * - denies when the parent's `.agents/hooks.json` is missing, unparseable, has no
  *   `zzzz-directive` entry, holds an entry that is not a whole Directive agy outer
- *   command, or names an outer file that is missing or whose bytes do not match its
- *   sha8 name;
+ *   command, or names an outer file that is missing or whose LF-normalized SHA-256
+ *   does not match the owned-path hash recorded in the parent's `.deft/GENERATION.json`
+ *   (missing, unreadable or mismatched record denies);
  * - denies when the helper's `zzzz-directive` entry, or any outer file it names, is not
  *   identical to the parent's;
  * - never admits the missing-pin install exception for a helper call;
@@ -32,7 +33,7 @@
  */
 export function agyHelperOuterSource(): string {
   return String.raw`const AGY_WORKTREES_SEGMENTS = [".gemini", "antigravity-cli", "worktrees"];
-const AGY_OUTER_COMMAND_RE = /^node (?:\.\/)?(?:\.agents\/)?(deft-hook-[a-f0-9]{8}\.mjs)(?: --[A-Za-z0-9_.:=-]+(?: [A-Za-z0-9_.:=][A-Za-z0-9_.:=-]*)?)*$/;
+const AGY_OUTER_COMMAND_RE = /^node (?:\.\/)?(?:\.agents\/)?(deft-hook(?:-[a-f0-9]{8})?\.mjs)(?: --[A-Za-z0-9_.:=-]+(?: [A-Za-z0-9_.:=][A-Za-z0-9_.:=-]*)?)*$/;
 
 function agyKey(p) {
   return process.platform === "win32" || process.platform === "darwin" ? p.toLowerCase() : p;
@@ -155,24 +156,85 @@ function agyReadHookEntry(root) {
 function agyReadOuterFile(root, name) {
   const path = join(root, ".agents", name);
   try {
-    if (!lstatSync(path).isFile()) return null;
+    const lst = lstatSync(path);
+    if (lst.isSymbolicLink() || !lst.isFile()) return null;
     return readFileSync(path);
   } catch {
     return null;
   }
 }
 
+function agyReadParentOuterHashes(parentRoot) {
+  const genPath = join(parentRoot, ".deft", "GENERATION.json");
+  let lst;
+  try {
+    lst = lstatSync(genPath);
+  } catch {
+    return { err: "the parent repo's .deft/GENERATION.json is missing or unreadable" };
+  }
+  if (lst.isSymbolicLink() || !lst.isFile()) {
+    return { err: "the parent repo's .deft/GENERATION.json is missing or not a regular file" };
+  }
+  let text;
+  try {
+    text = readFileSync(genPath, "utf8");
+  } catch {
+    return { err: "the parent repo's .deft/GENERATION.json is unreadable" };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { err: "the parent repo's .deft/GENERATION.json is not valid JSON" };
+  }
+  if (
+    parsed === null ||
+    typeof parsed !== "object" ||
+    Array.isArray(parsed) ||
+    !Array.isArray(parsed.ownership)
+  ) {
+    return { err: "the parent repo's .deft/GENERATION.json is missing a valid ownership record" };
+  }
+  const hashes = new Map();
+  for (const item of parsed.ownership) {
+    if (item === null || typeof item !== "object" || Array.isArray(item)) continue;
+    if (item.kind !== "whole-file") continue;
+    if (typeof item.path !== "string" || typeof item.fingerprint !== "string") continue;
+    const fp = item.fingerprint.trim().toLowerCase();
+    if (!/^[a-f0-9]{64}$/.test(fp)) continue;
+    const rel = item.path.trim().replace(/\\/g, "/").replace(/^\.\//, "");
+    hashes.set(rel, fp);
+  }
+  return { hashes };
+}
+
 /** "" when the parent registration and outer files are sound and the helper copy matches. */
 function agyHelperIntegrityProblem(parentRoot, helperRoot) {
   const parent = agyReadHookEntry(parentRoot);
   if (parent.err !== undefined) return "the parent repo's Directive hook is broken: " + parent.err;
+  const gen = agyReadParentOuterHashes(parentRoot);
+  if (gen.err !== undefined) return "the parent repo's Directive hook is broken: " + gen.err;
   const parentFiles = new Map();
-  for (const name of parent.names) {
+  const queue = [...parent.names];
+  const seen = new Set(queue);
+  for (let i = 0; i < queue.length; i++) {
+    const name = queue[i];
     const bytes = agyReadOuterFile(parentRoot, name);
     if (bytes === null) return "the parent repo's outer hook file " + name + " is missing or not a regular file";
-    const sha8 = createHash("sha256").update(bytes.toString("utf8").replace(/\r\n/g, "\n"), "utf8").digest("hex").slice(0, 8);
-    if (name !== "deft-hook-" + sha8 + ".mjs") return "the parent repo's outer hook file " + name + " does not match its name";
+    const text = bytes.toString("utf8");
+    const actualHash = createHash("sha256").update(text.replace(/\r\n/g, "\n"), "utf8").digest("hex");
+    const expectedHash = gen.hashes.get(".agents/" + name);
+    if (expectedHash === undefined) {
+      return "the parent repo's .deft/GENERATION.json has no hash record for .agents/" + name;
+    }
+    if (actualHash !== expectedHash) {
+      return "the parent repo's outer hook file " + name + " does not match the hash in .deft/GENERATION.json";
+    }
     parentFiles.set(name, bytes);
+    if (name !== "deft-hook.mjs" && text.includes("deft-hook-legacy-forwarder:v1") && !seen.has("deft-hook.mjs")) {
+      seen.add("deft-hook.mjs");
+      queue.push("deft-hook.mjs");
+    }
   }
   const helper = agyReadHookEntry(helperRoot);
   if (helper.err !== undefined) return "the helper's copy differs from the parent's deposit: " + helper.err;

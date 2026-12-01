@@ -260,13 +260,13 @@ const RETIRED_RELS = [
 
 const RETAINED_RELS = ["xbrief", ".deft/settings.json"] as const;
 
-const OUTER_FILE_RE = "deft-hook-[a-f0-9]{8}\\.mjs";
+const OUTER_FILE_RE = "deft-hook(?:-[a-f0-9]{8})?\\.mjs";
 
 function escapeRe(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/** Pattern for one host's committed `.mjs` outer (any sha8). */
+/** Pattern for one host's committed `.mjs` outer (stable `deft-hook.mjs` or legacy sha8). */
 export function hostHookOuterPathPattern(dir: string): RegExp {
   return new RegExp(`^${escapeRe(dir)}/${OUTER_FILE_RE}$`);
 }

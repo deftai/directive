@@ -78,7 +78,7 @@ describe("setup repair path in a framework source worktree (#6256 / D-029)", () 
     const first = ensureManagedPathGitattributes(worktree);
     expect(first.wrote).toBe(true);
     const attrs = readFileSync(join(worktree, ".gitattributes"), "utf8");
-    expect(attrs).toContain(".claude/deft-hook-*.mjs text=auto eol=lf");
+    expect(attrs).toContain(".claude/deft-hook*.mjs text=auto eol=lf");
     expect(attrs).not.toContain(".deft/core");
 
     git(worktree, ["add", ".gitattributes"]);

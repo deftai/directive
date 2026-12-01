@@ -21,7 +21,6 @@ import {
   hostHookEntryPrefix,
   hostHookEntryText,
   hostHookOuterRelPath,
-  hostHookOuterSha8,
   hostHookOuterSource,
 } from "./host-hook-outer.js";
 
@@ -30,8 +29,7 @@ afterEach(() => {
   for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-const SHA8 = hostHookOuterSha8();
-const OUTER_REL = hostHookOuterRelPath("claude", SHA8);
+const OUTER_REL = hostHookOuterRelPath("claude");
 
 function tempDir(prefix: string): string {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
@@ -74,7 +72,7 @@ function repo(): string {
 /** Run the registered Claude entry exactly as the host does (no shell). */
 function runEntry(cwd: string, event = "tool.before") {
   const fields = hostHookEntryFields(
-    `${hostHookEntryPrefix("claude", SHA8)} --host claude --event ${event}`,
+    `${hostHookEntryPrefix("claude")} --host claude --event ${event}`,
   );
   const result = spawnSync(
     fields.command === "node" ? process.execPath : fields.command,
@@ -96,14 +94,14 @@ function runEntry(cwd: string, event = "tool.before") {
 
 describe("Claude hook entry form (AC9.1 v261119)", () => {
   it("registers Claude as a no-shell locator and other hosts as node <rel>", () => {
-    expect(
-      hostHookEntryFields(`${hostHookEntryPrefix("claude", SHA8)} --host claude --event x`),
-    ).toEqual({
-      command: "node",
-      args: ["-e", HOST_HOOK_LOCATOR_SOURCE, "--", OUTER_REL, "--host", "claude", "--event", "x"],
-    });
+    expect(hostHookEntryFields(`${hostHookEntryPrefix("claude")} --host claude --event x`)).toEqual(
+      {
+        command: "node",
+        args: ["-e", HOST_HOOK_LOCATOR_SOURCE, "--", OUTER_REL, "--host", "claude", "--event", "x"],
+      },
+    );
     for (const host of ["codex", "grok", "cursor"] as const) {
-      expect(hostHookEntryPrefix(host, SHA8)).toBe(`node ${hostHookOuterRelPath(host, SHA8)}`);
+      expect(hostHookEntryPrefix(host)).toBe(`node ${hostHookOuterRelPath(host)}`);
     }
   });
 
@@ -116,9 +114,7 @@ describe("Claude hook entry form (AC9.1 v261119)", () => {
   });
 
   it("reads entries back as text; another node -e script is never Directive's", () => {
-    const fields = hostHookEntryFields(
-      `${hostHookEntryPrefix("claude", SHA8)} --host claude --event e`,
-    );
+    const fields = hostHookEntryFields(`${hostHookEntryPrefix("claude")} --host claude --event e`);
     expect(hostHookEntryText(fields)).toBe(
       `node -e <locator> -- ${OUTER_REL} --host claude --event e`,
     );

@@ -91,7 +91,7 @@ describe("hostHooks policy (#2752)", () => {
     const result = disableHostHooks(root, { host: "agy", confirm: true, actor: "test" });
     expect(result.exitCode).toBe(0);
     expect(result.changed).toBe(true);
-    expect(result.touchedPaths).toEqual([".agents/hooks.json", ".agents/deft-hook-*.mjs"]);
+    expect(result.touchedPaths).toEqual([".agents/hooks.json", ".agents/deft-hook*.mjs"]);
     expect(loadHostHooksPolicyFromProject(root).agy).toBe(false);
     expect(readFileSync(join(root, ".agents/hooks.json"), "utf8")).toBe(foreign);
   });
@@ -363,10 +363,10 @@ describe("hostHooks policy (#2752)", () => {
   it("exposes repair disclosure paths for Claude settings and outers (#7349 P3)", () => {
     expect(hostHookRepairDisclosurePaths("claude")).toEqual([
       ".claude/settings.json",
-      ".claude/deft-hook-*.mjs",
+      ".claude/deft-hook*.mjs",
     ]);
     expect(hostHookRepairOptOutDisclosureBullet("claude")).toContain(".claude/settings.json");
-    expect(hostHookRepairOptOutDisclosureBullet("claude")).toContain(".claude/deft-hook-*.mjs");
+    expect(hostHookRepairOptOutDisclosureBullet("claude")).toContain(".claude/deft-hook*.mjs");
   });
 
   it("returns config error when PROJECT-DEFINITION is missing", () => {

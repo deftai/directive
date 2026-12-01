@@ -17,7 +17,6 @@ import { join } from "node:path";
 import {
   hostHookConfigEntryLines,
   hostHookEntryPrefix,
-  hostHookOuterSha8,
 } from "@deftai/directive-core/dist/init-deposit/host-hook-outer.js";
 import { INSTALLATION_RECOVERY_GUIDANCE } from "@deftai/directive-core/dist/install-health/constants.js";
 import {
@@ -53,9 +52,8 @@ import {
 const TEMPS: string[] = [];
 const RUNTIME_PREFIX = "node_modules/@deftai/directive-runtime/";
 const HOOK_BIN = `node ${RUNTIME_PREFIX}dist/hook-bin.js`;
-const OUTER_SHA = hostHookOuterSha8();
 function outerCmd(host: "claude" | "cursor" | "codex" | "grok", event: string): string {
-  return `${hostHookEntryPrefix(host, OUTER_SHA)} --host ${host} --event ${event}`;
+  return `${hostHookEntryPrefix(host)} --host ${host} --event ${event}`;
 }
 
 function tempRoot(): string {
@@ -221,7 +219,7 @@ describe("runSetup package-relative wiring (Wave 2c / R9)", { timeout: 30_000 },
     expect(readFileSync(path!, "utf8")).toContain("Session routing");
   });
 
-  it("writes host hooks as node …/deft-hook-<sha8>.mjs (AC9.1 / #5994)", () => {
+  it("writes host hooks as node …/deft-hook.mjs (AC9.1 / #5994 / #7697)", () => {
     const root = tempRoot();
     runSetup({ operation: "install", from: "none", root });
     for (const rel of [
@@ -231,11 +229,11 @@ describe("runSetup package-relative wiring (Wave 2c / R9)", { timeout: 30_000 },
       ".grok/hooks/deft.json",
     ]) {
       const body = readFileSync(join(root, rel), "utf8");
-      expect(body).toMatch(/deft-hook-[a-f0-9]{8}\.mjs/);
+      expect(body).toMatch(/deft-hook\.mjs/);
       expect(body).not.toContain(HOOK_BIN);
       expect(body).not.toMatch(/(^|[\s"`'])deft-hook([\s"`']|$)/);
     }
-    expect(existsSync(join(root, `.cursor/hooks/deft-hook-${OUTER_SHA}.mjs`))).toBe(true);
+    expect(existsSync(join(root, ".cursor/hooks/deft-hook.mjs"))).toBe(true);
   });
 
   it("rewrites existing bare deft-hook entries (AC9.2)", () => {
@@ -529,7 +527,7 @@ describe("runSetup package-relative wiring (Wave 2c / R9)", { timeout: 30_000 },
 
 describe("agy host hooks and Claude SessionEnd on install and upgrade (#7438)", () => {
   const AGY = ".agents/hooks.json";
-  const AGY_OUTER = `.agents/deft-hook-${OUTER_SHA}.mjs`;
+  const AGY_OUTER = ".agents/deft-hook.mjs";
   const FOREIGN = {
     mine: { PreToolUse: [{ matcher: "x", hooks: [{ command: "node mine.mjs" }] }] },
   };
@@ -556,7 +554,7 @@ describe("agy host hooks and Claude SessionEnd on install and upgrade (#7438)", 
     runSetup({ operation: "install", from: "none", root });
     expect(Object.keys(readJson(root, AGY))).toEqual(["zzzz-directive"]);
     expect(readFileSync(join(root, AGY), "utf8")).toContain(
-      `node deft-hook-${OUTER_SHA}.mjs --host agy --event tool.before`,
+      "node deft-hook.mjs --host agy --event tool.before",
     );
     expect(existsSync(join(root, AGY_OUTER))).toBe(true);
     // Claude registers through the no-shell locator, so the event is one of its `args`.
@@ -632,7 +630,7 @@ describe("agy host hooks and Claude SessionEnd on install and upgrade (#7438)", 
                 matcher: "*",
                 hooks: [
                   {
-                    command: `node deft-hook-${OUTER_SHA}.mjs --host agy --event tool.before && node mine.mjs`,
+                    command: "node deft-hook.mjs --host agy --event tool.before && node mine.mjs",
                   },
                 ],
               },
