@@ -1669,8 +1669,8 @@ describe("checkDanglingNodeModulesLinks (#3749)", () => {
         },
         readlink: (p) =>
           p.endsWith("agent-toolkits")
-            ? "../../evolution/packages/agent-toolkits"
-            : "../../evolution/packages/rivet-os",
+            ? "../../../evolution/packages/agent-toolkits"
+            : "../../../evolution/packages/rivet-os",
         targetExists: () => false,
       });
       expect(result.status).toBe("fail");
@@ -1684,6 +1684,80 @@ describe("checkDanglingNodeModulesLinks (#3749)", () => {
         "@deftai/agent-toolkits",
         "@deftai/rivet-os",
       ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("still hard-fails nested bar/node_modules/<pkg> links into scratch worktrees even when root optionalDependencies declares <pkg> (#7732)", () => {
+    const root = mkdtempSync(join(tmpdir(), "deft-dangling-nested-opt-"));
+    try {
+      const worktreeRoot = join(root, ".deft-scratch", "worktrees", "wt-7732");
+      const nm = join(worktreeRoot, "node_modules");
+      const barDir = join(nm, "bar");
+      const barNm = join(barDir, "node_modules");
+      const pkgJson = JSON.stringify({
+        name: "consumer-app",
+        optionalDependencies: {
+          foo: "file:../evolution/packages/foo",
+        },
+      });
+      const result = checkDanglingNodeModulesLinks(worktreeRoot, {
+        packageManager: "npm",
+        isDir: (p) => p === worktreeRoot || p === nm || p === barDir || p === barNm,
+        readText: (p) => (p === join(worktreeRoot, "package.json") ? pkgJson : null),
+        readdirWithFileTypes: (dir) => {
+          if (dir === nm) {
+            return [{ name: "bar", isDirectory: () => true, isSymbolicLink: () => false }];
+          }
+          if (dir === barDir) {
+            return [{ name: "node_modules", isDirectory: () => true, isSymbolicLink: () => false }];
+          }
+          if (dir === barNm) {
+            return [{ name: "foo", isDirectory: () => false, isSymbolicLink: () => true }];
+          }
+          return [];
+        },
+        readlink: () => join(root, ".deft-scratch", "worktrees", "deleted-wt", "foo"),
+        targetExists: () => false,
+      });
+      expect(result.status).toBe("fail");
+      expect(isDoctorAdvisoryFail(result.name, result.data)).toBe(false);
+      expect(deriveExitCode([result], [])).toBe(1);
+      expect(result.detail).toContain("Broken install");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("still hard-fails a top-level optionalDependencies link pointing to a different scratch target than declared (#7732)", () => {
+    const root = mkdtempSync(join(tmpdir(), "deft-dangling-wrong-target-"));
+    try {
+      const worktreeRoot = join(root, ".deft-scratch", "worktrees", "wt-7732");
+      const nm = join(worktreeRoot, "node_modules");
+      const pkgJson = JSON.stringify({
+        name: "consumer-app",
+        optionalDependencies: {
+          foo: "file:../evolution/packages/foo",
+        },
+      });
+      const result = checkDanglingNodeModulesLinks(worktreeRoot, {
+        packageManager: "npm",
+        isDir: (p) => p === worktreeRoot || p === nm,
+        readText: (p) => (p === join(worktreeRoot, "package.json") ? pkgJson : null),
+        readdirWithFileTypes: (dir) => {
+          if (dir === nm) {
+            return [{ name: "foo", isDirectory: () => false, isSymbolicLink: () => true }];
+          }
+          return [];
+        },
+        readlink: () => join(root, ".deft-scratch", "worktrees", "other-deleted-wt", "foo"),
+        targetExists: () => false,
+      });
+      expect(result.status).toBe("fail");
+      expect(isDoctorAdvisoryFail(result.name, result.data)).toBe(false);
+      expect(deriveExitCode([result], [])).toBe(1);
+      expect(result.detail).toContain("Broken install");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

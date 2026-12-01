@@ -435,32 +435,46 @@ function isDirectivePackageLink(rel: string): boolean {
   return pkg === "@deftai/directive" || (pkg?.startsWith("@deftai/directive-") ?? false);
 }
 
+/** Normalize a resolved filesystem path for cross-platform equality comparison. */
+function normalizeResolvedTargetPath(targetPath: string, platform: NodeJS.Platform): string {
+  const resolved = resolvePath(targetPath).replace(/[\\/]+$/, "");
+  return platform === "win32" ? resolved.toLowerCase() : resolved;
+}
+
 /**
  * Read-only lookup of root `package.json` `optionalDependencies` entries whose
- * specifier uses a local `file:` path (#7732). Never mutates disk; returns an
- * empty set when `package.json` is absent or unreadable.
+ * specifier uses a local `file:` path, mapped to their resolved target path
+ * from `projectRoot` (#7732). Never mutates disk; returns an empty map when
+ * `package.json` is absent or unreadable.
  */
-function readOptionalFileDependencyNames(
+function readOptionalFileDependencyTargets(
   projectRoot: string,
   seams: DanglingNodeModulesLinksSeams,
-): ReadonlySet<string> {
+  platform: NodeJS.Platform,
+): ReadonlyMap<string, string> {
   const readTextForPkg = seams.readText ?? readTextSafe;
   const raw = readTextForPkg(join(projectRoot, "package.json"));
-  if (raw === null) return new Set();
+  if (raw === null) return new Map();
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return new Set();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return new Map();
     const optDeps = (parsed as Record<string, unknown>).optionalDependencies;
-    if (!optDeps || typeof optDeps !== "object" || Array.isArray(optDeps)) return new Set();
-    const names = new Set<string>();
+    if (!optDeps || typeof optDeps !== "object" || Array.isArray(optDeps)) return new Map();
+    const targets = new Map<string, string>();
     for (const [pkgName, spec] of Object.entries(optDeps as Record<string, unknown>)) {
-      if (typeof spec === "string" && spec.trim().toLowerCase().startsWith("file:")) {
-        names.add(pkgName);
-      }
+      if (typeof spec !== "string") continue;
+      const trimmed = spec.trim();
+      if (!trimmed.toLowerCase().startsWith("file:")) continue;
+      const relOrAbs = trimmed.slice("file:".length).trim();
+      if (relOrAbs.length === 0) continue;
+      const resolved = isAbsolute(relOrAbs)
+        ? normalizeResolvedTargetPath(relOrAbs, platform)
+        : normalizeResolvedTargetPath(resolvePath(projectRoot, relOrAbs), platform);
+      targets.set(pkgName, resolved);
     }
-    return names;
+    return targets;
   } catch {
-    return new Set();
+    return new Map();
   }
 }
 
@@ -559,19 +573,28 @@ export function checkDanglingNodeModulesLinks(
   // Directive package link (`@deftai/directive`, `@deftai/directive-runtime`,
   // legacy `@deftai/directive-*`) or an undeclared link into an agent scratch
   // worktree (#3749) is a broken install; other dangling links are advisory.
-  const optionalFileDeps = readOptionalFileDependencyNames(projectRoot, seams);
-  const isDeclaredOptionalFileDep = (rel: string): boolean => {
-    const pkg = extractPackageNameFromNodeModulesRel(rel);
-    return pkg !== null && optionalFileDeps.has(pkg);
+  const optionalFileTargets = readOptionalFileDependencyTargets(projectRoot, seams, platform);
+  const isDeclaredOptionalFileDep = (link: DanglingNodeModulesLink): boolean => {
+    // Only top-level `node_modules/<pkgName>` links belong to root
+    // `optionalDependencies`; nested `bar/node_modules/<pkgName>` copies belong
+    // to `bar` and must not inherit the root exemption (#7732 Greptile P1).
+    if (link.relativePath.includes("node_modules/")) return false;
+    const expectedTarget = optionalFileTargets.get(link.relativePath);
+    if (expectedTarget === undefined) return false;
+    const linkFullPath = join(nodeModulesRoot, link.relativePath);
+    const actualTarget = isAbsolute(link.target)
+      ? normalizeResolvedTargetPath(link.target, platform)
+      : normalizeResolvedTargetPath(resolvePath(dirname(linkFullPath), link.target), platform);
+    return actualTarget === expectedTarget;
   };
   const hard = dangling.filter(
     (d) =>
       isDirectivePackageLink(d.relativePath) ||
-      (d.agentScratchWorktreeTarget && !isDeclaredOptionalFileDep(d.relativePath)),
+      (d.agentScratchWorktreeTarget && !isDeclaredOptionalFileDep(d)),
   );
   if (hard.length === 0) {
     const optionalFileHits = dangling
-      .filter((d) => isDeclaredOptionalFileDep(d.relativePath))
+      .filter((d) => isDeclaredOptionalFileDep(d))
       .map((d) => d.relativePath);
     const optionalFileNote =
       optionalFileHits.length > 0
