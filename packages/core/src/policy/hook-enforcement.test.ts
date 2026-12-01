@@ -83,15 +83,44 @@ describe("plan.policy.hookEnforcement (#7745)", () => {
     const badMode = resolveHookEnforcementFromPlan({ policy: { hookEnforcement: "off" } });
     expect(badMode).toMatchObject({ mode: "strict", source: "default-on-error" });
     expect(badMode.error).toContain("advisory|strict");
+
+    for (const broken of [null, undefined, [], "broken", 42]) {
+      const res = resolveHookEnforcementFromPlan(broken);
+      expect(res, JSON.stringify(broken)).toMatchObject({
+        mode: "strict",
+        source: "default-on-error",
+      });
+    }
   });
 
-  it("defaults consumer repos with PROJECT-DEFINITION to advisory and missing/corrupt repos to strict", () => {
+  it("defaults consumer repos with PROJECT-DEFINITION to advisory and missing/corrupt/broken repos to strict", () => {
     const bare = tempDir();
     expect(resolveHookEnforcement(bare)).toEqual({
       mode: "strict",
       source: "no-project-definition",
       error: null,
     });
+    expect(inspectOnePolicy(FIELD_HOOK_ENFORCEMENT_CLI_ALIAS, bare)).toEqual({
+      name: FIELD_HOOK_ENFORCEMENT,
+      current: "strict",
+      default: "advisory",
+      source: "no-project-definition",
+    });
+    expect(inspectAllPolicies(bare).find((f) => f.name === FIELD_HOOK_ENFORCEMENT)).toEqual({
+      name: FIELD_HOOK_ENFORCEMENT,
+      current: "strict",
+      default: "advisory",
+      source: "no-project-definition",
+    });
+
+    for (const brokenJson of ['{"plan":[]}', '{"plan":"broken"}', '{"plan":null}', "{}"]) {
+      const broken = tempDir();
+      writePd(broken, brokenJson);
+      expect(resolveHookEnforcement(broken), brokenJson).toMatchObject({
+        mode: "strict",
+        source: "default-on-error",
+      });
+    }
 
     const consumer = tempDir();
     writePd(consumer, JSON.stringify({ xBRIEFInfo: { version: "0.8" }, plan: { title: "App" } }));

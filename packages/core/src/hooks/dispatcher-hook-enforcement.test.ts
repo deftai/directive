@@ -281,6 +281,107 @@ describe("dispatcher plan.policy.hookEnforcement (#7745)", () => {
     expect(readOnly.code).toBe("read-only-deny");
   });
 
+  it("enforces UAT, protected stores, and runtimeAuthority even when no ritual is fresh in advisory mode (#7745)", () => {
+    const root = createRepo();
+    const secret = resolve(root, "src", "secret.ts");
+    const protectedTarget = resolve(root, ".deft", "approved-scope", "foo.json");
+
+    // No fresh ritual (ritual-not-ready fires first), yet runtimeAuthority.denyPaths still denies.
+    const denyPathNoRitual = decideHook(
+      {
+        host: "claude",
+        event: "tool.before",
+        projectRoot: root,
+        payload: writePayload("claude", secret),
+        environ: {},
+      },
+      {
+        loadRuntimeAuthority: () => ({
+          enabled: true,
+          denyPaths: ["src/secret.ts"],
+          allowPaths: [],
+          scopes: { edits: true, push: true, merge: true },
+        }),
+      },
+    );
+    expect(denyPathNoRitual.verdict).toBe("deny");
+    expect(denyPathNoRitual.code).toBe("runtime-policy-deny-path");
+
+    // No fresh ritual, yet runtimeAuthority.scopes.edits=false still denies.
+    const denyScopeNoRitual = decideHook(
+      {
+        host: "claude",
+        event: "tool.before",
+        projectRoot: root,
+        payload: writePayload("claude", secret),
+        environ: {},
+      },
+      {
+        loadRuntimeAuthority: () => ({
+          enabled: true,
+          denyPaths: [],
+          allowPaths: [],
+          scopes: { edits: false, push: true, merge: true },
+        }),
+      },
+    );
+    expect(denyScopeNoRitual.verdict).toBe("deny");
+    expect(denyScopeNoRitual.code).toBe("runtime-policy-deny-scope");
+
+    // No fresh ritual, yet protected store (.deft/approved-scope/) write still denies.
+    const denyProtectedNoRitual = decideHook({
+      host: "claude",
+      event: "tool.before",
+      projectRoot: root,
+      payload: writePayload("claude", protectedTarget),
+      environ: {},
+    });
+    expect(denyProtectedNoRitual.verdict).toBe("deny");
+    expect(denyProtectedNoRitual.code).toBe("authz-uat-deny");
+
+    // Active UAT blocks agents from weakening hookEnforcement via set-hook-enforcement.
+    const activeUatSeams: HookPolicySeams = {
+      loadAuthzState: () => ({
+        schemaVersion: 1,
+        uat: {
+          active: true,
+          campaignId: "uat-7745",
+          startedAt: "2026-12-01T00:00:00.000Z",
+          startedBy: {
+            kind: "operator-cli",
+            actor: "operator",
+            mintedAt: "2026-12-01T00:00:00.000Z",
+            mintedVia: "cli",
+            eventRef: null,
+          },
+          suspendedAt: null,
+          note: null,
+        },
+        activeGrantIds: [],
+      }),
+      loadAuthzGrants: () => [],
+      authzAudit: false,
+    };
+    for (const cmd of [
+      "deft policy:set-hook-enforcement -- --set advisory --confirm",
+      "task policy:set-hook-enforcement -- --set advisory --confirm",
+      "directive policy set-hook-enforcement --set advisory --confirm",
+    ]) {
+      const denied = decideHook(
+        {
+          host: "claude",
+          event: "tool.before",
+          projectRoot: root,
+          payload: shellPayload("claude", cmd),
+          environ: {},
+        },
+        activeUatSeams,
+      );
+      expect(denied.verdict, cmd).toBe("deny");
+      expect(denied.code, cmd).toMatch(/^authz-/);
+    }
+  });
+
   it("keeps full fail-closed denials when plan.policy.hookEnforcement is explicitly strict", () => {
     const root = createRepo({ hookEnforcement: "strict" });
     const target = resolve(root, "src", "app.ts");

@@ -63,10 +63,18 @@ export function isHookEnforcementMode(value: unknown): value is HookEnforcementM
 
 /**
  * Resolve `plan.policy.hookEnforcement` from a parsed `plan` object.
- * Missing/null -> `"advisory"` (consumer default).
- * Malformed -> `"strict"` with `source: "default-on-error"` (fail-closed on bad config).
+ * Missing/null `hookEnforcement` on a valid `plan` object -> `"advisory"` (consumer default).
+ * Malformed `plan` (non-object, array, null, undefined) or malformed `plan.policy` /
+ * `hookEnforcement` -> `"strict"` with `source: "default-on-error"` (fail-closed on bad config).
  */
 export function resolveHookEnforcementFromPlan(plan: unknown): HookEnforcementResolved {
+  if (asRecord(plan) === null) {
+    return {
+      mode: "strict",
+      source: "default-on-error",
+      error: "PROJECT-DEFINITION 'plan' must be an object",
+    };
+  }
   const policyBlock = readPlanPolicy(plan);
   if (policyBlock === undefined) {
     return { mode: DEFAULT_HOOK_ENFORCEMENT, source: "default", error: null };
@@ -97,9 +105,9 @@ export function resolveHookEnforcementFromPlan(plan: unknown): HookEnforcementRe
 /**
  * Resolve `plan.policy.hookEnforcement` for a project root.
  *
- * When `PROJECT-DEFINITION` exists and `hookEnforcement` is unset, defaults to
- * `"advisory"`. When `PROJECT-DEFINITION` is absent or unreadable, falls back
- * to `"strict"` (fail-closed).
+ * When `PROJECT-DEFINITION` exists with a valid `plan` object and `hookEnforcement`
+ * is unset, defaults to `"advisory"`. When `PROJECT-DEFINITION` is absent, unreadable,
+ * or malformed, falls back to `"strict"` (fail-closed).
  */
 export function resolveHookEnforcement(projectRoot: string): HookEnforcementResolved {
   const [data, err] = loadProjectDefinition(projectRoot);
@@ -111,6 +119,13 @@ export function resolveHookEnforcement(projectRoot: string): HookEnforcementReso
       mode: "strict",
       source: "default-on-error",
       error: err ?? "PROJECT-DEFINITION unreadable",
+    };
+  }
+  if (asRecord(data) === null || !("plan" in data)) {
+    return {
+      mode: "strict",
+      source: "default-on-error",
+      error: "PROJECT-DEFINITION missing 'plan' object",
     };
   }
   return resolveHookEnforcementFromPlan(data.plan);

@@ -200,6 +200,7 @@ const POLICY_AUTHORITY_MUTATORS = new Set([
   "allow-direct-commits",
   "allow-destructive-gh-verbs",
   "enforce-destructive-gh-verbs",
+  "set-hook-enforcement",
   "disable-directive",
   "enable-directive",
 ]);
