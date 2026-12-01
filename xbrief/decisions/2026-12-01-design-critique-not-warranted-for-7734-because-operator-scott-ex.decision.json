@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7734-because-operator-scott-ex",
+  "decision": "design-critique: not warranted for #7734, because operator Scott explicitly approved shipping native Antigravity (agy) multi-agent spawn admission (invoke_subagent, swarm, run_workflow) with advisory context into 0.132.5 (2026-12-01 12:52 CST) while preserving #7609 admitted helper admission and #7608 helper worktree fences.",
+  "governingRule": {
+    "description": "Operator explicitly authorized direct implementation for #7734 in 0.132.5 to unblock parallel Antigravity swarms without manual window jump-start",
+    "path": "packages/core/src/hooks/classify/agy-wire.ts",
+    "rfc2119": null
+  },
+  "alternativesConsidered": [
+    {
+      "option": "Run a full multi-pass design-critique arc before unblocking agy native spawns",
+      "whyNot": null
+    },
+    {
+      "option": "Keep agy native spawns denied fail-closed outside #7609 self+share",
+      "whyNot": null
+    }
+  ],
+  "whyWinner": "Admitting native agy spawns with advisory context unblocks parallel swarms immediately while keeping child PreToolUse hooks and #7608/#7609 helper fences intact",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-12-01T21:08:14Z",
+  "revisitTrigger": "If Antigravity adds explicit parent-child conversation provenance fields in hook payloads",
+  "tags": [
+    "hooks",
+    "agy"
+  ],
+  "relatedIssues": [
+    7734
+  ]
+}

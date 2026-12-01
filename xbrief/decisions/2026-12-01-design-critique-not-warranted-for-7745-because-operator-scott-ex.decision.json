@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7745-because-operator-scott-ex",
+  "decision": "design-critique: not warranted for #7745, because operator Scott explicitly approved adding plan.policy.hookEnforcement (advisory default for consumer repos, strict opt-in pinned in deftai/directive) into 0.132.5 (2026-12-01 12:52 CST), keeping irreversible safety rails fail-closed while downgrading process and ceremony gates to allow with Warning: advisories.",
+  "governingRule": {
+    "description": "Operator explicitly authorized plan.policy.hookEnforcement advisory default for consumers and strict dogfooding for deftai/directive in 0.132.5",
+    "path": "packages/core/src/hooks/dispatcher.ts",
+    "rfc2119": null
+  },
+  "alternativesConsidered": [
+    {
+      "option": "Run a full multi-pass design-critique arc before introducing hookEnforcement",
+      "whyNot": null
+    },
+    {
+      "option": "Keep all consumer repos fail-closed on process/ceremony PreToolUse hooks",
+      "whyNot": null
+    }
+  ],
+  "whyWinner": "A single decision-boundary policy switch with a strict allowlist of fail-closed safety rails eliminates mid-flight consumer blocking without weakening destructive-git, protected-branch, authz, kill-switch, or foreign-repo protections",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-12-01T21:08:16Z",
+  "revisitTrigger": "If consumer telemetry or security review requires reclassifying any decision code between safety-rail and process-ceremony",
+  "tags": [
+    "hooks",
+    "policy"
+  ],
+  "relatedIssues": [
+    7745
+  ]
+}
