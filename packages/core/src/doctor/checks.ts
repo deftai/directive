@@ -406,6 +406,84 @@ function scanDanglingNodeModulesLinks(
 }
 
 /**
+ * Extract the npm package name (`@scope/pkg` or `pkg`) from a POSIX path
+ * relative to `node_modules/`, handling nested `.../node_modules/<pkg>` paths
+ * (such as `.pnpm/node_modules/@deftai/directive-runtime`).
+ */
+function extractPackageNameFromNodeModulesRel(rel: string): string | null {
+  const normalized = rel.split("\\").join("/");
+  const nestedMarker = "node_modules/";
+  const nestedIdx = normalized.lastIndexOf(nestedMarker);
+  const tail = nestedIdx >= 0 ? normalized.slice(nestedIdx + nestedMarker.length) : normalized;
+  const parts = tail.split("/").filter((segment) => segment.length > 0);
+  const first = parts[0];
+  if (!first) return null;
+  if (first.startsWith("@")) {
+    const second = parts[1];
+    return second ? `${first}/${second}` : null;
+  }
+  return first;
+}
+
+/**
+ * True only for Directive's own packages (`@deftai/directive`,
+ * `@deftai/directive-runtime`, and legacy `@deftai/directive-*`), never
+ * unrelated `@deftai/*` org packages (#7732).
+ */
+function isDirectivePackageLink(rel: string): boolean {
+  const pkg = extractPackageNameFromNodeModulesRel(rel);
+  return pkg === "@deftai/directive" || (pkg?.startsWith("@deftai/directive-") ?? false);
+}
+
+/** Normalize a resolved filesystem path for cross-platform equality comparison. */
+function normalizeResolvedTargetPath(targetPath: string, platform: NodeJS.Platform): string {
+  const resolved = resolvePath(targetPath);
+  let end = resolved.length;
+  while (end > 0 && (resolved[end - 1] === "/" || resolved[end - 1] === "\\")) {
+    end -= 1;
+  }
+  const trimmed = resolved.slice(0, end);
+  return platform === "win32" ? trimmed.toLowerCase() : trimmed;
+}
+
+/**
+ * Read-only lookup of root `package.json` `optionalDependencies` entries whose
+ * specifier uses a local `file:` path, mapped to their resolved target path
+ * from `projectRoot` (#7732). Never mutates disk; returns an empty map when
+ * `package.json` is absent or unreadable.
+ */
+function readOptionalFileDependencyTargets(
+  projectRoot: string,
+  seams: DanglingNodeModulesLinksSeams,
+  platform: NodeJS.Platform,
+): ReadonlyMap<string, string> {
+  const readTextForPkg = seams.readText ?? readTextSafe;
+  const raw = readTextForPkg(join(projectRoot, "package.json"));
+  if (raw === null) return new Map();
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return new Map();
+    const optDeps = (parsed as Record<string, unknown>).optionalDependencies;
+    if (!optDeps || typeof optDeps !== "object" || Array.isArray(optDeps)) return new Map();
+    const targets = new Map<string, string>();
+    for (const [pkgName, spec] of Object.entries(optDeps as Record<string, unknown>)) {
+      if (typeof spec !== "string") continue;
+      const trimmed = spec.trim();
+      if (!trimmed.toLowerCase().startsWith("file:")) continue;
+      const relOrAbs = trimmed.slice("file:".length).trim();
+      if (relOrAbs.length === 0) continue;
+      const resolved = isAbsolute(relOrAbs)
+        ? normalizeResolvedTargetPath(relOrAbs, platform)
+        : normalizeResolvedTargetPath(resolvePath(projectRoot, relOrAbs), platform);
+      targets.set(pkgName, resolved);
+    }
+    return targets;
+  } catch {
+    return new Map();
+  }
+}
+
+/**
  * Read-only dangling junction/symlink probe under node_modules (#3749).
  * Hard-fails when dangling entries exist, the root link is dangling, or the probe
  * is incomplete due to an unreadable directory; entry/depth truncation with zero
@@ -494,29 +572,52 @@ export function checkDanglingNodeModulesLinks(
     };
   }
   const named = dangling.map((d) => d.relativePath).join(", ");
-  // #5967 item 3: pnpm leaves dangling links on purpose (for example optional
-  // platform packages it did not install). Only a Directive package link or a
-  // link into an agent scratch worktree (#3749) is a broken install; any other
-  // dangling link is an advisory warning.
-  // A Directive package can sit at the top or under a nested `node_modules`
-  // (for example `.pnpm/node_modules/@deftai/...`).
-  const isDirectivePackageLink = (rel: string): boolean =>
-    rel.startsWith("@deftai/") || rel.includes("node_modules/@deftai/");
+  // #5967 item 3 / #7732: package managers leave dangling links on purpose
+  // (optional platform packages or declared local `file:` optionalDependencies
+  // whose sibling checkout is absent in a worktree or standalone clone). Only a
+  // Directive package link (`@deftai/directive`, `@deftai/directive-runtime`,
+  // legacy `@deftai/directive-*`) or an undeclared link into an agent scratch
+  // worktree (#3749) is a broken install; other dangling links are advisory.
+  const optionalFileTargets = readOptionalFileDependencyTargets(projectRoot, seams, platform);
+  const isDeclaredOptionalFileDep = (link: DanglingNodeModulesLink): boolean => {
+    // Only top-level `node_modules/<pkgName>` links belong to root
+    // `optionalDependencies`; nested `bar/node_modules/<pkgName>` copies belong
+    // to `bar` and must not inherit the root exemption (#7732 Greptile P1).
+    if (link.relativePath.includes("node_modules/")) return false;
+    const expectedTarget = optionalFileTargets.get(link.relativePath);
+    if (expectedTarget === undefined) return false;
+    const linkFullPath = join(nodeModulesRoot, link.relativePath);
+    const actualTarget = isAbsolute(link.target)
+      ? normalizeResolvedTargetPath(link.target, platform)
+      : normalizeResolvedTargetPath(resolvePath(dirname(linkFullPath), link.target), platform);
+    return actualTarget === expectedTarget;
+  };
   const hard = dangling.filter(
-    (d) => d.agentScratchWorktreeTarget || isDirectivePackageLink(d.relativePath),
+    (d) =>
+      isDirectivePackageLink(d.relativePath) ||
+      (d.agentScratchWorktreeTarget && !isDeclaredOptionalFileDep(d)),
   );
   if (hard.length === 0) {
+    const optionalFileHits = dangling
+      .filter((d) => isDeclaredOptionalFileDep(d))
+      .map((d) => d.relativePath);
+    const optionalFileNote =
+      optionalFileHits.length > 0
+        ? ` Declared optional local file: dependencies (${optionalFileHits.join(", ")}) are expected to dangle in worktrees or standalone clones without the sibling path.`
+        : "";
     return {
       name,
       status: "fail",
       detail:
         `Dangling link(s) under node_modules: ${named}. Package managers can leave these on ` +
-        "purpose (for example pnpm's links to optional packages it did not install), so this " +
-        `is not a broken install by itself. If a package fails to load, run \`${recovery}\`.`,
+        "purpose (for example optional packages or local file: optionalDependencies that are " +
+        `absent in this checkout), so this is not a broken install by itself.${optionalFileNote} ` +
+        `If a package fails to load, run \`${recovery}\`.`,
       data: stampAdvisory({
         dangling,
         recovery,
         package_manager: pm,
+        ...(optionalFileHits.length > 0 ? { optional_file_dependencies: optionalFileHits } : {}),
         ...(incomplete
           ? { incomplete: true, incomplete_reason: incompleteReason ?? "bounded" }
           : {}),
