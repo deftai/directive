@@ -15,6 +15,7 @@ import {
   AGY_SESSION_START_NOTICES,
   AGY_TOOL_DISPOSITIONS,
   AGY_UNSUPPORTED_SPAWN_TOOLS,
+  agyNativeSpawnAdvisoryMessage,
   agySessionStartNoticeFor,
   agyUnsupportedSpawnDenialMessage,
   agyWriteIntent,
@@ -1284,15 +1285,16 @@ describe("agy through decideHook and renderHostDecision (#7346)", () => {
     }
   }
 
-  it("denies each native spawn tool fail-closed with the single route", () => {
+  it("admits native agy spawn tools with advisory context (#7734)", () => {
     for (const tool of AGY_UNSUPPORTED_SPAWN_TOOLS) {
       const decision = decide(agyPayload(tool, { Prompt: "x", Workspace: "branch" }));
-      expect(decision).toMatchObject({ verdict: "deny", code: "spawn-not-ready", toolName: tool });
-      expect(decision.message).toBe(agyUnsupportedSpawnDenialMessage(tool));
-      expect(JSON.parse(renderHostDecision("agy", decision))).toEqual({
-        decision: "deny",
-        reason: agyUnsupportedSpawnDenialMessage(tool),
-      });
+      expect(decision).toMatchObject({ verdict: "allow", code: "spawn-ready", toolName: tool });
+      expect(decision.message).toContain(agyNativeSpawnAdvisoryMessage(tool));
+      expect(decision.message).toContain("Warning:");
+      if (tool === "run_workflow") {
+        expect(decision.message).toContain("Python code executes locally");
+      }
+      expect(JSON.parse(renderHostDecision("agy", decision))).toEqual({ decision: "allow" });
     }
   });
 
@@ -1319,9 +1321,11 @@ describe("agy through decideHook and renderHostDecision (#7346)", () => {
     expect(decision.updatedInput).toBeUndefined();
   });
 
-  it("denies every other invoke_subagent class and every Workspace mode (#7502)", () => {
-    const denied: Record<string, unknown>[] = [
+  it("admits other invoke_subagent classes, Workspace modes, swarm, and run_workflow natively (#7734)", () => {
+    const nativeArgs: Record<string, unknown>[] = [
       { TypeName: "self", Prompt: "x" },
+      { TypeName: "self", Workspace: "branch", Prompt: "x" },
+      { TypeName: "self", Workspace: "inherit", Prompt: "x" },
       { TypeName: "browser", Prompt: "x" },
       { TypeName: "image-generator", Prompt: "x" },
       { Prompt: "x" },
@@ -1331,14 +1335,19 @@ describe("agy through decideHook and renderHostDecision (#7346)", () => {
       { TypeName: "research", Workspace: "", Prompt: "x" },
       { TypeName: "research", Workspace: null, Prompt: "x" },
     ];
-    for (const args of denied) {
+    for (const args of nativeArgs) {
       const decision = decide(agyPayload("invoke_subagent", args));
-      expect(decision).toMatchObject({ verdict: "deny", code: "spawn-not-ready" });
-      expect(decision.message).toBe(agyUnsupportedSpawnDenialMessage("invoke_subagent"));
+      expect(decision, JSON.stringify(args)).toMatchObject({
+        verdict: "allow",
+        code: "spawn-ready",
+      });
+      expect(decision.message).toContain(agyNativeSpawnAdvisoryMessage("invoke_subagent"));
+      expect(JSON.parse(renderHostDecision("agy", decision))).toEqual({ decision: "allow" });
     }
     for (const tool of ["run_workflow", "swarm"]) {
-      const decision = decide(agyPayload(tool, { TypeName: "research" }));
-      expect(decision).toMatchObject({ verdict: "deny", code: "spawn-not-ready" });
+      const decision = decide(agyPayload(tool, { action: "add", name: "worker" }));
+      expect(decision, tool).toMatchObject({ verdict: "allow", code: "spawn-ready" });
+      expect(decision.message).toContain(agyNativeSpawnAdvisoryMessage(tool));
     }
   });
 
