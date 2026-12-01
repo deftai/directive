@@ -48,11 +48,7 @@ function makeCheckout(): string {
   return dir;
 }
 
-function runShellCommand(
-  command: string,
-  cwd: string,
-  stdin = "{}",
-): ReturnType<typeof spawnSync> {
+function runShellCommand(command: string, cwd: string, stdin = "{}"): ReturnType<typeof spawnSync> {
   if (process.platform === "win32") {
     return spawnSync("cmd", ["/d", "/s", "/c", command], {
       cwd,
@@ -155,8 +151,7 @@ process.stdout.write(JSON.stringify({ decision: "allow", argv: process.argv.slic
   });
 
   it("also executes cleanly under POSIX sh -c when available on PATH", () => {
-    const shBin =
-      process.platform === "win32" ? "C:/Program Files/Git/bin/sh.exe" : "/bin/sh";
+    const shBin = process.platform === "win32" ? "C:/Program Files/Git/bin/sh.exe" : "/bin/sh";
     if (!existsSync(shBin)) return;
     const root = makeCheckout();
     const cmd = agyHookCommand("tool.before");
@@ -200,14 +195,18 @@ process.stdout.write(JSON.stringify({ decision: "allow", argv: process.argv.slic
       encoding: "utf8",
     });
     expect(res.status).toBe(2);
-    expect(String(res.stderr)).toContain(formatEntryGuardMessage("missing-hook", { checkout: root }));
+    expect(String(res.stderr)).toContain(
+      formatEntryGuardMessage("missing-hook", { checkout: root }),
+    );
     expect(String(res.stderr)).not.toContain(ENTRY_GUARD_MESSAGES["no-runtime-pin"]);
   });
 
   it("recognizes the shell-safe agy locator in matchers while keeping chained or foreign node -e hooks untouched", () => {
     const cmd = agyHookCommand("tool.before");
     const entryText = hostHookEntryText({ command: cmd });
-    expect(entryText).toBe("node -e <locator> -- .agents/deft-hook.mjs --host agy --event tool.before");
+    expect(entryText).toBe(
+      "node -e <locator> -- .agents/deft-hook.mjs --host agy --event tool.before",
+    );
     expect(isHostHookOuterCommand(cmd)).toBe(true);
     expect(isDirectiveHookCommand(entryText as string)).toBe(true);
 
@@ -228,7 +227,8 @@ process.stdout.write(JSON.stringify({ decision: "allow", argv: process.argv.slic
     });
 
     // Tampered node -e script must not be mistaken for Directive's.
-    const tampered = 'node -e "console.log(1)" -- .agents/deft-hook.mjs --host agy --event tool.before';
+    const tampered =
+      'node -e "console.log(1)" -- .agents/deft-hook.mjs --host agy --event tool.before';
     expect(
       isManagedAgyHookEntry({ PreToolUse: [{ matcher: "*", hooks: [{ command: tampered }] }] }),
     ).toBe(false);
