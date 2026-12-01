@@ -170,7 +170,8 @@
           "packages/core/src/doctor/checks.ts",
           "packages/core/src/doctor/checks.test.ts"
         ],
-        "module_boundary": "packages/core/src/doctor"
+        "module_boundary": "packages/core/src/doctor",
+        "cohesion_exemption": "packages/core/src/doctor/checks.ts (2410 lines) and packages/core/src/doctor/checks.test.ts (1703 lines) are the existing home of checkDanglingNodeModulesLinks and its unit test suite. This story makes a targeted read-only fix to Directive-package and optionalDependencies file: dangling-link classification in place and adds unit test cases beside existing dangling-link tests; splitting those files is out of scope for a narrow bug fix."
       },
       "issueCommentThread": [
         {
