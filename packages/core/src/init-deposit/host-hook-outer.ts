@@ -438,9 +438,72 @@ function stripCursorHostHookConfig(config: Record<string, unknown>): Record<stri
 }
 
 /**
- * agy hook command (#7347 / #7697). agy runs a hook through the shell with the
- * working folder set to `.agents/` (observed, #7345 s01), so the outer path is
- * the bare file name, not `.agents/<file>`.
+ * Encode a message template (with `{checkout}`) as a single-quoted JS expression
+ * that uses `c(N)` (`String.fromCharCode`) for shell-active characters so the
+ * agy `node -e "<JS>"` string contains zero `"`, `$`, backtick, `\`, `%`, or `!`
+ * under win32 `cmd /c` and POSIX `/bin/sh -c` (#7560 / #7698).
+ */
+function toShellSafeLocatorExpr(template: string, checkoutIdent: string): string {
+  const parts: string[] = [];
+  for (const segment of template.split("{checkout}")) {
+    if (parts.length > 0) parts.push(checkoutIdent);
+    let buf = "";
+    for (const ch of segment) {
+      if (
+        ch === "'" ||
+        ch === "`" ||
+        ch === '"' ||
+        ch === "\\" ||
+        ch === "$" ||
+        ch === "%" ||
+        ch === "!"
+      ) {
+        if (buf.length > 0) {
+          parts.push(`'${buf}'`);
+          buf = "";
+        }
+        parts.push(`c(${ch.charCodeAt(0)})`);
+      } else {
+        buf += ch;
+      }
+    }
+    if (buf.length > 0) parts.push(`'${buf}'`);
+  }
+  return parts.join("+");
+}
+
+/**
+ * Shell-safe Node locator for agy (#7560 / #7698, AC9.1). One double-quoted
+ * `node -e` string with single-quoted JS inside and zero `"`, `$`, backtick,
+ * backslash, `%`, `!`, `&`, `|`, `<`, or `>`. Walks from the current folder to
+ * the checkout top (`.git`), runs `.agents/deft-hook.mjs` when it is a regular
+ * file, and emits agy's deny JSON with `ENTRY_GUARD_MESSAGES["missing-hook"]`
+ * (never allow, never `MODULE_NOT_FOUND`) when missing or not a regular file.
+ */
+export const AGY_HOOK_LOCATOR_SOURCE = [
+  "const f=require('node:fs'),p=require('node:path'),u=require('node:url'),c=String.fromCharCode,[r,...a]=process.argv.slice(1);",
+  "let d=process.cwd();",
+  "for(;f.existsSync(p.join(d,'.git'))===false;d=p.dirname(d))if(p.dirname(d)===d){d=process.cwd();break}",
+  `const o=p.join(d,r),ms=${toShellSafeLocatorExpr(ENTRY_GUARD_MESSAGES["missing-hook"], "d")};`,
+  "function no(m){if(a.includes('tool.before')){process.stdout.write(JSON.stringify({decision:'deny',reason:m})+c(10));process.exit(0)}process.stderr.write(m+c(10));process.exit(1)}",
+  "let ok=false;try{const s=f.lstatSync(o);if(s.isSymbolicLink()===false)if(s.isFile())ok=true}catch{}",
+  "if(ok===false)no(ms);",
+  "process.argv=[process.argv[0],o,...a];",
+  "import(u.pathToFileURL(o).href).catch(function(e){no(f.existsSync(o)===false?ms:String(e))});",
+].join("");
+
+/** SHA-256 of {@link AGY_HOOK_LOCATOR_SOURCE} for agy helper integrity and launcher uninstall. */
+export const AGY_HOOK_LOCATOR_SHA256 = createHash("sha256")
+  .update(AGY_HOOK_LOCATOR_SOURCE, "utf8")
+  .digest("hex");
+
+/** Registered command prefix for agy's shell-safe locator (`node -e "<locator>" --`). */
+export const AGY_HOOK_LOCATOR_COMMAND_PREFIX = `node -e "${AGY_HOOK_LOCATOR_SOURCE}" --`;
+
+/**
+ * agy hook command (#7347 / #7697 / #7698). The current form uses the
+ * shell-safe locator targeting `.agents/deft-hook.mjs`; the 2-arg form keeps
+ * the legacy `node deft-hook-<sha8>.mjs` command for pre-switch fixtures.
  */
 export function agyHookCommand(event: "session.start" | "tool.before"): string;
 export function agyHookCommand(sha8: string, event: "session.start" | "tool.before"): string;
@@ -449,7 +512,7 @@ export function agyHookCommand(
   maybeEvent?: "session.start" | "tool.before",
 ): string {
   if (maybeEvent === undefined) {
-    return `node ${HOST_HOOK_OUTER_STABLE_NAME} --host agy --event ${sha8OrEvent}`;
+    return `${AGY_HOOK_LOCATOR_COMMAND_PREFIX} ${hostHookOuterRelPath("agy")} --host agy --event ${sha8OrEvent}`;
   }
   return `node ${hostHookOuterFileName(sha8OrEvent)} --host agy --event ${maybeEvent}`;
 }
@@ -476,12 +539,13 @@ export function agyEntryCommands(entry: unknown): string[] {
 }
 
 /**
- * A whole agy outer command: `node deft-hook.mjs` (or legacy `node deft-hook-<sha8>.mjs`)
- * followed only by plain `--flag [value]` pairs. A command chained after it (`&& …`, `;`,
- * extra words) is not Directive's, so install keeps it and uninstall never deletes it (#7438).
+ * A whole agy outer command: the shell-safe locator (`node -e <locator> -- .agents/deft-hook.mjs`),
+ * or direct `node deft-hook.mjs` / legacy `node deft-hook-<sha8>.mjs`, followed only by plain
+ * `--flag [value]` pairs. A command chained after it (`&& …`, `;`, extra words) is not
+ * Directive's, so install keeps it and uninstall never deletes it (#7438 / #7698).
  */
 const AGY_OUTER_COMMAND_RE =
-  /^node (?:\.\/)?(?:\.agents\/)?deft-hook(?:-[a-f0-9]{8})?\.mjs(?: --[A-Za-z0-9_.:=-]+(?: [A-Za-z0-9_.:=][A-Za-z0-9_.:=-]*)?)*$/;
+  /^node (?:-e <locator> -- )?(?:\.\/)?(?:\.agents\/)?deft-hook(?:-[a-f0-9]{8})?\.mjs(?: --[A-Za-z0-9_.:=-]+(?: [A-Za-z0-9_.:=][A-Za-z0-9_.:=-]*)?)*$/;
 
 /**
  * True when a named agy entry is Directive's: it has commands, and every one is
@@ -658,17 +722,17 @@ export function isHostHookOuterCommand(commandText: string): boolean {
 
 /**
  * Message when the Git checkout the hook runs in has no committed outer
- * (AC9.1 v261119): the `no-runtime-pin` row ("No Directive project here").
+ * (AC9.1 v261119 / #7698): the `missing-hook` row.
  */
-export const HOST_HOOK_LOCATOR_NO_OUTER_MESSAGE = ENTRY_GUARD_MESSAGES["no-runtime-pin"];
+export const HOST_HOOK_LOCATOR_NO_OUTER_MESSAGE = ENTRY_GUARD_MESSAGES["missing-hook"];
 
 /**
- * No-shell Node locator (AC9.1 v261119, #5959 / #6594), run as
+ * No-shell Node locator (AC9.1 v261119, #5959 / #6594 / #7698), run as
  * `node -e <locator> -- <outer rel> <outer args>`. It walks up from the current
  * folder to the first Git checkout top (a `.git` folder or a linked worktree's
  * `.git` file) and runs that checkout's outer in this process with the same
  * arguments. No checkout: exit 1, as `deft-hook` outside a repository (O-08).
- * No outer in that checkout: block (exit 2) with the install message.
+ * No outer in that checkout: block (exit 2) with the `missing-hook` row.
  * Node built-ins only; never looks past the first checkout top.
  */
 export const HOST_HOOK_LOCATOR_SOURCE = [
@@ -677,7 +741,7 @@ export const HOST_HOOK_LOCATOR_SOURCE = [
   'for(;!f.existsSync(p.join(d,".git"));d=p.dirname(d))if(p.dirname(d)===d)process.exit(1);',
   "const o=p.join(d,r);",
   'const no=m=>{process.stderr.write(m+"\\n");process.exit(2)};',
-  `if(!f.existsSync(o))no(${JSON.stringify(HOST_HOOK_LOCATOR_NO_OUTER_MESSAGE)}+" ("+d+")");`,
+  `if(!f.existsSync(o))no(${JSON.stringify(HOST_HOOK_LOCATOR_NO_OUTER_MESSAGE)}.replace("{checkout}",()=>d));`,
   "process.argv=[process.argv[0],o,...a];",
   "import(u.pathToFileURL(o).href).catch(e=>no(String(e)));",
 ].join("");
@@ -721,7 +785,13 @@ export function hostHookEntryText(hook: unknown): string | null {
   if (hook === null || typeof hook !== "object" || Array.isArray(hook)) return null;
   const { command, args } = hook as { command?: unknown; args?: unknown };
   if (typeof command !== "string") return null;
-  if (args === undefined) return command;
+  if (args === undefined) {
+    const agyPrefix = `${AGY_HOOK_LOCATOR_COMMAND_PREFIX} `;
+    if (command.startsWith(agyPrefix)) {
+      return `${HOST_HOOK_LOCATOR_TEXT} ${command.slice(agyPrefix.length)}`;
+    }
+    return command;
+  }
   if (!Array.isArray(args) || !args.every((a) => typeof a === "string")) return null;
   const list = args as string[];
   if (
@@ -1081,7 +1151,7 @@ function agyOutputIsDecision(text) {
 
 ${agyHookOrderOuterSource()}
 
-${agyHelperOuterSource()}
+${agyHelperOuterSource(AGY_HOOK_LOCATOR_SHA256)}
 
 function readStdinUtf8() {
   try {
