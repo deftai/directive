@@ -1,2 +1,0 @@
-section: Changed
-- Antigravity (agy) write-capable helpers can be admitted: the parent records the stories it admits with `deft agy:admit-story`, `invoke_subagent` with exactly `TypeName: "self"` and `Workspace: "share"` is allowed with a ready ritual, a live lease and an admitted story, and a helper's first `session:start` claims exactly one story (#7609, slice of #7580). Branch delivery follows in a later slice.

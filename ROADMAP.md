@@ -50,31 +50,31 @@ _Scopes not yet promoted to pending. Orientation only — not a substitute for `
 
 ## Completed
 
-_Showing 25 of 2154 completed scopes (newest first). Full history: lifecycle `completed/` (or `task report` when available)._
+_Showing 25 of 2182 completed scopes (newest first). Full history: lifecycle `completed/` (or `task report` when available)._
 
-- **#7432** -- [framework-gap] scope:complete clause walk reads HEAD instead of --merge-commit, breaking close-out after later refactors -- `[completed]`
-- **#7587** -- fix(scope): scope:confess and scope:complete use the same acceptance sentence list -- `[completed]`
-- **#7579** -- bug(hooks,agy): admitted read-only research subagent overwrites .deft/applying-host.json and permanently locks parent out of mutation session:start -- `[completed]`
-- **#7563** -- [framework-gap] Antigravity (agy) hook denies isolated write-capable invoke_subagent (TypeName: "self", Workspace: "share"|"branch"), blocking parallel subagent fixes -- `[completed]`
-- **#7571** -- fix(scope): single-story scope:complete advises finalize-cohort instead of refusing (#7562 item 7) -- `[completed]`
-- **#7567** -- fix(hooks): #6136 plant rule denies read-only git diff | grep secret scan (#7561 part 4) -- `[completed]`
-- **#7564** -- fix(hooks,agy): pin/root-mismatch recovery admits pass host to hookShellCommand (#7561 part 1) -- `[completed]`
-- **#7547** -- [framework-gap] Antigravity (agy) pr:watch hits Tier-1 bounded-pr-watch-deny and review-monitor:register lacks an agy primitive -- `[completed]`
-- **#7545** -- feat(review-cycle): agents give Greptile feedback (+1/-1 reactions and a reason) on review comments they handle -- `[completed]`
-- **#7504** -- bug(hooks): worktree rebase across directive-runtime pin bump deadlocks pre-commit with AC9.7 -- `[completed]`
-- **#7518** -- bug(review-cycle): a rebased or amended PR head gets no Greptile review when Greptile only reviews new pushes, so pr:watch stalls -- `[completed]`
-- **#7506** -- bug(scope): #4007 multi-active guard blocks writing the new active briefs needed to bind workers -- `[completed]`
-- **#7507** -- docs(cli): disable-host-hooks usage text and hook-runtime-unavailable.md omit agy -- `[completed]`
-- **#7505** -- bug(hooks,agy): shell session:start mints a UUID lease that conflicts with agy's host:agy:v1 session ID -- `[completed]`
-- **#7501** -- bug(hooks,agy): agent-hooks live probe runs PATH deft-hook instead of pinned runtime and hides probed path/stdout on failure -- `[completed]`
-- **#7508** -- bug(hooks,agy): opt-out deletes .agents/deft-hook-*.mjs while live agy sessions still call it (MODULE_NOT_FOUND) -- `[completed]`
-- **#7502** -- bug(hooks,agy): invoke_subagent unconditionally denied on Antigravity with unactionable agy CLI recovery -- `[completed]`
-- **#7450** -- [framework-gap] Deposited 5-second SessionStart hook timeout is routinely exceeded on Windows (4.9s-6.5s measured on agy 1.5.18) -- `[completed]`
-- **#7446** -- [framework-gap] deft verify:session-ritual -- --tier=gated prints a false foreign-occupant denial to the lease owner on Antigravity -- `[completed]`
-- **#7416** -- bug(hooks,win32): agent_hooks live-probe timeouts on non-active hosts block every gated write, and session:ready cannot recover -- `[completed]`
-- **#7438** -- [framework-gap] directive upgrade to 0.132.0 omits .agents/hooks.json, .agents/deft-hook-*.mjs, and Claude SessionEnd hook until verify:hooks-installed --repair runs -- `[completed]`
-- **#7451** -- [framework-gap] launcher-argv AGY_WORKER_FLAGS misses agy 1.5.18 worker flags (-i/--prompt-interactive, --dangerously-skip-permissions, --output-format, --input-format) -- `[completed]`
-- **#7445** -- [framework-gap] Antigravity PreToolUse hook blocks writes to host artifact directory (~/.gemini/antigravity/brain/<conversation-id>) as a configuration area -- `[completed]`
-- **#7442** -- [framework-gap] Antigravity PreToolUse hook unconditionally denies ask_question because normalizeAgyHookPayload drops toolCall.args.questions -- `[completed]`
-- **#7440** -- [framework-gap] BLOCKER Deposited .agents/hooks.json uses grouped SessionStart shape, causing agy 1.5.18 to reject the entire file and fail open on all PreToolUse hooks -- `[completed]`
+- **#7698** -- bug(hooks,agy): cached hook entry deadlocks live session (slice s2-agy-entry) -- `[completed]`
+- **#7722** -- bug(doctor): resolveVersion prints Deft CLI vdev - Doctor on OVPR repos without .deft-version -- `[completed]`
+- **#7719** -- enhancement(cli): accept --pr on pr:watch and --help on feedback:file -- `[completed]`
+- **#7699** -- bug(hooks,agy): cached hook entry deadlocks live session (slice s3-skew) -- `[completed]`
+- **#7697** -- bug(hooks,agy): cached hook entry deadlocks live session (slice s1-stable-name) -- `[completed]`
+- **#7354** -- Windows: incomplete #7200 canonicalPathIdentity adoption for 8.3 paths -- `[completed]`
+- **#7355** -- Windows tests: tmpdir 8.3 spelling, tsx spawn, and autocrlf LF mismatch -- `[completed]`
+- **#7700** -- bug(hooks,agy): cached hook entry deadlocks live session (slice s4-text) -- `[completed]`
+- **#7556** -- bug(cache): SOURCE_TTL_SECONDS (168h) mismatches verify:cache-fresh max-age (24h), forcing full --force re-downloads -- `[completed]`
+- **#7555** -- bug(cache): cache fetch-all defaults to --limit 1000 and silently misses older open issues when open count exceeds 1000 -- `[completed]`
+- **#7676** -- docs(release skill): describe the pin-pr fragment name and --issue (#7614 follow-up) -- `[completed]`
+- **#7581** -- scope:complete: transient rate-limit probe failure refuses merged-PR identity scan (25-35 min lifecycle) -- `[completed]`
+- **#7614** -- fix(release): release:pin-pr writes a changelog fragment name the merge gate rejects -- `[completed]`
+- **#7667** -- security(release): validate release-rollback --base-branch with the branch-name grammar (#7659 follow-up) -- `[completed]`
+- **#7659** -- [AppSec] HIGH subprocess-scm-02 -- `[completed]`
+- **#7660** -- [AppSec] MEDIUM hooks-authz-13 -- `[completed]`
+- **#7610** -- s5-delivery: helper branch rename, PR delivery and docs (#7580) -- `[completed]`
+- **#7609** -- s4-admit-claim: spawn admission, admitted stories and helper claim (#7580) -- `[completed]`
+- **#7411** -- feat(hooks,grok-build): admit native process-only seats from a parent-minted seat record (no host schema change) -- `[completed]`
+- **#7608** -- s3-fences: helper write fences and double-run outcome (#7580) -- `[completed]`
+- **#6235** -- feat(authz,hooks): a human-minted, path-limited maintainer write grant for work no story owns -- `[completed]`
+- **#7629** -- security(deps): runtime ships vulnerable minimatch 10.2.6 via archiver -> readdir-glob 3 (GHSA-g3hv-75wg-m249) -- `[completed]`
+- **#7615** -- pr:watch: report required workflows that never run in the merge queue, and show remediation text (#7601 follow-up) -- `[completed]`
+- **#7596** -- verify-ac: deft check re-walk of a completed brief should read the identity-joined merge commit (leftover of #7432) -- `[completed]`
+- **#7607** -- s2-outer: parent-root hook judges helper calls, missing hook denies (#7580) -- `[completed]`
 

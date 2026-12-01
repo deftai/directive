@@ -7,13 +7,96 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- [release-line] v0.132.3
+- [release-line] v0.132.4
 
 ### Added
 
 ### Changed
 
 ### Fixed
+
+### Removed
+
+## [0.132.4] - 2026-12-01
+### Added
+
+- Add the `release-bump` grant template: an operator-minted, single-use grant that names one version, one worktree and one branch, with its use record, reservation and spend kept in the authz store (#6235).
+- Add `deft release:bump` and the commit admission for the operator-minted `release-bump` grant: an agent can bump only the project version or the Directive runtime pin, regenerate the lockfile, and commit that exact output in a project with active stories; the commit spends the grant (#6235).
+
+### Changed
+
+- Complete #6235 (parent slice) after merge of #7623 and #7636.
+- Complete #7354 lifecycle after product PR #7696 merged (absorbs #7201; P4 CRLF carved out to #7695).
+- Complete #7355 lifecycle after product PR #7694 merged (absorbs #7202).
+- A Grok Build parent can now start a native `spawn_subagent` critic or review-monitor seat: run `deft spawn-seat:mint`, then spawn with the printed prompt and the dest `cwd`. The hook admits it as process-only only on a matching seat record. Refs #7411.
+- Complete #7411 after merge of #7649.
+- Agent writes into `.deft/spawn-seats/` are now denied like the other inventoried stores, ahead of the native Grok seat admission that will keep records there. Refs #7411.
+- Record the no-arc decision for the cache fetch-all 1000-item cap fix (#7555).
+- Complete #7555 after merge of #7687.
+- Recorded the no-arc decision for #7556 (cache fetch-all skip window aligned with verify:cache-fresh max-age).
+- Complete #7556 after merge of #7686.
+- Hook recovery doc gains an agy table and the npm-only `.npmrc` note for lockfiles that need `legacy-peer-deps`; `directive doctor` warns when agy hook files are untracked (#7700, #7560).
+- Host hook outers now use one stable filename per host (`<host dir>/deft-hook.mjs`) written atomically, with its LF-normalized SHA-256 recorded in `.deft/GENERATION.json` (AC9.1 amendment, #7560 / #7697).
+- Switching upgrades and repairs rewrite legacy `deft-hook-<sha8>.mjs` files as Node-built-in-only forwarders that block with the `missing-hook` row when `deft-hook.mjs` is missing, and remove unreferenced forwarders on a later run.
+- Updated `.prettierignore` (`**/deft-hook*.mjs`, AC13.3 amendment) and `.gitattributes` (`deft-hook*.mjs text=auto eol=lf`, including `.agents/deft-hook*.mjs`), and switched the agy helper outer integrity check to verify against `.deft/GENERATION.json`.
+- Record the no-arc decision for #7581 (retry the rate-limit probe in scope:complete's merged-PR scan).
+- chore(xbrief): declare the intent-constraint record for the #7581 rate-limit probe attempt count.
+- Complete #7581 after merge of #7632.
+- Record the no-arc decision for #7582 (decision:write scope-pointer attach failure).
+- Complete #7582 after merge of #7633.
+- Complete #7596 after merge of #7638.
+- Record the no-arc decision for #7601 (pr:watch and pr:merge-ready must see required workflow rulesets).
+- Complete #7601 after merge of #7611.
+- chore(dogfood): pin Directive to 0.132.3.
+- Antigravity (agy) calls that run under the helper worktrees folder are now read by a helper shape reader; an unmatched shape or a lost parent repo denies every gated write and spawn, and copied `.deft/` state is never used (#7606, slice of #7580).
+- Complete #7606 after merge of #7617.
+- On an Antigravity (agy) helper call the deposited hook outer now takes the runtime from the parent repo, denies when the helper's copied hook entry or outer file differs from the parent's by any byte, and denies when the parent's hook, outer file or runtime is missing or broken (#7607, slice of #7580). The outer file name changes; `directive install --repair` refreshes it.
+- Complete #7607 after merge of #7635.
+- Antigravity (agy) helper calls are fenced: a helper writes only inside its own worktree and its claimed story's `file_scope`, never into hook files, `.deft/` or `.git`, and moves only its own branch. With no claim record every helper write is denied, and a helper never spawns (#7608, slice of #7580).
+- Complete #7608 after merge of #7646.
+- Antigravity (agy) write-capable helpers can be admitted: the parent records the stories it admits with `deft agy:admit-story`, `invoke_subagent` with exactly `TypeName: "self"` and `Workspace: "share"` is allowed with a ready ritual, a live lease and an admitted story, and a helper's first `session:start` claims exactly one story (#7609, slice of #7580). Branch delivery follows in a later slice.
+- Complete #7609 after merge of #7654.
+- Antigravity (agy) helpers deliver their own work: a helper renames its generated branch to the story branch with a plain `git branch -m` (a forcing `-M` is now denied), pushes, opens the PR with `deft-story: N` and drives it to merge-ready. The agy deny text, the swarm agy row and the agy host docs describe the helper path (#7610, slice of #7580).
+- Complete #7610 after merge of #7657.
+- chore(process): record no-arc decision for #7614.
+- Complete #7614 after merge of #7674.
+- Record the no-arc decision for #7615 (pr:watch and pr:merge-ready report required workflows that never run in the merge queue, and show remediation text).
+- Complete #7615 after merge of #7639.
+- Record the no-arc decision for #7629 (move the release-only archive packer out of the published runtime's dependencies).
+- Complete #7629 after merge of #7640.
+- Record the no-arc decision for #7659 (validate release --base-branch with the branch-name grammar before git fetch/push).
+- Complete #7659 after merge of #7666.
+- Record the no-arc decision for #7660 (proxy wrappers: classify the nested command; AppSec hooks-authz-13).
+- Complete #7660 after merge of #7665.
+- Recorded the no-arc decision for #7667 (release-rollback base-branch validation).
+- Complete #7667 after merge of #7672.
+- Recorded the no-arc decision for #7676 (release skill text for the pin-pr fragment name).
+- Complete #7676 after merge of #7685.
+- The release skill now says `release:pin-pr` writes `changelog.d/<release-pr-number>-pin-directive-<version>.md`, takes `--issue <N>`, and stops without writing when no release PR resolves (#7676).
+- Recorded operator intent-constraint for #7699 (minimum hook protocol level 1).
+- Complete #7700 after merge of #7704.
+- Recorded no-arc design-critique decisions for #7719 (`pr:watch --pr` and `feedback:file --help`) and #7722 (read-only `package.json` version fallback in `resolveVersion`).
+- `deft pr:watch` now accepts `--pr <N>` and `--pr=<N>` alongside positional `<N>`, rejecting missing, non-positive, or conflicting PR numbers with exit 2; `deft feedback:file` now supports `--help` and `-h` (#7719).
+
+### Fixed
+
+- Match Windows 8.3 short paths, long paths, and junctions consistently across write-fence membership, git memoization, own-git-root detection, orphan-active candidate scope, hooks-path wiring, CLI discovery, tutorial paths, and uninstall containment without loosening escape refusals (#7354, absorbs #7201).
+- Canonicalize Windows worker temp directories, harden worktree-pruning cleanup against alias spellings, spawn the TypeScript CLI directly with error propagation, and pin LF checkout config in Windows test fixtures (#7355, absorbs #7202).
+- `deft cache fetch-all` and the cache drift probe no longer stop at 1,000 open issues, so `verify:cache-fresh` can pass on a repository with more open issues than that; an explicit `--limit` still bounds the listing (#7555).
+- `cache fetch-all` now skips only entries fetched within the `verify:cache-fresh` max-age (24h by default), so a plain run refreshes the stale ones without `--force`, and the cache-fresh recovery hint no longer asks for `--force` (#7556).
+- Antigravity hooks now run correctly on Windows and POSIX shells from the project root and subfolders. Missing hooks block tool calls with the same clear recovery message in Antigravity and Claude (#7560 / #7698).
+- Committed host-hook outers now check the installed `@deftai/directive-runtime` version against the root `package.json` pin before spawning `hook-bin.js` (admitting the three exact project installs on `pin-mismatch` without running the stale runtime), and check the runtime's hook protocol level against `MIN_RUNTIME_HOOK_PROTOCOL` (`1`), blocking with the `hook-protocol-skew` message when older (#7560 / #7699).
+- `deft scope:complete` retries a failed rate-limit probe up to 3 times before refusing the merged-PR scan, and the refusal now names gh's exit code, stderr and the retry command (#7581).
+- `deft decision:write` no longer fails with "Unexpected token #" when the scope ref is an issue ref or a non-JSON file; a failed scope-pointer attach now names the file and parse error and says the decision file was written and how to retry (#7582).
+- `deft check` now re-walks a just-completed story at the merge commit `scope:complete` proved, so a later refactor no longer fails a shipped story; a delivered brief whose proof no longer matches is refused, never read from the working tree (#7596).
+- `pr:watch` and `pr:merge-ready` now read required `workflows` rulesets and report `ci_absent_required` (naming the workflow path) instead of CLEAN or ready when the required workflow has not run on the head commit (#7601).
+- `task release:pin-pr` now names its changelog fragment `<release-pr-number>-pin-directive-<version>.md`, from the merged `release/v<version>` PR or `--issue <N>`, and writes nothing when neither resolves (#7614).
+- `pr:watch` and `pr:merge-ready` now report `ci_never_scheduled`, naming the workflow path and the missing `merge_group` trigger, when a queued PR's required `workflows` rule has no run on the merge-group head. `pr:watch` text and `--json` output now show the remediation text for `ci_absent_required` and `ci_never_scheduled` (#7615).
+- The published runtime no longer installs the release-only `archiver` package (and with it a vulnerable `minimatch`, GHSA-g3hv-75wg-m249); it is now a dev dependency loaded lazily by the release build (#7629).
+- Release `--base-branch` is validated with the branch-name grammar before any git fetch or push, release fetches use the tracking-fetch argv, and the release push separates refs with `--` (AppSec subprocess-scm-02, #7659).
+- Proxy wrappers: the nested command is classified, and a wrapper/nested command disagreement is denied (AppSec hooks-authz-13).
+- `release-rollback --base-branch` is validated with the branch-name grammar before any git command, and the rollback push separates refs with `--` (follow-up to AppSec subprocess-scm-02, #7659).
+- `directive doctor` falls back to `frameworkRoot/package.json` `version` (ignoring `0.0.0`) when `VERSION` and legacy `.deft-version` are absent, fixing `Deft CLI vdev - Doctor` on OVPR repositories (#7722).
 
 ### Removed
 
@@ -8810,7 +8893,8 @@ If you have custom scripts or references to deft files, update these paths:
 
 
 
-[Unreleased]: https://github.com/deftai/directive/compare/v0.132.3...HEAD
+[Unreleased]: https://github.com/deftai/directive/compare/v0.132.4...HEAD
+[0.132.4]: https://github.com/deftai/directive/compare/v0.132.3...v0.132.4
 [0.132.3]: https://github.com/deftai/directive/compare/v0.132.2...v0.132.3
 [0.132.2]: https://github.com/deftai/directive/compare/v0.132.1...v0.132.2
 [0.132.1]: https://github.com/deftai/directive/compare/v0.132.0...v0.132.1
