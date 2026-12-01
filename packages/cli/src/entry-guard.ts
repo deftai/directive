@@ -27,6 +27,7 @@ export type EntrySituation =
   | "data-behind"
   | "launcher-missing"
   | "missing-hook"
+  | "hook-protocol-skew"
   | "hook-failed";
 
 export const ENTRY_GUARD_MESSAGES: Readonly<Record<EntrySituation, string>> = {
@@ -53,6 +54,8 @@ export const ENTRY_GUARD_MESSAGES: Readonly<Record<EntrySituation, string>> = {
   "launcher-missing": "Install the Directive launcher: `npm i -g @deftai/directive`.",
   "missing-hook":
     "Directive's hook file is missing in {checkout}; a person restores it or runs `directive install --repair`.",
+  "hook-protocol-skew":
+    "Directive's hook files are newer than this project's pinned runtime; a person runs `directive install --repair`, or removes the untracked hook files.",
   "hook-failed":
     "Directive hooks: the hook could not reach a decision. Run directive doctor in this project to see the fix.",
 };

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7719-because-it-only-adds-a-pr",
+  "decision": "design-critique: not warranted for #7719, because it only adds a --pr flag alias to pr:watch and --help/-h usage output to feedback:file; no gate, authority, or merge behavior changes",
+  "governingRule": {
+    "description": "Design-critique intake gate: additive CLI flags with zero gate/authority impact require a recorded no-arc decision",
+    "path": null,
+    "rfc2119": null
+  },
+  "alternativesConsidered": [
+    {
+      "option": "Keep positional-only pr:watch and no --help on feedback:file"
+    }
+  ],
+  "whyWinner": "Additive flag alias and --help usage have zero gate, security, or authority impact",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-12-01T03:02:02Z",
+  "revisitTrigger": "If pr:watch or feedback:file gains a new mutating or authz-bearing flag",
+  "tags": [
+    "cli"
+  ],
+  "relatedIssues": [
+    7719
+  ]
+}

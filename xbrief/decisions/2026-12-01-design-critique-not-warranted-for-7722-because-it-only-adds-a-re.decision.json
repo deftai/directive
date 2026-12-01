@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7722-because-it-only-adds-a-re",
+  "decision": "design-critique: not warranted for #7722, because it only adds a read-only frameworkRoot/package.json version fallback to resolveVersion in doctor/paths.ts; no OVPR decision, gate, or authority changes",
+  "governingRule": {
+    "description": "Design-critique intake gate + OVPR AC8.8/AC9.10 read-only doctor rule",
+    "path": null,
+    "rfc2119": null
+  },
+  "alternativesConsidered": [
+    {
+      "option": "Leave resolveVersion returning dev when .deft-version is deleted"
+    }
+  ],
+  "whyWinner": "Read-only package.json version fallback fixes OVPR doctor banner without reversing any OVPR requirement",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-12-01T03:02:06Z",
+  "revisitTrigger": "If doctor version resolution gains any write or network lookup",
+  "tags": [
+    "doctor"
+  ],
+  "relatedIssues": [
+    7722
+  ]
+}

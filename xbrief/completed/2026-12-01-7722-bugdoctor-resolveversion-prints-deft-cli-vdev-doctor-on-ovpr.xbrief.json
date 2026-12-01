@@ -1,0 +1,162 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7722",
+    "updated": "2026-12-01T04:20:54Z"
+  },
+  "plan": {
+    "title": "bug(doctor): resolveVersion prints Deft CLI vdev - Doctor on OVPR repos without .deft-version",
+    "status": "completed",
+    "narratives": {
+      "Description": "bug(doctor): resolveVersion prints Deft CLI vdev - Doctor on OVPR repos without .deft-version",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7722",
+      "OVPR": "Installer drift watch (Scott standing rule, 2026-11-30). Requirements touched (docs/installer-refactor-ovpr/LLM-CONTEXT.md): AC8.8, AC9.10 (doctor remains read-only). Decisions touched: none. No OVPR decision is reversed: resolveVersion falls back to reading frameworkRoot/package.json version before returning dev, with zero writes. Report any other OVPR change in the product PR body.",
+      "Overview": "Split from #7562 (item 2) and #7715 (item 5a).\n\n## Symptom\nOn OVPR consumer repos after deleting legacy `.deft-version`, `directive doctor --full` prints `Deft CLI vdev - Doctor` instead of the installed `@deftai/directive-runtime` version.\n\n## Root cause\n`resolveVersion(frameworkRoot)` in `packages/core/src/doctor/paths.ts` only checks `VERSION`, `scripts/VERSION`, and `cwd/.deft-version`; it never reads `frameworkRoot/package.json` (`version` when non-`0.0.0`).\n\n## Acceptance Criteria\n- [ ] `resolveVersion(frameworkRoot)` falls back to `frameworkRoot/package.json` `version` (when present, non-empty, and not `0.0.0`) after `VERSION`, `scripts/VERSION`, and `cwd/.deft-version`, returning `dev` only when none provides a version.\n- [ ] Read-only change only; no OVPR decision reversed (`AC8.8` / `AC9.10` doctor remains read-only).\n\nRefs #7562, #7715\n\n",
+      "Labels": "bug, doctor, area:installer, framework-gap"
+    },
+    "items": [
+      {
+        "title": "`resolveVersion(frameworkRoot)` falls back to `frameworkRoot/package.json` `version` (when present, non-empty, and not `0.0.0`) after `VERSION`, `scripts/VERSION`, and `cwd/.deft-version`, returning `dev` only when none provides a version.",
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "21ce5262e2069ae37dd588a25d531116e8ef457d",
+          "recorded_at": "2026-12-01T04:20:54Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "Read-only change only; no OVPR decision reversed (`AC8.8` / `AC9.10` doctor remains read-only).",
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "21ce5262e2069ae37dd588a25d531116e8ef457d",
+          "recorded_at": "2026-12-01T04:20:54Z",
+          "recorded_by": "scope:complete"
+        }
+      }
+    ],
+    "tags": [
+      "bug",
+      "doctor",
+      "area:installer",
+      "framework-gap"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7722",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7722: bug(doctor): resolveVersion prints Deft CLI vdev - Doctor on OVPR repos without .deft-version"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/7562",
+        "type": "x-xbrief/refs",
+        "title": "Issue #7562"
+      }
+    ],
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (2), in order (#6333)",
+      "sentences": [
+        "`resolveVersion(frameworkRoot)` falls back to `frameworkRoot/package.json` `version` (when present, non-empty, and not `0.0.0`) after `VERSION`, `scripts/VERSION`, and `cwd/.deft-version`, returning `dev` only when none provides a version.",
+        "Read-only change only; no OVPR decision reversed (`AC8.8` / `AC9.10` doctor remains read-only)."
+      ],
+      "admitted_source_sentences": [
+        "`resolveVersion(frameworkRoot)` falls back to `frameworkRoot/package.json` `version` (when present, non-empty, and not `0.0.0`) after `VERSION`, `scripts/VERSION`, and `cwd/.deft-version`, returning `dev` only when none provides a version.",
+        "Read-only change only; no OVPR decision reversed (`AC8.8` / `AC9.10` doctor remains read-only)."
+      ],
+      "admitted_source_digest": "e4115a30c1838a40c58248fbf33c3a977e9705212af423b19807ebcf93ca3412",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "`resolveVersion(frameworkRoot)` falls back to `frameworkRoot/package.json` `version` (when present, non-empty, and not `0.0.0`) after `VERSION`, `scripts/VERSION`, and `cwd/.deft-version`, returning `dev` only when none provides a version.",
+          "artifact_path": "packages/core/src/doctor/paths.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Read-only change only; no OVPR decision reversed (`AC8.8` / `AC9.10` doctor remains read-only).",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "file_scope": [
+          "packages/core/src/doctor/paths.ts",
+          "packages/core/src/doctor/paths.test.ts",
+          "packages/core/src/doctor/main-branches.test.ts",
+          "changelog.d/7722-doctor-resolve-version-package-json.md"
+        ],
+        "verify_commands": [
+          "npx vitest run packages/core/src/doctor/paths.test.ts packages/core/src/doctor/main-branches.test.ts"
+        ],
+        "size": "small",
+        "file_scope_confidence": "high",
+        "depends_on": [],
+        "conflict_group": "doctor-paths",
+        "model_tier": "standard",
+        "expected_outputs": [
+          "resolveVersion falls back to frameworkRoot/package.json version when VERSION and .deft-version are absent"
+        ]
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6711308626,
+        "origin": "deftai/directive#7722",
+        "id": "github.issue.6711308626"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "a564d3a2f62073326636553606338f8be6f9529b",
+        "prNumber": 7726,
+        "prBase": "master",
+        "mergeCommit": "21ce5262e2069ae37dd588a25d531116e8ef457d",
+        "deliveryBranch": "master",
+        "deliveryCommit": "608d10d334f61dfde9d0dee498be05432490ea13",
+        "verifiedAt": "2026-12-01T04:20:54Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7723,
+          7724
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-12-01T04:20:54Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-01T04:20:54Z"
+      }
+    },
+    "id": "github.issue.6711308626",
+    "updated": "2026-12-01T04:20:54Z"
+  }
+}
