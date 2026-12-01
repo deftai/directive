@@ -877,6 +877,20 @@ import(pathToFileURL(target).href).catch((err) => {
 }
 
 /**
+ * Minimum runtime hook protocol level (`directive.hookProtocol` or `directive.contract`
+ * in `node_modules/@deftai/directive-runtime/package.json`) accepted by this outer
+ * (#7560 / #7699). Declared in `.deft/intent-constraint/github.issue.6705918517.json`:
+ * value=1, unit=hook-protocol-level, rejectionScope=invocation.
+ */
+export const MIN_RUNTIME_HOOK_PROTOCOL = 1;
+
+/**
+ * Reason the outer gives when installed runtime matches the exact pin but its
+ * hook protocol level is below {@link MIN_RUNTIME_HOOK_PROTOCOL} (#7560 / #7699).
+ */
+export const HOST_HOOK_PROTOCOL_SKEW_REASON = ENTRY_GUARD_MESSAGES["hook-protocol-skew"];
+
+/**
  * Pure ESM outer source deposited under each host dir.
  * Keep this string the SoT for sha8; tests assert F1 order + messaging.
  *
@@ -886,8 +900,12 @@ import(pathToFileURL(target).href).catch((err) => {
  * codes (D-018). Child stdout is captured so a failed run never leaks a
  * partial decision, and Grok output must be one decision or empty.
  */
-export function hostHookOuterSource(): string {
+export function hostHookOuterSource(options?: { readonly minRuntimeProtocol?: number }): string {
   const guidance = HOST_HOOK_MISSING_PIN_PROJECT_PM_GUIDANCE;
+  const pinMismatchRow = ENTRY_GUARD_MESSAGES["pin-mismatch"];
+  const foreignLinkReason = ENTRY_GUARD_MESSAGES["foreign-runtime-link"];
+  const skewReason = HOST_HOOK_PROTOCOL_SKEW_REASON;
+  const minRuntimeProtocol = options?.minRuntimeProtocol ?? MIN_RUNTIME_HOOK_PROTOCOL;
   const nondecision = HOST_HOOK_NONDECISION_REASON;
   const pinRel = HOST_HOOK_OUTER_PIN_HOOK_BIN_REL;
   const reasonSlot = "{reason}" as KillSwitchRecordInvalidReason;
@@ -899,10 +917,12 @@ export function hostHookOuterSource(): string {
   ];
   return `#!/usr/bin/env node
 /**
- * Directive host-hook outer (v261027 / #5994 / #6122 / #6201 / #6620 / #6740 / #7275).
+ * Directive host-hook outer (v261027 / #5994 / #6122 / #6201 / #6620 / #6740 / #7275 / #7699).
  * Node built-ins only. Shared entry order: valid kill record → runtime missing
- * (admit exact project install on tool.before; else block) → spawn pin
- * hook-bin.js with the kill-switch reader flag.
+ * (admit exact project install on tool.before; else block) → agy hook-order +
+ * foreign-runtime-link check → runtime vs pin (admit exact project install on
+ * tool.before; else block without spawning hook-bin.js) → runtime protocol skew
+ * (block, no admit) → spawn pin hook-bin.js with the kill-switch reader flag.
  * A bare root flag file turns nothing off; it gets one warning.
  * Any failure on tool.before blocks the tool call in the host's own form.
  */
@@ -914,6 +934,10 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 
 const GUIDANCE = ${JSON.stringify(guidance)};
+const PIN_MISMATCH_ROW = ${JSON.stringify(pinMismatchRow)};
+const FOREIGN_LINK_REASON = ${JSON.stringify(foreignLinkReason)};
+const PROTOCOL_SKEW_REASON = ${JSON.stringify(skewReason)};
+const MIN_RUNTIME_HOOK_PROTOCOL = ${JSON.stringify(minRuntimeProtocol)};
 const NONDECISION = ${JSON.stringify(nondecision)};
 const PIN_REL = ${JSON.stringify(pinRel)};
 const FLAG = ${JSON.stringify(KILL_SWITCH_BARE_FLAG_NAME)};
@@ -1168,9 +1192,71 @@ function matchRecoveryCommand(command) {
 
 function rootsMatch(a, b) {
   try {
-    return realpathSync(a) === realpathSync(b);
+    return agyKey(realpathSync(a)) === agyKey(realpathSync(b));
   } catch {
-    return resolve(a) === resolve(b);
+    return agyKey(resolve(a)) === agyKey(resolve(b));
+  }
+}
+
+const EXACT_SEMVER_RE = /^\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?$/;
+
+function readJsonObject(filePath) {
+  try {
+    const parsed = JSON.parse(readFileSync(filePath, "utf8"));
+    return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function readPinnedRuntimeVersion(projectRoot) {
+  const pkg = readJsonObject(join(projectRoot, "package.json"));
+  if (pkg === null) return null;
+  for (const field of ["devDependencies", "dependencies", "optionalDependencies"]) {
+    const block = asRecord(pkg[field]);
+    if (block === null) continue;
+    const raw = block["@deftai/directive-runtime"];
+    if (typeof raw !== "string") continue;
+    const cleaned = raw.trim().replace(/^=/, "").replace(/^v/i, "");
+    return EXACT_SEMVER_RE.test(cleaned) ? cleaned : null;
+  }
+  return null;
+}
+
+function readInstalledRuntimeMeta(projectRoot) {
+  const pkg = readJsonObject(
+    join(projectRoot, "node_modules", "@deftai", "directive-runtime", "package.json"),
+  );
+  if (pkg === null || typeof pkg.version !== "string") return null;
+  const version = pkg.version.trim().replace(/^v/i, "");
+  if (!EXACT_SEMVER_RE.test(version)) return null;
+  const directive = asRecord(pkg.directive);
+  let protocol = 0;
+  if (directive !== null) {
+    if (typeof directive.hookProtocol === "number" && Number.isInteger(directive.hookProtocol)) {
+      protocol = directive.hookProtocol;
+    } else if (typeof directive.contract === "number" && Number.isInteger(directive.contract)) {
+      protocol = directive.contract;
+    }
+  }
+  return { version, protocol };
+}
+
+function isForeignRuntimeLink(projectRoot) {
+  const nmPath = join(projectRoot, "node_modules");
+  const rtDir = join(nmPath, "@deftai", "directive-runtime");
+  try {
+    const nmReal = realpathSync(nmPath);
+    const expectedNm = join(realpathSync(projectRoot), "node_modules");
+    if (agyKey(nmReal) !== agyKey(expectedNm)) return true;
+    for (const candidate of [rtDir, join(rtDir, "dist", "hook-bin.js")]) {
+      const targetReal = realpathSync(candidate);
+      const rel = relative(agyKey(nmReal), agyKey(targetReal));
+      if (rel.startsWith("..") || isAbsolute(rel)) return true;
+    }
+    return false;
+  } catch {
+    return false;
   }
 }
 
@@ -1280,10 +1366,52 @@ if (!existsSync(pin)) {
 }
 
 // agy runs hooks in hook-name order and the last overwrite wins (#7378): check on
-// every call that no foreign PreToolUse hook runs at or after Directive's entry.
+// every call before granting any pin-mismatch install admit or running hook-bin.js.
 if (agyToolBefore) {
   const agyFindings = agyHookOrderPayloadFindings(agyPayload);
   if (agyFindings.length > 0) blockToolCall(host, event, agyHookOrderDenial(agyFindings));
+}
+
+// Foreign runtime link (#6185): refuse before pin-mismatch install admit and
+// without spawning the stale runtime when node_modules or directive-runtime
+// resolves outside this checkout's own node_modules.
+if (isForeignRuntimeLink(runRoot)) {
+  blockToolCall(host, event, FOREIGN_LINK_REASON);
+}
+
+// Runtime versus pin first, then protocol skew (#7560 / #7699): check before
+// spawning hook-bin.js so a mismatched install admits the exact project install
+// without running the stale runtime, and a matching runtime below the protocol
+// floor blocks with the skew row (no admit).
+const pinnedVersion = readPinnedRuntimeVersion(runRoot);
+const installedRuntime = pinnedVersion !== null ? readInstalledRuntimeMeta(runRoot) : null;
+if (pinnedVersion !== null && installedRuntime !== null) {
+  if (installedRuntime.version !== pinnedVersion) {
+    const warning = killSwitchWarning(runRoot, verdict);
+    if (warning.length > 0) process.stderr.write(warning + "\\n");
+    if (event === "tool.before" && agyHelper === null) {
+      const raw = agyStdinRead ? agyRaw : readStdinUtf8();
+      let payload = null;
+      try {
+        payload = JSON.parse(raw);
+      } catch {
+        payload = null;
+      }
+      if (payload !== null && admitMissingPinInstall(host, event, runRoot, payload)) {
+        quietAllow(host, event);
+      }
+    }
+    const mismatchReason = PIN_MISMATCH_ROW
+      .replace("{installed}", () => installedRuntime.version)
+      .replace("{pin}", () => pinnedVersion)
+      .replace("{install}", () => installCommand(runRoot));
+    blockToolCall(host, event, mismatchReason);
+  }
+  if (installedRuntime.protocol < MIN_RUNTIME_HOOK_PROTOCOL) {
+    const warning = killSwitchWarning(runRoot, verdict);
+    if (warning.length > 0) process.stderr.write(warning + "\\n");
+    blockToolCall(host, event, PROTOCOL_SKEW_REASON);
+  }
 }
 
 // A helper call names the parent as the project root, so the runtime never selects the
