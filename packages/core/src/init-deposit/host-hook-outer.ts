@@ -185,6 +185,7 @@ export function writeHostHookOuterAtomic(
     parent,
     `${basename(absPath)}.deft-${process.pid}-${atomicOuterCounter}.tmp`,
   );
+  let renamed = false;
   try {
     containedWrite({
       root,
@@ -199,13 +200,15 @@ export function writeHostHookOuterAtomic(
       to: absPath,
       mutation: false,
     });
-  } catch (err) {
-    try {
-      containedRemove({ root, target: temporary, mutation: false });
-    } catch {
-      /* best-effort cleanup */
+    renamed = true;
+  } finally {
+    if (!renamed) {
+      try {
+        containedRemove({ root, target: temporary, mutation: false });
+      } catch {
+        /* best-effort cleanup */
+      }
     }
-    throw err;
   }
 }
 
