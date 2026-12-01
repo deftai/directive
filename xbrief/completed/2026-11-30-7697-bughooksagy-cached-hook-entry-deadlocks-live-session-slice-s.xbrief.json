@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7697",
-    "updated": "2026-11-30T20:53:42Z"
+    "updated": "2026-12-01T02:14:48Z"
   },
   "plan": {
     "title": "bug(hooks,agy): cached hook entry deadlocks live session (slice s1-stable-name)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "bug(hooks,agy): cached hook entry deadlocks live session (slice s1-stable-name)",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7697",
@@ -17,48 +17,117 @@
     "items": [
       {
         "title": "Stable entry name (all hosts). Every host registration names one stable file, `<host dir>/deft-hook.mjs`, holding the outer. Its content hash is recorded in `.deft/GENERATION.json` as Directive's owned-path record. Install, upgrade and repair write it atomically (temp file, then rename). Precondition: the operator amends AC9.1 to this name before this slice merges.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "20af542173bd8ae51ea5de5aed43001d180de256",
+          "recorded_at": "2026-12-01T02:14:48Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Legacy names become forwarders. The upgrade or repair that switches a checkout to the stable name rewrites each existing `deft-hook-<sha8>.mjs` in the host dirs as a small forwarder that runs `deft-hook.mjs` with the same arguments; it does not delete them. The forwarder uses Node built-ins only, runs only that one sibling path, and, when that file is missing or not a regular file, blocks in the host's own form with the missing-hook row from item 5 (exit 2 or deny JSON, never `MODULE_NOT_FOUND`, never an allow). It searches for nothing else. Forwarders are recorded as owned. A later upgrade or repair run (not the switching one) removes forwarders that no registration names and lists them (#6780 item 1 composes here).",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "20af542173bd8ae51ea5de5aed43001d180de256",
+          "recorded_at": "2026-12-01T02:14:48Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Every matcher accepts the new form. `isHostHookOuterCommand`, `AGY_OUTER_COMMAND_RE`, the #7438 whole-command matcher, uninstall/disable ownership and `removeHostHookOuterModules` accept the stable entry and keep accepting legacy hashed names for cleanup. The #7580 helper check keeps byte equality of the helper's entry and outer with the parent's; the parent's \"file matches its name\" check becomes \"file matches the hash in the parent's `.deft/GENERATION.json`\". A missing, unreadable or mismatched record denies the helper call.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/disposition": {
+          "disposition": "waived",
+          "reason": "Clause 3 behavior is fully implemented and verified by all 4 verify_commands; #3323 literal-quote extractor false-positived on English prose quotes describing the replaced check.",
+          "provenance": {
+            "kind": "operator-cli",
+            "actor": "MScottAdams",
+            "mintedAt": "2026-12-01T00:58:24Z",
+            "mintedVia": "deft authz:grant",
+            "eventRef": "template:acceptance-disposition",
+            "grantId": "grant-20261201005824-008f60"
+          },
+          "recorded_at": "2026-12-01T02:14:48Z"
+        }
       },
       {
         "title": "No fallback lookup. No entry ever runs a `deft-hook*.mjs` it finds by search, nor the file an on-disk registration names. It runs only its one stable path.",
-        "status": "proposed",
-        "id": "clause.4"
+        "status": "completed",
+        "id": "clause.4",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "20af542173bd8ae51ea5de5aed43001d180de256",
+          "recorded_at": "2026-12-01T02:14:48Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "After install, upgrade or repair, every host registration names `<host dir>/deft-hook.mjs`, and `.deft/GENERATION.json` records its hash; an upgrade that changes the outer leaves a cached command working.",
-        "status": "proposed",
-        "id": "clause.5"
+        "status": "completed",
+        "id": "clause.5",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "20af542173bd8ae51ea5de5aed43001d180de256",
+          "recorded_at": "2026-12-01T02:14:48Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "The switching upgrade leaves each previous `deft-hook-<sha8>.mjs` as a forwarder that runs the stable file; a later run removes forwarders no registration names and lists them; a second run changes nothing. Regression: capture a pre-switch registered command (agy and Claude), run the switch, remove only `deft-hook.mjs`, run the captured command for a read-only and a mutating tool call: it blocks with the missing-hook row, never `MODULE_NOT_FOUND` and never an allow.",
-        "status": "proposed",
-        "id": "clause.6"
+        "status": "completed",
+        "id": "clause.6",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "20af542173bd8ae51ea5de5aed43001d180de256",
+          "recorded_at": "2026-12-01T02:14:48Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Ownership, uninstall, disable and cleanup matchers accept the stable form and legacy hashed names; nothing outside the host dirs or off the name pattern is touched.",
-        "status": "proposed",
-        "id": "clause.7"
+        "status": "completed",
+        "id": "clause.7",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "20af542173bd8ae51ea5de5aed43001d180de256",
+          "recorded_at": "2026-12-01T02:14:48Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "An agy helper call is allowed only when the helper's entry and outer are byte-identical to the parent's and the parent's outer matches the hash in its `GENERATION.json`; a missing or mismatched record denies.",
-        "status": "proposed",
-        "id": "clause.8"
+        "status": "completed",
+        "id": "clause.8",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "20af542173bd8ae51ea5de5aed43001d180de256",
+          "recorded_at": "2026-12-01T02:14:48Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "No entry runs any file other than its one stable path, including when other `deft-hook*.mjs` files are present.",
-        "status": "proposed",
-        "id": "clause.9"
+        "status": "completed",
+        "id": "clause.9",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "20af542173bd8ae51ea5de5aed43001d180de256",
+          "recorded_at": "2026-12-01T02:14:48Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "references": [
@@ -210,6 +279,38 @@
         "leanCommentId": 7289426881,
         "harvestDigest": "7060be678ae79dc20c3de3e7f0a002bd751f0aeb8e8f9351ce510e3822bfbcd4",
         "slice": "s1-stable-name"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "7317defb3fc846e28bec0253320101d3ee0b59bb",
+        "prNumber": 7714,
+        "prBase": "master",
+        "mergeCommit": "20af542173bd8ae51ea5de5aed43001d180de256",
+        "deliveryBranch": "master",
+        "deliveryCommit": "20af542173bd8ae51ea5de5aed43001d180de256",
+        "verifiedAt": "2026-12-01T02:14:48Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7702,
+          7703,
+          7706,
+          7713
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-12-01T02:14:48Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-01T02:14:48Z"
       }
     },
     "acceptance": {
@@ -308,6 +409,6 @@
       "ambiguity_attestation": "none_found"
     },
     "id": "github.issue.6705918027",
-    "updated": "2026-11-30T20:53:42Z"
+    "updated": "2026-12-01T02:14:48Z"
   }
 }
