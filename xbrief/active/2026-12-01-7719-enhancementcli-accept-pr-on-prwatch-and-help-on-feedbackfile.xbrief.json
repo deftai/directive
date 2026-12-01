@@ -1,0 +1,139 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7719",
+    "updated": "2026-12-01T03:03:08Z"
+  },
+  "plan": {
+    "title": "enhancement(cli): accept --pr on pr:watch and --help on feedback:file",
+    "status": "running",
+    "narratives": {
+      "Description": "enhancement(cli): accept --pr on pr:watch and --help on feedback:file",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7719",
+      "Overview": "Split from #7715 (item 5e).\n\n## Symptom\nSmall CLI flag inconsistencies hit during consumer sessions:\n- `deft pr:watch -- --pr <N>` fails with `unrecognized arguments: --pr` (expects positional `<pr>`, unlike `deft verify:review-monitor -- --pr <N>`).\n- `deft feedback:file -- --help` fails with `unrecognized argument: --help`.\n\n## Acceptance Criteria\n- [ ] `deft pr:watch` accepts `--pr <N>` and `--pr=<N>` alongside positional `<N>`, rejecting missing, non-positive, or conflicting PR numbers with exit 2.\n- [ ] `deft feedback:file` accepts `--help` and `-h`, prints usage text, and exits 0 without invoking network or issue creation.\n\nRefs #7715\n\n",
+      "Labels": "enhancement, agent-experience, area:cli, framework-gap"
+    },
+    "items": [
+      {
+        "title": "`deft pr:watch` accepts `--pr <N>` and `--pr=<N>` alongside positional `<N>`, rejecting missing, non-positive, or conflicting PR numbers with exit 2.",
+        "status": "proposed",
+        "id": "clause.1"
+      },
+      {
+        "title": "`deft feedback:file` accepts `--help` and `-h`, prints usage text, and exits 0 without invoking network or issue creation.",
+        "status": "proposed",
+        "id": "clause.2"
+      }
+    ],
+    "tags": [
+      "enhancement",
+      "agent-experience",
+      "area:cli",
+      "framework-gap"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7719",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7719: enhancement(cli): accept --pr on pr:watch and --help on feedback:file"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/7715",
+        "type": "x-xbrief/refs",
+        "title": "Issue #7715"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "deft pr:watch -- --pr <N>",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L7"
+        },
+        {
+          "command": "unrecognized arguments: --pr",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L7"
+        },
+        {
+          "command": "deft verify:review-monitor -- --pr <N>",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L7"
+        }
+      ],
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "file_scope": [
+          "packages/core/src/pr-watch/main.ts",
+          "packages/core/src/pr-watch/main.test.ts",
+          "packages/core/src/pr-watch/constants.ts",
+          "packages/core/src/pr-watch/constants.test.ts",
+          "packages/core/src/value/feedback-file.ts",
+          "packages/core/src/value/feedback-file.test.ts",
+          "changelog.d/7719-cli-pr-watch-and-feedback-help.md"
+        ],
+        "verify_commands": [
+          "npx vitest run packages/core/src/pr-watch/main.test.ts packages/core/src/pr-watch/constants.test.ts packages/core/src/value/feedback-file.test.ts"
+        ],
+        "size": "small",
+        "file_scope_confidence": "high",
+        "depends_on": [],
+        "conflict_group": "cli-flags",
+        "model_tier": "standard",
+        "expected_outputs": [
+          "pr:watch accepts --pr <N> and --pr=<N> alongside positional <N>",
+          "feedback:file accepts --help and -h, prints usage, and exits 0"
+        ]
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6710693347,
+        "origin": "deftai/directive#7719",
+        "id": "github.issue.6710693347"
+      }
+    },
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (2), in order (#6333)",
+      "sentences": [
+        "`deft pr:watch` accepts `--pr <N>` and `--pr=<N>` alongside positional `<N>`, rejecting missing, non-positive, or conflicting PR numbers with exit 2.",
+        "`deft feedback:file` accepts `--help` and `-h`, prints usage text, and exits 0 without invoking network or issue creation."
+      ],
+      "admitted_source_sentences": [
+        "`deft pr:watch` accepts `--pr <N>` and `--pr=<N>` alongside positional `<N>`, rejecting missing, non-positive, or conflicting PR numbers with exit 2.",
+        "`deft feedback:file` accepts `--help` and `-h`, prints usage text, and exits 0 without invoking network or issue creation."
+      ],
+      "admitted_source_digest": "c4bffd0c391b65dd10a4da4dc765c79aff1d96af1644e7dfdb7e454f73a561b6",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "`deft pr:watch` accepts `--pr <N>` and `--pr=<N>` alongside positional `<N>`, rejecting missing, non-positive, or conflicting PR numbers with exit 2.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "`deft feedback:file` accepts `--help` and `-h`, prints usage text, and exits 0 without invoking network or issue creation.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "id": "github.issue.6710693347",
+    "updated": "2026-12-01T03:03:08Z"
+  }
+}
