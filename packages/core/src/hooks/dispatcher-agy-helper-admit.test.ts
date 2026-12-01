@@ -103,7 +103,7 @@ describe("agy helper spawn admission (#7609)", () => {
     expect(d).toMatchObject({ verdict: "allow", code: "spawn-ready" });
   });
 
-  it("denies every other TypeName / Workspace combination", () => {
+  it("admits other native TypeName / Workspace combinations with advisory context (#7734)", () => {
     admit();
     lease();
     const cases: Record<string, unknown>[] = [
@@ -123,15 +123,18 @@ describe("agy helper spawn admission (#7609)", () => {
     ];
     for (const args of cases) {
       const d = spawn(args);
-      expect(d.verdict, JSON.stringify(args)).toBe("deny");
+      expect(d, JSON.stringify(args)).toMatchObject({ verdict: "allow", code: "spawn-ready" });
+      expect(d.message, JSON.stringify(args)).toMatch(/Warning:.*#7734/);
     }
   });
 
-  it("keeps run_workflow and swarm denied even with the pair's arguments", () => {
+  it("admits run_workflow and swarm with advisory context (#7734)", () => {
     admit();
     lease();
     for (const name of ["run_workflow", "swarm"]) {
-      expect(spawn(PAIR, undefined, name).verdict, name).toBe("deny");
+      const d = spawn(PAIR, undefined, name);
+      expect(d, name).toMatchObject({ verdict: "allow", code: "spawn-ready" });
+      expect(d.message, name).toMatch(/Warning:.*#7734/);
     }
   });
 

@@ -37,8 +37,11 @@ agy can run a write-capable child with `invoke_subagent` (`TypeName: "self"`,
 1. **Admit.** The parent, with a ready gated ritual and a live lease, runs
    `deft agy:admit-story` for each story. The admitted-story record lives in
    the git common dir (`deft-agy-helpers/`). No operator approval is needed
-   per spawn. `Workspace: "branch"`, other `TypeName` values, a spawn from
-   inside a helper, `run_workflow` and `swarm` stay denied.
+   per spawn. Other native Antigravity spawns (`invoke_subagent` with
+   `Workspace: "branch"`/`"inherit"` or other `TypeName` values, `run_workflow`,
+   and `swarm`) are admitted with an advisory `Warning:` (#7734) so parallel
+   swarms run natively without manual window jump-start; spawns from inside a
+   helper worktree stay denied (#7608).
 2. **Claim.** The helper runs in its own git worktree under
    `~/.gemini/antigravity-cli/worktrees/<conversation id>/`. Its first
    `session:start` claims exactly one admitted story and writes only its claim
