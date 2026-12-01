@@ -150,7 +150,14 @@
           "packages/runtime/src/cli-router/route-argv.ts",
           "tasks/policy.yml",
           "xbrief/PROJECT-DEFINITION.xbrief.json",
-          "changelog.d/7745-hook-enforcement-advisory-default.md"
+          "changelog.d/7745-hook-enforcement-advisory-default.md",
+          "packages/core/src/authz/classify.ts",
+          "packages/core/src/verify-source/project-definition-mutation-boundary.ts",
+          "packages/core/src/session/compact-ritual.test.ts",
+          "packages/core/src/session/occupancy.test.ts",
+          "packages/core/src/session/session-start-rearm.test.ts",
+          "packages/runtime/src/hook-host-identity-lifetime.test.ts",
+          "docs/RULE-MAP.md"
         ],
         "verify_commands": [
           "pnpm --filter @deftai/directive-core exec vitest run src/policy/hook-enforcement.test.ts src/policy/resolve.test.ts src/hooks/dispatcher-hook-enforcement.test.ts src/hooks/dispatcher-merge-gate-warn.test.ts src/hooks/dispatcher-write-gate.test.ts",
