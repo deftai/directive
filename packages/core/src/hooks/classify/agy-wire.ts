@@ -43,10 +43,18 @@ export const AGY_TOOL_DISPOSITIONS: Readonly<Record<string, AgyToolDisposition>>
   invoke_subagent: {
     intent: "spawn",
     mutates: true,
-    note: 'native spawn; only TypeName "research" with Workspace absent or "inherit" is admitted (#7563)',
+    note: "native spawn; research admitted as explore (#7563), self+share uses #7609 helper admission, other shapes admitted with advisory (#7734)",
   },
-  run_workflow: { intent: "spawn", mutates: true, note: "native spawn; denied fail-closed in v1" },
-  swarm: { intent: "spawn", mutates: true, note: "native spawn; denied fail-closed in v1" },
+  run_workflow: {
+    intent: "spawn",
+    mutates: true,
+    note: "native workflow spawn; admitted with advisory (#7734)",
+  },
+  swarm: {
+    intent: "spawn",
+    mutates: true,
+    note: "native swarm spawn; admitted with advisory (#7734)",
+  },
   ask_question: {
     intent: "other",
     mutates: false,
@@ -55,9 +63,7 @@ export const AGY_TOOL_DISPOSITIONS: Readonly<Record<string, AgyToolDisposition>>
   define_subagent: {
     intent: "other",
     mutates: false,
-    note:
-      "defines a subagent template; mutates no product path (never emitted in the " +
-      "observation run). The spawn it enables is denied.",
+    note: "defines a subagent template; mutates no product path (never emitted in the observation run).",
   },
 };
 
@@ -131,6 +137,26 @@ export function agyUnsupportedSpawnDenialMessage(toolName: string): string {
     'TypeName "research" and Workspace absent or "inherit" (a read-only research child). ' +
     "Other native Antigravity spawns are not gated (no child checkout and no process-only " +
     "class can be read from their arguments)."
+  );
+}
+
+/**
+ * Advisory allow message for native agy multi-agent spawns admitted under #7734
+ * (`invoke_subagent` beyond `research` and `self`+`share`, plus `swarm` and
+ * `run_workflow`). Spawned child sessions still run their own `.agents/hooks.json`
+ * `PreToolUse` hooks; `self` + `share` keeps `#7609` fenced helper admission when
+ * stories are admitted via `deft agy:admit-story`.
+ */
+export function agyNativeSpawnAdvisoryMessage(toolName: string): string {
+  const workflowNote =
+    toolName === "run_workflow"
+      ? " Note: workflow Python code executes locally in the workspace."
+      : "";
+  return (
+    `Warning: Directive admitted native agy ${toolName} (#7734): spawned child sessions ` +
+    "still enforce `.agents/hooks.json` PreToolUse hooks in their own conversation. " +
+    'For strict fenced helpers, admit stories with `deft agy:admit-story` and spawn TypeName "self" ' +
+    `with Workspace "share".${workflowNote}`
   );
 }
 

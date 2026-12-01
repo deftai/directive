@@ -21,8 +21,8 @@ importers:
         specifier: 2.5.0
         version: 2.5.0
       '@deftai/directive-runtime':
-        specifier: 0.132.3
-        version: 0.132.3
+        specifier: 0.132.4
+        version: 0.132.4
       '@types/node':
         specifier: ^24
         version: 24.13.2
@@ -164,8 +164,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@deftai/directive-runtime@0.132.3':
-    resolution: {integrity: sha512-+a/ngh7ZcMBIefQWr66fMphouwtODs7kb1XTZeZUQD/4el1DZG0lJ3mZguaWuixh9Wny9bbxFRJui1ld61EOEw==}
+  '@deftai/directive-runtime@0.132.4':
+    resolution: {integrity: sha512-01w/SeIPp9yV0A7kayAtco73WfbATMZDmA+jbmQOLeLLiZUUeVWkm6h2H1UsCWqB4disTyaiLTl7Eooufq2+PQ==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -1012,16 +1012,11 @@ snapshots:
   '@biomejs/cli-win32-x64@2.5.0':
     optional: true
 
-  '@deftai/directive-runtime@0.132.3':
+  '@deftai/directive-runtime@0.132.4':
     dependencies:
-      archiver: 8.0.0
       minimatch: 11.0.9
       parse5: 7.3.0
       typescript: 5.9.3
-    transitivePeerDependencies:
-      - bare-abort-controller
-      - bare-buffer
-      - react-native-b4a
 
   '@esbuild/aix-ppc64@0.28.1':
     optional: true

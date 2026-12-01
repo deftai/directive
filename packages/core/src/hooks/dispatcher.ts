@@ -178,7 +178,7 @@ import {
   readAgyHelperShape,
 } from "./classify/agy-helper-shape.js";
 import {
-  agyUnsupportedSpawnDenialMessage,
+  agyNativeSpawnAdvisoryMessage,
   isAgyHelperSpawnPair,
   isAgyResearchSubagent,
   isAgyUnsupportedSpawnTool,
@@ -5360,8 +5360,26 @@ function routeHookDecision(
     if (agyTool !== null && isAgyHelperSpawnPair(agyTool, input.payload)) {
       return decideAgyHelperSpawn(input, agyTool, seams);
     }
+    // #7734: admit remaining native agy multi-agent spawns (`invoke_subagent` beyond
+    // `research` and `self`+`share`, plus `swarm` and `run_workflow`) with advisory
+    // context instead of fail-closed deny so parallel Antigravity swarms run natively.
+    // Spawned children still fire their own `.agents/hooks.json` PreToolUse hooks.
     if (agyTool !== null && isAgyUnsupportedSpawnTool(agyTool)) {
-      return deny(input, "spawn-not-ready", agyTool, agyUnsupportedSpawnDenialMessage(agyTool));
+      return applyRoutingConjunct(
+        input,
+        agyTool,
+        {
+          verdict: "allow",
+          code: "spawn-ready",
+          event: input.event,
+          host: input.host,
+          toolName: agyTool,
+          projectRoot,
+          message: agyNativeSpawnAdvisoryMessage(agyTool),
+          scopePath: null,
+        },
+        "implement",
+      );
     }
   }
 
