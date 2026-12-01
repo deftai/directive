@@ -158,7 +158,14 @@
           "packages/core/src/verify-env/agent-hooks-live-probe.test.ts",
           "packages/core/src/init-deposit/scaffold.ts",
           "packages/core/src/init-deposit/scaffold.test.ts",
-          "packages/core/src/init-deposit/retired-copy-model-lines.ts"
+          "packages/core/src/init-deposit/retired-copy-model-lines.ts",
+          "packages/runtime/src/setup-wiring-framework-source.test.ts",
+          "packages/runtime/src/doctor-diagnose-hidden-files.test.ts",
+          "packages/core/src/policy/host-hooks.test.ts",
+          "packages/core/src/class-checks/evaluate.test.ts",
+          "packages/core/src/init-deposit/claude-hook-subfolder.test.ts",
+          "packages/core/src/init-deposit/init-deposit.test.ts",
+          "packages/core/src/coverage-applicability/evaluate.test.ts"
         ],
         "verify_commands": [
           "npx vitest run packages/core/src/init-deposit/host-hook-outer.test.ts packages/core/src/init-deposit/host-hook-outer-agy-helper.test.ts packages/core/src/init-deposit/stable-hook-entry.test.ts",
