@@ -151,6 +151,10 @@ The commit hook's prospective scope-cover (#5656) admits a **planning-publicatio
 
 `<name>` is one path segment with no backslash. Each entry must be added or modified as a regular file (mode 100644), or deleted. A staged `.deft/plan-sequence.json` must pass the closed plan-sequence shape check on its index blob (an `insert_approvals` row from an approved insert passes). Nothing else is read. Any other path, a symlink, an executable, a typechange or a failed shape check means the set is not admitted, and today's rules decide the commit. Admission writes nothing and gives no merge-time credit: membership, coverage and `verify:plan-sequence` still run at the PR boundary.
 
+#### Committing a version or pin bump (#6235)
+
+A bump of the project version or the Directive runtime pin touches `package.json`, the lockfile and `pnpm-workspace.yaml`. No story owns those files, so with active stories the commit meets the story allow layer (prospective scope-cover, `resolveStoryWriteAllow`, #6221) and `scope-not-ready`. The release-bump lane admits that commit, and only that commit, under a human-minted `release-bump` grant: the staged set must match the use record of `deft release:bump` (parent is the recorded base, the recorded paths with or without one changelog entry, blob and mode equal to the record). Admission comes before the story binding and the ready-scope check, reserves under the authz store lock and spends nothing; the commit spends the grant. Any other staged set meets the normal checks. The bump then lands in its own PR with no brief: this check passes it because the root manifest, workspace file and lockfile are neither source, test nor fixture paths, and membership applies only with an active brief in the change set. The lane relaxes no fence and adds no CI reader of the local store. Depth: `docs/RELEASING.md` § Version and pin bump lane.
+
 **Consumer recovery:**
 
 1. Upgrade to the first release that carries this admission. Older runtimes still deny the commit.

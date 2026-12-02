@@ -31,6 +31,10 @@ import {
   loadThinHtmlInlineFindings,
 } from "../pr-merge-readiness/greptile-inline.js";
 import {
+  fetchRequiredWorkflowAbsences,
+  type RequiredWorkflowsResult,
+} from "../pr-merge-readiness/required-workflows.js";
+import {
   botReviewCheckPresent,
   evaluateReviewerExpectation,
   reviewerConfigPresent,
@@ -61,6 +65,22 @@ function baseRefOf(pr: Record<string, unknown>): string | null {
  * An unresolvable inventory degrades to none: pr:watch then scores the present
  * checks only, as before, and the merge gate keeps its own fail-closed read.
  */
+export function resolveWatchRequiredWorkflows(
+  repo: string,
+  baseRef: string | null | undefined,
+  headSha: string,
+  runGh: RunGhFn,
+  prNumber?: number | null,
+): RequiredWorkflowsResult | undefined {
+  if (baseRef === null || baseRef === undefined || baseRef.length === 0) return undefined;
+  const result = fetchRequiredWorkflowAbsences(repo, baseRef, headSha, runGh, prNumber);
+  // An unreadable rules endpoint degrades the watch like the status-check
+  // inventory does (#6336); merge-ready fails closed on it. An unreadable runs
+  // list after a workflows rule was found stays unknown (not CLEAN).
+  if (result.unknown.startsWith("rules/branches")) return undefined;
+  return result;
+}
+
 export function resolveWatchRequiredContexts(
   repo: string,
   baseRef: string | null | undefined,
@@ -301,6 +321,7 @@ export function probeOnce(
   let ciReadyState: string | null = null;
   let ciCapacityStalledChecks: readonly string[] = [];
   let ciAbsentRequired: readonly string[] = [];
+  let ciRemediation: readonly string[] = [];
   let ciAdvisoryChecks: readonly string[] = [];
   let terminalCheckRun = true;
   let greptileReviewTerminal = false;
@@ -317,9 +338,22 @@ export function probeOnce(
       botCheckPresent = botReviewCheckPresent(check.checkRuns);
       // #6336 item 3: name a required context with no run on HEAD, the way
       // merge-readiness does; which present checks count does not change.
+      const requiredWorkflows = resolveWatchRequiredWorkflows(
+        repo,
+        baseRef,
+        headSha,
+        runGh,
+        prNumber,
+      );
       const ci = evaluateCiGate(check.checkRuns, {
         requiredContexts: resolveWatchRequiredContexts(repo, baseRef, runGh, headSha),
+        // #7601: a required `workflows` ruleset rule with no run on HEAD is
+        // never CLEAN (GitHub blocks the merge). #7615: so is a queued PR whose
+        // workflow has no run on the merge-group head.
+        requiredWorkflows,
       });
+      // #7615: show the remediation text, not only the state code.
+      ciRemediation = [...new Set((requiredWorkflows?.absences ?? []).map((a) => a.remediation))];
       ciFailedChecks = ci.summary.failed_required;
       ciFailures = ciFailedChecks.length;
       ciReadyState = ci.summary.ready_state;
@@ -468,6 +502,7 @@ export function probeOnce(
     ciReadyState,
     ciCapacityStalledChecks,
     ciAbsentRequired,
+    ciRemediation,
     ciAdvisoryChecks,
     terminalCheckRun,
     greptileReviewTerminal,

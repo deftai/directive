@@ -450,9 +450,20 @@ describe("host-hook-outer bytes stay put (#6613)", () => {
     // bc294904 -> eb73f41c.
     // #7347 changed them on purpose (agy missing-runtime install admit reads the
     // real `run_command` / `toolCall.args.CommandLine` payload): eb73f41c -> aee61ba9.
+    // #7607 changed them on purpose (agy helper calls: runtime and kill record from
+    // the parent root, byte check of the helper's copied hook files): aee61ba9 -> a2441b22.
+    // #7697 changed them on purpose (agy helper check accepts stable deft-hook.mjs and
+    // verifies parent outer LF-normalized SHA-256 against .deft/GENERATION.json):
+    // a2441b22 -> be691623.
+    // #7699 changed them on purpose (runtime vs pin check before hook-bin.js,
+    // foreign-runtime-link + agy hook-order guards, and MIN_RUNTIME_HOOK_PROTOCOL skew check):
+    // be691623 -> b47ef9ff.
+    // #7698 changed them on purpose (agy helper check accepts shell-safe agy locator
+    // with exact SHA-256 verification alongside legacy bare deft-hook*.mjs):
+    // b47ef9ff -> b4ce6863.
     // #7420 changed them on purpose (prompt.submit never blocks a prompt: a
-    // missing pin allows quietly): aee61ba9 -> 869d8615.
-    expect(hostHookOuterSha8()).toBe("869d8615");
+    // missing pin allows quietly): b4ce6863 -> 2d5307f7.
+    expect(hostHookOuterSha8()).toBe("2d5307f7");
   });
 });
 

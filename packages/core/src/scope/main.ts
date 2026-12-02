@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 import { closerSetFromIssueIds } from "../one-pr-unit/closer-set.js";
 import { evaluateOnePrUnit } from "../one-pr-unit/evaluate.js";
 import { exactOriginSetEquals } from "../one-pr-unit/origin-set.js";
@@ -67,14 +67,20 @@ export interface MergedActiveStory {
   readonly repository: string;
 }
 
-/** Result of the one-story complete slow-path gate (#7252). */
-export type SlowPathCompleteGate =
-  | { readonly refuse: false }
-  | {
-      readonly refuse: true;
-      readonly message: string;
-      readonly merged: readonly MergedActiveStory[];
-    };
+/**
+ * Result of the one-story complete slow-path check (#7252 / #7571). It never
+ * refuses: `advice` names the batch command for the OTHER merged active briefs.
+ */
+export type SlowPathCompleteGate = {
+  readonly refuse: false;
+  readonly merged?: readonly MergedActiveStory[];
+  readonly advice?: string;
+};
+
+function samePath(a: string, b: string): boolean {
+  const norm = (p: string): string => resolve(p).replace(/\\/g, "/").toLowerCase();
+  return norm(a) === norm(b);
+}
 
 function resolveRepoForSlowPath(projectRoot: string): string | null {
   const fromEnv = (process.env.GH_REPO ?? process.env.GITHUB_REPOSITORY ?? "").trim();
@@ -133,36 +139,26 @@ function formatSlowPathFinalizeMessage(merged: readonly MergedActiveStory[]): st
     );
   }
   if (commands.length === 1) {
-    return `slow-path: ${commands[0] ?? ""}`;
+    return `slow-path advice: other merged active briefs can finish in one lifecycle PR: ${commands[0] ?? ""}`;
   }
-  return `slow-path: mixed repositories — run separately:\n${commands
+  return `slow-path advice: other merged active briefs (mixed repositories) can finish in one lifecycle PR each:\n${commands
     .map((cmd) => `  ${cmd}`)
     .join("\n")}`;
 }
 
 /**
- * discoverDeliveryEvidenceForComplete uses ok:false for both failed reads and
- * confirmed-absent candidates. Allowlist only confirmed-absent messages so every
- * other !ok fails closed (unparseable JSON, HTTP 502, auth, incomplete, …).
- */
-function isSlowPathDeliveryLookupConfirmedMissing(message: string): boolean {
-  return (
-    /Delivery evidence required for code-bearing scope completion/i.test(message) ||
-    /found zero merged delivery-base PRs/i.test(message) ||
-    /found no merged PR into '/i.test(message)
-  );
-}
-
-/**
- * Refuse one-story scope:complete when ≥2 active briefs already have a merged
- * product PR. Finalize-cohort and --in-pr stay allowed (#7252).
- * Unstamped briefs use delivery lookup, not related github-pr refs (#7258).
- * Prefer-A Bound 7150994871 P3: admit before lookup when fewer than two
- * eligible briefs exist; with ≥2 candidates finish the loop and retry-refuse
- * only when unresolved evidence can still push confirmed merged to ≥2.
+ * Advise (never refuse) a one-story scope:complete when other active briefs
+ * already have a merged product PR (#7252 / #7571). The advice is the
+ * `swarm:finalize-cohort` command for those other briefs; the target brief is
+ * excluded, so the command never names the story being completed. --in-pr
+ * skips the check. Unstamped briefs use delivery lookup, not related github-pr
+ * refs (#7258). A brief whose merge state cannot be read is left out of the
+ * advice; the completion itself keeps its own delivery gates.
  */
 export function evaluateSlowPathCompleteGate(args: {
   readonly projectRoot: string;
+  /** Brief being completed; excluded from the advice. */
+  readonly targetPath?: string;
   readonly inPr?: boolean;
   readonly repository?: string | null;
   readonly fetchPrPayload?: FetchPrPayloadFn;
@@ -177,12 +173,15 @@ export function evaluateSlowPathCompleteGate(args: {
   const fallbackRepo = (args.repository ?? resolveRepoForSlowPath(args.projectRoot) ?? "").trim();
   // Eligible = active-running with a resolvable repo (stamped or unstamped).
   const eligible = briefs.flatMap((brief) => {
+    if (args.targetPath !== undefined && samePath(brief.path, args.targetPath)) {
+      return [];
+    }
     const issueRef = resolvePlanGithubIssueRef(brief.plan);
     const repo = (issueRef?.repository ?? fallbackRepo).trim();
     return repo.length > 0 ? [{ brief, repo }] : [];
   });
-  // Cardinality-before-lookup: batching is impossible below two eligible briefs.
-  if (eligible.length < 2) {
+  // Cardinality-before-lookup: nothing to advise without another active brief.
+  if (eligible.length < 1) {
     return { refuse: false };
   }
   // liveRunGh: ghx can cache a PR as open after merge and under-count here.
@@ -192,14 +191,6 @@ export function evaluateSlowPathCompleteGate(args: {
       defaultFetchPrPayload(prNumber, repository, liveRunGh(defaultRunGh)));
   const discover = args.discoverDelivery ?? discoverDeliveryEvidenceForComplete;
   const merged: MergedActiveStory[] = [];
-  let unresolvedCount = 0;
-  let firstUnresolvedMessage: string | null = null;
-  const noteUnresolved = (message: string): void => {
-    unresolvedCount += 1;
-    if (firstUnresolvedMessage === null) {
-      firstUnresolvedMessage = message;
-    }
-  };
   for (const { brief, repo } of eligible) {
     let prNumber = productPullRequestFromPlan(brief.plan);
     let prRepo = repo;
@@ -213,9 +204,6 @@ export function evaluateSlowPathCompleteGate(args: {
         verifier: "scope:complete",
       });
       if (!found.ok) {
-        if (!isSlowPathDeliveryLookupConfirmedMissing(found.message)) {
-          noteUnresolved(`slow-path: ${found.message}`);
-        }
         continue;
       }
       if (!found.discovered) {
@@ -249,10 +237,6 @@ export function evaluateSlowPathCompleteGate(args: {
     }
     const payload = fetchPr(prNumber, prRepo);
     if (payload === null) {
-      noteUnresolved(
-        `slow-path: could not read merge state for product PR #${String(prNumber)} in ${prRepo}; ` +
-          "retry after fixing gh auth, rate limit, or network",
-      );
       continue;
     }
     if (!isMergedPrPayload(payload)) {
@@ -264,20 +248,8 @@ export function evaluateSlowPathCompleteGate(args: {
       repository: prRepo,
     });
   }
-  if (merged.length >= 2) {
-    return {
-      refuse: true,
-      merged,
-      message: formatSlowPathFinalizeMessage(merged),
-    };
-  }
-  // Post-enumeration: retry only when unresolved rows can still reach ≥2 merged.
-  if (merged.length + unresolvedCount >= 2 && firstUnresolvedMessage !== null) {
-    return {
-      refuse: true,
-      merged: [],
-      message: firstUnresolvedMessage,
-    };
+  if (merged.length >= 1) {
+    return { refuse: false, merged, advice: formatSlowPathFinalizeMessage(merged) };
   }
   return { refuse: false };
 }
@@ -865,16 +837,16 @@ export function lifecycleMain(argv: string[]): number {
       }
     }
   }
+  let slowPathAdvice: string | null = null;
   if (action === "complete" && inPr !== true) {
     const rootForSlowPath = resolveProjectRoot(projectRoot) ?? dirname(dirname(dirname(filePath)));
-    const slowPath = slowPathCompleteGateSeam.evaluate({
-      projectRoot: rootForSlowPath,
-      inPr: false,
-    });
-    if (slowPath.refuse) {
-      process.stderr.write(`${slowPath.message}\n`);
-      return 1;
-    }
+    // #7571: advice only; printed after a successful completion, never a refusal.
+    slowPathAdvice =
+      slowPathCompleteGateSeam.evaluate({
+        projectRoot: rootForSlowPath,
+        targetPath: filePath,
+        inPr: false,
+      }).advice ?? null;
   }
   const transitionOptions: TransitionOptions = {
     nonDeliveryDisposition,
@@ -894,6 +866,9 @@ export function lifecycleMain(argv: string[]): number {
   if (result.ok) {
     process.stdout.write(`${result.message}\n`);
     writeLines(activateAdvisory);
+    if (slowPathAdvice !== null) {
+      process.stdout.write(`${slowPathAdvice}\n`);
+    }
     if (action === "complete") {
       try {
         const completedPath = completedPathForScopeMove(filePath);

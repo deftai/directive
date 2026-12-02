@@ -3,6 +3,7 @@ import { readFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { endDelegation } from "@deftai/directive-core/authz";
+import { normalizeAgyHookPayload } from "@deftai/directive-core/dist/hooks/classify/agy-wire.js";
 import { isShellTool } from "@deftai/directive-core/dist/hooks/tools.js";
 import { checkCheapInSync } from "@deftai/directive-core/dist/install-health/cheap.js";
 import {
@@ -286,6 +287,17 @@ function shellRunDirectories(host: HookHost, payload: unknown): string[] {
 }
 
 /**
+ * Shell-tool test for the recovery admits (#7564). An agy payload names its
+ * tool at toolCall.name (run_command), which only the agy normalizer maps to a
+ * shell tool name, so read it through that view like the other agy hook paths.
+ */
+function isRecoveryShellTool(host: HookHost, payload: unknown): boolean {
+  const view = host === "agy" ? normalizeAgyHookPayload(payload) : payload;
+  const name = hookToolName(view, host);
+  return name !== null && isShellTool(name);
+}
+
+/**
  * Admit the pin-mismatch refusal's own named recovery (#6313): a simple
  * recovery command through a shell tool at the project root, when pin ≠
  * installed is the only fault. Returns null to keep the refusal.
@@ -302,8 +314,8 @@ function pinMismatchRecoveryAdmit(
   const runDirectories = shellRunDirectories(host, payload);
   const admitted = admitPinMismatchRecovery({
     cheap,
-    shellTool: toolName !== null && isShellTool(toolName),
-    command: hookShellCommand(payload),
+    shellTool: isRecoveryShellTool(host, payload),
+    command: hookShellCommand(payload, host),
     atProjectRoot:
       runDirectories.length > 0 &&
       runDirectories.every((dir) => rootsMatch(normalizeHookProjectRoot(dir), projectRoot)),
@@ -338,8 +350,8 @@ function rootMismatchRecoveryAdmit(
   if (event !== "tool.before") return null;
   const toolName = hookToolName(payload, host);
   const admitted = admitRootMismatchRecovery({
-    shellTool: toolName !== null && isShellTool(toolName),
-    command: hookShellCommand(payload),
+    shellTool: isRecoveryShellTool(host, payload),
+    command: hookShellCommand(payload, host),
     host,
   });
   if (admitted === null) return null;
@@ -772,8 +784,8 @@ export function run(argv: string[], seams: HookDispatchCliSeams = {}): number {
             runDirectories.every((dir) => rootsMatch(normalizeHookProjectRoot(dir), launchRoot));
           const admitted = admitPinMismatchRecovery({
             cheap: cheapLaunch,
-            shellTool: toolName !== null && isShellTool(toolName),
-            command: hookShellCommand(payload),
+            shellTool: isRecoveryShellTool(args.host, payload),
+            command: hookShellCommand(payload, args.host),
             atProjectRoot: atLaunchRoot,
           });
           if (admitted !== null) {

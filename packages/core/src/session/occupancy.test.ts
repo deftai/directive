@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -29,6 +30,7 @@ import {
   recordChildOccupancyLease,
   releaseChildOccupancyOnTerminal,
 } from "./child-occupancy.js";
+import { sameWorktreePath } from "./git.js";
 import { canonicalHostSessionId } from "./host-session-owner.js";
 import {
   APPLYING_HOST_SCHEMA,
@@ -145,12 +147,17 @@ function pruneExtraWorktrees(root: string): void {
   } catch {
     return;
   }
-  const primary = resolve(root);
-  for (const block of listed.split(/\n(?=worktree )/)) {
+  const blocks = listed.split(/\r?\n(?=worktree )/);
+  for (let blockIdx = 0; blockIdx < blocks.length; blockIdx += 1) {
+    // Porcelain block 0 is always the main worktree; never delete it (#7355).
+    if (blockIdx === 0) continue;
+    const block = blocks[blockIdx];
+    if (block === undefined) continue;
     const match = /^worktree (.+)$/m.exec(block);
-    if (match === null) continue;
-    const wt = resolve(match[1]!.trim());
-    if (wt === primary) continue;
+    const rawWt = match?.[1]?.trim();
+    if (!rawWt) continue;
+    const wt = resolve(rawWt);
+    if (sameWorktreePath(wt, root)) continue;
     try {
       execFileSync("git", ["worktree", "remove", "--force", wt], {
         cwd: root,
@@ -2390,7 +2397,7 @@ function ownedRitualRepo(sessionId: string, startedAt: Date): string {
       join(root, "xbrief", "PROJECT-DEFINITION.xbrief.json"),
       JSON.stringify({
         xBRIEFInfo: { version: "0.8" },
-        plan: { policy: { sessionRitualStalenessHours: 4 } },
+        plan: { policy: { sessionRitualStalenessHours: 4, hookEnforcement: "strict" } },
       }),
       "utf8",
     );
@@ -2407,7 +2414,7 @@ function ownedRitualRepo(sessionId: string, startedAt: Date): string {
     join(root, "xbrief", "PROJECT-DEFINITION.xbrief.json"),
     JSON.stringify({
       xBRIEFInfo: { version: "0.8" },
-      plan: { policy: { sessionRitualStalenessHours: 4 } },
+      plan: { policy: { sessionRitualStalenessHours: 4, hookEnforcement: "strict" } },
     }),
     "utf8",
   );
@@ -4422,6 +4429,145 @@ describe("applying-host record (#5676 Prefer-A)", () => {
     });
   });
 
+  describe("same-provider applying-host advisory (#7579)", () => {
+    const PARENT = canonicalHostSessionId("agy", "parent-conversation");
+    const CHILD = canonicalHostSessionId("agy", "research-child-conversation");
+    const OTHER = canonicalHostSessionId("agy", "unrelated-conversation");
+    const T0 = new Date("2026-10-16T12:00:00Z");
+    const T1 = new Date("2026-10-16T12:01:00Z");
+
+    function childRecordRoot(prefix: string): string {
+      const root = mkdtempSync(join(tmpdir(), prefix));
+      ephemeralTemps.push(root);
+      publishApplyingHost(root, {
+        provider: "agy",
+        rawSessionId: "research-child-conversation",
+        claimedAt: T0,
+      });
+      return root;
+    }
+
+    it("admits the same-provider caller as advisory-takeover when no lease is live", () => {
+      const root = childRecordRoot("applying-host-7579-adv-");
+      for (const named of [null, PARENT]) {
+        expect(
+          evaluateApplyingHostLifecycleAdmission({
+            projectRoot: root,
+            depositHost: "agy",
+            depositSessionId: PARENT,
+            namedSessionId: named,
+            now: T1,
+          }),
+        ).toMatchObject({ kind: "advisory-takeover", callerSessionId: PARENT });
+      }
+    });
+
+    it("still denies the same-provider caller when a live lease names the record's session", () => {
+      const root = mkdtempSync(join(tmpdir(), "applying-host-7579-live-"));
+      ephemeralTemps.push(root);
+      applyWorktreeOccupancy(root, { sessionId: CHILD, now: T0, intent: "mutation" });
+      publishApplyingHost(root, {
+        provider: "agy",
+        rawSessionId: "research-child-conversation",
+        claimedAt: T0,
+      });
+      const admission = evaluateApplyingHostLifecycleAdmission({
+        projectRoot: root,
+        depositHost: "agy",
+        depositSessionId: PARENT,
+        namedSessionId: null,
+        now: T1,
+      });
+      expect(admission.kind).toBe("repair");
+      const message = admission.kind === "repair" ? admission.message : "";
+      expect(message).toContain(CHILD);
+      expect(message).toContain("Live occupant");
+    });
+
+    it("keeps live-owner-cleanup when a live lease names the caller", () => {
+      const root = mkdtempSync(join(tmpdir(), "applying-host-7579-cleanup-"));
+      ephemeralTemps.push(root);
+      applyWorktreeOccupancy(root, { sessionId: PARENT, now: T0, intent: "mutation" });
+      const seed = mkdtempSync(join(tmpdir(), "applying-host-7579-seed-"));
+      ephemeralTemps.push(seed);
+      publishApplyingHost(seed, {
+        provider: "agy",
+        rawSessionId: "research-child-conversation",
+        claimedAt: T0,
+      });
+      mkdirSync(join(root, ".deft"), { recursive: true });
+      writeFileSync(applyingHostPath(root), readFileSync(applyingHostPath(seed), "utf8"));
+      expect(
+        evaluateApplyingHostLifecycleAdmission({
+          projectRoot: root,
+          depositHost: "agy",
+          depositSessionId: PARENT,
+          namedSessionId: null,
+          now: T1,
+        }),
+      ).toMatchObject({ kind: "live-owner-cleanup" });
+    });
+
+    it("keeps foreign-owner when argv names an id that is neither caller nor record", () => {
+      const root = childRecordRoot("applying-host-7579-foreign-");
+      const admission = evaluateApplyingHostLifecycleAdmission({
+        projectRoot: root,
+        depositHost: "agy",
+        depositSessionId: PARENT,
+        namedSessionId: OTHER,
+        now: T1,
+      });
+      expect(admission).toMatchObject({ kind: "foreign-owner", namedSessionId: OTHER });
+      const message = admission.kind === "foreign-owner" ? admission.message : "";
+      expect(message).toContain(PARENT);
+      expect(message).not.toContain(CHILD);
+    });
+
+    it("does not change other-provider behavior (advisory-takeover with no lease, foreign-owner with a lease)", () => {
+      const root = childRecordRoot("applying-host-7579-other-");
+      expect(
+        evaluateApplyingHostLifecycleAdmission({
+          projectRoot: root,
+          depositHost: "claude",
+          depositSessionId: CLAUDE_OWNER,
+          namedSessionId: null,
+          now: T1,
+        }),
+      ).toMatchObject({ kind: "advisory-takeover", callerSessionId: CLAUDE_OWNER });
+    });
+
+    it("keeps repair when the caller names the record's own id (impersonation) with no lease", () => {
+      const root = childRecordRoot("applying-host-7579-impersonate-");
+      const admission = evaluateApplyingHostLifecycleAdmission({
+        projectRoot: root,
+        depositHost: "agy",
+        depositSessionId: PARENT,
+        namedSessionId: CHILD,
+        now: T1,
+      });
+      expect(admission.kind).toBe("repair");
+      const message = admission.kind === "repair" ? admission.message : "";
+      expect(message).toContain(PARENT);
+      expect(message).toContain("applying-host:release");
+      expect(message).not.toContain(CHILD);
+      expect(message).not.toContain("<applyingHostSessionId>");
+    });
+
+    it("repair text names the caller and applying-host:release, never the record id or placeholder", () => {
+      const text = formatApplyingHostRepairDiagnostic("conflicting", {
+        liveSessionId: null,
+        callerSessionId: PARENT,
+      });
+      expect(text).toContain(`--session-id=${PARENT}`);
+      expect(text).toContain("applying-host:release");
+      expect(text).not.toContain(CHILD);
+      expect(text).not.toContain("<applyingHostSessionId>");
+      const anonymous = formatApplyingHostRepairDiagnostic("conflicting");
+      expect(anonymous).toContain("your own host session id");
+      expect(anonymous).not.toContain("<applyingHostSessionId>");
+    });
+  });
+
   it("refuses other-provider when a live lease backs applying-host and names the caller (#6143 P2)", () => {
     const root = mkdtempSync(join(tmpdir(), "applying-host-bare-live-"));
     ephemeralTemps.push(root);
@@ -4681,5 +4827,57 @@ describe("applying-host record (#5676 Prefer-A)", () => {
       previousSessionId: CURSOR_OWNER,
     });
     expect(readApplyingHost(root).status).toBe("missing");
+  });
+
+  it("pruneExtraWorktrees preserves primary .git and sentinel through an alias while removing extra linked worktrees (#7355)", () => {
+    // Ephemeral repo (never sharedRitual) so a regression cannot cascade.
+    const base = mkdtempSync(join(tmpdir(), "occupancy-prune-alias-"));
+    ephemeralTemps.push(base);
+    const primary = join(base, "LongPrimaryCheckoutName");
+    const extraWt = join(base, "extra-linked-wt");
+    mkdirSync(primary, { recursive: true });
+    execFileSync("git", ["init", "-q", "-b", "master"], { cwd: primary });
+    execFileSync("git", ["config", "user.email", "t@t.local"], { cwd: primary });
+    execFileSync("git", ["config", "user.name", "T"], { cwd: primary });
+    const sentinel = join(primary, "primary-sentinel.txt");
+    writeFileSync(sentinel, "keep-me\n", "utf8");
+    execFileSync("git", ["add", "primary-sentinel.txt"], { cwd: primary });
+    execFileSync("git", ["commit", "-q", "-m", "seed"], { cwd: primary });
+    execFileSync("git", ["worktree", "add", "-q", "-b", "extra-branch", extraWt, "HEAD"], {
+      cwd: primary,
+    });
+    expect(existsSync(extraWt)).toBe(true);
+
+    let aliasRoot: string | null = null;
+    if (process.platform === "win32") {
+      // Local 8.3 short-spelling probe (not imported from path-identity.test.ts).
+      const canonicalPrimary = realpathSync.native(primary);
+      const probe = spawnSync(
+        "cmd.exe",
+        ["/d", "/s", "/c", `"for %I in ("${canonicalPrimary}") do @echo %~sI"`],
+        { encoding: "utf8", windowsVerbatimArguments: true },
+      );
+      const out = (probe.stdout ?? "").trim();
+      if (probe.status === 0 && out.length > 0 && out !== canonicalPrimary) {
+        try {
+          if (realpathSync.native(out) === canonicalPrimary) aliasRoot = out;
+        } catch {
+          aliasRoot = null;
+        }
+      }
+      // Fall back to a case-distinct spelling if the volume has 8.3 disabled.
+      if (aliasRoot === null) {
+        aliasRoot = canonicalPrimary.toLowerCase();
+      }
+    } else {
+      aliasRoot = join(base, "primary-symlink");
+      symlinkSync(primary, aliasRoot, "dir");
+    }
+
+    pruneExtraWorktrees(aliasRoot);
+
+    expect(existsSync(join(primary, ".git"))).toBe(true);
+    expect(readFileSync(sentinel, "utf8")).toBe("keep-me\n");
+    expect(existsSync(extraWt)).toBe(false);
   });
 });

@@ -1,0 +1,345 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7732",
+    "updated": "2026-12-01T17:33:07Z"
+  },
+  "plan": {
+    "title": "[framework-gap] deft doctor dangling-node-modules-links fails gated session ritual on local file:../ optionalDependencies in worktrees",
+    "status": "completed",
+    "narratives": {
+      "Description": "[framework-gap] deft doctor dangling-node-modules-links fails gated session ritual on local file:../ optionalDependencies in worktrees",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7732",
+      "OVPR": "Installer drift watch (Scott standing rule, 2026-11-30). Requirements touched (docs/installer-refactor-ovpr/LLM-CONTEXT.md): AC8.8, AC9.10 (doctor remains read-only). Decisions touched: none. No OVPR decision is reversed: checkDanglingNodeModulesLinks narrows Directive-package detection from the broad @deftai/ org prefix to Directive packages (@deftai/directive, @deftai/directive-runtime, @deftai/directive-*) and downgrades dangling symlinks declared as file: optionalDependencies in root package.json to advisory (exit 0), with zero writes. Report any other OVPR change in the product PR body.",
+      "Overview": "## Summary\n\ndeft doctor dangling-node-modules-links fails gated session ritual on local file:../ optionalDependencies in worktrees\n\n## Context\n\nConsumer repo deftai/DEFTinterfaceVX on @deftai/directive-runtime@0.132.2 running deft verify:session-ritual -- --tier=gated inside a linked git worktree (and standalone clones without sibling ../evolution).\n\n## Expected behavior\n\ndeft doctor dangling-node-modules-links should ignore or warn-only on dangling symlinks that correspond to declared optionalDependencies pointing to optional sibling file:../ paths, so gated session rituals do not fail in worktrees or standalone clones.\n\n## Actual behavior / gap\n\nDEFTinterfaceVX declares optionalDependencies (@deftai/agent-toolkits, @deftai/rivet-os) using file:../evolution/packages/... paths. In a worktree or standalone clone without ../evolution, npm ci creates dangling symlinks under node_modules/@deftai/, causing deft doctor to fail with dangling-node-modules-links and blocking deft verify:session-ritual -- --tier=gated. Running npm ci --omit=optional breaks esbuild (@esbuild/darwin-arm64), leaving manual rm -f on those symlinks as the only workaround.\n\n## Session notes\n\nObserved on macOS arm64 with npm ci and @deftai/directive-runtime@0.132.2.\n\n---\n_Filed via `deft feedback:file` from a directive consumer project (Refs #1709 value-feedback gap escalation)._\n\n",
+      "Labels": "bug, doctor, area:installer, framework-gap"
+    },
+    "items": [
+      {
+        "title": "Narrow Directive-package dangling-link detection in checkDanglingNodeModulesLinks from @deftai/* org scope to Directive packages (@deftai/directive and @deftai/directive-*) and treat dangling symlinks for declared file: optionalDependencies in root package.json as advisory (exit 0), even inside agent scratch worktrees.",
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d64ca827f3ad8ccf4d57bef98cd87509f1470e60",
+          "recorded_at": "2026-12-01T17:33:07Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "Add unit tests in packages/core/src/doctor/checks.test.ts verifying non-Directive @deftai/* packages and file: optionalDependencies return advisory exit 0 while @deftai/directive and @deftai/directive-runtime dangling links still hard-fail, keeping doctor strictly read-only (AC8.8 / AC9.10).",
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d64ca827f3ad8ccf4d57bef98cd87509f1470e60",
+          "recorded_at": "2026-12-01T17:33:07Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "id": "clause.3",
+        "title": "clause.3",
+        "status": "completed",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d64ca827f3ad8ccf4d57bef98cd87509f1470e60",
+          "recorded_at": "2026-12-01T17:33:07Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "id": "clause.4",
+        "title": "clause.4",
+        "status": "completed",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d64ca827f3ad8ccf4d57bef98cd87509f1470e60",
+          "recorded_at": "2026-12-01T17:33:07Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "id": "clause.5",
+        "title": "clause.5",
+        "status": "completed",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d64ca827f3ad8ccf4d57bef98cd87509f1470e60",
+          "recorded_at": "2026-12-01T17:33:07Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "id": "clause.6",
+        "title": "clause.6",
+        "status": "completed",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d64ca827f3ad8ccf4d57bef98cd87509f1470e60",
+          "recorded_at": "2026-12-01T17:33:07Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "id": "clause.7",
+        "title": "clause.7",
+        "status": "completed",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d64ca827f3ad8ccf4d57bef98cd87509f1470e60",
+          "recorded_at": "2026-12-01T17:33:07Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "id": "clause.8",
+        "title": "clause.8",
+        "status": "completed",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d64ca827f3ad8ccf4d57bef98cd87509f1470e60",
+          "recorded_at": "2026-12-01T17:33:07Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "id": "clause.9",
+        "title": "clause.9",
+        "status": "completed",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d64ca827f3ad8ccf4d57bef98cd87509f1470e60",
+          "recorded_at": "2026-12-01T17:33:07Z",
+          "recorded_by": "scope:complete"
+        }
+      }
+    ],
+    "tags": [
+      "bug",
+      "doctor",
+      "area:installer",
+      "framework-gap"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7732",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7732: [framework-gap] deft doctor dangling-node-modules-links fails gated session ritual on local file:../ optionalDependencies in worktrees"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/1709",
+        "type": "x-xbrief/refs",
+        "title": "Issue #1709"
+      }
+    ],
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (9), in order (#6333)",
+      "sentences": [
+        "deft doctor dangling-node-modules-links fails gated session ritual on local file:../ optionalDependencies in worktrees",
+        "Consumer repo deftai/DEFTinterfaceVX on @deftai/directive-runtime@0.132.2 running deft verify:session-ritual -- --tier=gated inside a linked git worktree (and standalone clones without sibling ../evolution).",
+        "deft doctor dangling-node-modules-links should ignore or warn-only on dangling symlinks that correspond to declared optionalDependencies pointing to optional sibling file:../ paths, so gated session rituals do not fail in worktrees or standalone clones.",
+        "DEFTinterfaceVX declares optionalDependencies (@deftai/agent-toolkits, @deftai/rivet-os) using file:../evolution/packages/...",
+        "paths.",
+        "In a worktree or standalone clone without ../evolution, npm ci creates dangling symlinks under node_modules/@deftai/, causing deft doctor to fail with dangling-node-modules-links and blocking deft verify:session-ritual -- --tier=gated.",
+        "Running npm ci --omit=optional breaks esbuild (@esbuild/darwin-arm64), leaving manual rm -f on those symlinks as the only workaround.",
+        "Observed on macOS arm64 with npm ci and @deftai/directive-runtime@0.132.2.",
+        "--- _Filed via `deft feedback:file` from a directive consumer project (Refs #1709 value-feedback gap escalation)._"
+      ],
+      "admitted_source_sentences": [
+        "deft doctor dangling-node-modules-links fails gated session ritual on local file:../ optionalDependencies in worktrees",
+        "Consumer repo deftai/DEFTinterfaceVX on @deftai/directive-runtime@0.132.2 running deft verify:session-ritual -- --tier=gated inside a linked git worktree (and standalone clones without sibling ../evolution).",
+        "deft doctor dangling-node-modules-links should ignore or warn-only on dangling symlinks that correspond to declared optionalDependencies pointing to optional sibling file:../ paths, so gated session rituals do not fail in worktrees or standalone clones.",
+        "DEFTinterfaceVX declares optionalDependencies (@deftai/agent-toolkits, @deftai/rivet-os) using file:../evolution/packages/...",
+        "paths.",
+        "In a worktree or standalone clone without ../evolution, npm ci creates dangling symlinks under node_modules/@deftai/, causing deft doctor to fail with dangling-node-modules-links and blocking deft verify:session-ritual -- --tier=gated.",
+        "Running npm ci --omit=optional breaks esbuild (@esbuild/darwin-arm64), leaving manual rm -f on those symlinks as the only workaround.",
+        "Observed on macOS arm64 with npm ci and @deftai/directive-runtime@0.132.2.",
+        "--- _Filed via `deft feedback:file` from a directive consumer project (Refs #1709 value-feedback gap escalation)._"
+      ],
+      "admitted_source_digest": "145dabd9a32c1b70af85a5772110569361e5684e3f56bb196328fc09a56f60f1",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "deft doctor dangling-node-modules-links fails gated session ritual on local file:../ optionalDependencies in worktrees",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Consumer repo deftai/DEFTinterfaceVX on @deftai/directive-runtime@0.132.2 running deft verify:session-ritual -- --tier=gated inside a linked git worktree (and standalone clones without sibling ../evolution).",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "deft doctor dangling-node-modules-links should ignore or warn-only on dangling symlinks that correspond to declared optionalDependencies pointing to optional sibling file:../ paths, so gated session rituals do not fail in worktrees or standalone clones.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "DEFTinterfaceVX declares optionalDependencies (@deftai/agent-toolkits, @deftai/rivet-os) using file:../evolution/packages/...",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "paths.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 6,
+          "text": "In a worktree or standalone clone without ../evolution, npm ci creates dangling symlinks under node_modules/@deftai/, causing deft doctor to fail with dangling-node-modules-links and blocking deft verify:session-ritual -- --tier=gated.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 7,
+          "text": "Running npm ci --omit=optional breaks esbuild (@esbuild/darwin-arm64), leaving manual rm -f on those symlinks as the only workaround.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 8,
+          "text": "Observed on macOS arm64 with npm ci and @deftai/directive-runtime@0.132.2.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 9,
+          "text": "--- _Filed via `deft feedback:file` from a directive consumer project (Refs #1709 value-feedback gap escalation)._",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found",
+      "quality_notice": "plan.items is empty after body harvest (checkbox list, Acceptance Criteria heading, or whole-line Requirements: colon-label). Add structured list items on the issue body before promote/activate; bare prose stays under #4374. Example harvestable shape: a `## Acceptance Criteria` heading with a list item such as `- [ ] ship the fix` (fenced command blocks alone are not harvested)."
+    },
+    "metadata": {
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "file_scope": [
+          "packages/core/src/doctor/checks.ts",
+          "packages/core/src/doctor/checks.test.ts",
+          "changelog.d/7732-doctor-optional-file-dangling-links.md"
+        ],
+        "verify_commands": [
+          "pnpm exec vitest run packages/core/src/doctor/checks.test.ts"
+        ],
+        "size": "small",
+        "file_scope_confidence": "high",
+        "depends_on": [],
+        "conflict_group": "doctor-checks",
+        "model_tier": "standard",
+        "expected_outputs": [
+          "checkDanglingNodeModulesLinks treats non-Directive @deftai/* and declared file: optionalDependencies as advisory (exit 0) while keeping Directive package dangling links hard-fail"
+        ]
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [
+          "packages/core/src/doctor/checks.ts",
+          "packages/core/src/doctor/checks.test.ts"
+        ],
+        "module_boundary": "packages/core/src/doctor",
+        "cohesion_exemption": "packages/core/src/doctor/checks.ts (2410 lines) and packages/core/src/doctor/checks.test.ts (1703 lines) are the existing home of checkDanglingNodeModulesLinks and its unit test suite. This story makes a targeted read-only fix to Directive-package and optionalDependencies file: dangling-link classification in place and adds unit test cases beside existing dangling-link tests; splitting those files is out of scope for a narrow bug fix."
+      },
+      "issueCommentThread": [
+        {
+          "body": "Triaged for the `0.132.5` consumer-UX wave (`packages/core/src/doctor/checks.ts`, `DANGLING_NODE_MODULES_LINKS_CHECK`).\n\n### OVPR Drift Watch boundary (`docs/installer-refactor-ovpr/LLM-CONTEXT.md`)\n- **`AC8.8` / `AC9.10`**: `doctor` remains strictly read-only (zero writes).\n- **Proposed direction (for arc)**: Cross-check root `package.json` `optionalDependencies` for declared `file:` specs; downgrade dangling symlinks matching a declared `file:` optional dependency to advisory/warn (or skip) so linked worktrees and standalone clones without sibling repos do not hard-fail `deft verify:session-ritual --tier=gated`, while still failing on unexpected dangling links in `node_modules/`.\n- **No OVPR decision reversed** when kept strictly read-only.\n\n",
+          "id": 7310941840,
+          "html_url": "https://github.com/deftai/directive/issues/7732#issuecomment-7310941840",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-12-01T12:18:19Z",
+          "updated_at": "2026-12-01T12:18:19Z",
+          "author_association": "MEMBER"
+        }
+      ],
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6716123318,
+        "origin": "deftai/directive#7732",
+        "id": "github.issue.6716123318"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "3f772497c07f29e57c5a8ceeb6a9ca0c56fc557f",
+        "prNumber": 7743,
+        "prBase": "master",
+        "mergeCommit": "d64ca827f3ad8ccf4d57bef98cd87509f1470e60",
+        "deliveryBranch": "master",
+        "deliveryCommit": "d64ca827f3ad8ccf4d57bef98cd87509f1470e60",
+        "verifiedAt": "2026-12-01T17:33:07Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7739,
+          7741,
+          7742
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-12-01T17:33:07Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-01T17:33:07Z"
+      }
+    },
+    "id": "github.issue.6716123318",
+    "updated": "2026-12-01T17:33:07Z"
+  }
+}

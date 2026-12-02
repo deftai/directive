@@ -28,14 +28,14 @@ export function hostHookRepairOptOutDisclosureBullet(
             : ".claude/settings.json";
   const outerGlob =
     host === "cursor"
-      ? ".cursor/deft-hook-*.mjs"
+      ? ".cursor/hooks/deft-hook*.mjs"
       : host === "codex"
-        ? ".codex/deft-hook-*.mjs"
+        ? ".codex/deft-hook*.mjs"
         : host === "grok"
-          ? ".grok/hooks/deft-hook-*.mjs"
+          ? ".grok/hooks/deft-hook*.mjs"
           : host === "agy"
-            ? ".agents/deft-hook-*.mjs"
-            : ".claude/deft-hook-*.mjs";
+            ? ".agents/deft-hook*.mjs"
+            : ".claude/deft-hook*.mjs";
   return `rewrite or remove Directive host hooks when plan.policy.hostHooks opts out (${registration}, ${outerGlob})`;
 }
 
@@ -842,7 +842,7 @@ export function classifyUninstallPath(pathLabel: string): UninstallPathCategory 
     p === ".codex/hooks.json" ||
     p === ".grok/hooks/deft.json" ||
     p === ".agents/hooks.json" ||
-    /^\.agents\/deft-hook-[a-f0-9]{8}\.mjs$/.test(p) ||
+    /^\.agents\/deft-hook(?:-[a-f0-9]{8})?\.mjs$/.test(p) ||
     p.endsWith("/hooks.json") ||
     p.includes("/hooks/")
   ) {

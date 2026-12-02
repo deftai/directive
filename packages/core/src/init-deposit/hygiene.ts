@@ -111,6 +111,7 @@ export function installerManagedMatchers(): InstallerManagedMatcher[] {
     // Directive's own paths. `hooks.json` is path-only here; entry ownership is decided
     // by `classifyDirectiveOwnedChange` (the `zzzz-directive` key).
     { exact: ".agents/hooks.json" },
+    { exact: ".agents/deft-hook.mjs" },
     { prefix: ".agents/deft-hook-" },
     ...CONSUMER_SKILL_DISCOVERY_INVENTORY.map((skill) => ({
       exact: `.agents/skills/${skill.dir}/SKILL.md`,
@@ -123,10 +124,14 @@ export function installerManagedMatchers(): InstallerManagedMatcher[] {
     { exact: ".grok/hooks/deft.json" },
     // #5656 Grok PreToolUse outer-deny wrapper travels with deft.json registration.
     { exact: ".grok/hooks/deft-pretooluse-wrapper.sh" },
-    // #5994 content-hashed host outers (sha8 varies with outer source).
+    // #5994 / #7697 stable host outers + legacy content-hashed forwarders.
+    { exact: ".grok/hooks/deft-hook.mjs" },
     { prefix: ".grok/hooks/deft-hook-" },
+    { exact: ".cursor/hooks/deft-hook.mjs" },
     { prefix: ".cursor/hooks/deft-hook-" },
+    { exact: ".claude/deft-hook.mjs" },
     { prefix: ".claude/deft-hook-" },
+    { exact: ".codex/deft-hook.mjs" },
     { prefix: ".codex/deft-hook-" },
     { exact: ".cursor/hooks.json" },
     // Official Cursor adapter only (#3393). Exact paths — not a `.cursor/hooks/`

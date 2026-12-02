@@ -331,7 +331,9 @@
           "packages/runtime/src/delegate-adapter-claude.ts",
           "packages/runtime/src/human-presence-mint.ts",
           "packages/runtime/src/authz.ts",
-          "packages/runtime/src/scope-record-approved-scope.ts"
+          "packages/runtime/src/scope-record-approved-scope.ts",
+          "packages/core/src/release-publish/pipeline.ts",
+          "packages/core/src/release/closed-verb-gate.ts"
         ],
         "module_boundary": "packages/core/src/authz and packages/runtime/src",
         "cohesion_exemption": "One authority change: the delegation record, its TOTP arming, the delegated origin, its two named consumers, the hook allow and the stub admit co-travel with their tests; splitting would leave a delegated origin with no consumer or a record with no verifier"
@@ -430,7 +432,14 @@
           "packages/runtime/src/kill-switch.ts",
           ".deft/intent-constraint/github.issue.6637624220.json",
           "changelog.d/7420-intent-record.md",
-          "changelog.d/7420-remint-record.md"
+          "changelog.d/7420-remint-record.md",
+          "packages/core/src/release-publish/pipeline.ts",
+          "packages/core/src/release-publish/pipeline.test.ts",
+          "packages/core/src/release-publish/promote-latest.test.ts",
+          "packages/core/src/release/closed-verb-gate.ts",
+          "packages/core/src/release/closed-verb-gate.test.ts",
+          "packages/runtime/src/verify-scope-provenance.test.ts",
+          "changelog.d/7420-release-publish.md"
         ]
       },
       "issueCommentThread": [

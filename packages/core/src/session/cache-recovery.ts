@@ -23,12 +23,16 @@ export function formatCacheFetchAllRecoveryCommand(
 
 /**
  * Branch-aware recovery hint (#1953 Option 3, #2574 argv fix).
- * Age-stale (or age+drift mixed) → --force bypasses TTL; drift-only → plain refetch.
+ * Plain fetch-all refreshes both age-stale (past the gate's max-age) and drifted
+ * entries while skipping fresh ones; --force would rewrite everything (#7556).
+ * `windowDiffers` keeps --force when the gate ran with an explicit max-age that
+ * fetch-all cannot see (it reads only the env override), so the gate can clear.
  */
 export function recoveryHintForStaleFailure(
-  causes: Readonly<{ ageStale: boolean; driftDetected: boolean }>,
+  _causes: Readonly<{ ageStale: boolean; driftDetected: boolean }>,
   repo: string | null = null,
+  options: { windowDiffers?: boolean } = {},
 ): string {
-  const command = formatCacheFetchAllRecoveryCommand(repo, { force: causes.ageStale });
+  const command = formatCacheFetchAllRecoveryCommand(repo, { force: options.windowDiffers });
   return `  Recovery: run \`${command}\` to refresh and reconcile upstream state.`;
 }

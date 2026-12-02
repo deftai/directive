@@ -90,6 +90,7 @@ export const WATCH_HELP =
   "\n" +
   "options:\n" +
   "  -h, --help            Show this help and exit 0\n" +
+  "  --pr N                GitHub pull request number (alias for positional pr_number)\n" +
   "  --one-shot            Single probe (PENDING with no terminal verdict → exit 2)\n" +
   "  --json                Emit the AC-4 JSON shape on stdout\n" +
   "  --max-wait-minutes N  Cap for the blocking poll (default: 30).\n" +
@@ -132,7 +133,10 @@ export const WATCH_HELP =
   "  Review on HEAD for DEFAULT_STICKY_SHA_STALL_SECONDS (~10 min), verdict is\n" +
   "  GREPTILE_SHA_STALL with remedy BLOCKED: greptile-sha-stall. Ask once\n" +
   "  (#564 menu option 2) before posting @greptileai review, then re-enter\n" +
-  "  native pr:watch. Do not invent freestyle CLEAN pollers; not dest residual.\n";
+  "  native pr:watch. One exception (#7518): the PR's review-cycle owner may post\n" +
+  "  a SHA-named note then one plain @greptileai review for a rewritten head with\n" +
+  "  no Greptile run (review-cycle skill). pr:watch itself never writes to GitHub.\n" +
+  "  Do not invent freestyle CLEAN pollers; not dest residual.\n";
 /**
  * Consecutive polls where the CLEAN gate is wedged on HEAD (!has_blocking &&
  * !is_clean with a holdout other than sha_match) before STALL (#1039). Stale-SHA

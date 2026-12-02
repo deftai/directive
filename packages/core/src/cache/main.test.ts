@@ -7,6 +7,7 @@ import {
   cacheRefreshClosed,
   detectRateLimit,
   FetchAllReportImpl,
+  listOpenIssueNumbers,
   maybeSelfHealCache,
   probeCacheDrift,
   restIssueListPaginated,
@@ -731,5 +732,102 @@ describe("main CLI", () => {
   it("returns 1 for invalid key on get path via put error", async () => {
     const { main } = await import("./main.js");
     expect(main(["get", "github-issue", "bad/key"])).toBe(1);
+  });
+});
+
+describe("no default open-issue cap (#7555)", () => {
+  // Newest first, like the REST listing; the lister honors an explicit limit only.
+  const allOpen = Array.from({ length: 1034 }, (_, i) => ({
+    number: 1034 - i,
+    title: "t",
+    body: "b",
+    state: "open",
+  }));
+  const seenLimits: Array<number | undefined> = [];
+  const useLister = (): void => {
+    seenLimits.length = 0;
+    setPaginatedLister((_repo, opts) => {
+      seenLimits.push(opts?.limit);
+      return allOpen.slice(0, opts?.limit ?? allOpen.length);
+    });
+  };
+
+  it("listOpenIssueNumbers lists every open issue when no limit is given", () => {
+    useLister();
+    try {
+      const numbers = listOpenIssueNumbers("deftai/directive");
+      expect(numbers.size).toBe(1034);
+      expect(numbers.has(1)).toBe(true);
+      expect(seenLimits).toEqual([undefined]);
+    } finally {
+      setPaginatedLister(restIssueListPaginated);
+    }
+  });
+
+  it("an explicit limit still bounds the listing", () => {
+    useLister();
+    try {
+      expect(listOpenIssueNumbers("deftai/directive", { limit: 10 }).size).toBe(10);
+      expect(seenLimits).toEqual([10]);
+    } finally {
+      setPaginatedLister(restIssueListPaginated);
+    }
+  });
+
+  it("probeCacheDrift reports no drift for an older open issue past 1000 newest", () => {
+    const root = mkdtempSync(join(tmpdir(), "deft-drift-7555-"));
+    const base = join(root, "github-issue/deftai/directive/1");
+    mkdirSync(base, { recursive: true });
+    writeFileSync(
+      join(base, "raw.json"),
+      JSON.stringify({ number: 1, state: "open", title: "t", body: "b", labels: [] }),
+      "utf8",
+    );
+    useLister();
+    try {
+      const drift = probeCacheDrift({
+        repo: "deftai/directive",
+        source: "github-issue",
+        cacheRoot: root,
+        includeContentDrift: false,
+      });
+      expect(drift.stateDriftNumbers).toEqual([]);
+      expect(seenLimits).toEqual([undefined]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      setPaginatedLister(restIssueListPaginated);
+    }
+  });
+
+  it("runFetchAll refreshes an older open issue past 1000 newest without --limit", () => {
+    const root = mkdtempSync(join(tmpdir(), "deft-fetchall-7555-"));
+    setSleepFn(() => {});
+    seenLimits.length = 0;
+    setPaginatedLister((_repo, opts) => {
+      seenLimits.push(opts?.limit);
+      return [allOpen[0], allOpen[allOpen.length - 1]].filter((x): x is (typeof allOpen)[number] =>
+        Boolean(x),
+      );
+    });
+    try {
+      const report = runFetchAll({
+        repo: "deftai/directive",
+        source: "github-issue",
+        cacheRoot: root,
+        delayMs: 0,
+        batchSize: 50,
+      });
+      expect(report.issuesWritten).toBe(2);
+      expect(report.issuesFailed).toBe(0);
+      const raw = JSON.parse(
+        readFileSync(join(root, "github-issue/deftai/directive/1/raw.json"), "utf8"),
+      ) as { number: number };
+      expect(raw.number).toBe(1);
+      expect(seenLimits).toEqual([undefined]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      setPaginatedLister(restIssueListPaginated);
+      setSleepFn(() => {});
+    }
   });
 });

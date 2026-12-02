@@ -50,7 +50,7 @@ function runBin(root: string, args: string[]) {
 }
 
 const MISMATCH =
-  "Directive can't run: the installed @deftai/directive-runtime 1.2.3 is not the pinned 1.2.4. Run `pnpm install --frozen-lockfile` in a terminal in this project.";
+  "Directive can't run: the installed @deftai/directive-runtime 1.2.3 is not the pinned 1.2.4. An agent may run exactly `pnpm install --frozen-lockfile` at the project root.";
 
 describe("runtime pin check (AC2.6)", () => {
   it("installed ≠ pin: an ordinary command exits 1 with the pin-mismatch row", () => {
@@ -63,7 +63,7 @@ describe("runtime pin check (AC2.6)", () => {
   it("names `npm install` with an npm lockfile", () => {
     const root = project("1.2.4", "1.2.3", "package-lock.json");
     expect(runtimeIdentityRefusal(root, ["verify:branch"])).toContain(
-      "Run `npm install` in a terminal in this project.",
+      "An agent may run exactly `npm install` at the project root.",
     );
   });
 

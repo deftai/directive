@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-because-it-aligns-scope-confess-to",
+  "decision": "design-critique: not warranted, because it aligns scope:confess to the sentence list the scope:complete floor already computes; it does not widen what can be confessed, change who may confess, or touch grant/authz paths. Refs #7587.",
+  "governingRule": {
+    "description": "Two-pass triage then design critique (#3434)",
+    "path": null,
+    "rfc2119": null
+  },
+  "alternativesConsidered": [
+    {
+      "option": "Arc the issue"
+    }
+  ],
+  "whyWinner": "The evaluate comment bound a read-path alignment with no new gate",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-11-29T20:20:50Z",
+  "revisitTrigger": "A confessed derived list is found to widen what complete accepts",
+  "tags": [
+    "process"
+  ],
+  "relatedIssues": [
+    7587
+  ]
+}

@@ -26,6 +26,7 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 import { LAUNCHER_PACKAGE_NAME, RUNTIME_PACKAGE_NAME } from "./constants.js";
+import { canonicalPathIdentity, samePathIdentity } from "./path-identity.js";
 import { filesWithDirectiveLines, removeDirectiveWrittenLines } from "./retired-lines.js";
 
 export type UninstallOwnershipKind =
@@ -123,10 +124,10 @@ export const HOST_HOOK_OUTER_DIRS = [
   ".agents",
 ] as const;
 
-const HOST_HOOK_OUTER_FILE_RE = /^deft-hook-[a-f0-9]{8}\.mjs$/;
+const HOST_HOOK_OUTER_FILE_RE = /^deft-hook(?:-[a-f0-9]{8})?\.mjs$/;
 
 /** Any mention of an outer file name inside a host config's text. */
-const HOST_HOOK_OUTER_TEXT_RE = /deft-hook-[a-f0-9]{8}\.mjs/;
+const HOST_HOOK_OUTER_TEXT_RE = /deft-hook(?:-[a-f0-9]{8})?\.mjs/;
 
 /** True for `<host dir>/deft-hook-<sha8>.mjs` in one of the four host dirs. */
 function isHostHookOuterRel(rel: string): boolean {
@@ -172,13 +173,39 @@ function hasOnlyPlainFlags(args: readonly string[]): boolean {
 }
 
 /**
- * True when the whole command is Directive's agy outer: agy runs hooks from `.agents/`,
- * so the command names the bare file (`node deft-hook-<sha8>.mjs --host agy --event …`).
+ * SHA-256 of Directive's shell-safe agy hook locator expression (#7698 / s2-agy-entry),
+ * mirroring core `AGY_HOOK_LOCATOR_SHA256` (AC3.1: launcher cannot import core).
+ */
+export const AGY_HOOK_LOCATOR_SHA256 =
+  "9046f82d98bb7d8609b93f759c41906a8e49cc3d4913241cf84f001c999147ea";
+
+const AGY_LOCATOR_COMMAND_RE = /^node[ \t]+-e[ \t]+"([^"\r\n]+)"[ \t]+--[ \t]+(.+)$/;
+
+/**
+ * True when the whole command is Directive's agy outer: either the #7698
+ * shell-safe `node -e "<locator>" -- .agents/deft-hook.mjs --host agy --event …`
+ * form or the legacy bare `node deft-hook*.mjs --host agy --event …` form.
  * Mirrors core `isManagedAgyHookEntry` per command (AC3.1: no core import).
  */
 function isAgyOuterCommand(command: string): boolean {
   if (/[\r\n]/.test(command)) return false;
-  const tokens = command.trim().split(/[ \t]+/);
+  const trimmed = command.trim();
+  const locatorMatch = AGY_LOCATOR_COMMAND_RE.exec(trimmed);
+  if (locatorMatch !== null) {
+    const expr = locatorMatch[1] ?? "";
+    if (createHash("sha256").update(expr, "utf8").digest("hex") !== AGY_HOOK_LOCATOR_SHA256) {
+      return false;
+    }
+    const rest = (locatorMatch[2] ?? "").trim().split(/[ \t]+/);
+    const rel = (rest[0] ?? "").replace(/^\.\//, "");
+    if (!rel.startsWith(".agents/")) return false;
+    const file = rel.slice(".agents/".length);
+    if (!HOST_HOOK_OUTER_FILE_RE.test(file)) return false;
+    const args = rest.slice(1);
+    const host = args.indexOf("--host");
+    return host >= 0 && args[host + 1] === "agy" && hasOnlyPlainFlags(args);
+  }
+  const tokens = trimmed.split(/[ \t]+/);
   const target = (tokens[1] ?? "").replace(/^\.\//, "");
   if (tokens[0] !== "node" || !HOST_HOOK_OUTER_FILE_RE.test(target)) return false;
   const args = tokens.slice(2);
@@ -285,32 +312,30 @@ export function isSafeOwnershipRelPath(rel: string): boolean {
 /**
  * True when `absCandidate` is a strict descendant of `projectRoot`.
  * The project root itself is refused (never delete/rewrite the checkout).
+ * Compares canonical forms of both sides so 8.3 short vs long spellings of the
+ * same root match without loosening junction/symlink/.. escape refuses (#7354).
  */
 function isPathInsideProjectRoot(projectRoot: string, absCandidate: string): boolean {
   const rootAbs = resolve(projectRoot);
   const candAbs = resolve(absCandidate);
-  const rel = relative(rootAbs, candAbs);
-  // Empty rel → candidate IS the root; refuse. `..` / absolute → escape.
-  if (rel === "" || rel === "." || rel.startsWith("..") || isAbsolute(rel)) return false;
-  try {
-    const rootReal = realpathSync(rootAbs);
-    let candReal: string;
-    try {
-      candReal = realpathSync(candAbs);
-    } catch {
-      // Target may not exist yet — fall back to lexical strict-descendant check.
-      return true;
-    }
-    const relReal = relative(rootReal, candReal);
-    if (relReal === "" || relReal === "." || relReal.startsWith("..") || isAbsolute(relReal)) {
-      return false;
-    }
-    const rootPrefix = rootReal.endsWith(sep) ? rootReal : rootReal + sep;
-    if (!candReal.startsWith(rootPrefix)) return false;
-    return true;
-  } catch {
+  const rootReal = canonicalPathIdentity(rootAbs);
+  const candReal = canonicalPathIdentity(candAbs);
+  if (rootReal === null || candReal === null) {
+    // Refuse cleanup when physical containment cannot be established.
     return false;
   }
+  const relReal = relative(rootReal, candReal);
+  if (
+    relReal === "" ||
+    relReal === "." ||
+    relReal === ".." ||
+    relReal.startsWith(`..${sep}`) ||
+    isAbsolute(relReal)
+  ) {
+    return false;
+  }
+  const rootPrefix = rootReal.endsWith(sep) ? rootReal : rootReal + sep;
+  return candReal.startsWith(rootPrefix);
 }
 
 /** Contained write for cleanup mutations (same root check as deletes). */
@@ -362,7 +387,10 @@ function parseOwnershipArtifacts(projectRoot: string): {
       continue;
     }
     const normalized = rec.path.replace(/\\/g, "/").replace(/^\.\//, "");
-    if (!isSafeOwnershipRelPath(normalized)) {
+    if (
+      !isSafeOwnershipRelPath(normalized) ||
+      !isPathInsideProjectRoot(projectRoot, resolve(projectRoot, normalized))
+    ) {
       rejected.push(normalized);
       continue;
     }
@@ -614,12 +642,16 @@ function object(value: unknown): Record<string, unknown> | null {
  * equal to core's.
  */
 export const DIRECTIVE_HOOK_LOCATOR_SHA256 =
-  "e3b58aa1a0311f26d8c74ff56ceb335f4653cabc09c979ef7b13403f12fd5d66";
+  "462cac8b3025374dde377ab7e2c394f2711fd95651e1cff7ea93411a3dc7238b";
+
+/** Prior locator hashes kept so uninstall cleans pre-#7698 Claude entries too. */
+const RETIRED_DIRECTIVE_HOOK_LOCATOR_SHA256S = new Set([
+  "e3b58aa1a0311f26d8c74ff56ceb335f4653cabc09c979ef7b13403f12fd5d66",
+]);
 
 function isDirectiveHookLocator(source: string): boolean {
-  return (
-    createHash("sha256").update(source, "utf8").digest("hex") === DIRECTIVE_HOOK_LOCATOR_SHA256
-  );
+  const hash = createHash("sha256").update(source, "utf8").digest("hex");
+  return hash === DIRECTIVE_HOOK_LOCATOR_SHA256 || RETIRED_DIRECTIVE_HOOK_LOCATOR_SHA256S.has(hash);
 }
 
 /**
@@ -1046,6 +1078,8 @@ function listLinkedWorktreePaths(projectRoot: string): string[] {
 }
 
 function realOrResolved(path: string): string {
+  const canonical = canonicalPathIdentity(path);
+  if (canonical !== null) return canonical;
   try {
     return realpathSync(path);
   } catch {
@@ -1053,9 +1087,13 @@ function realOrResolved(path: string): string {
   }
 }
 
-/** True when two paths name the same folder (symlinks and `C:/` vs `C:\\` resolved). */
+/** True when two paths name the same folder (symlinks, 8.3 short paths, and `C:/` vs `C:\\` resolved). */
 function samePath(a: string, b: string): boolean {
-  return relative(realOrResolved(a), realOrResolved(b)) === "";
+  return samePathIdentity(
+    a,
+    b,
+    (left, right) => relative(realOrResolved(left), realOrResolved(right)) === "",
+  );
 }
 
 /**

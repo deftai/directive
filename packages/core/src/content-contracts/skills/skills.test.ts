@@ -270,7 +270,7 @@ describe("test_skills", () => {
   });
   it("deft_directive_swarm_phase6_rebase_ownership", () => {
     const text = readSwarmSkillSurface();
-    expect(text).toContain("Rebase cascade ownership");
+    expect(text).toContain("Base-merge cascade ownership");
     expect(text).toContain("Monitor owns");
   });
   it("deft_directive_swarm_phase6_git_editor", () => {

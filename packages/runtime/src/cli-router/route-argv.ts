@@ -112,6 +112,7 @@ export const SUBCOMMAND_ROUTES: Readonly<Record<string, readonly [string, string
   "policy:set-changelog-mode": ["policy", "set-changelog-mode"],
   "policy:set-spec-guard-enforcement": ["policy", "set-spec-guard-enforcement"],
   "policy:set-one-pr-scope-proof": ["policy", "set-one-pr-scope-proof"],
+  "policy:set-hook-enforcement": ["policy", "set-hook-enforcement"],
   "policy:clear-value-feedback": ["policy", "clear-value-feedback"],
   "authz:show": ["authz", "show"],
   "authz:uat-start": ["authz", "uat-start"],

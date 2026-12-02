@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { ContainedWriteError, containedWrite } from "../fs/contained-write.js";
+import { DEFAULT_MAX_AGE_HOURS, ENV_MAX_AGE_HOURS } from "../preflight-cache/evaluate.js";
 import {
   GhRestError,
   InvalidRepoError,
@@ -21,7 +22,7 @@ import { atomicWriteText } from "./io.js";
 import { pythonJsonLine } from "./json.js";
 import { cachePut, isFresh, validateRepo } from "./operations.js";
 import { entryDir } from "./paths.js";
-import { type Clock, systemClock, utcIso } from "./time.js";
+import { type Clock, parseIso, systemClock, utcIso } from "./time.js";
 import type { FetchAllReport, StateRefreshReport } from "./types.js";
 
 /** Repo-level stamp proving a successful open-only enumeration (#2826). */
@@ -427,7 +428,12 @@ function emitFetchProgress(
 
 function listIssuesRest(
   repo: string,
-  options: { state: string; limit: number; labels: readonly string[]; author: string | null },
+  options: {
+    state: string;
+    limit: number | undefined;
+    labels: readonly string[];
+    author: string | null;
+  },
 ): Record<string, unknown>[] {
   const filterOpts: Parameters<PaginatedLister>[1] = {
     state: options.state,
@@ -498,6 +504,25 @@ function resolveContentDriftNumbers(options: {
   }
 }
 
+/**
+ * #7556: an entry is skippable only while inside both its TTL and the
+ * verify:cache-fresh max-age window, so a plain fetch-all refreshes exactly the
+ * entries the gate calls stale (no --force full rewrite).
+ */
+function isFreshWithinMaxAge(metaPath: string, clock: Clock = systemClock): boolean {
+  if (!isFresh(metaPath, clock)) return false;
+  try {
+    const meta = JSON.parse(readFileSync(metaPath, "utf8")) as Record<string, unknown>;
+    const envRaw = process.env[ENV_MAX_AGE_HOURS];
+    const envHours = envRaw !== undefined ? Number.parseInt(envRaw, 10) : Number.NaN;
+    const maxAgeHours = Number.isNaN(envHours) ? DEFAULT_MAX_AGE_HOURS : envHours;
+    const fetched = parseIso(String(meta.fetched_at));
+    return clock.now().getTime() - fetched.getTime() <= maxAgeHours * 3_600_000;
+  } catch {
+    return false;
+  }
+}
+
 export function runFetchAll(options: {
   repo: string;
   source: string;
@@ -518,7 +543,7 @@ export function runFetchAll(options: {
 }): FetchAllReportImpl {
   const issues = listIssuesRest(options.repo, {
     state: options.state ?? "open",
-    limit: options.limit ?? 1000,
+    limit: options.limit,
     labels: options.labels ?? [],
     author: options.author ?? null,
   });
@@ -536,7 +561,7 @@ export function runFetchAll(options: {
   const batchSize = options.batchSize ?? DEFAULT_BATCH_SIZE;
   const delayMs = options.delayMs ?? DEFAULT_DELAY_MS;
   const ttlSeconds = options.ttlSeconds;
-  const isFreshFn = options.isFresh ?? ((metaPath: string) => isFresh(metaPath));
+  const isFreshFn = options.isFresh ?? ((metaPath: string) => isFreshWithinMaxAge(metaPath));
   const doPutFn =
     options.doPut ??
     ((key: string, raw: Record<string, unknown>) => {
@@ -698,7 +723,7 @@ export function listOpenIssueNumbers(
 ): Set<number> {
   const issues = listIssuesRest(repo, {
     state: options.state ?? "open",
-    limit: options.limit ?? 1000,
+    limit: options.limit,
     labels: [],
     author: null,
   });
@@ -794,11 +819,11 @@ export function cacheRefreshClosed(options: {
   limit?: number;
   cacheRoot?: string;
   openNumbers?: Set<number>;
-  listOpenFn?: (repo: string, limit: number) => Set<number>;
+  listOpenFn?: (repo: string, limit: number | undefined) => Set<number>;
 }): StateRefreshReportImpl {
   const cacheRoot = options.cacheRoot ?? ".deft-cache";
   const cachedOpen = scanCachedOpenEntries(options.repo, options.source, cacheRoot);
-  const limit = options.limit ?? 1000;
+  const limit = options.limit;
   const openNumbers =
     options.openNumbers ??
     (options.listOpenFn ?? ((repo, listLimit) => listOpenIssueNumbers(repo, { limit: listLimit })))(
@@ -893,13 +918,13 @@ export function probeCacheDrift(options: {
   limit?: number;
   includeContentDrift?: boolean;
   maxContentDriftChecks?: number;
-  listOpenFn?: (repo: string, limit: number) => Set<number>;
+  listOpenFn?: (repo: string, limit: number | undefined) => Set<number>;
   fetchSingleFn?: (repo: string, n: number) => Record<string, unknown>;
   isFreshFn?: (metaPath: string) => boolean;
 }): CacheDriftProbeResult {
   const source = options.source ?? "github-issue";
   const cacheRoot = options.cacheRoot ?? ".deft-cache";
-  const limit = options.limit ?? 1000;
+  const limit = options.limit;
   const includeContentDrift = options.includeContentDrift !== false;
   const maxContentDriftChecks = options.maxContentDriftChecks ?? DEFAULT_MAX_CONTENT_DRIFT_CHECKS;
   const fetchSingle = options.fetchSingleFn ?? singleIssueFetcherImpl;
@@ -1008,7 +1033,7 @@ export function maybeSelfHealCache(
     cacheRoot?: string;
     ttlSeconds?: number;
     nowFn?: () => Date;
-    listOpenFn?: (repo: string, limit: number) => Set<number>;
+    listOpenFn?: (repo: string, limit: number | undefined) => Set<number>;
     fetchSingleFn?: (repo: string, n: number) => Record<string, unknown>;
     refreshFn?: (opts: {
       source: string;
@@ -1035,13 +1060,13 @@ export function maybeSelfHealCache(
     return { skipped: true, skipReason: "ttl-fresh-no-drift", drift: null, refresh: null };
   }
 
-  const limit = 1000;
   const listOpen =
     options.listOpenFn ??
-    ((repo: string, listLimit: number) => listOpenIssueNumbers(repo, { limit: listLimit }));
+    ((repo: string, listLimit: number | undefined) =>
+      listOpenIssueNumbers(repo, { limit: listLimit }));
   let openNumbers: Set<number>;
   try {
-    openNumbers = listOpen(repo, limit);
+    openNumbers = listOpen(repo, undefined);
   } catch {
     return { skipped: true, skipReason: "drift-probe-failed", drift: null, refresh: null };
   }
@@ -1052,7 +1077,6 @@ export function maybeSelfHealCache(
       repo,
       source,
       cacheRoot,
-      limit,
       listOpenFn: () => openNumbers,
       fetchSingleFn: options.fetchSingleFn,
       includeContentDrift: false,

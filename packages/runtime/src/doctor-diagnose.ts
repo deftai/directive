@@ -10,7 +10,6 @@ import { AGY_DIRECTIVE_HOOK_NAME } from "@deftai/directive-core/dist/hooks/class
 import {
   hostHookConfigEntryLines,
   hostHookOuterRelPath,
-  hostHookOuterSha8,
   isHostHookOuterCommand,
   isManagedAgyHookEntry,
 } from "@deftai/directive-core/dist/init-deposit/host-hook-outer.js";
@@ -138,12 +137,11 @@ export function directiveFilesToCheck(projectRoot: string): string[] {
     if (entry.path === ".agents/hooks.json" && !holdsDirectiveAgyEntry(abs)) continue;
     out.add(entry.path);
   }
-  const sha8 = hostHookOuterSha8();
   for (const { config, host } of HOST_CONFIGS) {
     const abs = join(projectRoot, config);
     if (!existsSync(abs)) continue;
     if (host === "agy" && !holdsDirectiveAgyEntry(abs)) continue;
-    out.add(hostHookOuterRelPath(host, sha8));
+    out.add(hostHookOuterRelPath(host));
   }
   return [...out].filter((rel) => !rel.startsWith("node_modules/")).sort();
 }
@@ -227,6 +225,45 @@ export function findHiddenDirectiveFiles(
   } catch {
     return null;
   }
+}
+
+/** agy hook outer in `.agents/`: the hashed form or the stable `deft-hook.mjs`. */
+const AGY_HOOK_OUTER_RE = /^deft-hook(?:-[0-9a-f]{8})?\.mjs$/;
+
+/**
+ * agy hook files that exist but are untracked (#7700). A fresh clone then has no
+ * hook file, and a live agy session fails on it. Committing them is the user's
+ * fix; doctor only notes them. Null when the project is not a git checkout.
+ */
+export function findUntrackedAgyHookFiles(
+  projectRoot: string,
+  runGit: GitRunner = readOnlyGitRunner(),
+): string[] | null {
+  if (!existsSync(join(projectRoot, ".git"))) return null;
+  const hooksJson = join(projectRoot, ".agents/hooks.json");
+  if (!isFilePath(hooksJson) || !holdsDirectiveAgyEntry(hooksJson)) return [];
+  const paths = [".agents/hooks.json"];
+  for (const name of listDir(join(projectRoot, ".agents"))) {
+    if (AGY_HOOK_OUTER_RE.test(name) && isFilePath(join(projectRoot, ".agents", name))) {
+      paths.push(`.agents/${name}`);
+    }
+  }
+  try {
+    const { code, stdout } = runGit(projectRoot, ["ls-files", "--", ...paths]);
+    if (code !== 0) return null;
+    const tracked = new Set(stdout.split(/\r?\n/).filter((l) => l.length > 0));
+    return paths.filter((p) => !tracked.has(p)).sort();
+  } catch {
+    return null;
+  }
+}
+
+/** One note per untracked agy hook file (#7700). */
+export function formatUntrackedAgyHookFileWarning(path: string): string {
+  return (
+    `agy hook file ${path} is not tracked by git. A fresh clone or checkout will not have it, ` +
+    `and agy's hook cannot run there. Commit it (git add ${path}).`
+  );
 }
 
 /** One warning line per hidden file (#6618 wording). */
@@ -398,6 +435,8 @@ export interface DoctorDiagnosis {
    * Warnings only (exit-exempt). Null when the check was skipped (no git).
    */
   readonly hiddenFiles: readonly HiddenDirectiveFile[] | null;
+  /** #7700: agy hook files present but untracked. Warning only. Null without git. */
+  readonly untrackedAgyFiles: readonly string[] | null;
   /**
    * #7029: absolute core.hooksPath outside this worktree. Warning only
    * (exit-exempt). Null when not set, relative, inside the worktree, or no git.
@@ -420,6 +459,8 @@ export interface DoctorDiagnosisOptions {
   }) => DoctorHookProbeResult;
   /** Injected hidden-file probe (tests); default runs read-only git probes. */
   readonly findHiddenFiles?: (projectRoot: string) => readonly HiddenDirectiveFile[] | null;
+  /** Injected untracked-agy-file probe (tests). */
+  readonly findUntrackedAgyFiles?: (projectRoot: string) => readonly string[] | null;
 }
 
 function surfaceFromPred(p: PredicateResult): DoctorSurface {
@@ -723,6 +764,9 @@ export function runDoctorDiagnosis(
   const hiddenFiles = (
     options.findHiddenFiles ?? ((root: string) => findHiddenDirectiveFiles(root))
   )(projectRoot);
+  const untrackedAgyFiles = (
+    options.findUntrackedAgyFiles ?? ((root: string) => findUntrackedAgyHookFiles(root))
+  )(projectRoot);
   const gitPrecondition = isNoGitReadinessGap(sync, projectRoot);
   const { remedy, schemaRemedy } = chooseRemedy(sync, dataStatus, projectRoot);
   const healthy =
@@ -756,6 +800,7 @@ export function runDoctorDiagnosis(
     },
     hookProbe,
     hiddenFiles,
+    untrackedAgyFiles,
     hooksPathWarning: hooksPathOutsideWorktreeWarning(projectRoot),
     info: {
       launcherPresent: options.launcherPresent ?? null,
@@ -802,6 +847,7 @@ export function doctorDiagnosisJson(diag: DoctorDiagnosis): Record<string, unkno
     hidden_files: diag.hiddenFiles,
     warnings: [
       ...(diag.hiddenFiles ?? []).map(formatHiddenDirectiveFileWarning),
+      ...(diag.untrackedAgyFiles ?? []).map(formatUntrackedAgyHookFileWarning),
       ...(diag.hooksPathWarning !== null ? [diag.hooksPathWarning] : []),
     ],
     info: diag.info,
@@ -874,6 +920,9 @@ export function formatDoctorReport(diag: DoctorDiagnosis): string {
   }
   for (const hidden of diag.hiddenFiles ?? []) {
     lines.push(`  warning: ${formatHiddenDirectiveFileWarning(hidden)}`);
+  }
+  for (const untracked of diag.untrackedAgyFiles ?? []) {
+    lines.push(`  warning: ${formatUntrackedAgyHookFileWarning(untracked)}`);
   }
   if (diag.hooksPathWarning !== null) {
     lines.push(`  warning: ${diag.hooksPathWarning}`);

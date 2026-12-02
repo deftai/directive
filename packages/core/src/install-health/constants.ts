@@ -43,11 +43,13 @@ export type EntrySituation =
   | "wiring-damaged"
   | "data-behind"
   | "launcher-missing"
+  | "missing-hook"
+  | "hook-protocol-skew"
   | "hook-failed";
 
 /**
  * One message per situation. Placeholders: `{install}` (see
- * {@link projectInstallCommand}), `{pin}`, `{installed}`, `{spec}`, `{like}`.
+ * {@link projectInstallCommand}), `{pin}`, `{installed}`, `{spec}`, `{like}`, `{checkout}`.
  */
 export const ENTRY_GUARD_MESSAGES: Readonly<Record<EntrySituation, string>> = {
   disabled: "",
@@ -63,7 +65,7 @@ export const ENTRY_GUARD_MESSAGES: Readonly<Record<EntrySituation, string>> = {
   "runtime-missing":
     "Directive can't run: @deftai/directive-runtime is not installed in this project. Run {install} in a terminal in this project.",
   "pin-mismatch":
-    "Directive can't run: the installed @deftai/directive-runtime {installed} is not the pinned {pin}. Run {install} in a terminal in this project.",
+    "Directive can't run: the installed @deftai/directive-runtime {installed} is not the pinned {pin}. An agent may run exactly {install} at the project root.",
   overlay:
     "Overlay present at .deft-scratch/materialize-runtime-overlay.json. Outside the blocked hook, run `pnpm install --frozen-lockfile` (or equivalent exact restore) to restore the published pin, then retire that overlay before identity may pass.",
   "contract-too-new":
@@ -71,6 +73,10 @@ export const ENTRY_GUARD_MESSAGES: Readonly<Record<EntrySituation, string>> = {
   "wiring-damaged": "Directive's wiring is damaged. Run `directive install --repair`.",
   "data-behind": "Project data schema is behind the runtime; run `directive upgrade`.",
   "launcher-missing": "Install the Directive launcher: `npm i -g @deftai/directive`.",
+  "missing-hook":
+    "Directive's hook file is missing in {checkout}; a person restores it or runs `directive install --repair`.",
+  "hook-protocol-skew":
+    "Directive's hook files are newer than this project's pinned runtime; a person runs `directive install --repair`, or removes the untracked hook files.",
   "hook-failed":
     "Directive hooks: the hook could not reach a decision. Run directive doctor in this project to see the fix.",
 };
@@ -101,6 +107,7 @@ export interface EntryGuardMessageValues {
   readonly spec?: string;
   /** `, like \`"@deftai/directive-runtime": "<version>"\`` or empty (pin-invalid, D-042). */
   readonly like?: string;
+  readonly checkout?: string;
 }
 
 /** The row for `situation` with its placeholders filled in. */
@@ -114,12 +121,14 @@ export function formatEntryGuardMessage(
   const installed = values.installed ?? "?";
   const spec = values.spec ?? "";
   const like = values.like ?? "";
+  const checkout = values.checkout ?? "<checkout>";
   return ENTRY_GUARD_MESSAGES[situation]
     .replaceAll("{install}", () => install)
     .replaceAll("{pin}", () => pin)
     .replaceAll("{installed}", () => installed)
     .replaceAll("{spec}", () => spec)
-    .replaceAll("{like}", () => like);
+    .replaceAll("{like}", () => like)
+    .replaceAll("{checkout}", () => checkout);
 }
 
 /**

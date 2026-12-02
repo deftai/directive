@@ -18,6 +18,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { containedWrite } from "../fs/contained-write.js";
 import { assertWriteTargetSafe } from "../fs/projection-containment.js";
+import { detectDeclaredIdentityHosts } from "../session/host-session-owner.js";
 
 /**
  * The fixed worker-role vocabulary (reused from #1531). No separate tier
@@ -329,6 +330,12 @@ export function resolveDispatchProvider(environ: NodeJS.ProcessEnv = process.env
     runtime === "claude"
   ) {
     return "claude";
+  }
+  // Antigravity (#7563): only when agy is the sole declared host, after Claude/Cursor.
+  // Not in ROUTING_GATED_DISPATCH_PROVIDERS, so the routing conjunct never rewrites input.
+  const declaredHosts = detectDeclaredIdentityHosts(environ);
+  if (declaredHosts.length === 1 && declaredHosts[0] === "agy") {
+    return "antigravity";
   }
   if (
     envTruthy(environ, "OPENCLAW") ||

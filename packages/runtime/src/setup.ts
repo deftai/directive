@@ -17,9 +17,8 @@ import {
 import { AGY_DIRECTIVE_HOOK_NAME } from "@deftai/directive-core/dist/hooks/classify/agy-hook-order.js";
 import { AGY_HOOK_PATH } from "@deftai/directive-core/dist/init-deposit/agent-hooks.js";
 import {
-  hostHookOuterRelPath,
-  hostHookOuterSha8,
   isManagedAgyHookEntry,
+  listHostHookOuterFiles,
 } from "@deftai/directive-core/dist/init-deposit/host-hook-outer.js";
 import {
   defaultTrackedNames,
@@ -415,19 +414,19 @@ function buildOwnershipArtifacts(projectRoot: string): OwnedArtifact[] {
       });
     }
   }
-  // AC11.10 / #6615: the committed host `.mjs` outers setup wrote (current sha8).
-  // Fingerprint LF-normalized text: setup keeps a CRLF checkout of the same
-  // outer, so the record must not change with core.autocrlf (AC13.2).
-  const outerSha8 = hostHookOuterSha8();
+  // AC11.10 / #6615 / #7697: committed host `.mjs` outers (`deft-hook.mjs` plus any
+  // kept legacy `deft-hook-<sha8>.mjs` forwarders). Fingerprint LF-normalized text so
+  // the record does not change with core.autocrlf (AC13.2).
   for (const host of ["claude", "codex", "cursor", "grok", "agy"] as const) {
-    const rel = hostHookOuterRelPath(host, outerSha8);
-    const body = readText(join(projectRoot, rel));
-    if (body !== null) {
-      artifacts.push({
-        path: rel,
-        kind: "whole-file",
-        fingerprint: fingerprintContent(body.replace(/\r\n/g, "\n")),
-      });
+    for (const rel of listHostHookOuterFiles(projectRoot, host)) {
+      const body = readText(join(projectRoot, rel));
+      if (body !== null) {
+        artifacts.push({
+          path: rel,
+          kind: "whole-file",
+          fingerprint: fingerprintContent(body.replace(/\r\n/g, "\n")),
+        });
+      }
     }
   }
   // AC11.10 / OWN-SKILLS: wholly owned skill pointer paths (all hosts × inventory).
@@ -601,6 +600,7 @@ export function runSetup(options: {
     const hooks = ensureHostHooks(root);
     created.push(...hooks.created);
     modified.push(...hooks.modified);
+    removed.push(...hooks.removed);
     for (const warning of hooks.warnings) process.stderr.write(`warning: ${warning}\n`);
 
     const githooks = ensureGitHooks(root, {

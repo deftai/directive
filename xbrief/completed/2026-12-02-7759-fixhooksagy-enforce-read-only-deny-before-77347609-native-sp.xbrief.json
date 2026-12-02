@@ -1,0 +1,234 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7759",
+    "updated": "2026-12-02T03:25:52Z"
+  },
+  "plan": {
+    "title": "fix(hooks,agy): enforce read-only-deny before #7734/#7609 native spawn admission",
+    "status": "completed",
+    "narratives": {
+      "Description": "fix(hooks,agy): enforce read-only-deny before #7734/#7609 native spawn admission",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7759",
+      "Overview": "## Summary\n\nFix a `0.132.5` regression introduced by `#7734` (and latent in `#7609`) where `packages/core/src/hooks/dispatcher.ts` admits write-capable native Antigravity (`agy`) spawns (`invoke_subagent`, `swarm`, `run_workflow`) **before** enforcing `isReadOnlyHookContext` (`DEFT_HOOK_READ_ONLY=1`).\n\n## Impact\n\n1. **Broken live probe & gated session ritual (`agy`):** `agent-hooks-live-probe` (`directive doctor --full` and `deft verify:session-ritual -- --tier=gated`) sends `invoke_subagent` (`TypeName: \"generalPurpose\"`) with `DEFT_HOOK_READ_ONLY=1` and expects `{\"decision\":\"deny\",\"reason\":\"...\"}`. In `0.132.5`, `.agents/deft-hook.mjs` returns `{\"decision\":\"allow\"}`, failing `agent-hooks-live-probe` (`agy/deny: missing-deny`) and exiting 1 on `verify:session-ritual -- --tier=gated`.\n2. **Read-only safety-rail bypass on `agy`:** A read-only `agy` session (`DEFT_HOOK_READ_ONLY=1`) can currently spawn write-capable `invoke_subagent` (including `self` + `share`), `swarm`, or `run_workflow` children instead of failing closed with `read-only-deny`.\n\n## Acceptance Criteria\n\n- [ ] In `packages/core/src/hooks/dispatcher.ts`, inside the `input.host === \"agy\" && input.event === \"tool.before\"` branch right after `isAgyResearchSubagent` and before `isAgyHelperSpawnPair` and `isAgyUnsupportedSpawnTool`, check `isReadOnlyHookContext(input.payload, input.environ ?? process.env)` and fail closed with `deny(input, \"read-only-deny\", agyTool, ...)` using `spawnReadOnlyRecoveryFor(input.host, agyTool)`.\n- [ ] Keep `isAgyResearchSubagent` (`TypeName: \"research\"`, read-only child) allowed under `DEFT_HOOK_READ_ONLY=1`, and keep normal (non-read-only) `#7734` native spawn admission and `#7609` helper spawn admission unchanged.\n- [ ] Ensure `read-only-deny` on `agy` remains fail-closed (`{\"decision\":\"deny\",\"reason\":\"...\"}`) in both `\"strict\"` and consumer `\"advisory\"` `plan.policy.hookEnforcement` modes.\n- [ ] Add regression tests in `packages/core/src/hooks/classify/host-session-identity.test.ts` and `packages/core/src/hooks/dispatcher-hook-enforcement.test.ts` covering the exact `agent-hooks-live-probe` `agy/deny` payload (`DEFT_HOOK_READ_ONLY=1`), `self`+`share`, `swarm`, `run_workflow`, and `research` remaining allowed.\n\nRefs #7734, #7745",
+      "Labels": "bug, priority:p0"
+    },
+    "items": [
+      {
+        "title": "In `packages/core/src/hooks/dispatcher.ts`, inside the `input.host === \"agy\" && input.event === \"tool.before\"` branch right after `isAgyResearchSubagent` and before `isAgyHelperSpawnPair` and `isAgyUnsupportedSpawnTool`, check `isReadOnlyHookContext(input.payload, input.environ ?? process.env)` and fail closed with `deny(input, \"read-only-deny\", agyTool, ...)` using `spawnReadOnlyRecoveryFor(input.host, agyTool)`.",
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ad394d1b559f43b23b64e1cebe0781c9fa0612a6",
+          "recorded_at": "2026-12-02T03:25:52Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "Keep `isAgyResearchSubagent` (`TypeName: \"research\"`, read-only child) allowed under `DEFT_HOOK_READ_ONLY=1`, and keep normal (non-read-only) `#7734` native spawn admission and `#7609` helper spawn admission unchanged.",
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ad394d1b559f43b23b64e1cebe0781c9fa0612a6",
+          "recorded_at": "2026-12-02T03:25:52Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "Ensure `read-only-deny` on `agy` remains fail-closed (`{\"decision\":\"deny\",\"reason\":\"...\"}`) in both `\"strict\"` and consumer `\"advisory\"` `plan.policy.hookEnforcement` modes.",
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ad394d1b559f43b23b64e1cebe0781c9fa0612a6",
+          "recorded_at": "2026-12-02T03:25:52Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "Add regression tests in `packages/core/src/hooks/classify/host-session-identity.test.ts` and `packages/core/src/hooks/dispatcher-hook-enforcement.test.ts` covering the exact `agent-hooks-live-probe` `agy/deny` payload (`DEFT_HOOK_READ_ONLY=1`), `self`+`share`, `swarm`, `run_workflow`, and `research` remaining allowed.",
+        "status": "completed",
+        "id": "clause.4",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ad394d1b559f43b23b64e1cebe0781c9fa0612a6",
+          "recorded_at": "2026-12-02T03:25:52Z",
+          "recorded_by": "scope:complete"
+        }
+      }
+    ],
+    "tags": [
+      "bug",
+      "priority:p0"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7759",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7759: fix(hooks,agy): enforce read-only-deny before #7734/#7609 native spawn admission"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/7734",
+        "type": "x-xbrief/refs",
+        "title": "Issue #7734"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "directive doctor --full",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L9"
+        },
+        {
+          "command": "deft verify:session-ritual -- --tier=gated",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L9"
+        },
+        {
+          "command": "TypeName: \"generalPurpose\"",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L9"
+        },
+        {
+          "command": "agy/deny: missing-deny",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L9"
+        },
+        {
+          "command": "verify:session-ritual -- --tier=gated",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L9"
+        }
+      ],
+      "swarm": {
+        "file_scope": [
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/hooks/classify/host-session-identity.test.ts",
+          "packages/core/src/hooks/dispatcher-hook-enforcement.test.ts",
+          "packages/core/src/verify-env/agent-hooks-live-probe.test.ts",
+          "changelog.d/7759-agy-read-only-spawn-deny.md"
+        ],
+        "verify_commands": [
+          "pnpm exec vitest run packages/core/src/hooks/classify/host-session-identity.test.ts packages/core/src/hooks/dispatcher-hook-enforcement.test.ts packages/core/src/verify-env/agent-hooks-live-probe.test.ts"
+        ],
+        "depends_on": [],
+        "conflict_group": "agy-hooks-dispatcher",
+        "model_tier": "standard",
+        "expected_outputs": [
+          "agy read-only sessions (DEFT_HOOK_READ_ONLY=1) fail closed with read-only-deny on write-capable native spawns (invoke_subagent non-research, self+share, swarm, run_workflow) in both strict and consumer advisory modes while keeping research spawns allowed and fixing agent-hooks-live-probe agy/deny"
+        ]
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/hooks/classify/host-session-identity.test.ts",
+          "packages/core/src/hooks/dispatcher-hook-enforcement.test.ts",
+          "packages/core/src/verify-env/agent-hooks-live-probe.test.ts",
+          "changelog.d/7759-agy-read-only-spawn-deny.md"
+        ],
+        "module_boundary": "packages/core/src/hooks",
+        "cohesion_exemption": "packages/core/src/hooks/dispatcher.ts is the existing tool.before decision boundary where #7734 and #7609 agy spawn branches live; this hotfix adds one 8-line read-only-deny guard right before those branches without creating a new module."
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6735215975,
+        "origin": "deftai/directive#7759",
+        "id": "github.issue.6735215975"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "5a0e76869b0eb305e4da762dfff3bfa90ccc36f5",
+        "prNumber": 7762,
+        "prBase": "master",
+        "mergeCommit": "ad394d1b559f43b23b64e1cebe0781c9fa0612a6",
+        "deliveryBranch": "master",
+        "deliveryCommit": "ad394d1b559f43b23b64e1cebe0781c9fa0612a6",
+        "verifiedAt": "2026-12-02T03:25:52Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7760,
+          7761
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-12-02T03:25:52Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-02T03:25:52Z"
+      }
+    },
+    "acceptance": {
+      "commands": [
+        "pnpm exec vitest run packages/core/src/hooks/classify/host-session-identity.test.ts packages/core/src/hooks/dispatcher-hook-enforcement.test.ts packages/core/src/verify-env/agent-hooks-live-probe.test.ts"
+      ],
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (4), in order (#6333)",
+      "sentences": [
+        "In `packages/core/src/hooks/dispatcher.ts`, inside the `input.host === \"agy\" && input.event === \"tool.before\"` branch right after `isAgyResearchSubagent` and before `isAgyHelperSpawnPair` and `isAgyUnsupportedSpawnTool`, check `isReadOnlyHookContext(input.payload, input.environ ?? process.env)` and fail closed with `deny(input, \"read-only-deny\", agyTool, ...)` using `spawnReadOnlyRecoveryFor(input.host, agyTool)`.",
+        "Keep `isAgyResearchSubagent` (`TypeName: \"research\"`, read-only child) allowed under `DEFT_HOOK_READ_ONLY=1`, and keep normal (non-read-only) `#7734` native spawn admission and `#7609` helper spawn admission unchanged.",
+        "Ensure `read-only-deny` on `agy` remains fail-closed (`{\"decision\":\"deny\",\"reason\":\"...\"}`) in both `\"strict\"` and consumer `\"advisory\"` `plan.policy.hookEnforcement` modes.",
+        "Add regression tests in `packages/core/src/hooks/classify/host-session-identity.test.ts` and `packages/core/src/hooks/dispatcher-hook-enforcement.test.ts` covering the exact `agent-hooks-live-probe` `agy/deny` payload (`DEFT_HOOK_READ_ONLY=1`), `self`+`share`, `swarm`, `run_workflow`, and `research` remaining allowed."
+      ],
+      "admitted_source_sentences": [
+        "In `packages/core/src/hooks/dispatcher.ts`, inside the `input.host === \"agy\" && input.event === \"tool.before\"` branch right after `isAgyResearchSubagent` and before `isAgyHelperSpawnPair` and `isAgyUnsupportedSpawnTool`, check `isReadOnlyHookContext(input.payload, input.environ ?? process.env)` and fail closed with `deny(input, \"read-only-deny\", agyTool, ...)` using `spawnReadOnlyRecoveryFor(input.host, agyTool)`.",
+        "Keep `isAgyResearchSubagent` (`TypeName: \"research\"`, read-only child) allowed under `DEFT_HOOK_READ_ONLY=1`, and keep normal (non-read-only) `#7734` native spawn admission and `#7609` helper spawn admission unchanged.",
+        "Ensure `read-only-deny` on `agy` remains fail-closed (`{\"decision\":\"deny\",\"reason\":\"...\"}`) in both `\"strict\"` and consumer `\"advisory\"` `plan.policy.hookEnforcement` modes.",
+        "Add regression tests in `packages/core/src/hooks/classify/host-session-identity.test.ts` and `packages/core/src/hooks/dispatcher-hook-enforcement.test.ts` covering the exact `agent-hooks-live-probe` `agy/deny` payload (`DEFT_HOOK_READ_ONLY=1`), `self`+`share`, `swarm`, `run_workflow`, and `research` remaining allowed."
+      ],
+      "admitted_source_digest": "b3929843680074427fa183b8f22ac98fb1d683cd45aa20cad308c13296f28712",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "In `packages/core/src/hooks/dispatcher.ts`, inside the `input.host === \"agy\" && input.event === \"tool.before\"` branch right after `isAgyResearchSubagent` and before `isAgyHelperSpawnPair` and `isAgyUnsupportedSpawnTool`, check `isReadOnlyHookContext(input.payload, input.environ ?? process.env)` and fail closed with `deny(input, \"read-only-deny\", agyTool, ...)` using `spawnReadOnlyRecoveryFor(input.host, agyTool)`.",
+          "artifact_path": "packages/core/src/hooks/dispatcher.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Keep `isAgyResearchSubagent` (`TypeName: \"research\"`, read-only child) allowed under `DEFT_HOOK_READ_ONLY=1`, and keep normal (non-read-only) `#7734` native spawn admission and `#7609` helper spawn admission unchanged.",
+          "artifact_path": "packages/core/src/hooks/dispatcher.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "Ensure `read-only-deny` on `agy` remains fail-closed (`{\"decision\":\"deny\",\"reason\":\"...\"}`) in both `\"strict\"` and consumer `\"advisory\"` `plan.policy.hookEnforcement` modes.",
+          "artifact_path": "packages/core/src/hooks/dispatcher.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "Add regression tests in `packages/core/src/hooks/classify/host-session-identity.test.ts` and `packages/core/src/hooks/dispatcher-hook-enforcement.test.ts` covering the exact `agent-hooks-live-probe` `agy/deny` payload (`DEFT_HOOK_READ_ONLY=1`), `self`+`share`, `swarm`, `run_workflow`, and `research` remaining allowed.",
+          "artifact_path": "packages/core/src/hooks/dispatcher-hook-enforcement.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "id": "github.issue.6735215975",
+    "updated": "2026-12-02T03:25:52Z"
+  }
+}

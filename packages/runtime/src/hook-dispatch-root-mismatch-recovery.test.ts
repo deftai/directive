@@ -123,6 +123,50 @@ describe("root-mismatch recovery admit (#6599)", () => {
   });
 });
 
+describe("root-mismatch recovery admit on agy (#7564)", () => {
+  function agyDispatch(command: string): Outcome {
+    const out: string[] = [];
+    const code = run(["--host=agy", "--event=tool.before", "--project-root=/worktree"], {
+      readStdin: () =>
+        JSON.stringify({
+          cwd: "/worktree",
+          toolCall: { name: "run_command", args: { CommandLine: command } },
+        }),
+      writeOut: (t) => out.push(t),
+      writeErr: () => undefined,
+      cwd: () => "/worktree",
+      stdinEmptyRetryMs: 0,
+      launchingCheckoutRoot: () => "/primary",
+      launcherPath: () => undefined,
+      cheapInSync: () => OK_CHEAP,
+    });
+    expect(code).toBe(0);
+    const raw = out.join("").trim();
+    const wire = raw.length === 0 ? {} : (JSON.parse(raw) as Record<string, unknown>);
+    return { raw, wire, text: raw };
+  }
+
+  it("admits the named diagnostics from an agy run_command payload", () => {
+    for (const command of [
+      "directive --version",
+      "deft --version",
+      "directive doctor",
+      "directive policy:disable-host-hooks --host agy --confirm",
+    ]) {
+      const o = agyDispatch(command);
+      expect(denied(o), command).toBe(false);
+    }
+  });
+
+  it("refuses chained and other commands on agy", () => {
+    for (const command of ["directive doctor && rm x", "directive doctor --full", "echo hi"]) {
+      const o = agyDispatch(command);
+      expect(denied(o), command).toBe(true);
+      expect(o.text).toContain(HOOK_ROOT_MISMATCH_RECOVERY_GUIDANCE);
+    }
+  });
+});
+
 describe("Claude hard-refuse non-gated MCP admit under root-mismatch (#7352)", () => {
   function mcpDispatch(
     host: string,

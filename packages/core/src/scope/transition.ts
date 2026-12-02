@@ -6,6 +6,8 @@ import {
 } from "../check/consumer-header-placeholder.js";
 import {
   SESSION_COMPLETED_AC_REMEDIATION,
+  type SessionCompletedDelivery,
+  sha256OfFile,
   writeSessionCompletedMarker,
 } from "../check/session-completed-ac.js";
 import { resolveDeclaredTestCommand } from "../consumer-test-lane/evaluate.js";
@@ -211,6 +213,35 @@ export interface TransitionOptions {
   readonly planAdvanceSeams?: CompleteAdvanceSeams;
   /** Test seams for the admitted-source check at activate (#6609). Production leaves this unset. */
   readonly admittedSourceActivation?: AdmittedSourceActivateOptions;
+}
+
+/**
+ * #7596: the delivery identity of a `delivered` gate result, for the session
+ * marker. Null unless every field is present, so a partial identity is never
+ * recorded.
+ */
+function markerDeliveryIdentity(
+  provenance: {
+    readonly disposition: string;
+    readonly repository: string | null;
+    readonly prNumber: number | null;
+    readonly mergeCommit: string | null;
+    readonly deliveryBranch: string;
+  } | null,
+): Omit<SessionCompletedDelivery, "briefSha256"> | null {
+  if (provenance === null || provenance.disposition !== "delivered") return null;
+  const mergeCommit = provenance.mergeCommit?.trim() ?? "";
+  const repository = provenance.repository?.trim() ?? "";
+  const deliveryBranch = provenance.deliveryBranch.trim();
+  if (
+    mergeCommit.length === 0 ||
+    repository.length === 0 ||
+    deliveryBranch.length === 0 ||
+    provenance.prNumber === null
+  ) {
+    return null;
+  }
+  return { mergeCommit, repository, prNumber: provenance.prNumber, deliveryBranch };
 }
 
 /** REST node_id for one-PR-unit binding; mirrors pr-closing-keywords live path. */
@@ -800,6 +831,18 @@ export function runTransition(
   // #3041: fail closed before mutating a code-bearing complete without delivery evidence.
   let reuseValidatedDeliveryAncestry = false;
   let laneDeliveredCommit: string | null = null;
+  /**
+   * #7432: the merge commit a successful delivery gate joined to the story's PR
+   * (provenance disposition `delivered`). Only this selects the clause walk's
+   * tree; never `smallChangeLane.deliveredCommit` or a raw caller value.
+   */
+  let gateMergeCommit: string | null = null;
+  /**
+   * #7596: the identity the delivery gate proved for a `delivered` completion,
+   * recorded in the session marker (with the brief hash) for the `deft check`
+   * re-walk. Null for every non-delivered completion.
+   */
+  let gateDeliveryIdentity: Omit<SessionCompletedDelivery, "briefSha256"> | null = null;
   /** #6317: operator attestation grant whose use is recorded after the completed/ write. */
   let attestationGrantId: string | undefined;
   const inPr = act === "complete" && options.inPr === true;
@@ -916,6 +959,11 @@ export function runTransition(
           : gate.provenance,
       );
       reuseValidatedDeliveryAncestry = gate.provenance.disposition === "delivered";
+      const joined = gate.provenance.mergeCommit?.trim() ?? "";
+      gateMergeCommit =
+        gate.provenance.disposition === "delivered" && joined.length > 0 ? joined : null;
+      gateDeliveryIdentity =
+        gateMergeCommit === null ? null : markerDeliveryIdentity(gate.provenance);
     }
     // #4544 residual after #5178: delivered / code-bearing product completion must
     // not leave scaffold edit-me; Prefer-A evaluator runs here so refuse does not
@@ -1002,6 +1050,9 @@ export function runTransition(
       runner: options.acceptanceRunner,
       xbriefPath: resolvedPath,
       smallChangeLane: { ...options.smallChangeLane, deliveredCommit: laneDeliveredCommit },
+      // #7432: bound files are read at the gate-joined merge commit, or the checkout when none.
+      clauseWalkMergeTree:
+        gateMergeCommit === null ? undefined : { commit: gateMergeCommit, runGit: options.runGit },
       // #6644: only the clauses a grant stamped in this run; never a disposition read from the brief.
       grantedClauses: granted.grantedClauses,
       // #7047: the declared test command is the completion floor's source.
@@ -1183,6 +1234,10 @@ export function runTransition(
               path: destPath,
               sessionId,
               completedAt: nowIso,
+              // #7596: the brief bytes as last written by this run, read back from disk.
+              ...(gateDeliveryIdentity === null
+                ? {}
+                : { delivery: { ...gateDeliveryIdentity, briefSha256: sha256OfFile(destPath) } }),
             });
           } catch {
             rollbackDest(true);
@@ -1573,10 +1628,18 @@ function restampCompletedBrief(args: RestampArgs): TransitionResult {
   const sessionId = resolveCompletionSessionId(projectRoot);
   if (sessionId !== null) {
     try {
+      const restampIdentity =
+        gate.provenance?.disposition === "delivered" &&
+        (gate.provenance.mergeCommit?.trim() ?? "").length > 0
+          ? markerDeliveryIdentity(gate.provenance)
+          : null;
       writeSessionCompletedMarker(projectRoot, {
         path: resolvedPath,
         sessionId,
         completedAt: nowIso,
+        ...(restampIdentity === null
+          ? {}
+          : { delivery: { ...restampIdentity, briefSha256: sha256OfFile(resolvedPath) } }),
       });
     } catch {
       return { ok: false, message: SESSION_COMPLETED_AC_REMEDIATION };

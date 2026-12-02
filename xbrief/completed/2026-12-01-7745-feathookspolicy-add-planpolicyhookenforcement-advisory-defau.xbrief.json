@@ -1,0 +1,277 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7745",
+    "updated": "2026-12-02T00:45:25Z"
+  },
+  "plan": {
+    "title": "feat(hooks,policy): add plan.policy.hookEnforcement (advisory default for consumers, strict opt-in)",
+    "status": "completed",
+    "narratives": {
+      "Description": "feat(hooks,policy): add plan.policy.hookEnforcement (advisory default for consumers, strict opt-in)",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7745",
+      "Overview": "## Summary\n\nAdd `plan.policy.hookEnforcement` (`\"advisory\" | \"strict\"`) so consumer repositories default to `\"advisory\"` (never hard-blocking process/ceremony hooks mid-flight while keeping irreversible safety rails fail-closed), and pin `\"strict\"` explicitly in `deftai/directive`'s `xbrief/PROJECT-DEFINITION.xbrief.json` for maintainer dogfooding and policy-enforced teams.\n\n## Context\n\nConsumer workflows on modern agent harnesses (including multi-agent parallel swarms and upfront spec/batch execution) experience severe friction when PreToolUse hooks hard-block mid-flight on process ceremony (session rituals, occupancy/story-binding registration, active-xBRIEF `file_scope` widen round-trips, question-hatch checks) rather than advising and letting PR review + CI merge gates enforce quality.\n\n## Acceptance Criteria\n\n- [ ] Add `plan.policy.hookEnforcement` supporting `\"advisory\" | \"strict\"` in `packages/core/src/policy/` (resolver + validation + `policy:show --field=hookEnforcement`), with consumer default `\"advisory\"` when `PROJECT-DEFINITION.xbrief.json` is present and `hookEnforcement` is unset (strict fallback only when explicitly `\"strict\"` or pinned in `deftai/directive`).\n- [ ] Pin `\"hookEnforcement\": \"strict\"` explicitly in `xbrief/PROJECT-DEFINITION.xbrief.json` so maintainer dogfooding keeps full fail-closed PreToolUse enforcement.\n- [ ] In `packages/core/src/hooks/dispatcher.ts`, apply `hookEnforcement` at the `tool.before` decision boundary:\n  - **Safety rails ALWAYS stay fail-closed** even in `\"advisory\"` mode: tree-wide destructive git (`git-destructive-deny`), protected default-branch / runtime-policy push/merge denials (`runtime-policy-deny-path`, `runtime-policy-deny-scope`), irrevocable authz/grant denials (`authz-grant-*`, `authz-uat-deny`), kill-switch tampering (`kill-attestation-deny`), foreign-repository writes (`foreign-repository-deny`), read-only explore write denials (`read-only-deny`), and malformed/empty stdin (`stdin-empty`, `invalid-input`).\n  - **Process & ceremony gates** (`ritual-*`, `occupancy-*`, `scope-not-ready`, `spawn-not-ready`, `prospective-scope-cover-deny`, `question-hatch-*`, `spend-recommend-required`, `intent-ceiling-deny`, `write-requirements-out-of-class`, `unknown-session-posture`) downgrade in `\"advisory\"` mode to `verdict: \"allow\"` with a clear `Warning:` advisory message delivered via host-visible advisory channels (`agent_message` / `additionalContext` / `agy` allow advisory).\n- [ ] Unit tests cover `resolveHookEnforcement`, safety-rail preservation in `\"advisory\"` mode, process-gate advisory downgrade in `\"advisory\"` mode, and full fail-closed behavior in `\"strict\"` mode across hosts (including `agy`, `claude`, `cursor`, `grok`, `codex`).\n\nRefs #7734\n\n",
+      "Labels": "enhancement, agent-experience, framework-gap"
+    },
+    "items": [
+      {
+        "title": "Add `plan.policy.hookEnforcement` supporting `\"advisory\" | \"strict\"` in `packages/core/src/policy/` (resolver + validation + `policy:show --field=hookEnforcement`), with consumer default `\"advisory\"` when `PROJECT-DEFINITION.xbrief.json` is present and `hookEnforcement` is unset (strict fallback only when explicitly `\"strict\"` or pinned in `deftai/directive`).",
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "0a4917833c22ca0025deaca52e0449fcce6d057a",
+          "recorded_at": "2026-12-02T00:45:25Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "Pin `\"hookEnforcement\": \"strict\"` explicitly in `xbrief/PROJECT-DEFINITION.xbrief.json` so maintainer dogfooding keeps full fail-closed PreToolUse enforcement.",
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "0a4917833c22ca0025deaca52e0449fcce6d057a",
+          "recorded_at": "2026-12-02T00:45:25Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "In `packages/core/src/hooks/dispatcher.ts`, apply `hookEnforcement` at the `tool.before` decision boundary:",
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "0a4917833c22ca0025deaca52e0449fcce6d057a",
+          "recorded_at": "2026-12-02T00:45:25Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "**Safety rails ALWAYS stay fail-closed** even in `\"advisory\"` mode: tree-wide destructive git (`git-destructive-deny`), protected default-branch / runtime-policy push/merge denials (`runtime-policy-deny-path`, `runtime-policy-deny-scope`), irrevocable authz/grant denials (`authz-grant-*`, `authz-uat-deny`), kill-switch tampering (`kill-attestation-deny`), foreign-repository writes (`foreign-repository-deny`), read-only explore write denials (`read-only-deny`), and malformed/empty stdin (`stdin-empty`, `invalid-input`).",
+        "status": "completed",
+        "id": "clause.4",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "0a4917833c22ca0025deaca52e0449fcce6d057a",
+          "recorded_at": "2026-12-02T00:45:25Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "**Process & ceremony gates** (`ritual-*`, `occupancy-*`, `scope-not-ready`, `spawn-not-ready`, `prospective-scope-cover-deny`, `question-hatch-*`, `spend-recommend-required`, `intent-ceiling-deny`, `write-requirements-out-of-class`, `unknown-session-posture`) downgrade in `\"advisory\"` mode to `verdict: \"allow\"` with a clear `Warning:` advisory message delivered via host-visible advisory channels (`agent_message` / `additionalContext` / `agy` allow advisory).",
+        "status": "completed",
+        "id": "clause.5",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "0a4917833c22ca0025deaca52e0449fcce6d057a",
+          "recorded_at": "2026-12-02T00:45:25Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "Unit tests cover `resolveHookEnforcement`, safety-rail preservation in `\"advisory\"` mode, process-gate advisory downgrade in `\"advisory\"` mode, and full fail-closed behavior in `\"strict\"` mode across hosts (including `agy`, `claude`, `cursor`, `grok`, `codex`).",
+        "status": "completed",
+        "id": "clause.6",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "0a4917833c22ca0025deaca52e0449fcce6d057a",
+          "recorded_at": "2026-12-02T00:45:25Z",
+          "recorded_by": "scope:complete"
+        }
+      }
+    ],
+    "tags": [
+      "enhancement",
+      "agent-experience",
+      "framework-gap"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7745",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7745: feat(hooks,policy): add plan.policy.hookEnforcement (advisory default for consumers, strict opt-in)"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/7734",
+        "type": "x-xbrief/refs",
+        "title": "Issue #7734"
+      }
+    ],
+    "acceptance": {
+      "commands": [
+        "pnpm exec vitest run packages/core/src/policy/hook-enforcement.test.ts packages/core/src/policy/resolve.test.ts packages/core/src/hooks/dispatcher-hook-enforcement.test.ts packages/core/src/hooks/dispatcher-merge-gate-warn.test.ts packages/core/src/hooks/dispatcher-write-gate.test.ts packages/runtime/src/policy.test.ts"
+      ],
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (6), in order (#6333)",
+      "sentences": [
+        "Add `plan.policy.hookEnforcement` supporting `\"advisory\" | \"strict\"` in `packages/core/src/policy/` (resolver + validation + `policy:show --field=hookEnforcement`), with consumer default `\"advisory\"` when `PROJECT-DEFINITION.xbrief.json` is present and `hookEnforcement` is unset (strict fallback only when explicitly `\"strict\"` or pinned in `deftai/directive`).",
+        "Pin `\"hookEnforcement\": \"strict\"` explicitly in `xbrief/PROJECT-DEFINITION.xbrief.json` so maintainer dogfooding keeps full fail-closed PreToolUse enforcement.",
+        "In `packages/core/src/hooks/dispatcher.ts`, apply `hookEnforcement` at the `tool.before` decision boundary:",
+        "**Safety rails ALWAYS stay fail-closed** even in `\"advisory\"` mode: tree-wide destructive git (`git-destructive-deny`), protected default-branch / runtime-policy push/merge denials (`runtime-policy-deny-path`, `runtime-policy-deny-scope`), irrevocable authz/grant denials (`authz-grant-*`, `authz-uat-deny`), kill-switch tampering (`kill-attestation-deny`), foreign-repository writes (`foreign-repository-deny`), read-only explore write denials (`read-only-deny`), and malformed/empty stdin (`stdin-empty`, `invalid-input`).",
+        "**Process & ceremony gates** (`ritual-*`, `occupancy-*`, `scope-not-ready`, `spawn-not-ready`, `prospective-scope-cover-deny`, `question-hatch-*`, `spend-recommend-required`, `intent-ceiling-deny`, `write-requirements-out-of-class`, `unknown-session-posture`) downgrade in `\"advisory\"` mode to `verdict: \"allow\"` with a clear `Warning:` advisory message delivered via host-visible advisory channels (`agent_message` / `additionalContext` / `agy` allow advisory).",
+        "Unit tests cover `resolveHookEnforcement`, safety-rail preservation in `\"advisory\"` mode, process-gate advisory downgrade in `\"advisory\"` mode, and full fail-closed behavior in `\"strict\"` mode across hosts (including `agy`, `claude`, `cursor`, `grok`, `codex`)."
+      ],
+      "admitted_source_sentences": [
+        "Add `plan.policy.hookEnforcement` supporting `\"advisory\" | \"strict\"` in `packages/core/src/policy/` (resolver + validation + `policy:show --field=hookEnforcement`), with consumer default `\"advisory\"` when `PROJECT-DEFINITION.xbrief.json` is present and `hookEnforcement` is unset (strict fallback only when explicitly `\"strict\"` or pinned in `deftai/directive`).",
+        "Pin `\"hookEnforcement\": \"strict\"` explicitly in `xbrief/PROJECT-DEFINITION.xbrief.json` so maintainer dogfooding keeps full fail-closed PreToolUse enforcement.",
+        "In `packages/core/src/hooks/dispatcher.ts`, apply `hookEnforcement` at the `tool.before` decision boundary:",
+        "**Safety rails ALWAYS stay fail-closed** even in `\"advisory\"` mode: tree-wide destructive git (`git-destructive-deny`), protected default-branch / runtime-policy push/merge denials (`runtime-policy-deny-path`, `runtime-policy-deny-scope`), irrevocable authz/grant denials (`authz-grant-*`, `authz-uat-deny`), kill-switch tampering (`kill-attestation-deny`), foreign-repository writes (`foreign-repository-deny`), read-only explore write denials (`read-only-deny`), and malformed/empty stdin (`stdin-empty`, `invalid-input`).",
+        "**Process & ceremony gates** (`ritual-*`, `occupancy-*`, `scope-not-ready`, `spawn-not-ready`, `prospective-scope-cover-deny`, `question-hatch-*`, `spend-recommend-required`, `intent-ceiling-deny`, `write-requirements-out-of-class`, `unknown-session-posture`) downgrade in `\"advisory\"` mode to `verdict: \"allow\"` with a clear `Warning:` advisory message delivered via host-visible advisory channels (`agent_message` / `additionalContext` / `agy` allow advisory).",
+        "Unit tests cover `resolveHookEnforcement`, safety-rail preservation in `\"advisory\"` mode, process-gate advisory downgrade in `\"advisory\"` mode, and full fail-closed behavior in `\"strict\"` mode across hosts (including `agy`, `claude`, `cursor`, `grok`, `codex`)."
+      ],
+      "admitted_source_digest": "5e55935095de5c06d7c981122b2466f317105e6c0131be388109b54f69c69cda",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Add `plan.policy.hookEnforcement` supporting `\"advisory\" | \"strict\"` in `packages/core/src/policy/` (resolver + validation + `policy:show --field=hookEnforcement`), with consumer default `\"advisory\"` when `PROJECT-DEFINITION.xbrief.json` is present and `hookEnforcement` is unset (strict fallback only when explicitly `\"strict\"` or pinned in `deftai/directive`).",
+          "artifact_path": "packages/core/src/policy/hook-enforcement.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Pin `\"hookEnforcement\": \"strict\"` explicitly in `xbrief/PROJECT-DEFINITION.xbrief.json` so maintainer dogfooding keeps full fail-closed PreToolUse enforcement.",
+          "artifact_path": "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "In `packages/core/src/hooks/dispatcher.ts`, apply `hookEnforcement` at the `tool.before` decision boundary:",
+          "artifact_path": "packages/core/src/hooks/dispatcher.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "**Safety rails ALWAYS stay fail-closed** even in `\"advisory\"` mode: tree-wide destructive git (`git-destructive-deny`), protected default-branch / runtime-policy push/merge denials (`runtime-policy-deny-path`, `runtime-policy-deny-scope`), irrevocable authz/grant denials (`authz-grant-*`, `authz-uat-deny`), kill-switch tampering (`kill-attestation-deny`), foreign-repository writes (`foreign-repository-deny`), read-only explore write denials (`read-only-deny`), and malformed/empty stdin (`stdin-empty`, `invalid-input`).",
+          "artifact_path": "packages/core/src/hooks/dispatcher.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "**Process & ceremony gates** (`ritual-*`, `occupancy-*`, `scope-not-ready`, `spawn-not-ready`, `prospective-scope-cover-deny`, `question-hatch-*`, `spend-recommend-required`, `intent-ceiling-deny`, `write-requirements-out-of-class`, `unknown-session-posture`) downgrade in `\"advisory\"` mode to `verdict: \"allow\"` with a clear `Warning:` advisory message delivered via host-visible advisory channels (`agent_message` / `additionalContext` / `agy` allow advisory).",
+          "artifact_path": "packages/core/src/hooks/dispatcher.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 6,
+          "text": "Unit tests cover `resolveHookEnforcement`, safety-rail preservation in `\"advisory\"` mode, process-gate advisory downgrade in `\"advisory\"` mode, and full fail-closed behavior in `\"strict\"` mode across hosts (including `agy`, `claude`, `cursor`, `grok`, `codex`).",
+          "artifact_path": "packages/core/src/hooks/dispatcher-hook-enforcement.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "swarm": {
+        "file_scope": [
+          "packages/core/src/policy/hook-enforcement.ts",
+          "packages/core/src/policy/hook-enforcement.test.ts",
+          "packages/core/src/policy/index.ts",
+          "packages/core/src/policy/resolve.test.ts",
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/hooks/dispatcher-hook-enforcement.test.ts",
+          "packages/core/src/hooks/dispatcher-merge-gate-warn.test.ts",
+          "packages/core/src/hooks/dispatcher-write-gate.test.ts",
+          "packages/runtime/src/policy.ts",
+          "packages/runtime/src/policy.test.ts",
+          "packages/runtime/src/dispatch.ts",
+          "packages/runtime/src/cli-router/route-argv.ts",
+          "tasks/policy.yml",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "changelog.d/7745-hook-enforcement-advisory-default.md",
+          "packages/core/src/authz/classify.ts",
+          "packages/core/src/verify-source/project-definition-mutation-boundary.ts",
+          "packages/core/src/session/compact-ritual.test.ts",
+          "packages/core/src/session/occupancy.test.ts",
+          "packages/core/src/session/session-start-rearm.test.ts",
+          "packages/runtime/src/hook-host-identity-lifetime.test.ts",
+          "docs/RULE-MAP.md"
+        ],
+        "verify_commands": [
+          "pnpm exec vitest run packages/core/src/policy/hook-enforcement.test.ts packages/core/src/policy/resolve.test.ts packages/core/src/hooks/dispatcher-hook-enforcement.test.ts packages/core/src/hooks/dispatcher-merge-gate-warn.test.ts packages/core/src/hooks/dispatcher-write-gate.test.ts packages/runtime/src/policy.test.ts"
+        ],
+        "depends_on": [],
+        "conflict_group": "agy-hooks-dispatcher",
+        "model_tier": "standard",
+        "expected_outputs": [
+          "plan.policy.hookEnforcement defaults to advisory for consumer repos (keeping irreversible safety rails fail-closed while downgrading process/ceremony gates to allow + Warning:) and pins strict in deftai/directive PROJECT-DEFINITION.xbrief.json"
+        ]
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [
+          "packages/core/src/policy/hook-enforcement.ts",
+          "packages/core/src/policy/hook-enforcement.test.ts",
+          "packages/core/src/policy/index.ts",
+          "packages/core/src/policy/resolve.test.ts",
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/hooks/dispatcher-hook-enforcement.test.ts",
+          "packages/core/src/hooks/dispatcher-merge-gate-warn.test.ts",
+          "packages/core/src/hooks/dispatcher-write-gate.test.ts",
+          "packages/runtime/src/policy.ts",
+          "packages/runtime/src/policy.test.ts",
+          "packages/runtime/src/dispatch.ts",
+          "packages/runtime/src/cli-router/route-argv.ts",
+          "tasks/policy.yml",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "changelog.d/7745-hook-enforcement-advisory-default.md"
+        ],
+        "module_boundary": "packages/core/src/policy",
+        "cohesion_exemption": "packages/core/src/hooks/dispatcher.ts (6673 lines), packages/runtime/src/policy.ts (1123 lines), packages/runtime/src/dispatch.ts (3682 lines), packages/core/src/policy/index.ts (962 lines), and xbrief/PROJECT-DEFINITION.xbrief.json (1160 lines) are existing registry/dispatch entrypoints. All new hookEnforcement policy logic lives in a dedicated packages/core/src/policy/hook-enforcement.ts module, with minimal wiring in the existing entrypoints."
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6730420491,
+        "origin": "deftai/directive#7745",
+        "id": "github.issue.6730420491"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "01310d4fd1f3776d832bf35b9e97f549ebb111f1",
+        "prNumber": 7751,
+        "prBase": "master",
+        "mergeCommit": "0a4917833c22ca0025deaca52e0449fcce6d057a",
+        "deliveryBranch": "master",
+        "deliveryCommit": "0a4917833c22ca0025deaca52e0449fcce6d057a",
+        "verifiedAt": "2026-12-02T00:45:25Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7747,
+          7749,
+          7754
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-12-02T00:45:25Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-02T00:45:25Z"
+      }
+    },
+    "id": "github.issue.6730420491",
+    "updated": "2026-12-02T00:45:25Z"
+  }
+}

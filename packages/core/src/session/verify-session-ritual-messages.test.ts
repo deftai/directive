@@ -335,8 +335,9 @@ describe("verify-session-ritual failed-step messaging", () => {
     expect(result.code).toBe(1);
     expect(result.message).toContain("cache_fresh");
     expect(result.message).toContain(
-      "cache fetch-all --source github-issue --repo deftai/cartograph --force",
+      "cache fetch-all --source github-issue --repo deftai/cartograph",
     );
+    expect(result.message).not.toContain("--force");
     expect(result.message).not.toContain("cache:fetch-all");
   });
 

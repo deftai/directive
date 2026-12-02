@@ -33,11 +33,14 @@ import {
   hostHookEntryPrefix,
   hostHookEntryText,
   hostHookOuterRelPath,
-  hostHookOuterSha8,
   hostHookOuterSource,
   isHostHookOuterCommand,
   isManagedAgyHookEntry,
+  reconcileLegacyHostHookOuters,
+  referencedHostHookOuterNames,
+  removeHostHookOuterModules,
   stripAgyHostHookConfig,
+  writeHostHookOuterAtomic,
 } from "./host-hook-outer.js";
 
 export {
@@ -47,18 +50,23 @@ export {
   SPAWN_HOOK_MATCHER,
 } from "../hooks/tools.js";
 export {
+  HOST_HOOK_LEGACY_FORWARDER_MARKER,
   HOST_HOOK_LOCATOR_SOURCE,
   HOST_HOOK_MISSING_PIN_PROJECT_PM_GUIDANCE,
   HOST_HOOK_OUTER_PIN_HOOK_BIN_REL,
+  HOST_HOOK_OUTER_STABLE_NAME,
   hostHookConfigEntryLines,
   hostHookEntryFields,
   hostHookEntryPrefix,
   hostHookEntryText,
+  hostHookLegacyForwarderSource,
   hostHookOuterCommand,
+  hostHookOuterContentHash,
   hostHookOuterFileName,
   hostHookOuterRelPath,
   hostHookOuterSha8,
   hostHookOuterSource,
+  isHostHookLegacyForwarder,
   isHostHookOuterCommand,
 } from "./host-hook-outer.js";
 /** Legacy bare PATH marker — rewritten to PACKAGE_RELATIVE_HOOK_BIN on deposit (AC9.2). */
@@ -707,11 +715,11 @@ export const AGY_ACTIVATION_HALT_DETAIL =
  * agy 1.5.18 reads `SessionStart` as flat handlers and `PreToolUse` as matcher groups; a
  * grouped `SessionStart` makes it reject the whole file (#7440).
  */
-function agyDirectiveEntry(sha8: string): Record<string, unknown> {
+function agyDirectiveEntry(sha8?: string): Record<string, unknown> {
   return {
     SessionStart: [
       {
-        command: agyHookCommand(sha8, "session.start"),
+        command: sha8 ? agyHookCommand(sha8, "session.start") : agyHookCommand("session.start"),
         timeout: NESTED_HOOK_TIMEOUT_SECONDS,
       },
     ],
@@ -720,7 +728,7 @@ function agyDirectiveEntry(sha8: string): Record<string, unknown> {
         matcher: "*",
         hooks: [
           {
-            command: agyHookCommand(sha8, "tool.before"),
+            command: sha8 ? agyHookCommand(sha8, "tool.before") : agyHookCommand("tool.before"),
             timeout: NESTED_TOOL_BEFORE_TIMEOUT_SECONDS,
           },
         ],
@@ -735,7 +743,7 @@ function agyDirectiveEntry(sha8: string): Record<string, unknown> {
  */
 export function mergeAgyConfig(
   config: Record<string, unknown>,
-  sha8: string,
+  sha8?: string,
 ): Record<string, unknown> {
   const existing = config[AGY_DIRECTIVE_HOOK_NAME];
   // A foreign hook that uses Directive's name is never overwritten. The file stays as
@@ -744,7 +752,7 @@ export function mergeAgyConfig(
   return { ...config, [AGY_DIRECTIVE_HOOK_NAME]: agyDirectiveEntry(sha8) };
 }
 
-function hasAgyRegistration(config: Record<string, unknown>, sha8: string): boolean {
+function hasAgyRegistration(config: Record<string, unknown>, sha8?: string): boolean {
   const entry = config[AGY_DIRECTIVE_HOOK_NAME];
   if (!isManagedAgyHookEntry(entry)) return false;
   // Exact match with what the deposit writes: commands, the `*` matcher and timeouts.
@@ -803,12 +811,11 @@ export function writeAgentHookDeposit(
   const changedPaths: AgentHookPath[] = [];
   const strippedPaths: AgentHookPath[] = [];
   const outerSource = hostHookOuterSource();
-  const outerSha8 = hostHookOuterSha8(outerSource);
   // agy deposits only when policy allows it AND the one activation gate admits it (#7347).
   const agyAdmitted = agyDepositAdmitted(outerSource, agyGate);
   const depositEnabled = (host: HookHost): boolean =>
     isHostHookDepositEnabled(host, hostHooksPolicy) && (host !== "agy" || agyAdmitted);
-  const binFor = (host: HookHost): string => hostHookEntryPrefix(host, outerSha8);
+  const binFor = (host: HookHost): string => hostHookEntryPrefix(host);
   const definitions: Array<{
     host: HookHost;
     path: AgentHookPath;
@@ -849,7 +856,7 @@ export function writeAgentHookDeposit(
     {
       host: "agy",
       path: AGY_HOOK_PATH,
-      merge: (config) => mergeAgyConfig(config, outerSha8),
+      merge: (config) => mergeAgyConfig(config),
       strip: (config) => stripAgyHostHookConfig(config),
     },
   ];
@@ -897,34 +904,39 @@ export function writeAgentHookDeposit(
     }
   }
 
-  // #5994 / AC9.1: deposit content-hashed host `.mjs` outer; remove legacy Grok `.sh`.
+  // #5994 / #7697 / AC9.1: deposit stable `<dir>/deft-hook.mjs` atomically, reconcile
+  // legacy `deft-hook-<sha8>.mjs` forwarders, and remove legacy Grok `.sh`.
   for (const host of ["claude", "grok", "cursor", "codex", "agy"] as const) {
-    const rel = hostHookOuterRelPath(host, outerSha8);
+    const rel = hostHookOuterRelPath(host);
     const abs = join(projectRoot, rel);
     assertDepositContained(projectRoot, abs);
+    const hostPath = AGENT_HOOK_PATH_BY_HOST[host];
+    const regAbs = hostPath ? join(projectRoot, hostPath) : null;
+    const keep =
+      regAbs !== null && existsSync(regAbs)
+        ? referencedHostHookOuterNames(readConfig(regAbs))
+        : new Set<string>();
     if (depositEnabled(host)) {
       const previous = existsSync(abs) ? readFileSync(abs, "utf8") : null;
-      if (previous !== outerSource) {
-        containedWrite({
-          root: resolve(projectRoot),
-          target: abs,
-          data: outerSource,
-          mode: "replace",
-          mutation: { kind: "wrote", path: rel },
-        });
-        const hostPath = AGENT_HOOK_PATH_BY_HOST[host];
+      if (
+        previous === null ||
+        previous.replace(/\r\n/g, "\n") !== outerSource.replace(/\r\n/g, "\n")
+      ) {
+        writeHostHookOuterAtomic(projectRoot, rel, outerSource, "wrote");
         if (hostPath && !changedPaths.includes(hostPath)) changedPaths.push(hostPath);
       }
-    } else if (existsSync(abs)) {
+      const legacy = reconcileLegacyHostHookOuters(projectRoot, host, keep);
       if (
-        containedRemove({
-          root: projectRoot,
-          target: abs,
-          mutation: { path: rel },
-        }).removed
+        (legacy.forwarded.length > 0 || legacy.removed.length > 0) &&
+        hostPath &&
+        !changedPaths.includes(hostPath)
       ) {
-        const hostPath = AGENT_HOOK_PATH_BY_HOST[host];
-        if (hostPath && !strippedPaths.includes(hostPath)) strippedPaths.push(hostPath);
+        changedPaths.push(hostPath);
+      }
+    } else {
+      const removedOuters = removeHostHookOuterModules(projectRoot, host, keep);
+      if (removedOuters.length > 0 && hostPath && !strippedPaths.includes(hostPath)) {
+        strippedPaths.push(hostPath);
       }
     }
   }
@@ -1031,7 +1043,7 @@ function hasSessionStartRegistration(
   host: HookHost,
   bin: string,
 ): boolean {
-  if (host === "agy") return hasAgyRegistration(config, hostHookOuterSha8());
+  if (host === "agy") return hasAgyRegistration(config);
   return host === "cursor"
     ? hasCursorSessionStart(config, bin)
     : hasNestedSessionStart(config, host, bin);
@@ -1218,7 +1230,6 @@ export function inspectSessionStartNotice(
   projectRoot: string,
   hostHooksPolicy: HostHooksPolicy = loadHostHooksPolicyFromProject(projectRoot),
 ): SessionStartNoticeInspection[] {
-  const outerSha8 = hostHookOuterSha8();
   return (Object.keys(AGENT_HOOK_PATH_BY_HOST) as HookHost[]).map((host) => {
     if (!isHostHookDepositEnabled(host, hostHooksPolicy)) {
       return { host, registered: false };
@@ -1230,7 +1241,7 @@ export function inspectSessionStartNotice(
     const config = readConfig(absolute);
     return {
       host,
-      registered: hasSessionStartRegistration(config, host, hostHookEntryPrefix(host, outerSha8)),
+      registered: hasSessionStartRegistration(config, host, hostHookEntryPrefix(host)),
     };
   });
 }
@@ -1241,9 +1252,8 @@ export function inspectAgentHookDeposit(
   hostHooksPolicy: HostHooksPolicy = loadHostHooksPolicyFromProject(projectRoot),
   agyGate: AgyActivationGate = COMMITTED_AGY_GATE,
 ): AgentHookInspection[] {
-  const outerSha8 = hostHookOuterSha8();
   const agyAdmitted = agyDepositAdmitted(undefined, agyGate);
-  const binFor = (host: HookHost): string => hostHookEntryPrefix(host, outerSha8);
+  const binFor = (host: HookHost): string => hostHookEntryPrefix(host);
   const definitions: Array<{
     host: HookHost;
     path: AgentHookPath;
@@ -1288,7 +1298,7 @@ export function inspectAgentHookDeposit(
       path: AGY_HOOK_PATH,
       compactSupport: "unsupported",
       sessionEndSupport: "unsupported",
-      valid: (config) => hasAgyRegistration(config, outerSha8),
+      valid: (config) => hasAgyRegistration(config),
     },
   ];
 
@@ -1367,7 +1377,7 @@ export function inspectAgentHookDeposit(
             sessionEndSupport: definition.sessionEndSupport,
             sessionEndRegistered,
             detail:
-              `Host hooks still register legacy form (expected node …/deft-hook-<sha8>.mjs — #5994 / AC9.1). ` +
+              `Host hooks still register legacy form (expected node …/deft-hook.mjs — #5994 / #7697 / AC9.1). ` +
               "Recovery: run `directive install --repair` / redeposit, then start a new agent session." +
               compactNote,
           };

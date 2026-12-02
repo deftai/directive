@@ -1,0 +1,189 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7614",
+    "updated": "2026-11-30T16:38:18Z"
+  },
+  "plan": {
+    "title": "fix(release): release:pin-pr writes a changelog fragment name the merge gate rejects",
+    "status": "completed",
+    "narratives": {
+      "Description": "fix(release): release:pin-pr writes a changelog fragment name the merge gate rejects",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7614",
+      "Overview": "`task release:pin-pr -- <version>` writes its changelog fragment as `changelog.d/pin-directive-<version>.md` (`Taskfile.yml`, release:pin-pr). The merge gate's `verify:changelog-unreleased` rejects it: \"fragment file name must be <issue>-<slug>.md\". Pin PR #7613 (0.132.3) failed the merge gate on this alone; the operator renamed the fragment to `7603-pin-directive-0.132.3.md` (the release PR number, as the 0.132.2 pin did with `7535-...`).\n\n## Acceptance Criteria\n- [ ] `release:pin-pr` names its fragment `<release-pr-number>-pin-directive-<version>.md`, resolving the merged release PR for `release/v<version>` (or takes an explicit `--issue <N>`).\n- [ ] If no release PR number can be resolved, `release:pin-pr` stops with a clear message instead of writing an invalid fragment.\n- [ ] The generated fragment passes `verify:changelog-unreleased`.\n\n",
+      "Labels": "bug, framework-gap",
+      "ImplementationPlan": "No arc (decision record landed in its own PR). In Taskfile.yml release:pin-pr, parse an optional `--issue <N>` after the version; else resolve the merged release PR via REST `gh api repos/deftai/directive/pulls?state=closed&head=deftai:release/v<version>` (first merged one). Do this before the worktree is created; if no number resolves, print a clear message and exit non-zero with nothing written. Name the fragment `<N>-pin-directive-<version>.md`. A static Taskfile test (taskfile_release_pin_pr_fragment.test.ts) pins the behaviour. SKILL.md gets a one-line note. Out of scope: moving the task body into TypeScript, any change to verify:changelog-unreleased, the pin commit flow, and local-update.",
+      "Traces": "clause.1 -> Taskfile.yml; clause.2 -> Taskfile.yml; clause.3 -> taskfile_release_pin_pr_fragment.test.ts",
+      "UserStory": "As a release operator, I want release:pin-pr to write a fragment name the merge gate accepts, so the pin PR does not fail and need a manual rename."
+    },
+    "items": [
+      {
+        "title": "`release:pin-pr` names its fragment `<release-pr-number>-pin-directive-<version>.md`, resolving the merged release PR for `release/v<version>` (or takes an explicit `--issue <N>`).",
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "13156a1e1849c5aafa1781b7d928986fae209d84",
+          "recorded_at": "2026-11-30T16:38:18Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "If no release PR number can be resolved, `release:pin-pr` stops with a clear message instead of writing an invalid fragment.",
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "13156a1e1849c5aafa1781b7d928986fae209d84",
+          "recorded_at": "2026-11-30T16:38:18Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "The generated fragment passes `verify:changelog-unreleased`.",
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "13156a1e1849c5aafa1781b7d928986fae209d84",
+          "recorded_at": "2026-11-30T16:38:18Z",
+          "recorded_by": "scope:complete"
+        }
+      }
+    ],
+    "tags": [
+      "bug",
+      "framework-gap"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7614",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7614: fix(release): release:pin-pr writes a changelog fragment name the merge gate rejects"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "task release:pin-pr -- <version>",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L3"
+        }
+      ],
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "release-pin-pr",
+        "size": "small",
+        "file_scope": [
+          "Taskfile.yml",
+          "packages/core/src/content-contracts/standards/taskfile_release_pin_pr_fragment.test.ts",
+          "content/skills/deft-directive-release/SKILL.md",
+          "changelog.d/7614-pin-pr-fragment-name.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6687110065.json"
+        ],
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "verify_commands": [
+          "pnpm exec vitest run --reporter=dot packages/core/src/content-contracts/standards/taskfile_release_pin_pr_fragment.test.ts"
+        ],
+        "expected_outputs": [
+          "release:pin-pr names its fragment <release-pr-number>-pin-directive-<version>.md and stops, writing nothing, when no release PR number resolves"
+        ],
+        "model_tier": "standard"
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6687110065,
+        "origin": "deftai/directive#7614",
+        "id": "github.issue.6687110065"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "3b72554766656e50fa640cc3eee53b49f628d0de",
+        "prNumber": 7674,
+        "prBase": "master",
+        "mergeCommit": "13156a1e1849c5aafa1781b7d928986fae209d84",
+        "deliveryBranch": "master",
+        "deliveryCommit": "478089d72ee7ba035a0d147b2305dd371a7232da",
+        "verifiedAt": "2026-11-30T16:38:18Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7622
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T16:38:18Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T16:38:18Z"
+      }
+    },
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (3), in order (#6333)",
+      "sentences": [
+        "`release:pin-pr` names its fragment `<release-pr-number>-pin-directive-<version>.md`, resolving the merged release PR for `release/v<version>` (or takes an explicit `--issue <N>`).",
+        "If no release PR number can be resolved, `release:pin-pr` stops with a clear message instead of writing an invalid fragment.",
+        "The generated fragment passes `verify:changelog-unreleased`."
+      ],
+      "admitted_source_sentences": [
+        "`release:pin-pr` names its fragment `<release-pr-number>-pin-directive-<version>.md`, resolving the merged release PR for `release/v<version>` (or takes an explicit `--issue <N>`).",
+        "If no release PR number can be resolved, `release:pin-pr` stops with a clear message instead of writing an invalid fragment.",
+        "The generated fragment passes `verify:changelog-unreleased`."
+      ],
+      "admitted_source_digest": "66dff396b059edb9754f3b4664ed6b409812880bb2622c998ebd9555e1224b63",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "`release:pin-pr` names its fragment `<release-pr-number>-pin-directive-<version>.md`, resolving the merged release PR for `release/v<version>` (or takes an explicit `--issue <N>`).",
+          "artifact_path": "Taskfile.yml",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "If no release PR number can be resolved, `release:pin-pr` stops with a clear message instead of writing an invalid fragment.",
+          "artifact_path": "Taskfile.yml",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "The generated fragment passes `verify:changelog-unreleased`.",
+          "artifact_path": "packages/core/src/content-contracts/standards/taskfile_release_pin_pr_fragment.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "id": "github.issue.6687110065",
+    "updated": "2026-11-30T16:38:18Z"
+  }
+}

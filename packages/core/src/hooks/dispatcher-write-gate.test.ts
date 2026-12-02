@@ -1,14 +1,17 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { clearWriteFenceMemosForTests } from "../policy/write-fence.js";
+import {
+  clearWriteFenceMemosForTests,
+  loadStoryWriteFenceFromMergeBase,
+} from "../policy/write-fence.js";
 import { buildApprovedScopeRecord } from "../scope-provenance/digest.js";
 import { extractIntentFromRaw } from "../scope-provenance/extract-intent.js";
 import { computeAuthHashV1 } from "../scope-provenance/forge-approval.js";
 import { computeIntentDigest } from "../scope-provenance/intent-digest.js";
-import type { GitRunner } from "../session/git.js";
+import { type GitRunner, memoizeGitRunner } from "../session/git.js";
 import {
   DRIFT_PROBE_SKIPPED_NO_WORK_SELECTION,
   newRitualStatePayload,
@@ -215,7 +218,11 @@ describe("write gate on a one-PR mint brief through the real fence loader (#6361
       root,
       "xbrief/PROJECT-DEFINITION.xbrief.json",
       JSON.stringify({
-        plan: { title: "t", status: "running", policy: { onePrScopeProof: "mint" } },
+        plan: {
+          title: "t",
+          status: "running",
+          policy: { onePrScopeProof: "mint", hookEnforcement: "strict" },
+        },
       }),
     );
     git("add", "xbrief");
@@ -309,4 +316,124 @@ describe("write gate on a one-PR mint brief through the real fence loader (#6361
     expect(decision.message).toContain("scope:record-approved-scope");
     expect(decision.message).not.toMatch(/scope:promote|scope:activate/);
   });
+
+  it.skipIf(process.platform !== "win32")(
+    "denies junction-spelled scopePath, withdraws junction memo coalescing, preserves matching-spelling junction checkouts, and allows genuinely outside non-link stubs (#7755)",
+    () => {
+      const root = mintRepo();
+      const canonicalRoot = realpathSync.native(root);
+      const aliasHost = tempRoot();
+      const aliasRoot = join(aliasHost, "repo-junction");
+      symlinkSync(canonicalRoot, aliasRoot, "junction");
+
+      // (c) Mismatched junction-spelled scopePath fails closed with unreadableDetail (never admits or falls through to inactive).
+      const aliasScopePath = join(aliasRoot, ...BRIEF_REL.split("/"));
+      const aliasFence = loadStoryWriteFenceFromMergeBase(canonicalRoot, aliasScopePath);
+      expect(aliasFence.fileScope).toEqual([]);
+      expect(aliasFence.unreadableDetail).toMatch(/symlink or junction/i);
+
+      // (c) End-to-end decideHook under live mergeGateSignals seam denies with runtime-policy-deny-path.
+      const signals = new Map([
+        [
+          canonicalRoot,
+          {
+            evaluate: () => ({
+              live: true,
+              check: "Merge gate (task check)",
+              branch: "master",
+            }),
+          },
+        ],
+      ]);
+      const junctionDecision = decideHook(
+        {
+          host: "cursor",
+          event: "tool.before",
+          projectRoot: canonicalRoot,
+          payload: {
+            toolName: "Write",
+            file_path: join(canonicalRoot, "src", "a.ts"),
+          },
+        },
+        {
+          inspectScope: () => ({
+            ready: true,
+            path: aliasScopePath,
+            message: "OK",
+          }),
+          ritualRunGit: fakeGit(canonicalRoot),
+          detectWorkSelection: () => ({ inPlay: true, kind: "active-story" }),
+          ritualRunner: () => ({ code: 0, stdout: "hooks ready", stderr: "" }),
+          mergeGateSignals: signals,
+        },
+      );
+      expect(junctionDecision).toMatchObject({
+        verdict: "deny",
+        code: "runtime-policy-deny-path",
+      });
+
+      // (g) Outside junction pointing to a subpath inside root (brief remap) also fails closed in loader and decideHook.
+      const subpathJunction = join(aliasHost, "subpath-junction");
+      symlinkSync(join(canonicalRoot, "xbrief"), subpathJunction, "junction");
+      const remappedScopePath = join(subpathJunction, "active", "story.xbrief.json");
+      const remapFence = loadStoryWriteFenceFromMergeBase(canonicalRoot, remappedScopePath);
+      expect(remapFence.fileScope).toEqual([]);
+      expect(remapFence.unreadableDetail).toMatch(/symlink or junction/i);
+
+      const remapDecision = decideHook(
+        {
+          host: "cursor",
+          event: "tool.before",
+          projectRoot: canonicalRoot,
+          payload: {
+            toolName: "Write",
+            file_path: join(canonicalRoot, "src", "a.ts"),
+          },
+        },
+        {
+          inspectScope: () => ({
+            ready: true,
+            path: remappedScopePath,
+            message: "OK",
+          }),
+          ritualRunGit: fakeGit(canonicalRoot),
+          detectWorkSelection: () => ({ inPlay: true, kind: "active-story" }),
+          ritualRunner: () => ({ code: 0, stdout: "hooks ready", stderr: "" }),
+          mergeGateSignals: signals,
+        },
+      );
+      expect(remapDecision).toMatchObject({
+        verdict: "deny",
+        code: "runtime-policy-deny-path",
+      });
+
+      // (e) Matching-spelling junction checkout preserves root while verifying segments below root.
+      const matchingJunctionFence = loadStoryWriteFenceFromMergeBase(aliasRoot, aliasScopePath);
+      expect(matchingJunctionFence.unreadableDetail).toBeUndefined();
+      expect(matchingJunctionFence.fileScope).toContain("src/a.ts");
+
+      // (f) Lexically nested junction below root fails closed even with matching root spelling.
+      const nestedLinkDir = join(canonicalRoot, "xbrief-link");
+      symlinkSync(join(canonicalRoot, "xbrief"), nestedLinkDir, "junction");
+      const nestedLinkScope = join(nestedLinkDir, "active", "story.xbrief.json");
+      const nestedFence = loadStoryWriteFenceFromMergeBase(canonicalRoot, nestedLinkScope);
+      expect(nestedFence.fileScope).toEqual([]);
+      expect(nestedFence.unreadableDetail).toMatch(/nested symlink or junction/i);
+
+      // (d) True outside-root non-link scopePath (clean ENOENT) takes the inactive fence (no unreadableDetail).
+      const outsideScopePath = join(aliasHost, "outside.xbrief.json");
+      const escapedFence = loadStoryWriteFenceFromMergeBase(canonicalRoot, outsideScopePath);
+      expect(escapedFence.fileScope).toEqual([]);
+      expect(escapedFence.unreadableDetail).toBeUndefined();
+
+      // memoizeGitRunner withdraws #7354 junction coalescing: junction root bypasses cache & coalesced probe.
+      const gitCalls: string[][] = [];
+      const memoized = memoizeGitRunner(fakeGit(canonicalRoot, HEAD, gitCalls));
+      expect(memoized(aliasRoot, ["rev-parse", "HEAD"]).stdout).toBe(HEAD);
+      expect(memoized(aliasRoot, ["rev-parse", "HEAD"]).stdout).toBe(HEAD);
+      expect(memoized(canonicalRoot, ["rev-parse", "HEAD"]).stdout).toBe(HEAD);
+      // Junction calls bypassed cache (2 calls), canonical root cached once (1 call) => 3 calls total.
+      expect(gitCalls).toHaveLength(3);
+    },
+  );
 });

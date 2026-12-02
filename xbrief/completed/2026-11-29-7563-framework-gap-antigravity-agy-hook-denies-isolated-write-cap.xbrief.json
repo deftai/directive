@@ -1,0 +1,778 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7563",
+    "updated": "2026-11-29T20:44:29Z"
+  },
+  "plan": {
+    "title": "[framework-gap] Antigravity (agy) hook denies isolated write-capable invoke_subagent (TypeName: \"self\", Workspace: \"share\"|\"branch\"), blocking parallel subagent fixes",
+    "status": "completed",
+    "narratives": {
+      "Description": "On Antigravity, the PreToolUse hook denies a read-only research child that passes Workspace \"inherit\", and verify:routing does not recognize Antigravity. This story admits research children with Workspace absent or exactly \"inherit\", lets resolveDispatchProvider name Antigravity for recording only, and fixes the deny text and swarm agy row. Write-capable children stay denied and are tracked in #7580.",
+      "UserStory": "As a developer running Directive under Antigravity, I want a research invoke_subagent with Workspace \"inherit\" to be admitted and verify:routing to name Antigravity, so that I can delegate research and record routing without write-capable children being admitted.",
+      "ImplementationPlan": "Narrow fix per the accepted arc lean 7261214030 (record 7261259796). In agy-wire.ts, isAgyResearchSubagent admits TypeName exactly research with Workspace absent or exactly the string inherit (case-sensitive); every other Workspace value and every other TypeName, run_workflow and swarm stay denied. In swarm/routing.ts, resolveDispatchProvider returns an Antigravity provider only when detectDeclaredIdentityHosts returns exactly [agy], after the Claude and Cursor checks; Antigravity is not added to ROUTING_GATED_DISPATCH_PROVIDERS and the agy routing conjunct never writes updatedInput. Reword the agy deny text to name the person-opened Antigravity window first; add research admission and the no-#3032-dispatch note to the swarm agy row in the pack source and re-render; correct the agy-wire.ts header comment. Tests in agy-wire.test.ts, routing.test.ts and the dispatcher agy tests. OUT OF SCOPE: write-capable children (share, branch, self; tracked in #7580), HOSTS_THAT_REROOT, shared spawn tool names, mapping Workspace to isolation, hook deposit, .agents/hooks.json, outer shim, install, doctor, AGENTS.md.",
+      "AcceptanceJustification": "The acceptance list carries the accepted arc lean Bound remedy items and Acceptance Criteria as 12 clauses; each is a separately testable behavior of one narrow change.",
+      "Traces": "#7563",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7563",
+      "Overview": "\n1. Research inherit. `isAgyResearchSubagent` (`agy-wire.ts`) admits `TypeName` exactly `\"research\"` with `Workspace` absent or exactly the string `\"inherit\"` (case-sensitive). Any other `Workspace` value, including `\"Inherit\"`, `\"\"`, `null`, `\"share\"` and `\"branch\"`, still denies. Same explore allow and explore routing conjunct as today.\n2. Write-capable spawns stay denied. `invoke_subagent` with any other `TypeName` or `Workspace`, `run_workflow` and `swarm` keep the fail-closed deny. No dormant admission switch is added. `agy` is not added to `HOSTS_THAT_REROOT`, `invoke_subagent` is not added to the shared spawn tools, and `Workspace` is not mapped to `isolation`.\n3. Routing recognition. `resolveDispatchProvider` (`swarm/routing.ts`) returns an Antigravity provider only when `detectDeclaredIdentityHosts(env)` returns exactly `[\"agy\"]`, after the existing Claude and Cursor checks. `verify:routing` and `swarm:routing-set` can then name and record Antigravity roles. Antigravity is not added to `ROUTING_GATED_DISPATCH_PROVIDERS`. On `agy` the routing conjunct is non-intercept: it never writes `updatedInput`, so a routing pin can never turn an admitted research spawn into a deny. Text calls this recognition and recording, not enforced model routing.\n4. Text. The agy deny text names the person-opened Antigravity window on an allocated worktree first, then in-session work. The swarm agy row states: research children (`Workspace` absent or `\"inherit\"`) are admitted; research admission is not implementation dispatch; on Antigravity #3032 background worktree dispatch is not available, so implementation workers run in person-opened windows. No AGENTS.md change. The stale header comment in `agy-wire.ts` (says `DEFAULT_HOST_HOOKS_POLICY.agy` stays false) is corrected.\n5. Surfaces. `packages/core/src/hooks/classify/agy-wire.ts`, the agy routing branch in `packages/core/src/hooks/dispatcher.ts` only if needed for item 3, `packages/core/src/swarm/routing.ts`, the swarm skill entry in `content/packs/skills/skills-pack-0.1.json` and its rendered `SKILL.md`, with unit tests. No change to the hook deposit, `.agents/hooks.json`, the outer shim, install or doctor.\n\n`P1` leftover, split by the operator to #7580: the follow-up issue for write-capable Antigravity children. Its acceptance is an observation on a real Antigravity build (macOS and win32) of a `TypeName: \"self\"`, `Workspace: \"share\"` child that shows: which hook files the child loads; that a Directive hook is in force for the child and cannot be removed from the child's checkout; the child's base commit, branch and bound story; and denied writes outside that story's `file_scope`, with an unready ritual, and on a protected branch. Any admission is pinned to exactly that `TypeName` and `Workspace`, uses its own Antigravity destination kind, and does not reuse `host-isolation`. If the observation shows the remedy is where the hook lives or how it travels, that part goes to the installer owner.\n\n## Acceptance Criteria\n\n- [ ] `invoke_subagent` with `TypeName: \"research\"` and `Workspace` absent or exactly `\"inherit\"` is allowed as an explore spawn; with `Workspace` `\"Inherit\"`, `\"\"`, `null`, `\"share\"` or `\"branch\"` it is denied.\n- [ ] `invoke_subagent` with `TypeName` `\"self\"`, `\"browser\"`, `\"image-generator\"` or a custom type is denied for every `Workspace` value; `run_workflow` and `swarm` are denied.\n- [ ] `HOSTS_THAT_REROOT` and the shared spawn tool names are unchanged.\n- [ ] With only `ANTIGRAVITY_CONVERSATION_ID` declared, `resolveDispatchProvider` returns the Antigravity provider; with Antigravity and another declared host, it returns today's result.\n- [ ] With an Antigravity routing pin recorded, an admitted research spawn is still allowed and the hook output carries no `updatedInput`.\n- [ ] The agy deny text names the person-opened window first; the swarm agy row (pack source and render) states research admission, that #3032 worktree dispatch is not available on Antigravity, and the person-opened window path; rendered skills match `task packs:render`.\n- [ ] The `agy-wire.ts` header comment matches `DEFAULT_HOST_HOOKS_POLICY.agy`.\n\n\n",
+      "Constraint": "- Mapping `Workspace: \"share\"` to the `host-isolation` destination, or adding `agy` to `HOSTS_THAT_REROOT` (all three critics: 7258461866 findings 1-2, 7258462115 finding 1, 7258462364 finding 1).\n- Admitting `share` after an observation that only shows a hook ran, or on a \"fails closed when the hook is missing\" condition the host cannot provide (7258461866 finding 3; 7258462115 finding 2).\n- Any admission keyed on \"non-research\" rather than an exact `TypeName` (7258462115 finding 4; 7258462364 finding 3).\n- A dormant M2 admission switch in code (7258461866 answer 6).\n- Calling the Antigravity routing provider enforced routing (7258462115 finding 5).\n- Admitting `branch` (all three critics).",
+      "Labels": "enhancement, swarm, agent-experience, design-critique:ingest-ready, framework-gap"
+    },
+    "items": [
+      {
+        "title": "Research inherit. `isAgyResearchSubagent` (`agy-wire.ts`) admits `TypeName` exactly `\"research\"` with `Workspace` absent or exactly the string `\"inherit\"` (case-sensitive). Any other `Workspace` value, including `\"Inherit\"`, `\"\"`, `null`, `\"share\"` and `\"branch\"`, still denies. Same explore allow and explore routing conjunct as today.",
+        "status": "completed",
+        "id": "clause.1",
+        "narrative": {
+          "Acceptance": "Given an agy invoke_subagent with TypeName research, when Workspace is absent or exactly inherit, then isAgyResearchSubagent admits it as an explore spawn, and when Workspace is any other value then it is denied."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "53efc8c34ca685190d5df6d164d5385312ae3308",
+          "recorded_at": "2026-11-29T20:44:29Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "Write-capable spawns stay denied. `invoke_subagent` with any other `TypeName` or `Workspace`, `run_workflow` and `swarm` keep the fail-closed deny. No dormant admission switch is added. `agy` is not added to `HOSTS_THAT_REROOT`, `invoke_subagent` is not added to the shared spawn tools, and `Workspace` is not mapped to `isolation`.",
+        "status": "completed",
+        "id": "clause.2",
+        "narrative": {
+          "Acceptance": "Given an agy invoke_subagent with any other TypeName or Workspace, or run_workflow or swarm, when the hook runs, then it is denied, and HOSTS_THAT_REROOT and the shared spawn tools are unchanged."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "53efc8c34ca685190d5df6d164d5385312ae3308",
+          "recorded_at": "2026-11-29T20:44:29Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "Routing recognition. `resolveDispatchProvider` (`swarm/routing.ts`) returns an Antigravity provider only when `detectDeclaredIdentityHosts(env)` returns exactly `[\"agy\"]`, after the existing Claude and Cursor checks. `verify:routing` and `swarm:routing-set` can then name and record Antigravity roles. Antigravity is not added to `ROUTING_GATED_DISPATCH_PROVIDERS`. On `agy` the routing conjunct is non-intercept: it never writes `updatedInput`, so a routing pin can never turn an admitted research spawn into a deny. Text calls this recognition and recording, not enforced model routing.",
+        "status": "completed",
+        "id": "clause.3",
+        "narrative": {
+          "Acceptance": "Given only ANTIGRAVITY_CONVERSATION_ID declared, when resolveDispatchProvider runs, then it returns the Antigravity provider, and with another declared host it returns the existing result; the routing conjunct never writes updatedInput on agy."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "53efc8c34ca685190d5df6d164d5385312ae3308",
+          "recorded_at": "2026-11-29T20:44:29Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "Text. The agy deny text names the person-opened Antigravity window on an allocated worktree first, then in-session work. The swarm agy row states: research children (`Workspace` absent or `\"inherit\"`) are admitted; research admission is not implementation dispatch; on Antigravity #3032 background worktree dispatch is not available, so implementation workers run in person-opened windows. No AGENTS.md change. The stale header comment in `agy-wire.ts` (says `DEFAULT_HOST_HOOKS_POLICY.agy` stays false) is corrected.",
+        "status": "completed",
+        "id": "clause.4",
+        "narrative": {
+          "Acceptance": "Given a denied agy spawn, when the deny text is shown, then it names the person-opened Antigravity window first, and the swarm agy row states research admission and that #3032 background dispatch is not available on Antigravity."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "53efc8c34ca685190d5df6d164d5385312ae3308",
+          "recorded_at": "2026-11-29T20:44:29Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "Surfaces. `packages/core/src/hooks/classify/agy-wire.ts`, the agy routing branch in `packages/core/src/hooks/dispatcher.ts` only if needed for item 3, `packages/core/src/swarm/routing.ts`, the swarm skill entry in `content/packs/skills/skills-pack-0.1.json` and its rendered `SKILL.md`, with unit tests. No change to the hook deposit, `.agents/hooks.json`, the outer shim, install or doctor.",
+        "status": "completed",
+        "id": "clause.5",
+        "narrative": {
+          "Acceptance": "Given the finished change, when the diff is listed, then it touches only the agy-wire, routing and dispatcher sources, the swarm skill pack entry and render, and their tests, and no hook deposit, .agents/hooks.json, shim, install or doctor file."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "53efc8c34ca685190d5df6d164d5385312ae3308",
+          "recorded_at": "2026-11-29T20:44:29Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "`invoke_subagent` with `TypeName: \"research\"` and `Workspace` absent or exactly `\"inherit\"` is allowed as an explore spawn; with `Workspace` `\"Inherit\"`, `\"\"`, `null`, `\"share\"` or `\"branch\"` it is denied.",
+        "status": "completed",
+        "id": "clause.6",
+        "narrative": {
+          "Acceptance": "Given invoke_subagent with TypeName research, when Workspace is absent or exactly inherit then the hook allows it as an explore spawn, and when Workspace is Inherit, empty, null, share or branch then it is denied."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "53efc8c34ca685190d5df6d164d5385312ae3308",
+          "recorded_at": "2026-11-29T20:44:29Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "`invoke_subagent` with `TypeName` `\"self\"`, `\"browser\"`, `\"image-generator\"` or a custom type is denied for every `Workspace` value; `run_workflow` and `swarm` are denied.",
+        "status": "completed",
+        "id": "clause.7",
+        "narrative": {
+          "Acceptance": "Given invoke_subagent with TypeName self, browser, image-generator or a custom type, when the hook runs with any Workspace value then it is denied, and run_workflow and swarm are also denied."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "53efc8c34ca685190d5df6d164d5385312ae3308",
+          "recorded_at": "2026-11-29T20:44:29Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "`HOSTS_THAT_REROOT` and the shared spawn tool names are unchanged.",
+        "status": "completed",
+        "id": "clause.8",
+        "narrative": {
+          "Acceptance": "Given the finished change, when the sources are compared with origin master, then the HOSTS_THAT_REROOT set and the shared spawn tool names are identical, which a unit test asserts."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "53efc8c34ca685190d5df6d164d5385312ae3308",
+          "recorded_at": "2026-11-29T20:44:29Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "With only `ANTIGRAVITY_CONVERSATION_ID` declared, `resolveDispatchProvider` returns the Antigravity provider; with Antigravity and another declared host, it returns today's result.",
+        "status": "completed",
+        "id": "clause.9",
+        "narrative": {
+          "Acceptance": "Given only ANTIGRAVITY_CONVERSATION_ID declared, when resolveDispatchProvider runs then it returns the Antigravity provider, and given Antigravity plus another declared host then it returns today's result."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "53efc8c34ca685190d5df6d164d5385312ae3308",
+          "recorded_at": "2026-11-29T20:44:29Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "With an Antigravity routing pin recorded, an admitted research spawn is still allowed and the hook output carries no `updatedInput`.",
+        "status": "completed",
+        "id": "clause.10",
+        "narrative": {
+          "Acceptance": "Given an Antigravity routing pin is recorded, when an admitted research spawn runs then it is still allowed and the hook output carries no updatedInput."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "53efc8c34ca685190d5df6d164d5385312ae3308",
+          "recorded_at": "2026-11-29T20:44:29Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "The agy deny text names the person-opened window first; the swarm agy row (pack source and render) states research admission, that #3032 worktree dispatch is not available on Antigravity, and the person-opened window path; rendered skills match `task packs:render`.",
+        "status": "completed",
+        "id": "clause.11",
+        "narrative": {
+          "Acceptance": "Given the agy deny text and the swarm agy row, when read then the deny text names the person-opened window first, the row states research admission and no #3032 dispatch, and the rendered skills match task packs:render."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "53efc8c34ca685190d5df6d164d5385312ae3308",
+          "recorded_at": "2026-11-29T20:44:29Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "The `agy-wire.ts` header comment matches `DEFAULT_HOST_HOOKS_POLICY.agy`.",
+        "status": "completed",
+        "id": "clause.12",
+        "narrative": {
+          "Acceptance": "Given the agy-wire.ts header comment, when read then it states the same DEFAULT_HOST_HOOKS_POLICY.agy value that the code holds."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "53efc8c34ca685190d5df6d164d5385312ae3308",
+          "recorded_at": "2026-11-29T20:44:29Z",
+          "recorded_by": "scope:complete"
+        }
+      }
+    ],
+    "tags": [
+      "enhancement",
+      "swarm",
+      "agent-experience",
+      "design-critique:ingest-ready",
+      "framework-gap"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7563",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7563: [framework-gap] Antigravity (agy) hook denies isolated write-capable invoke_subagent (TypeName: \"self\", Workspace: \"share\"|\"branch\"), blocking parallel subagent fixes"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/1709",
+        "type": "x-xbrief/refs",
+        "title": "Issue #1709"
+      }
+    ],
+    "metadata": {
+      "kind": "story",
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "TypeName: \"self\"",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L10"
+        },
+        {
+          "command": "Workspace: \"share\"",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L10"
+        }
+      ],
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "agy-hooks",
+        "size": "small",
+        "file_scope": [
+          "packages/core/src/hooks/classify/agy-wire.ts",
+          "packages/core/src/hooks/classify/agy-wire.test.ts",
+          "packages/core/src/hooks/classify/host-session-identity.test.ts",
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/hooks/dispatcher.test.ts",
+          "packages/core/src/swarm/routing.ts",
+          "packages/core/src/swarm/routing.test.ts",
+          "packages/core/src/swarm/routing-honor.ts",
+          "packages/core/src/swarm/routing-honor.test.ts",
+          "packages/core/src/swarm/routing-verify.ts",
+          "packages/core/src/swarm/routing-verify.test.ts",
+          "content/packs/skills/skills-pack-0.1.json",
+          "content/skills/deft-directive-swarm/SKILL.md",
+          "changelog.d/7563-agy-research-inherit-routing.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6676043075.json"
+        ],
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "verify_commands": [
+          "pnpm exec vitest run --reporter=dot packages/core/src/hooks/classify/agy-wire.test.ts packages/core/src/hooks/classify/host-session-identity.test.ts",
+          "pnpm exec vitest run --reporter=dot packages/core/src/swarm/routing.test.ts packages/core/src/swarm/routing-honor.test.ts packages/core/src/swarm/routing-verify.test.ts"
+        ],
+        "model_tier": "standard",
+        "expected_outputs": [
+          "agy invoke_subagent with TypeName research and Workspace absent or exactly inherit is admitted as an explore spawn; any other Workspace value or TypeName stays denied.",
+          "resolveDispatchProvider returns the Antigravity provider only when exactly agy is the declared host; the hook output never carries updatedInput on agy.",
+          "The agy deny text names the person-opened window first; the swarm agy row and its rendered SKILL.md state research admission and no #3032 dispatch on Antigravity.",
+          "one changelog fragment changelog.d/7563-agy-research-inherit-routing.md"
+        ]
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "issueCommentThread": [
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: triage\n```\n\nStop 1 — Gate (arc 7563; no-ingest)\n\nmechanism-shaped: true\ndesign-critique: warranted, because admitting a write-capable Antigravity child decides which checkout Directive fences and whether that child runs under Directive's hooks at all; a wrong answer opens an ungated writer.\n\nTarget-digest: sha256:7e428969deddd7a9f4343828687ec24b8cf0144e67d280aa131f565649a6af18\ndispatch-sha: ddb41ea8910ea162b361bebde405aca73f4e9129\ndest: .deft-scratch/worktrees/arc-7563 (pinKind origin-default, process-only-no-install)\narc-mode: no-ingest\nyolo-standing: on\ncharter: open critique\nspend-recommend: N≥3\nspend: N≥3\nspend-ask: resolved\nspend-why: there is a real fork (admit `share` now as a host-isolation dest, observe first, or keep the deny and fix the docs), and one branch can create a writer with no Directive hooks. Three critics of three model families.\ndual-stop-reserved: first post-lean pain-audit of asserted coverage in-cap via evaluateDualStopParentPath; raise after reserved spent\nmateriality-bar: open\ntarget-kind: issue\nceiling-kind: comment-id\nverification-path: pin-read git show ddb41ea8910ea162b361bebde405aca73f4e9129: + dest cwd-without-occupy\npain: P1, P2, P3\n\n## In plain English\nOn Antigravity (agy), Directive lets an agent start only one kind of child: a read-only research child with no `Workspace` argument. A child that writes code in its own worktree (`Workspace: \"share\"`) or clone (`\"branch\"`) is denied. So a person who asks one Antigravity session to fix two bugs in parallel gets serial work. The issue asks Directive to admit those children and trust the child's own Directive hooks. The open question is whether that trust is true: the hook files Directive deposits are untracked in this repo, and nobody has observed whether a `share` or `branch` child checkout carries them. The recommended fix admits `Workspace: \"inherit\"` on research now, treats `share` like Claude Code's `isolation: worktree` only after an observation proves the child runs Directive's hooks, keeps `branch` and the other child types denied, and lets `verify:routing` name Antigravity.\n\n## Pains\n- P1 — On Antigravity, an operator who asks for one implementation child per fix cannot get it: every write-capable `invoke_subagent` is denied, so the work runs serially or a person opens windows by hand.\n- P2 — A read-only research child with an explicit `Workspace: \"inherit\"` is denied, although it asks for the same checkout as the admitted no-`Workspace` form.\n- P3 — `verify:routing` on Antigravity reports \"host unrecognized\", so per-role model routing is not possible there.\n\n## Constraints (not pains)\n- A write-capable child must never run without Directive's PreToolUse gate in the checkout it writes. Fail closed when this is not proven.\n- The admission decision lives in `packages/core/src/hooks/classify/agy-wire.ts` and the agy block of `dispatcher.ts` (decision side). The hook deposit, its location, tracking and install/doctor (`.agents/hooks.json`, `.agents/deft-hook-*.mjs`, outer shim) are the installer area (polfer). If the fix needs a change there, the arc records it as a finding and stops; it does not design it.\n- Real Tier-1 hosts and their spawn rules (#4066 / #4295 / #4575 dest-place, #7257 dest scope root, #3703 routing conjunct) do not change.\n- Operator direction: fewer gates. No new verb or approval.\n\n## Anchors at the dispatch SHA\n- `packages/core/src/hooks/classify/agy-wire.ts` 78-109: `isAgyResearchSubagent` (any `Workspace` key denies, including `\"inherit\"`) and the deny text. 152-155: `TypeName` and `Workspace` are forwarded onto `tool_input`.\n- `packages/core/src/hooks/dispatcher.ts` 4895-4922: the agy block runs before the shared spawn path; research is allowed as explore (routing conjunct \"explore\"); every other agy spawn tool is denied. So no agy spawn reaches `consultImplementSpawnOccupancy`.\n- `packages/core/src/session/spawn-occupancy.ts` 128 (`HOSTS_THAT_REROOT` = claude, cursor, codex), 139 and 215-233 (`isolation: \"worktree\"` with no path is a `host-isolation` destination), 651-880 (consult: a host-isolation spawn on a re-root host is admitted with no named path; the note at 858 says the host re-roots the child payload). `dispatcher.ts` 2756-2781: the consult, and `skipParentRitual` only when the dest is proven, so a host-isolation spawn keeps the parent ritual and scope gates.\n- `packages/core/src/hooks/classify/agy-observation.ts` 125-148 and 374-380: the only observed child (s20 / s21) had `TypeName: \"self\"` and no `Workspace`; it ran its own hooks under a different `conversationId` and its payload names no parent. 342-365: hooks merge across workspace `.agents/hooks.json`, user `~/.gemini/config/hooks.json` and plugin scopes, and are re-read per call. No `share` or `branch` child was observed.\n- `packages/core/src/init-deposit/hygiene.ts` 108-113: `.agents/hooks.json` and `.agents/deft-hook-*` are installer-managed paths. In this repo both are untracked deposits (not in the tree at the dispatch SHA), so a `git worktree` or clone of it would not contain them. Whether consumer repos commit them, and whether Antigravity copies untracked files into a `share` / `branch` child, is not known.\n- `packages/core/src/swarm/routing.ts` 317 (`resolveDispatchProvider`) and `packages/core/src/swarm/routing-verify.ts` 89-104: no Antigravity probe; the \"host unrecognized\" line is disclosure only and dispatch is still allowed.\n- `content/skills/deft-directive-swarm/SKILL.md` 85: agy row (research only; implementation workers via a person-opened window per worktree). AGENTS.md #3032: through-merge dispatch applies \"when background subagent/worktree dispatch is available\".\n\nObservation, not verified: the issue's claim that a `share` / `branch` child \"runs with Directive hooks active\" rests on the deposit being inside the repo. If the deposit is untracked and Antigravity does not copy it, the child has only user-scope hooks, which Directive does not deposit. That child would write with no Directive gate.\n\n## Recommended mechanism (the thing to critique)\n- M1. Research inherit. `isAgyResearchSubagent` admits `Workspace` absent or exactly `\"inherit\"`; any other value still denies. Same explore allow and routing conjunct.\n- M2. `share` as host isolation, gated on observation. A non-research `invoke_subagent` with `Workspace: \"share\"` maps to the existing `host-isolation` destination (as `isolation: \"worktree\"` on Claude / Cursor / Codex) and goes through the shared spawn path: parent occupancy, ritual, active scope, routing conjunct (implementation role). This admission is off until an observation verdict on a real Antigravity build shows that a `share` child (a) is a linked worktree of the same repository, (b) runs Directive's workspace PreToolUse hook on its first tool call, and (c) fails closed when that hook is missing or cannot run. Until then the deny stays, with corrected text.\n- M3. `branch` stays denied: a clone is not a linked worktree, so occupancy, reservation and the #7257 scope root cannot be read across it.\n- M4. Other types (`browser`, `image-generator`, `define_subagent` templates, `run_workflow`, `swarm`) stay denied: no process-only class can be read from their arguments.\n- M5. Routing. `resolveDispatchProvider` returns an Antigravity provider when Antigravity is the only declared host (`detectDeclaredIdentityHosts`), so `verify:routing` and `swarm:routing-set` can record its roles. Disclosure only; Antigravity is not added to `ROUTING_GATED_DISPATCH_PROVIDERS` in this slice.\n- M6. Text. The deny text and the swarm agy row say which forms are admitted. AGENTS.md #3032 needs no edit: it already depends on dispatch being available.\n- M7. First slice: M1, M5, M6 and the M2 observation scenario. The M2 admission ships only after a pass verdict. If the verdict shows the child does not carry Directive's hooks, the remedy (where the hook lives) is installer area: file it and stop.\n\nQuestions for the critics:\n1. Can a parent bind a child checkout it cannot name before Antigravity allocates it? Is the Claude / Cursor / Codex host-isolation precedent (parent-side gates only, child re-rooted by the host) a fair match for `share`, given that agy is not a re-root host and the child payload names no parent?\n2. Is relying on the child's own deposited hooks enough for ritual, branch protection and `file_scope` fencing in `share` and in `branch`? What must be observed before admission?\n3. Should `Workspace: \"inherit\"` on research be admitted (M1)?\n4. How does this square with #3032 through-merge dispatch and the swarm agy row, while M2 is off?\n5. Is M5 (Antigravity routing provider, disclosure only) right, and is it in the same slice?\n6. Is M7 the smallest useful first slice, or should the observation be its own issue?\n\n",
+          "id": 7258398637,
+          "html_url": "https://github.com/deftai/directive/issues/7563#issuecomment-7258398637",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T15:49:36Z",
+          "updated_at": "2026-11-29T15:49:36Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\npanel-deposit\nround: 1\nsiblings: 3\ninput-ceiling: 7258407617\nseat: claude launcher: claude-code-native-subagent (model opus)\nseat: codex launcher: codex (exec --ephemeral --sandbox read-only -C dest)\nseat: grok launcher: grok (--cwd dest --prompt-file --permission-mode auto --disable-web-search --no-subagents)\n\ncharter: open critique\nspend: N≥3\narc-mode: no-ingest\nmateriality-bar: open\ndispatch-sha: ddb41ea8910ea162b361bebde405aca73f4e9129\ndest: .deft-scratch/worktrees/arc-7563\nverification-path: pin-read git show ddb41ea8910ea162b361bebde405aca73f4e9129: + dest cwd-without-occupy\naudit-targets: none\nStop 1 cite: comment 7258398637\n\n## Launch posture (disclosed)\n- The parent is Claude Code. It does not use the playbook's bypass critic argv. Each seat uses a read-only launcher run against the dest.\n- Launch probe under the argv actually used: codex `--sandbox read-only` returned `pong` rc 0; grok `--permission-mode auto` returned `pong` rc 0. That proves launchability only, not method.\n- Codex and Grok seats have no GitHub access in that posture. They read a parent-written thread snapshot (issue body, thread up to the ceiling, this deposit) from the dest. The Claude seat returns its body to the parent. For all three seats the parent posts the critic's final message verbatim, with no edits. Grok plain output can print progress narration before the `model:` line; the parent strips only that narration.\n- This deposit was created and then edited once, only to record its own comment id as the input ceiling.\n\n",
+          "id": 7258407617,
+          "html_url": "https://github.com/deftai/directive/issues/7563#issuecomment-7258407617",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T15:50:17Z",
+          "updated_at": "2026-11-29T15:50:18Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: critic\n```\naudit-targets: none\n\n## In plain English\nOn Antigravity, Directive admits only a read-only research child. The issue asks Directive to admit write-capable children in a `share` worktree or a `branch` clone, and to trust the child's own Directive hooks. Stop 1 agrees in part: admit research with `Workspace: \"inherit\"` now, admit `share` later as \"host isolation\" once an observation passes, and keep everything else denied.\n\nVerdict: M1 is right and safe. M3, M4 and M6 are right. M2 is wrong as written. It reuses a precedent whose safety comes from the host, and on Antigravity the hook's presence comes from repo content instead. The shared spawn path would also deny it unless Antigravity is falsely listed as a re-root host. One of its pass conditions, (c), cannot be met by the host at all. M5 needs one guard before it ships. The observation should be its own issue, scoped as an installer-area question.\n\nAnswers to the Stop 1 questions:\n1. No. The parent cannot bind a checkout it cannot name. The Claude/Cursor/Codex precedent does not fit. On those hosts the child's tool calls still go through the parent session's hook config, and the host re-roots the payload. So a Directive hook sees every child call whatever the child checkout holds. Antigravity loads hooks per workspace, per call. A `share` child gets Directive's hook only if its new checkout contains the deposit. The parent-side gates (ritual, active scope, occupancy, routing) run on the parent's checkout and story. None of them carries over to an unnamed child.\n2. No, not as it stands. In this repo the deposit is not in any worktree. In consumer repos it is unknown. If the deposit is absent, Antigravity runs no Directive hook, and nothing fails closed. Before any admission, observe: (a) which `.agents/hooks.json` the child loads (its own checkout's or the parent workspace's); (b) whether the child's checkout contains the deposit and `node_modules`; (c) the child's base commit and branch; (d) whether `xbrief/active/` and the worktree story binding resolve to the story the parent gated. Observe on macOS too, because the fail-closed evidence for \"wrapper never starts\" is win32 only. `branch` fails item (d) by construction.\n3. Yes. Same checkout as the admitted no-`Workspace` form, the child runs the workspace hook (s20/s21), and an exact `\"inherit\"` match is right.\n4. With M2 off, the #3032 condition \"when background subagent/worktree dispatch is available\" is false on Antigravity. The swarm agy row (a person opens one window per worktree) is the honest answer. No AGENTS.md edit. The deny text should stop saying only \"do the work in this session\". It should name the person-opened window first, because P1 is about parallel work.\n5. Right direction, same slice, with the guard in finding 4.\n6. No. The smallest slice is M1 + M5 (guarded) + M6. Split the M2 observation into its own issue, because its likely remedy is in the installer area. Do not carry a dormant M2 admission switch in code.\n\n## Findings\n\n### 1. `blocks-the-design` — The host-isolation precedent rests on hook inheritance, which Antigravity does not have\nEvidence: `packages/core/src/session/spawn-occupancy.ts` 128 (`HOSTS_THAT_REROOT` = claude, cursor, codex) and 856-859 (the note \"Host isolation=worktree re-roots the child payload\"). `packages/core/src/hooks/classify/agy-observation.ts` 262-267: the hook runs from the workspace `.agents/`. 360-365: hook files are re-read per call. 374-380: the child runs under its own `conversationId`, with no parent field. This checkout is a linked worktree of the primary repo. It has `.agents/skills/` (tracked) but no `.agents/hooks.json` and no `.agents/deft-hook-*.mjs`. The primary checkout has both, untracked. The deposited command is a relative `node deft-hook-<id>.mjs`, so the hook needs the file next to it.\nFailure mode: a `share` child of a repo that does not commit the deposit loads no Directive PreToolUse hook. It can write in its checkout with no ritual, branch or `file_scope` check, while the parent-side gates all passed.\nDisposition consequence: M2 must not say \"maps to the existing host-isolation destination\". The safety argument is different: on Antigravity it depends on what the child checkout contains. Restate M2 as \"unknown until observed\". Its remedy is likely a deposit-location change (tracked deposit, or a user-scope or plugin-scope Directive hook), which is installer area. Record that and stop.\n\n### 2. `blocks-the-design` — The shared spawn path denies a pathless dest on a non-re-root host\nEvidence: `spawn-occupancy.ts` 663 (`hostCanReroot` comes only from the set) and 740-748 (`destPath === null && !hostCanReroot` → `destination-missing`). `inspectSpawnDestination` 214-233 reads only `isolation`/`Isolation`, not `Workspace`. `packages/core/src/hooks/tools.ts` 25-31: `invoke_subagent` is not in `SPAWN_TOOL_NAMES`.\nFailure mode: you cannot \"route `share` through the shared spawn path\" without three changes: add `invoke_subagent` as a spawn tool, map `Workspace` to `isolation`, and add `agy` to `HOSTS_THAT_REROOT`. The third change makes a false claim that every reader of that set and of the re-root note trusts.\nDisposition consequence: if M2 ever ships, it needs its own Antigravity destination kind with honest text, such as \"host-allocated, child-gated\". It must not reuse `host-isolation`, and `agy` must not join `HOSTS_THAT_REROOT`.\n\n### 3. `blocks-the-design` — Pass condition (c) cannot be met by the host\nEvidence: `agy-observation.ts` 270-301. Fail-closed is observed only when a hook is registered and fails: non-zero exit, timeout, bad JSON, or a wrapper that cannot start (win32 only). Exit 0 with empty stdout fails open. Nothing shows that Antigravity refuses a tool call when no hook is registered.\nFailure mode: \"fails closed when that hook is missing\" is not a host property. An observation can only show that the hook is present. Absence means silence.\nDisposition consequence: replace (c) with \"a Directive hook is in force for the child that the child's checkout cannot remove\". Only a hook outside the child's checkout (user or plugin scope, `agy-observation.ts` 342-357) can give that. That is installer area, so it goes to a finding.\n\n### 4. `sharpens-framing` — An `agy` routing provider can turn a routing pin into a deny\nEvidence: `packages/core/src/hooks/dispatcher.ts` 4135 (`agy` is in `UPDATED_INPUT_WIRE_HOSTS`) and 4682-4719 (payload-model surface, `model` rewrite into `tool_input`). `packages/core/src/hooks/classify/agy-wire.ts` 224-239: an `updatedInput` with no `command` renders as a deny. 138-153: the string arg `Model` is not forwarded to `tool_input`, so `extractRequestedModelFromPayload` (`packages/core/src/swarm/routing-honor.ts` 152-171) never sees it.\nFailure mode: once `agy` resolves as a provider, any pin that makes the conjunct rewrite the request turns an admitted research spawn into a deny. It also cannot read the model the agent asked for.\nDisposition consequence: M5 must force surface `non-intercept` for `agy`, or forward `Model`, and must not rewrite. Key the provider on `detectDeclaredIdentityHosts(env)` returning exactly `[\"agy\"]` (`packages/core/src/session/host-session-owner.ts` 228-269), after the Claude/Cursor checks. Add a test that a pin does not deny a research spawn.\n\n### 5. `sharpens-framing` — Parent-side story gates do not reach a child the parent cannot name\nEvidence: `dispatcher.ts` 3082-3120: the scope root uses `spawnConsult.destPath` only when it exists. Otherwise it is the parent `effectiveRoot`, and `resolveWorktreeStoryBinding` reads the worker-auth registry. That registry is written by `swarm:pre-dispatch` for a named worktree (AGENTS.md #6379). With no path there is no reservation and no binding.\nFailure mode: the parent proves an active story for its own checkout. The child then resolves whatever story its checkout and environment give it, or none, from a base commit nobody chose.\nDisposition consequence: the M2 observation must also show which story the child is bound to. If it cannot be tied to the parent's chosen story, M2 fails even when the hook is present.\n\n### 6. `footnote` — Child install posture\nEvidence: the deposited outer (primary `.agents/deft-hook-*.mjs`, header lines 1-9) blocks everything except the exact project install when `node_modules/@deftai/directive-runtime` is missing.\nA `share` child with the deposit but without `node_modules` starts blocked, and its first act must be an install. The observation should record this. It is safe, but it is real friction.\n\n### 7. `footnote` — M1 match\nKeep it an exact, case-sensitive `\"inherit\"`, with a test that `\"Inherit\"`, `null` and `\"\"` still deny.\n\nRoad not taken: admit `TypeName: \"self\"` with `Workspace` absent or `\"inherit\"`, and send the child to a worktree that the parent made and bound with `swarm:pre-dispatch`. This is the only write-capable shape with evidence that Directive's hook runs (s20/s21, parent workspace hooks). Occupancy (the parent checkout is foreign to the child's new id) and the registry binding (#6233) would fence it. Its weak points: the dest goes only in `Prompt`, so it is not structural. Also unproven: whether the hook resolves the root and occupancy from the `Path`/command target rather than the parent's cwd, and how `run_command` with a `cd` into the dest is classified. Proof of those three points, plus no change in the installer area, would make me prefer it over M2.\n\n",
+          "id": 7258461866,
+          "html_url": "https://github.com/deftai/directive/issues/7563#issuecomment-7258461866",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T15:54:25Z",
+          "updated_at": "2026-11-29T15:54:25Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: none\n\n## In plain English\n\nShip the research `inherit` relief and Antigravity routing recognition. Keep write-capable children denied. M2 is not yet a complete admission design: observing a hook run does not establish checkout binding, child scope enforcement, or continued protection when the hook registration is absent.\n\nThe first slice addresses P2 and host recognition in P3. P1 remains open. I verified source at dispatch SHA `ddb41ea8910ea162b361bebde405aca73f4e9129`; no files were changed.\n\nAnswers to the Stop 1 questions:\n\n1. A parent cannot bind an unnamed checkout using the existing named-destination checks. Host isolation delegates that guarantee to the host. The precedent is useful, but not directly applicable: Antigravity is excluded from `HOSTS_THAT_REROOT`, and the shared consult rejects its pathless destination. Its observed child also supplies no parent identity.\n2. Deposited hooks are necessary, but their presence alone is insufficient. Observe the actual child root, hook registration and execution, child identity and occupancy, independent ritual, governing story, branch protection, and denied writes outside `file_scope`. Distinguish missing registration from a registered hook that cannot execute. Keep `branch` denied under this slice.\n3. Yes. Admit absent `Workspace` or exactly `\"inherit\"` for exactly `\"research\"`. Retain rejection of other values and malformed inputs.\n4. Research capability does not make implementation dispatch available. Keep the manual-window fallback and existing review-monitor guidance. However, #3032 contains an unconditional dispatch requirement as well as a conditional prohibition; M6 overstates how clearly it already handles this case.\n5. Yes, as host recognition and route recording. It belongs in the first slice. Preserve other providers’ precedence and mixed-host behavior. Do not describe this as enforced model routing: M5 explicitly leaves Antigravity outside the dispatch honor gate.\n6. M7 is useful if the observation is a bounded evidence task, not automatic authorization to enable M2. It can remain in this issue while P1 stays explicitly unresolved. An installer dependency needs a separate owner handoff, not an installer design here.\n\n## Findings\n\n### 1. `blocks-the-design` — A passing observation is not enough to enable the proposed host-isolation mapping\n\nEvidence: `packages/core/src/session/spawn-occupancy.ts:128` limits re-root hosts to Claude, Cursor, and Codex. Lines 742–749 reject a destination with no path on other hosts. Named-path occupancy and reservation checks occur at lines 810–849. For an unnamed destination, reservation creation uses a synthetic `spawn-pending` path at lines 889–904. `packages/core/src/hooks/classify/agy-observation.ts:374–380` records a distinct child conversation id with no parent field.\n\nFailure mode: Mapping `share` to `host-isolation` still produces a denial under the existing consult. Simply widening admission would not prove that the eventual child checkout is the checkout associated with the parent’s dispatch.\n\nDisposition consequence: M2 needs an explicit account of child-root authority and reservation/identity semantics before admission. Do not treat adding Antigravity to the re-root set as a classification-only change. Keep the deny until the required semantics are established without weakening existing hosts.\n\n### 2. `blocks-the-design` — Missing hook registration is different from hook execution failure\n\nEvidence: `git ls-tree` at the dispatch SHA contains neither `.agents/hooks.json` nor `.agents/deft-hook-*`; ordinary Git checkout materialization therefore does not carry those deposits. Their installer ownership is explicit in `packages/core/src/init-deposit/hygiene.ts:108–114`. The observed child has no `Workspace` argument and retains the parent cwd in `packages/core/src/hooks/classify/agy-observation.ts:125–155`. Lines 278–302 establish failure behavior for registered hooks; they do not establish protection when no hook is registered.\n\nFailure mode: A child without Directive’s registration could write product files without invoking Directive at all. A successful run with installed hooks would not demonstrate protection for that case.\n\nDisposition consequence: Keep M2(c), but require evidence that distinguishes absent registration, missing executable/runtime, and a functioning hook. Evidence must identify the host build and checkout/deposit conditions; the current Windows observations do not establish the reported macOS behavior. If protection depends on changing deposit placement, copying, tracking, or the outer shim, record an installer-area blocker and stop.\n\n### 3. `sharpens-framing` — Parent readiness does not establish child write authority\n\nEvidence: `packages/core/src/hooks/dispatcher.ts:2756–2807` consults the spawn destination and retains parent ritual verification unless the destination is proven. The write fence separately loads the governing story from the effective write root at lines 1680–1727. Existing child observations establish hook execution and a new conversation id, not child ritual or story binding (`agy-observation.ts:149–155,374–380`).\n\nFailure mode: A child can have a working hook yet remain unable to start legitimate work because its occupancy, ritual, or scope is missing. Conversely, a hook evaluated against the wrong root could apply the wrong story fence.\n\nDisposition consequence: Expand the observation acceptance criteria beyond “first hook ran.” Require positive evidence for legitimate child work and negative evidence for unready ritual, protected branch operations, and writes outside that child’s governing scope. Parent gates remain prerequisites; they are not substitutes for these child checks.\n\n### 4. `sharpens-framing` — M2 and M4 disagree about admitted types\n\nEvidence: `packages/core/src/hooks/classify/agy-wire.ts:152–155` forwards `TypeName` and `Workspace`. Its existing research predicate uses exact type matching at lines 87–92. M2 proposes admitting a “non-research” `share` invocation, whereas M4 keeps browser, image-generator, and custom types denied.\n\nFailure mode: A broad non-research predicate would include the types M4 says remain unsupported.\n\nDisposition consequence: State the intended positive class explicitly, preferably exactly `TypeName: \"self\"` with exactly `Workspace: \"share\"` if that is the observed class. Unknown, missing, custom, and other built-in types must retain their denial. One observed type cannot authorize all non-research types.\n\n### 5. `sharpens-framing` — Calling the routing conjunct does not enforce routing on Antigravity\n\nEvidence: `packages/core/src/swarm/routing.ts:79–85` excludes Antigravity from gated providers. `packages/core/src/swarm/routing-honor.ts:357–368` returns success for an ungated provider without an honor join. `packages/core/src/hooks/dispatcher.ts:4680–4695` calls that evaluator.\n\nFailure mode: M2 could be reported as protected by implementation-role routing even though its conjunct deliberately permits dispatch without checking the selected model against a route.\n\nDisposition consequence: Retain M5’s limited scope, but describe it consistently: recognition and recording, not dispatch enforcement. P3’s current “routing is not possible” framing is too broad; the existing unknown-host message explicitly says dispatch remains allowed (`routing-verify.ts:87–104`). Any future enforcement needs its own concrete model-argument contract.\n\n### 6. `sharpens-framing` — #3032’s fallback is not unambiguous\n\nEvidence: `AGENTS.md:139` and `AGENTS.md:272` say the parent MUST dispatch and MUST NOT implement as the leaf. The availability qualification appears in a separate prohibition at `AGENTS.md:273`. Meanwhile, `content/skills/deft-directive-swarm/SKILL.md:85` permits person-opened implementation windows, and `agy-wire.ts:103–107` recommends doing work in the existing session.\n\nFailure mode: An agent can follow the unconditional dispatch requirement into a denied operation, or follow the denial’s serial advice while violating the literal through-merge requirement.\n\nDisposition consequence: M6 should explicitly reconcile those statements. Clarify that availability means an admitted implementation primitive, not merely a research primitive. If AGENTS guidance changes, propagate the consumer rule through its managed template. Preserve the current manual-window and review-monitor qualifications.\n\nRoad not taken: Admit `share` immediately because it is described as a worktree and another child was observed running hooks. That would relieve P1 fastest, but neither fact proves isolated-child protection. My verdict would change with reproducible evidence of the complete child enforcement path, including absent-registration behavior, and a concrete destination/identity contract that fits the existing occupancy model.",
+          "id": 7258462115,
+          "html_url": "https://github.com/deftai/directive/issues/7563#issuecomment-7258462115",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T15:54:26Z",
+          "updated_at": "2026-11-29T15:54:26Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: critic\n```\naudit-targets: none\n\n## In plain English\nOn Antigravity, Directive admits only a research child with no `Workspace`. Write-capable `share` / `branch` children stay denied. Stop 1 is right to keep that deny until a real observation proves the child runs Directive’s workspace hooks, and right to admit research `Workspace: \"inherit\"` and a disclosure-only routing provider now.\n\nVerdict: do not bind M2’s post-observation shape as written. Mapping `Workspace: \"share\"` onto Claude/Cursor/Codex `host-isolation` does not fit Antigravity. AgY is not a re-root host, the parent cannot name the child checkout before spawn, occupancy would reserve a fake pending path, and the child payload names no parent. Keep M2 off; redesign how a proven `share` child is admitted. M1, M3–M7 direction is sound with the sharpenings below.\n\nAnswers to the Stop 1 questions:\n1. No. A parent cannot bind a checkout it cannot name. Claude/Cursor/Codex `isolation: \"worktree\"` is a fair match only for hosts in `HOSTS_THAT_REROOT`. AgY is not. `inspectSpawnDestination` also does not read `Workspace`; a translator would be required even before consult.\n2. Not by itself. Parent ritual/scope/routing do not fence the child’s writes. Child workspace PreToolUse must be present in that checkout, fail closed when missing, and cover ritual, branch protection, and `file_scope`. Observed s20/s21 is `TypeName: \"self\"` with no `Workspace` on the parent cwd; it does not prove `share` or `branch`. `branch` stays unsafe for linked-worktree occupancy and `#7257` scope root.\n3. Yes. Admit research with `Workspace` absent or exactly `\"inherit\"`.\n4. While M2 is off, keep the swarm agy row as person-opened windows. `#3032` already applies only when background subagent/worktree dispatch is available, so it does not force a native write spawn that still denies. P1 stays open until a redesigned, observation-gated admission ships.\n5. Yes. Unique-declared-host Antigravity provider, disclosure only, not `ROUTING_GATED_DISPATCH_PROVIDERS`. Same slice as M1/M6 is fine.\n6. Smallest useful slice is M1 + M5 + M6 now. Keep the observation scenario, but do not treat “map to host-isolation” as the admission design. If observation fails because the deposit does not travel, that is an installer-area finding: file and stop.\n\n## Findings\n\n### 1. `blocks-the-design` — M2 must not treat `share` as Claude-style `host-isolation`\nEvidence: `packages/core/src/session/spawn-occupancy.ts` 128 (`HOSTS_THAT_REROOT` = claude, cursor, codex only), 229-231 (`isolation: \"worktree\"` with no path → `host-isolation`), 663, 742-750 (`destPath === null && !hostCanReroot` → `destination-missing` deny), 852-859 and 890-910 (null dest reserves `.deft/spawn-pending/<incarnation>`; non-reroot note says the child must start in the reserved worktree). `packages/core/src/hooks/dispatcher.ts` 3532 (no `updatedInput` re-root unless `hostCanReroot`). `packages/core/src/hooks/classify/agy-observation.ts` 374-380 (child has a different `conversationId` and no parent field). `packages/core/src/hooks/dispatcher.ts` 4895-4921 (agy spawns never reach consult today).\nFailure mode: as written, `share` either stays denied forever at consult, or someone adds agy to `HOSTS_THAT_REROOT` and admits a writer whose real checkout is unbound while occupancy points at a pending path.\nDisposition consequence: drop the host-isolation equivalence. After a pass observation, design an agy-specific admission that does not claim re-root or path-bind the parent cannot prove. Until then keep the deny.\n\n### 2. `sharpens-framing` — Observation must prove workspace deposit in the child checkout\nEvidence: this checkout’s `.agents/` has skills only; no `hooks.json` / `deft-hook-*` present. `packages/core/src/init-deposit/hygiene.ts` 108-114 marks those paths installer-managed. `agy-observation.ts` 342-365 (hooks merge workspace, `~/.gemini/config`, and plugins; re-read per call) and 126-148 / 374-380 (only same-cwd `self` child observed). `agy-wire.ts` 10-11 notes deposit is separate from the classify module.\nFailure mode: a `share` or `branch` child without workspace `.agents/hooks.json` / `deft-hook-*.mjs` can write product files with no Directive PreToolUse gate in that checkout (user/plugin hooks alone are not Directive’s deposit).\nDisposition consequence: require observation proof that the child’s workspace deposit ran on first tool use, and that missing/broken workspace deposit fails closed. Treat s20/s21 as non-evidence for `share`/`branch`. If the fix is deposit location/tracking/travel, file installer work and stop.\n\n### 3. `sharpens-framing` — Pin `TypeName` for any future `share` admit\nEvidence: M2 says any non-research `invoke_subagent` with `Workspace: \"share\"`. M4 keeps `browser`, `image-generator`, and templates denied. `agy-wire.ts` 78-93 only special-cases research today.\nFailure mode: a later `share` admit without a `TypeName` allowlist can let a non-implementation child class through the same door.\nDisposition consequence: if/when `share` is admitted, allow only an explicit class (at least `TypeName: \"self\"`) plus `Workspace: \"share\"`.\n\n### 4. `footnote` — Stale policy comment in `agy-wire.ts`\nEvidence: `agy-wire.ts` 10-11 says `DEFAULT_HOST_HOOKS_POLICY.agy` stays false; `packages/core/src/policy/host-hooks.ts` 60-67 sets `agy: true` with an activation gate.\nFailure mode: readers may think agy deposit is still policy-off and skip the real activation/deposit checks.\nDisposition consequence: correct the comment when touching that file; no mechanism change.\n\nRoad not taken: ship only M1/M5/M6 and leave all write-capable `invoke_subagent` denied, with swarm text naming person-opened windows as the only implement path. That relieves P2/P3 and keeps the ungated-writer constraint without a false host-isolation story. I would approve that narrower bind; a redesigned, observation-gated `share` path would be needed before P1 can close.\n\n",
+          "id": 7258462364,
+          "html_url": "https://github.com/deftai/directive/issues/7563#issuecomment-7258462364",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T15:54:28Z",
+          "updated_at": "2026-11-29T15:54:28Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n**Lean:** first successor lean under Stop 1 7258398637 (round 1: 3 of 3 critics posted, comments 7258461866, 7258462115 and 7258462364)\n\n## In plain English\nProblem: on Antigravity (agy), Directive admits only a read-only research child with no `Workspace` argument. A write-capable child in its own worktree (`share`) or clone (`branch`) is denied, so parallel fixes run serially. A research child with `Workspace: \"inherit\"` is also denied, and `verify:routing` does not recognize Antigravity.\n\nWhat the critics found: all three agree that `share` must not be treated like Claude Code's `isolation: \"worktree\"`. On Claude, Cursor and Codex the host re-roots the child and the child's calls still pass the parent's hooks. On Antigravity a child runs whatever hooks its own new checkout holds. Directive's hook files are untracked deposits, so a `git worktree` or clone does not carry them, and Antigravity runs nothing when no hook is registered. Such a child could write with no Directive gate at all. The parent also cannot bind a child checkout it cannot name, and the shared spawn path would deny a pathless dest on a host that does not re-root. All three agree that research `inherit` is safe, that `branch` and the other child types stay denied, and that Antigravity routing recognition is useful if it never rewrites the spawn.\n\nSolution this lean proposes: ship only the safe part. Admit research with `Workspace` absent or exactly `\"inherit\"`. Let `verify:routing` name Antigravity (disclosure and recording only, never a rewrite or a deny). Keep every write-capable spawn denied, with deny text and the swarm agy row that point to a person-opened window per worktree and say that #3032 dispatch is not available on Antigravity.\n\nWhat it does not do: it does not relieve P1 (parallel write-capable children). P1 needs an observation of a real `share` child and, very likely, a Directive hook that lives outside the child's checkout (user or plugin scope, or a tracked deposit). That is the installer area. This lean does not design it. P1 needs an operator decision: split it to a follow-up issue, or hold this arc.\n\nTarget-digest: sha256:7e428969deddd7a9f4343828687ec24b8cf0144e67d280aa131f565649a6af18\n**Spec-path:** Bound remedy on this lean\nSupersedes: Stop 1 write-back 7258398637 (recommended mechanism M1-M7). Panel deposit: comment 7258407617. Sibling count: 3 (comments 7258461866, 7258462115, 7258462364).\n\nrelieves: P2\nrelieves: P3\ndoes-not-relieve: P1\n\n## Bound remedy\n1. Research inherit. `isAgyResearchSubagent` (`agy-wire.ts`) admits `TypeName` exactly `\"research\"` with `Workspace` absent or exactly the string `\"inherit\"` (case-sensitive). Any other `Workspace` value, including `\"Inherit\"`, `\"\"`, `null`, `\"share\"` and `\"branch\"`, still denies. Same explore allow and explore routing conjunct as today.\n2. Write-capable spawns stay denied. `invoke_subagent` with any other `TypeName` or `Workspace`, `run_workflow` and `swarm` keep the fail-closed deny. No dormant admission switch is added. `agy` is not added to `HOSTS_THAT_REROOT`, `invoke_subagent` is not added to the shared spawn tools, and `Workspace` is not mapped to `isolation`.\n3. Routing recognition. `resolveDispatchProvider` (`swarm/routing.ts`) returns an Antigravity provider only when `detectDeclaredIdentityHosts(env)` returns exactly `[\"agy\"]`, after the existing Claude and Cursor checks. `verify:routing` and `swarm:routing-set` can then name and record Antigravity roles. Antigravity is not added to `ROUTING_GATED_DISPATCH_PROVIDERS`. On `agy` the routing conjunct is non-intercept: it never writes `updatedInput`, so a routing pin can never turn an admitted research spawn into a deny. Text calls this recognition and recording, not enforced model routing.\n4. Text. The agy deny text names the person-opened Antigravity window on an allocated worktree first, then in-session work. The swarm agy row states: research children (`Workspace` absent or `\"inherit\"`) are admitted; research admission is not implementation dispatch; on Antigravity #3032 background worktree dispatch is not available, so implementation workers run in person-opened windows. No AGENTS.md change. The stale header comment in `agy-wire.ts` (says `DEFAULT_HOST_HOOKS_POLICY.agy` stays false) is corrected.\n5. Surfaces. `packages/core/src/hooks/classify/agy-wire.ts`, the agy routing branch in `packages/core/src/hooks/dispatcher.ts` only if needed for item 3, `packages/core/src/swarm/routing.ts`, the swarm skill entry in `content/packs/skills/skills-pack-0.1.json` and its rendered `SKILL.md`, with unit tests. No change to the hook deposit, `.agents/hooks.json`, the outer shim, install or doctor.\n\nP1 leftover (proposed, needs the operator): a follow-up issue for write-capable Antigravity children. Its acceptance is an observation on a real Antigravity build (macOS and win32) of a `TypeName: \"self\"`, `Workspace: \"share\"` child that shows: which hook files the child loads; that a Directive hook is in force for the child and cannot be removed from the child's checkout; the child's base commit, branch and bound story; and denied writes outside that story's `file_scope`, with an unready ritual, and on a protected branch. Any admission is pinned to exactly that `TypeName` and `Workspace`, uses its own Antigravity destination kind, and does not reuse `host-isolation`. If the observation shows the remedy is where the hook lives or how it travels, that part goes to the installer owner.\n\n## Acceptance Criteria\n- [ ] `invoke_subagent` with `TypeName: \"research\"` and `Workspace` absent or exactly `\"inherit\"` is allowed as an explore spawn; with `Workspace` `\"Inherit\"`, `\"\"`, `null`, `\"share\"` or `\"branch\"` it is denied.\n- [ ] `invoke_subagent` with `TypeName` `\"self\"`, `\"browser\"`, `\"image-generator\"` or a custom type is denied for every `Workspace` value; `run_workflow` and `swarm` are denied.\n- [ ] `HOSTS_THAT_REROOT` and the shared spawn tool names are unchanged.\n- [ ] With only `ANTIGRAVITY_CONVERSATION_ID` declared, `resolveDispatchProvider` returns the Antigravity provider; with Antigravity and another declared host, it returns today's result.\n- [ ] With an Antigravity routing pin recorded, an admitted research spawn is still allowed and the hook output carries no `updatedInput`.\n- [ ] The agy deny text names the person-opened window first; the swarm agy row (pack source and render) states research admission, that #3032 worktree dispatch is not available on Antigravity, and the person-opened window path; rendered skills match `task packs:render`.\n- [ ] The `agy-wire.ts` header comment matches `DEFAULT_HOST_HOOKS_POLICY.agy`.\n\n## Reject\n- Mapping `Workspace: \"share\"` to the `host-isolation` destination, or adding `agy` to `HOSTS_THAT_REROOT` (all three critics: 7258461866 findings 1-2, 7258462115 finding 1, 7258462364 finding 1).\n- Admitting `share` after an observation that only shows a hook ran, or on a \"fails closed when the hook is missing\" condition the host cannot provide (7258461866 finding 3; 7258462115 finding 2).\n- Any admission keyed on \"non-research\" rather than an exact `TypeName` (7258462115 finding 4; 7258462364 finding 3).\n- A dormant M2 admission switch in code (7258461866 answer 6).\n- Calling the Antigravity routing provider enforced routing (7258462115 finding 5).\n- Admitting `branch` (all three critics).\n\n## Takes\n| Critic | Finding | Class | Take |\n|---|---|---|---|\n| comment 7258461866 | 1. Host-isolation precedent rests on hook inheritance Antigravity lacks | blocks-the-design | accept-into-contract (item 2; P1 leftover) |\n| comment 7258461866 | 2. Shared spawn path denies a pathless dest on a non-re-root host | blocks-the-design | accept-into-contract (item 2; P1 leftover names its own destination kind) |\n| comment 7258461866 | 3. Pass condition (c) cannot be met by the host | blocks-the-design | accept-into-contract (P1 leftover acceptance: a hook in force that the child checkout cannot remove) |\n| comment 7258461866 | 4. An agy routing provider can turn a pin into a deny | sharpens-framing | accept-into-contract (item 3 non-intercept; unique-host key) |\n| comment 7258461866 | 5. Parent-side story gates do not reach an unnamed child | sharpens-framing | accept-into-contract (P1 leftover acceptance: bound story) |\n| comment 7258462115 | 1. A passing observation is not enough to enable host isolation | blocks-the-design | accept-into-contract (item 2; P1 leftover) |\n| comment 7258462115 | 2. Missing registration differs from hook execution failure | blocks-the-design | accept-into-contract (P1 leftover acceptance) |\n| comment 7258462115 | 3. Parent readiness does not establish child write authority | sharpens-framing | accept-into-contract (P1 leftover acceptance: ritual, branch, `file_scope`) |\n| comment 7258462115 | 4. M2 and M4 disagree about admitted types | sharpens-framing | accept-into-contract (item 2; P1 leftover pinned to exact `TypeName`) |\n| comment 7258462115 | 5. The routing conjunct does not enforce routing on Antigravity | sharpens-framing | accept-into-contract (item 3 text) |\n| comment 7258462115 | 6. #3032 fallback is not unambiguous | sharpens-framing | accept-into-contract (item 4: the swarm agy row and deny text state it; no AGENTS.md change) |\n| comment 7258462364 | 1. M2 must not treat `share` as host isolation | blocks-the-design | accept-into-contract (item 2) |\n| comment 7258462364 | 2. Observation must prove the deposit in the child checkout | sharpens-framing | accept-into-contract (P1 leftover acceptance) |\n| comment 7258462364 | 3. Pin `TypeName` for any future `share` admit | sharpens-framing | accept-into-contract (P1 leftover) |\n| comment 7258462364 | 4. Stale policy comment in `agy-wire.ts` | footnote | accept-into-contract (item 4) |\n\nFootnotes in the census, no take: comment 7258461866 findings 6 and 7 (carried in the P1 leftover and the first Acceptance Criterion).\n\nSeat note: the parent posted all three bodies verbatim. It removed only Grok's progress lines before the `model:` line. The Grok seat reported that its shell was blocked in the dest (no runtime installed there) and read files with its file tools.\n\n## Parent-side substantiation\n- audit:A1 sha=ddb41ea8910ea162b361bebde405aca73f4e9129 pointer=packages/core/src/session/spawn-occupancy.ts:128,740-748 reading=measured\n- audit:A2 sha=ddb41ea8910ea162b361bebde405aca73f4e9129 pointer=packages/core/src/init-deposit/hygiene.ts:108-114 reading=measured\n\nA1: `HOSTS_THAT_REROOT` is claude, cursor and codex; a destination with no path on any other host is denied as `destination-missing`. A2: `.agents/hooks.json` and `.agents/deft-hook-*` are installer-managed paths; at the dispatch SHA neither is in the git tree, so a `git worktree` of this repo does not contain them.\n\nNon-self-arbitration: the parent wrote the Stop 1 write-back, the recommended mechanism and this lean. The `relieves` cites and markers A1 and A2 stay open until a later critic targets them.\n\n## Operator decision needed (P1)\nP1 is not relieved by this lean. Recommended leftover path: file a follow-up issue for write-capable Antigravity children with the acceptance above, then continue this arc on P2 and P3 (one pain audit of this lean). The alternative is to hold the arc. The arc does not file the issue or continue until the operator confirms.\n\n",
+          "id": 7258473866,
+          "html_url": "https://github.com/deftai/directive/issues/7563#issuecomment-7258473866",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T15:55:20Z",
+          "updated_at": "2026-11-29T15:55:20Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\nOperator decision on the P1 split asked for in comment 7258473866.\n\nScott (operator), 2026-11-29, in chat with the coordinator: \"Yes, both tracks\".\n\nMeaning, as recorded here:\n- `P1` (write-capable Antigravity children) splits to the follow-up issue #7580. That issue is the P1 leftover. It was filed by the operator's coordinator; this arc does not file another.\n- This arc continues on `P2` and `P3` only: the Bound remedy items 1-5 of comment 7258473866, unchanged.\n\nNext on this thread: a successor lean that carries the split as an `operator-deferred` cite for `P1` and the same Bound remedy, then one pain-audit of that lean (Dual-stop reserved slot, recorded on Stop 1 7258398637). No ingest and no build from this arc.\n\n",
+          "id": 7261212725,
+          "html_url": "https://github.com/deftai/directive/issues/7563#issuecomment-7261212725",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T19:21:18Z",
+          "updated_at": "2026-11-29T19:21:18Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n**Lean:** Recut successor lean under Stop 1 7258398637 after the operator split decision (round 1: 3 of 3 critics posted, comments 7258461866, 7258462115 and 7258462364)\n\n## In plain English\nProblem: on Antigravity (agy), Directive admits only a read-only research child with no `Workspace` argument. A write-capable child in its own worktree (`share`) or clone (`branch`) is denied, so parallel fixes run serially. A research child with `Workspace: \"inherit\"` is also denied, and `verify:routing` does not recognize Antigravity.\n\nWhat the critics found: all three agree that `share` must not be treated like Claude Code's `isolation: \"worktree\"`. On Claude, Cursor and Codex the host re-roots the child and the child's calls still pass the parent's hooks. On Antigravity a child runs whatever hooks its own new checkout holds. Directive's hook files are untracked deposits, so a `git worktree` or clone does not carry them, and Antigravity runs nothing when no hook is registered. Such a child could write with no Directive gate at all. The parent also cannot bind a child checkout it cannot name, and the shared spawn path would deny a pathless dest on a host that does not re-root. All three agree that research `inherit` is safe, that `branch` and the other child types stay denied, and that Antigravity routing recognition is useful if it never rewrites the spawn.\n\nSolution this lean proposes: ship only the safe part. Admit research with `Workspace` absent or exactly `\"inherit\"`. Let `verify:routing` name Antigravity (disclosure and recording only, never a rewrite or a deny). Keep every write-capable spawn denied, with deny text and the swarm agy row that point to a person-opened window per worktree and say that #3032 dispatch is not available on Antigravity.\n\nWhat it does not do: it does not relieve `P1` (parallel write-capable children). The operator split `P1` to #7580 (operator decision comment 7261212725). That issue holds the observation of a real `share` child and the question of a Directive hook that lives outside the child's checkout. This arc continues on `P2` and `P3` only.\n\nTarget-digest: sha256:7e428969deddd7a9f4343828687ec24b8cf0144e67d280aa131f565649a6af18\n**Spec-path:** Bound remedy on this lean\nSupersedes: successor lean 7258473866 (same Bound remedy and takes; this lean adds the operator split of `P1` to #7580). Earlier: Stop 1 write-back 7258398637 (recommended mechanism M1-M7). Panel deposit: comment 7258407617. Sibling count: 3 (comments 7258461866, 7258462115, 7258462364).\n\nrelieves: P2\nrelieves: P3\noperator-deferred: P1 #7580\n\n## Bound remedy\n1. Research inherit. `isAgyResearchSubagent` (`agy-wire.ts`) admits `TypeName` exactly `\"research\"` with `Workspace` absent or exactly the string `\"inherit\"` (case-sensitive). Any other `Workspace` value, including `\"Inherit\"`, `\"\"`, `null`, `\"share\"` and `\"branch\"`, still denies. Same explore allow and explore routing conjunct as today.\n2. Write-capable spawns stay denied. `invoke_subagent` with any other `TypeName` or `Workspace`, `run_workflow` and `swarm` keep the fail-closed deny. No dormant admission switch is added. `agy` is not added to `HOSTS_THAT_REROOT`, `invoke_subagent` is not added to the shared spawn tools, and `Workspace` is not mapped to `isolation`.\n3. Routing recognition. `resolveDispatchProvider` (`swarm/routing.ts`) returns an Antigravity provider only when `detectDeclaredIdentityHosts(env)` returns exactly `[\"agy\"]`, after the existing Claude and Cursor checks. `verify:routing` and `swarm:routing-set` can then name and record Antigravity roles. Antigravity is not added to `ROUTING_GATED_DISPATCH_PROVIDERS`. On `agy` the routing conjunct is non-intercept: it never writes `updatedInput`, so a routing pin can never turn an admitted research spawn into a deny. Text calls this recognition and recording, not enforced model routing.\n4. Text. The agy deny text names the person-opened Antigravity window on an allocated worktree first, then in-session work. The swarm agy row states: research children (`Workspace` absent or `\"inherit\"`) are admitted; research admission is not implementation dispatch; on Antigravity #3032 background worktree dispatch is not available, so implementation workers run in person-opened windows. No AGENTS.md change. The stale header comment in `agy-wire.ts` (says `DEFAULT_HOST_HOOKS_POLICY.agy` stays false) is corrected.\n5. Surfaces. `packages/core/src/hooks/classify/agy-wire.ts`, the agy routing branch in `packages/core/src/hooks/dispatcher.ts` only if needed for item 3, `packages/core/src/swarm/routing.ts`, the swarm skill entry in `content/packs/skills/skills-pack-0.1.json` and its rendered `SKILL.md`, with unit tests. No change to the hook deposit, `.agents/hooks.json`, the outer shim, install or doctor.\n\n`P1` leftover, split by the operator to #7580: the follow-up issue for write-capable Antigravity children. Its acceptance is an observation on a real Antigravity build (macOS and win32) of a `TypeName: \"self\"`, `Workspace: \"share\"` child that shows: which hook files the child loads; that a Directive hook is in force for the child and cannot be removed from the child's checkout; the child's base commit, branch and bound story; and denied writes outside that story's `file_scope`, with an unready ritual, and on a protected branch. Any admission is pinned to exactly that `TypeName` and `Workspace`, uses its own Antigravity destination kind, and does not reuse `host-isolation`. If the observation shows the remedy is where the hook lives or how it travels, that part goes to the installer owner.\n\n## Acceptance Criteria\n- [ ] `invoke_subagent` with `TypeName: \"research\"` and `Workspace` absent or exactly `\"inherit\"` is allowed as an explore spawn; with `Workspace` `\"Inherit\"`, `\"\"`, `null`, `\"share\"` or `\"branch\"` it is denied.\n- [ ] `invoke_subagent` with `TypeName` `\"self\"`, `\"browser\"`, `\"image-generator\"` or a custom type is denied for every `Workspace` value; `run_workflow` and `swarm` are denied.\n- [ ] `HOSTS_THAT_REROOT` and the shared spawn tool names are unchanged.\n- [ ] With only `ANTIGRAVITY_CONVERSATION_ID` declared, `resolveDispatchProvider` returns the Antigravity provider; with Antigravity and another declared host, it returns today's result.\n- [ ] With an Antigravity routing pin recorded, an admitted research spawn is still allowed and the hook output carries no `updatedInput`.\n- [ ] The agy deny text names the person-opened window first; the swarm agy row (pack source and render) states research admission, that #3032 worktree dispatch is not available on Antigravity, and the person-opened window path; rendered skills match `task packs:render`.\n- [ ] The `agy-wire.ts` header comment matches `DEFAULT_HOST_HOOKS_POLICY.agy`.\n\n## Reject\n- Mapping `Workspace: \"share\"` to the `host-isolation` destination, or adding `agy` to `HOSTS_THAT_REROOT` (all three critics: 7258461866 findings 1-2, 7258462115 finding 1, 7258462364 finding 1).\n- Admitting `share` after an observation that only shows a hook ran, or on a \"fails closed when the hook is missing\" condition the host cannot provide (7258461866 finding 3; 7258462115 finding 2).\n- Any admission keyed on \"non-research\" rather than an exact `TypeName` (7258462115 finding 4; 7258462364 finding 3).\n- A dormant M2 admission switch in code (7258461866 answer 6).\n- Calling the Antigravity routing provider enforced routing (7258462115 finding 5).\n- Admitting `branch` (all three critics).\n\n## Takes\n| Critic | Finding | Class | Take |\n|---|---|---|---|\n| comment 7258461866 | 1. Host-isolation precedent rests on hook inheritance Antigravity lacks | blocks-the-design | accept-into-contract (item 2; `P1` leftover (#7580)) |\n| comment 7258461866 | 2. Shared spawn path denies a pathless dest on a non-re-root host | blocks-the-design | accept-into-contract (item 2; `P1` leftover (#7580) names its own destination kind) |\n| comment 7258461866 | 3. Pass condition (c) cannot be met by the host | blocks-the-design | accept-into-contract (`P1` leftover (#7580) acceptance: a hook in force that the child checkout cannot remove) |\n| comment 7258461866 | 4. An agy routing provider can turn a pin into a deny | sharpens-framing | accept-into-contract (item 3 non-intercept; unique-host key) |\n| comment 7258461866 | 5. Parent-side story gates do not reach an unnamed child | sharpens-framing | accept-into-contract (`P1` leftover (#7580) acceptance: bound story) |\n| comment 7258462115 | 1. A passing observation is not enough to enable host isolation | blocks-the-design | accept-into-contract (item 2; `P1` leftover (#7580)) |\n| comment 7258462115 | 2. Missing registration differs from hook execution failure | blocks-the-design | accept-into-contract (`P1` leftover (#7580) acceptance) |\n| comment 7258462115 | 3. Parent readiness does not establish child write authority | sharpens-framing | accept-into-contract (`P1` leftover (#7580) acceptance: ritual, branch, `file_scope`) |\n| comment 7258462115 | 4. M2 and M4 disagree about admitted types | sharpens-framing | accept-into-contract (item 2; `P1` leftover (#7580) pinned to exact `TypeName`) |\n| comment 7258462115 | 5. The routing conjunct does not enforce routing on Antigravity | sharpens-framing | accept-into-contract (item 3 text) |\n| comment 7258462115 | 6. #3032 fallback is not unambiguous | sharpens-framing | accept-into-contract (item 4: the swarm agy row and deny text state it; no AGENTS.md change) |\n| comment 7258462364 | 1. M2 must not treat `share` as host isolation | blocks-the-design | accept-into-contract (item 2) |\n| comment 7258462364 | 2. Observation must prove the deposit in the child checkout | sharpens-framing | accept-into-contract (`P1` leftover (#7580) acceptance) |\n| comment 7258462364 | 3. Pin `TypeName` for any future `share` admit | sharpens-framing | accept-into-contract (`P1` leftover (#7580)) |\n| comment 7258462364 | 4. Stale policy comment in `agy-wire.ts` | footnote | accept-into-contract (item 4) |\n\nFootnotes in the census, no take: comment 7258461866 findings 6 and 7 (carried in the `P1` leftover (#7580) and the first Acceptance Criterion).\n\nSeat note: the parent posted all three bodies verbatim. It removed only Grok's progress lines before the `model:` line. The Grok seat reported that its shell was blocked in the dest (no runtime installed there) and read files with its file tools.\n\n## Parent-side substantiation\n- audit:A1 sha=ddb41ea8910ea162b361bebde405aca73f4e9129 pointer=packages/core/src/session/spawn-occupancy.ts:128,740-748 reading=measured\n- audit:A2 sha=ddb41ea8910ea162b361bebde405aca73f4e9129 pointer=packages/core/src/init-deposit/hygiene.ts:108-114 reading=measured\n\nA1: `HOSTS_THAT_REROOT` is claude, cursor and codex; a destination with no path on any other host is denied as `destination-missing`. A2: `.agents/hooks.json` and `.agents/deft-hook-*` are installer-managed paths; at the dispatch SHA neither is in the git tree, so a `git worktree` of this repo does not contain them.\n\nNon-self-arbitration: the parent wrote the Stop 1 write-back, the recommended mechanism and this lean. The `relieves` cites and markers A1 and A2 stay open until a later critic targets them.\n\n## Operator decision (P1)\nRecorded in comment 7261212725: the operator chose both tracks. `P1` is the leftover in #7580. This lean carries `P2` and `P3` with the unchanged Bound remedy. Next: one pain-audit of this lean (Dual-stop reserved slot), targeting the pain cites and markers A1 and A2.\n\n",
+          "id": 7261214030,
+          "html_url": "https://github.com/deftai/directive/issues/7563#issuecomment-7261214030",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T19:21:24Z",
+          "updated_at": "2026-11-29T19:21:24Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: pain-P1, pain-P2, pain-P3, A1, A2\nfinding-classes: none\nharvest-changed: false\nharvest-digest: sha256:36bec75b6655a76791ff8b707f8bd41624015e1b809aaaab7a510fcfb7a4b68e\n\n## In plain English\n\nThe lean can bind as written. It covers research `inherit` admission and Antigravity routing recognition. It explicitly leaves write-capable children to #7580. Both parent markers hold. The existing #7579 defect does not introduce a new blocking interaction.\n\nThis is a design verdict, not a claim that the remedy has shipped.\n\n## Audit\n\n- pain-P2: clears — The present rejection is the unconditional `Workspace` presence check in `packages/core/src/hooks/classify/agy-wire.ts:87-92`. Item 1 replaces that check with the exact absent-or-`\"inherit\"` rule, and the first acceptance criterion tests both admitted forms and rejected values. The existing dispatcher sends admitted research through the explore routing conjunct (`packages/core/src/hooks/dispatcher.ts:4902-4917`).\n\n- pain-P3: clears — For the stated host-recognition failure, item 3 supplies the missing provider resolution. Antigravity’s declared identity marker is already defined in `packages/core/src/session/host-session-owner.ts:237`, and declaration detection is implemented at lines 263-268. The unique-host condition preserves existing mixed-host resolution. This enables recognition and recording, not enforced model selection; the lean states that limit explicitly. Keeping Antigravity outside the gated provider set causes routing honor to allow without reading or applying a pin (`packages/core/src/swarm/routing-honor.ts:357-369`). Thus a recorded pin cannot introduce a rewrite or denial. Although agy currently supports `updatedInput` generally (`packages/core/src/hooks/dispatcher.ts:4135-4138`), that does not require this spawn path to emit it. The acceptance criterion expressly forbids it.\n\n- pain-P1: does not clear — Deliberately deferred, with no silent loss of the implementation-child requirement. #7580 carries real macOS/win32 observation, hook protection outside the child’s control, base commit and branch observation, story binding, write fences, and exact `self` + `share` admission with a distinct destination kind (`.deft-scratch/7563-audit/ref-7580.md:13-29`). Its explicit admission criterion preserves the desired outcome beyond merely collecting observations. The operator split is recorded in comment 7261212725.\n\n- A1: holds — `HOSTS_THAT_REROOT` contains exactly Claude, Cursor and Codex (`packages/core/src/session/spawn-occupancy.ts:128`). In the destination consult, a null destination path on a host outside that set returns `destination-missing` (lines 740-748). This substantiates the claimed restriction on the shared implementation-spawn path.\n\n- A2: holds — The installer-managed matcher includes `.agents/hooks.json` and the `.agents/deft-hook-` prefix (`packages/core/src/init-deposit/hygiene.ts:108-114`). Independently, `git ls-tree` at `ddb41ea8910ea162b361bebde405aca73f4e9129` contains neither hook registration nor hook scripts. An ordinary worktree checkout of that tree therefore does not supply those deposits. This conclusion is specific to this repository and revision.\n\n- #7579 interaction: Explicit `inherit` reaches the same checkout and SessionStart publication behavior as the already-admitted omitted-Workspace form; publication guards a foreign live occupancy lease but does not distinguish these research forms (`packages/core/src/hooks/dispatcher.ts:4204-4240`). It exposes another spelling to the existing defect, without adding a different overwrite mechanism or broader authority, so it does not block this lean.\n\n## Findings\n\nNo findings.",
+          "id": 7261250707,
+          "html_url": "https://github.com/deftai/directive/issues/7563#issuecomment-7261250707",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T19:24:10Z",
+          "updated_at": "2026-11-29T19:24:10Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## In plain English\nThe pain-audit (comment 7261250707, a different model family from the parent) found no problems with lean 7261214030. Antigravity will admit a read-only research child that asks for the parent checkout, `verify:routing` will name Antigravity for recording only, and every write-capable child stays denied. Write-capable children are tracked in #7580 by operator decision (comment 7261212725).\n\n## Verified-claims table\n| # | Claim | Status | Method | Evidence |\n|---|---|---|---|---|\n| 1 | Today a research child with any `Workspace` key, including `\"inherit\"`, is denied | verified | primary-source re-derivation by the audit critic and the parent | `agy-wire.ts:87-92` at af4a3403 (unconditional `Workspace` presence check); audit 7261250707 pain-P2 |\n| 2 | Bound remedy item 1 plus Acceptance Criterion 1 relieves `P2` | verified | cross-family pain-audit against source | audit 7261250707 pain-P2: clears |\n| 3 | Bound remedy item 3 relieves `P3` as recognition and recording, never a rewrite or deny | verified | cross-family pain-audit against source | `host-session-owner.ts:237,263-268`; `routing-honor.ts:357-369`; audit 7261250707 pain-P3: clears |\n| 4 | `P1` is carried whole by #7580 | verified | cross-family pain-audit of the #7580 body | audit 7261250707 pain-P1 (deferred, no silent loss) |\n| 5 | A1: `HOSTS_THAT_REROOT` is claude, cursor, codex; a pathless dest on another host is `destination-missing` | verified | parent pin-read, then independent critic re-derivation | `spawn-occupancy.ts:128,740-748`; audit 7261250707 A1: holds |\n| 6 | A2: `.agents/hooks.json` and `.agents/deft-hook-*` are installer-managed and not in the git tree | verified | parent pin-read, then independent critic `git ls-tree` at ddb41ea8 | `hygiene.ts:108-114`; audit 7261250707 A2: holds |\n| 7 | Admitting research `inherit` does not make #7579 worse | verified | cross-family critic read of SessionStart publication | `dispatcher.ts:4204-4240`; same checkout and publication path as the already-admitted no-`Workspace` form |\n\nNon-self-arbitration: the parent wrote Stop 1, the leans and this table. Rows 2-7 rest on the pain-audit critic's own source reads, not on round-1 agreement.\n\n",
+          "id": 7261255685,
+          "html_url": "https://github.com/deftai/directive/issues/7563#issuecomment-7261255685",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T19:24:32Z",
+          "updated_at": "2026-11-29T19:24:32Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## In plain English\n\nAntigravity keeps denying every write-capable child. This arc admits only a read-only research child that asks for the parent checkout (`Workspace` absent or exactly `\"inherit\"`), lets `verify:routing` name Antigravity for recording only, and fixes the deny text and swarm row to point at a person-opened window per worktree. Write-capable children (`P1`) moved to #7580 by operator decision.\n\ndesign-critique: synthesis accepted, because agents agreed (empty disagreement set)\n\nBound contract: successor lean 7261214030.\n\n",
+          "id": 7261259796,
+          "html_url": "https://github.com/deftai/directive/issues/7563#issuecomment-7261259796",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-29T19:24:50Z",
+          "updated_at": "2026-11-29T19:24:50Z",
+          "author_association": "MEMBER"
+        }
+      ],
+      "issueBody": "## Summary\n\nIn `@deftai/directive-runtime@0.132.2`, the Antigravity (`agy`) `PreToolUse` hook (`agy-wire.js`, #7502) only admits `invoke_subagent` when `TypeName === \"research\"` and `Workspace` is omitted. All write-capable or isolated subagent spawns — including `TypeName: \"self\"` with `Workspace: \"share\"` (git worktree) or `Workspace: \"branch\"` (isolated clone) — are unconditionally denied, forcing multi-fix work onto serial single-session execution or manual human window creation.\n\n## Context\n\n- **Host:** Antigravity (`agy`), macOS\n- **Consumer repo:** `deftai/evolution` (linked worktree `fix_github_create_issue_broker`, `v5.7.4` -> `v5.7.5`)\n- **Directive version:** `@deftai/directive@0.132.2` / `@deftai/directive-runtime@0.132.2`\n- **Operator request:** Fix two independent, non-overlapping GitHub issue creation bugs (`api/internal/divxgithub/` and `api/internal/support/`) using **one sub-agent per fix**, each with fail-closed CI tests, pushed to separate PRs, babysat to CLEAN, merged, and released as `v5.7.5`.\n- **Pre-dispatch checks:** `deft session:start`, `deft verify:session-ritual -- --tier=gated`, `deft verify:branch`, and `deft verify:routing` all passed prior to spawning.\n\n## Expected behavior\n\n1. On Antigravity (`agy`), Directive should gate `invoke_subagent` using its structured `toolCall.args` (`TypeName`, `Workspace`, `Model`) rather than rejecting all non-`research` spawns:\n   - Admit `invoke_subagent` with `Workspace: \"share\"` or `Workspace: \"branch\"` (isolated git worktree / clone per worker) when session ritual, routing gate, and governing story/scope prerequisites are satisfied — relying on the child's own deposited `.agents/hooks.json` / `deft-hook-*.mjs` to enforce session ritual, branch protection, and `file_scope` write fencing inside the child checkout.\n   - Admit explicit `Workspace: \"inherit\"` on read-only `TypeName: \"research\"` (currently `Object.hasOwn(toolInput, \"Workspace\")` rejects even `Workspace: \"inherit\"` on `research`).\n   - Consider admitting non-product/process-only subagent types (e.g., `TypeName: \"browser\"` for live UI verification, or `define_subagent` templates with `EnableWriteTools: false`).\n2. Align `deft-directive-swarm` and `AGENTS.md` § `#3032` (through-merge worker dispatch) with `agy`'s actual runtime capabilities so the framework does not simultaneously require delegating implementation workers and deny the host's only native isolated subagent spawn primitive.\n\n## Actual behavior / gap\n\nAttempting to dispatch two parallel subagents in isolated shared worktrees:\n\n```json\n{\n  \"TypeName\": \"self\",\n  \"Role\": \"DIVX GitHub Broker Fixer\",\n  \"Workspace\": \"share\",\n  \"Prompt\": \"...\"\n}\n```\n\n```json\n{\n  \"TypeName\": \"self\",\n  \"Role\": \"Support GitHub Issue Create Fixer\",\n  \"Workspace\": \"share\",\n  \"Prompt\": \"...\"\n}\n```\n\nBoth calls were immediately denied by the `PreToolUse` hook with:\n\n```text\nDirective denied agy invoke_subagent: Directive admits only invoke_subagent with TypeName \"research\" and no Workspace (a read-only research child). Other native Antigravity spawns are not gated (no child checkout and no process-only class can be read from their arguments). Do the work in this session, or have a person open a new Antigravity window on the worktree allocated for it (swarm skill, agy row).\n```\n\n## Evidence\n\n### 1. Exact hook implementation in `@deftai/directive-runtime@0.132.2`\nFrom `node_modules/@deftai/directive-runtime/vendor/directive-core/dist/hooks/classify/agy-wire.js` (lines 58–93, 138–144):\n\n```js\nexport const AGY_UNSUPPORTED_SPAWN_TOOLS = [\"invoke_subagent\", \"run_workflow\", \"swarm\"];\nexport const AGY_RESEARCH_SUBAGENT_TYPE = \"research\";\n\nexport function isAgyResearchSubagent(toolName, payload) {\n    if (toolName !== \"invoke_subagent\")\n        return false;\n    const toolInput = record(record(payload)?.tool_input);\n    if (toolInput === null)\n        return false;\n    if (Object.hasOwn(toolInput, \"Workspace\"))\n        return false;\n    return toolInput.TypeName === AGY_RESEARCH_SUBAGENT_TYPE;\n}\n```\n\nAnd `normalizeAgyHookPayload` already extracts both `args.TypeName` and `args.Workspace` onto `toolInput`:\n\n```js\n    if (typeof args.TypeName === \"string\")\n        toolInput.TypeName = args.TypeName;\n    if (Object.hasOwn(args, \"Workspace\"))\n        toolInput.Workspace = args.Workspace;\n```\n\n### 2. Antigravity `invoke_subagent` tool contract provides checkout isolation\nAntigravity's native `invoke_subagent` tool declares:\n- `Workspace`: `\"inherit\"` (parent workspace), `\"share\"` (new isolated working copy sharing the underlying git repo, equivalent to `git worktree`), or `\"branch\"` (isolated clone).\n- `TypeName`: `\"self\"` | `\"research\"` | `\"browser\"` | `\"image-generator\"` | custom type registered via `define_subagent`.\n- `Model`: `\"inherit\"` | `\"flash_lite\"` | `\"flash\"` | `\"pro\"`.\n\nBecause Antigravity deposits `.agents/hooks.json` and `.agents/deft-hook-*.mjs` inside the repo, a child spawned with `Workspace: \"share\"` or `Workspace: \"branch\"` runs with Directive hooks active in its own isolated checkout. Even if the parent cannot pre-name the child's exact filesystem path before Antigravity allocates the worktree, the child checkout is isolated from the parent and sibling workers and remains fail-closed under Directive's own `Edit`/`Write`/`Bash` hooks (requiring its own `deft session:start`, `deft verify:session-ritual`, and `deft swarm:pre-dispatch` story binding before mutating files).\n\n### 3. Session impact / recovery cost\n- **Blocked flow:** Parallel 1-subagent-per-fix execution requested by the operator on `deftai/evolution`.\n- **Observed fallback:** Had to fall back to serial in-session implementation in a single worktree — activating briefs in PR #2362, implementing/pushing PR #2363, waiting/merging, switching branches, implementing/pushing/fixing PR #2364, waiting/merging, re-running `deft session:ready` after discontinuous HEAD switch on `chore/release-v5-7-5`, and cutting PR #2365 (`v5.7.5`).\n- **Additional friction:** Opening manual Antigravity windows per worktree is not autonomous and breaks the \"one worktree and PR per story, driven to merge-ready\" workflow when the operator asks a single session to fan out N independent fixes.\n\n## Session notes\n\n- Related shipped PRs from this session (completed serially due to the hook deny): `deftai/evolution#2362`, `deftai/evolution#2363`, `deftai/evolution#2364`, `deftai/evolution#2365` (`v5.7.5`).\n- Also observed during `deft verify:routing` on Antigravity: `host unrecognized (#3469): empty probes: GROK_BUILD, DEFT_AGENT_RUNTIME, DEFT_HAS_SPAWN_SUBAGENT, ...` — adding an `agy` probe alongside `invoke_subagent` admission would also enable deliberate per-role model routing on Antigravity.\n\n---\n_Filed from consumer repo `deftai/evolution` (`@deftai/directive-runtime@0.132.2`). Refs #1709, #7502, #7332._",
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6676043075,
+        "origin": "deftai/directive#7563",
+        "id": "github.issue.6676043075"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "7e428969deddd7a9f4343828687ec24b8cf0144e67d280aa131f565649a6af18"
+      },
+      "x-directive/spec-path-source": {
+        "schema": "deft.scope.spec-path-source.v1",
+        "repo": "deftai/directive",
+        "issue": 7563,
+        "leanCommentId": 7261214030,
+        "harvestDigest": "36bec75b6655a76791ff8b707f8bd41624015e1b809aaaab7a510fcfb7a4b68e",
+        "slice": null
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "811e1a399b02720ac29264bca6660792ecc7033a",
+        "prNumber": 7590,
+        "prBase": "master",
+        "mergeCommit": "53efc8c34ca685190d5df6d164d5385312ae3308",
+        "deliveryBranch": "master",
+        "deliveryCommit": "c2d1a53ee3e4e49e8b4d092dfef823dfbcde9a23",
+        "verifiedAt": "2026-11-29T20:44:29Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7585
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-29T20:44:29Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-29T20:44:29Z"
+      }
+    },
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per harvested lean item (12), in list order (#6333)",
+      "sentences": [
+        "Research inherit. `isAgyResearchSubagent` (`agy-wire.ts`) admits `TypeName` exactly `\"research\"` with `Workspace` absent or exactly the string `\"inherit\"` (case-sensitive). Any other `Workspace` value, including `\"Inherit\"`, `\"\"`, `null`, `\"share\"` and `\"branch\"`, still denies. Same explore allow and explore routing conjunct as today.",
+        "Write-capable spawns stay denied. `invoke_subagent` with any other `TypeName` or `Workspace`, `run_workflow` and `swarm` keep the fail-closed deny. No dormant admission switch is added. `agy` is not added to `HOSTS_THAT_REROOT`, `invoke_subagent` is not added to the shared spawn tools, and `Workspace` is not mapped to `isolation`.",
+        "Routing recognition. `resolveDispatchProvider` (`swarm/routing.ts`) returns an Antigravity provider only when `detectDeclaredIdentityHosts(env)` returns exactly `[\"agy\"]`, after the existing Claude and Cursor checks. `verify:routing` and `swarm:routing-set` can then name and record Antigravity roles. Antigravity is not added to `ROUTING_GATED_DISPATCH_PROVIDERS`. On `agy` the routing conjunct is non-intercept: it never writes `updatedInput`, so a routing pin can never turn an admitted research spawn into a deny. Text calls this recognition and recording, not enforced model routing.",
+        "Text. The agy deny text names the person-opened Antigravity window on an allocated worktree first, then in-session work. The swarm agy row states: research children (`Workspace` absent or `\"inherit\"`) are admitted; research admission is not implementation dispatch; on Antigravity #3032 background worktree dispatch is not available, so implementation workers run in person-opened windows. No AGENTS.md change. The stale header comment in `agy-wire.ts` (says `DEFAULT_HOST_HOOKS_POLICY.agy` stays false) is corrected.",
+        "Surfaces. `packages/core/src/hooks/classify/agy-wire.ts`, the agy routing branch in `packages/core/src/hooks/dispatcher.ts` only if needed for item 3, `packages/core/src/swarm/routing.ts`, the swarm skill entry in `content/packs/skills/skills-pack-0.1.json` and its rendered `SKILL.md`, with unit tests. No change to the hook deposit, `.agents/hooks.json`, the outer shim, install or doctor.",
+        "`invoke_subagent` with `TypeName: \"research\"` and `Workspace` absent or exactly `\"inherit\"` is allowed as an explore spawn; with `Workspace` `\"Inherit\"`, `\"\"`, `null`, `\"share\"` or `\"branch\"` it is denied.",
+        "`invoke_subagent` with `TypeName` `\"self\"`, `\"browser\"`, `\"image-generator\"` or a custom type is denied for every `Workspace` value; `run_workflow` and `swarm` are denied.",
+        "`HOSTS_THAT_REROOT` and the shared spawn tool names are unchanged.",
+        "With only `ANTIGRAVITY_CONVERSATION_ID` declared, `resolveDispatchProvider` returns the Antigravity provider; with Antigravity and another declared host, it returns today's result.",
+        "With an Antigravity routing pin recorded, an admitted research spawn is still allowed and the hook output carries no `updatedInput`.",
+        "The agy deny text names the person-opened window first; the swarm agy row (pack source and render) states research admission, that #3032 worktree dispatch is not available on Antigravity, and the person-opened window path; rendered skills match `task packs:render`.",
+        "The `agy-wire.ts` header comment matches `DEFAULT_HOST_HOOKS_POLICY.agy`."
+      ],
+      "admitted_source_sentences": [
+        "Research inherit. `isAgyResearchSubagent` (`agy-wire.ts`) admits `TypeName` exactly `\"research\"` with `Workspace` absent or exactly the string `\"inherit\"` (case-sensitive). Any other `Workspace` value, including `\"Inherit\"`, `\"\"`, `null`, `\"share\"` and `\"branch\"`, still denies. Same explore allow and explore routing conjunct as today.",
+        "Write-capable spawns stay denied. `invoke_subagent` with any other `TypeName` or `Workspace`, `run_workflow` and `swarm` keep the fail-closed deny. No dormant admission switch is added. `agy` is not added to `HOSTS_THAT_REROOT`, `invoke_subagent` is not added to the shared spawn tools, and `Workspace` is not mapped to `isolation`.",
+        "Routing recognition. `resolveDispatchProvider` (`swarm/routing.ts`) returns an Antigravity provider only when `detectDeclaredIdentityHosts(env)` returns exactly `[\"agy\"]`, after the existing Claude and Cursor checks. `verify:routing` and `swarm:routing-set` can then name and record Antigravity roles. Antigravity is not added to `ROUTING_GATED_DISPATCH_PROVIDERS`. On `agy` the routing conjunct is non-intercept: it never writes `updatedInput`, so a routing pin can never turn an admitted research spawn into a deny. Text calls this recognition and recording, not enforced model routing.",
+        "Text. The agy deny text names the person-opened Antigravity window on an allocated worktree first, then in-session work. The swarm agy row states: research children (`Workspace` absent or `\"inherit\"`) are admitted; research admission is not implementation dispatch; on Antigravity #3032 background worktree dispatch is not available, so implementation workers run in person-opened windows. No AGENTS.md change. The stale header comment in `agy-wire.ts` (says `DEFAULT_HOST_HOOKS_POLICY.agy` stays false) is corrected.",
+        "Surfaces. `packages/core/src/hooks/classify/agy-wire.ts`, the agy routing branch in `packages/core/src/hooks/dispatcher.ts` only if needed for item 3, `packages/core/src/swarm/routing.ts`, the swarm skill entry in `content/packs/skills/skills-pack-0.1.json` and its rendered `SKILL.md`, with unit tests. No change to the hook deposit, `.agents/hooks.json`, the outer shim, install or doctor.",
+        "`invoke_subagent` with `TypeName: \"research\"` and `Workspace` absent or exactly `\"inherit\"` is allowed as an explore spawn; with `Workspace` `\"Inherit\"`, `\"\"`, `null`, `\"share\"` or `\"branch\"` it is denied.",
+        "`invoke_subagent` with `TypeName` `\"self\"`, `\"browser\"`, `\"image-generator\"` or a custom type is denied for every `Workspace` value; `run_workflow` and `swarm` are denied.",
+        "`HOSTS_THAT_REROOT` and the shared spawn tool names are unchanged.",
+        "With only `ANTIGRAVITY_CONVERSATION_ID` declared, `resolveDispatchProvider` returns the Antigravity provider; with Antigravity and another declared host, it returns today's result.",
+        "With an Antigravity routing pin recorded, an admitted research spawn is still allowed and the hook output carries no `updatedInput`.",
+        "The agy deny text names the person-opened window first; the swarm agy row (pack source and render) states research admission, that #3032 worktree dispatch is not available on Antigravity, and the person-opened window path; rendered skills match `task packs:render`.",
+        "The `agy-wire.ts` header comment matches `DEFAULT_HOST_HOOKS_POLICY.agy`."
+      ],
+      "admitted_source_digest": "3753d0db3af612e1f47a8e68e30906472e01c0589cda2a3a7f6fde05baa7e7cd",
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Research inherit. `isAgyResearchSubagent` (`agy-wire.ts`) admits `TypeName` exactly `\"research\"` with `Workspace` absent or exactly the string `\"inherit\"` (case-sensitive). Any other `Workspace` value, including `\"Inherit\"`, `\"\"`, `null`, `\"share\"` and `\"branch\"`, still denies. Same explore allow and explore routing conjunct as today.",
+          "artifact_path": "packages/core/src/hooks/classify/agy-wire.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Write-capable spawns stay denied. `invoke_subagent` with any other `TypeName` or `Workspace`, `run_workflow` and `swarm` keep the fail-closed deny. No dormant admission switch is added. `agy` is not added to `HOSTS_THAT_REROOT`, `invoke_subagent` is not added to the shared spawn tools, and `Workspace` is not mapped to `isolation`.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "Routing recognition. `resolveDispatchProvider` (`swarm/routing.ts`) returns an Antigravity provider only when `detectDeclaredIdentityHosts(env)` returns exactly `[\"agy\"]`, after the existing Claude and Cursor checks. `verify:routing` and `swarm:routing-set` can then name and record Antigravity roles. Antigravity is not added to `ROUTING_GATED_DISPATCH_PROVIDERS`. On `agy` the routing conjunct is non-intercept: it never writes `updatedInput`, so a routing pin can never turn an admitted research spawn into a deny. Text calls this recognition and recording, not enforced model routing.",
+          "artifact_path": "packages/core/src/swarm/routing.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "Text. The agy deny text names the person-opened Antigravity window on an allocated worktree first, then in-session work. The swarm agy row states: research children (`Workspace` absent or `\"inherit\"`) are admitted; research admission is not implementation dispatch; on Antigravity #3032 background worktree dispatch is not available, so implementation workers run in person-opened windows. No AGENTS.md change. The stale header comment in `agy-wire.ts` (says `DEFAULT_HOST_HOOKS_POLICY.agy` stays false) is corrected.",
+          "artifact_path": "packages/core/src/hooks/classify/agy-wire.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "Surfaces. `packages/core/src/hooks/classify/agy-wire.ts`, the agy routing branch in `packages/core/src/hooks/dispatcher.ts` only if needed for item 3, `packages/core/src/swarm/routing.ts`, the swarm skill entry in `content/packs/skills/skills-pack-0.1.json` and its rendered `SKILL.md`, with unit tests. No change to the hook deposit, `.agents/hooks.json`, the outer shim, install or doctor.",
+          "artifact_path": "packages/core/src/hooks/classify/agy-wire.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 6,
+          "text": "`invoke_subagent` with `TypeName: \"research\"` and `Workspace` absent or exactly `\"inherit\"` is allowed as an explore spawn; with `Workspace` `\"Inherit\"`, `\"\"`, `null`, `\"share\"` or `\"branch\"` it is denied.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 7,
+          "text": "`invoke_subagent` with `TypeName` `\"self\"`, `\"browser\"`, `\"image-generator\"` or a custom type is denied for every `Workspace` value; `run_workflow` and `swarm` are denied.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 8,
+          "text": "`HOSTS_THAT_REROOT` and the shared spawn tool names are unchanged.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 9,
+          "text": "With only `ANTIGRAVITY_CONVERSATION_ID` declared, `resolveDispatchProvider` returns the Antigravity provider; with Antigravity and another declared host, it returns today's result.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 10,
+          "text": "With an Antigravity routing pin recorded, an admitted research spawn is still allowed and the hook output carries no `updatedInput`.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 11,
+          "text": "The agy deny text names the person-opened window first; the swarm agy row (pack source and render) states research admission, that #3032 worktree dispatch is not available on Antigravity, and the person-opened window path; rendered skills match `task packs:render`.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 12,
+          "text": "The `agy-wire.ts` header comment matches `DEFAULT_HOST_HOOKS_POLICY.agy`.",
+          "artifact_path": "packages/core/src/hooks/classify/agy-wire.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "id": "github.issue.6676043075",
+    "updated": "2026-11-29T20:44:29Z"
+  }
+}

@@ -34,17 +34,17 @@ Configured project + bare `install` without `--repair` → exit 2 naming repair 
 ## Layout on disk (consumer)
 
 - Exact pin: `devDependencies["@deftai/directive-runtime"] = "<version>"` (no range).
-- **(v261027)** Product wiring paths are package-relative under `node_modules/@deftai/directive-runtime/…` (AGENTS managed section, skill pointers, git hooks / Taskfile resolution, pin `hook-bin.js`). **Registered host agent-hook commands** are committed per-host Node `.mjs` outers under the host deposit (for example `.grok/hooks/deft-hook-<sha8>.mjs`); see requirements AC9.1 / AC9.12.
+- **(v261027 / v261130)** Product wiring paths are package-relative under `node_modules/@deftai/directive-runtime/…` (AGENTS managed section, skill pointers, git hooks / Taskfile resolution, pin `hook-bin.js`). **Registered host agent-hook commands** are committed per-host Node `.mjs` outers at one stable path under each host deposit (`<host-deposit>/deft-hook.mjs`, for example `.grok/hooks/deft-hook.mjs`, with its LF-normalized SHA-256 recorded in `.deft/GENERATION.json`); see requirements AC9.1 / AC9.12.
 - Readiness: `.deft/directive/wiring-ready.<runtime-version>.json` (withheld when git/hooksPath cannot activate).
 - Ownership / generation: `GENERATION.json`.
 - **No** `.deft/core` content copy on the OVPR path.
 
 
-## Host agent hooks (v261118)
+## Host agent hooks (v261118 / v261130)
 
 ```text
-Host (Grok / Claude / Cursor / Codex)
-  → node <host-deposit>/deft-hook-<sha8>.mjs --host … --event …
+Host (Grok / Claude / Cursor / Codex / agy)
+  → node <host-deposit>/deft-hook.mjs --host … --event …
        → entry guards: disable flag → missing pin (project install message; a person runs it, nothing is let through) → else
        → load node_modules/@deftai/directive-runtime/dist/hook-bin.js
             → pin identity: installed ≠ pin → block with the project install message (that exact install is let through)

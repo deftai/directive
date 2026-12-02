@@ -876,6 +876,77 @@ describe("hook-dispatch pin-mismatch recovery admit (#6313)", () => {
   });
 });
 
+describe("hook-dispatch agy pin-mismatch recovery admit (#7564)", () => {
+  const PIN_LINE = "Directive can't run: the installed @deftai/directive-runtime";
+  const pinCheap = (): CheapInSyncResult => ({
+    ok: false,
+    pinVersion: "0.129.9",
+    installedVersion: "0.129.8",
+    identityMatch: false,
+    readinessValid: false,
+    failClosed: true,
+    pinMismatchOnly: true,
+    allowSetup: false,
+    recoveryGuidance: PIN_MISMATCH_PROJECT_PM_RECOVERY_GUIDANCE,
+  });
+
+  function dispatchHost(
+    host: string,
+    payload: Record<string, unknown>,
+  ): { decision?: string; reason?: string } {
+    const out: string[] = [];
+    run(["--host", host, "--event", "tool.before", "--project-root=/project"], {
+      readStdin: () => JSON.stringify(payload),
+      writeOut: (t) => out.push(t),
+      writeErr: () => undefined,
+      cwd: () => "/project",
+      launchingCheckoutRoot: () => "/project",
+      cheapInSync: pinCheap,
+    });
+    const raw = out.join("").trim();
+    return raw.length === 0 ? {} : (JSON.parse(raw) as { decision?: string; reason?: string });
+  }
+
+  const agyPayload = (commandLine: string, cwd = "/project"): Record<string, unknown> => ({
+    cwd,
+    toolCall: { name: "run_command", args: { CommandLine: commandLine } },
+  });
+
+  it.each([
+    "npm install",
+    "npm ci",
+    "pnpm install --frozen-lockfile",
+  ])("admits %s from an agy run_command payload at the project root", (command) => {
+    const wire = dispatchHost("agy", agyPayload(command));
+    expect(wire.decision).not.toBe("deny");
+    expect(wire.reason ?? "").not.toContain(PIN_LINE);
+  });
+
+  it.each([
+    ["extra package arguments", "npm install lodash", "/project"],
+    ["a chained command", "npm install && echo hi", "/project"],
+    ["a run outside the project root", "npm install", "/project/sub"],
+    ["another command", "echo hi", "/project"],
+  ])("still refuses %s on agy", (_label, command, cwd) => {
+    const wire = dispatchHost("agy", agyPayload(command, cwd));
+    expect(wire.decision).toBe("deny");
+    expect(wire.reason ?? "").toContain(PIN_LINE);
+  });
+
+  it("leaves a non-agy host recovery unchanged", () => {
+    const admitted = dispatchHost("grok", {
+      tool_name: "run_terminal_command",
+      tool_input: { command: "npm ci", cwd: "/project" },
+    });
+    expect(admitted.decision).not.toBe("deny");
+    const refused = dispatchHost("grok", {
+      tool_name: "run_terminal_command",
+      tool_input: { command: "npm install lodash", cwd: "/project" },
+    });
+    expect(refused.decision).toBe("deny");
+  });
+});
+
 describe("hook-dispatch session.end (#6274)", () => {
   const RAW = "33333333-aaaa-4bbb-8ccc-000000000003";
   const OWNER = canonicalHostSessionId("claude", RAW);

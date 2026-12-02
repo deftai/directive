@@ -26,6 +26,7 @@ import {
   containedRemove,
   containedWrite,
 } from "../fs/contained-write.js";
+import { isAgyHelperSpawnPair } from "../hooks/classify/agy-wire.js";
 import { fieldPresent, fieldString, record, toolInputRecord } from "../hooks/classify/payload.js";
 import {
   appliesGrokSpawnDestContract,
@@ -57,7 +58,14 @@ import {
   type OccupancyWriteGateResult,
 } from "./occupancy.js";
 
-export type SpawnDestinationKind = "host-isolation" | "path";
+/**
+ * `agy-helper` (#7609): the Antigravity write-capable helper (`self` + `share`). It has
+ * no destination path: agy creates the helper worktree itself. It is not
+ * `host-isolation`, and `HOSTS_THAT_REROOT` stays unchanged.
+ */
+export const AGY_HELPER_DESTINATION_KIND = "agy-helper" as const;
+
+export type SpawnDestinationKind = "host-isolation" | "path" | typeof AGY_HELPER_DESTINATION_KIND;
 
 export interface SpawnDestination {
   readonly kind: SpawnDestinationKind;
@@ -572,6 +580,8 @@ export type ConsultImplementSpawnOccupancyInput = {
   readonly runGit?: GitRunner;
   readonly now?: Date;
   readonly parentId?: string;
+  /** Internal spawn-seat marker (#7411); see ProcessOnlyCriticSpawnContext. */
+  readonly spawnSeatId?: string | null;
 };
 
 function consultDeny(
@@ -661,7 +671,30 @@ export function consultImplementSpawnOccupancy(
     environ: input.environ,
   });
   const hostCanReroot = HOSTS_THAT_REROOT.has(input.host) && !grokHost;
-  if (isProcessOnlyCriticSpawn(input.payload, { host: input.host, environ: input.environ })) {
+  // #7609: the agy helper pair has its own destination kind and no path to consult;
+  // the dispatcher judges its admission (ready ritual, live lease, admitted story).
+  if (input.host === "agy" && isAgyHelperSpawnPair("invoke_subagent", input.payload)) {
+    return {
+      allow: true,
+      destProven: false,
+      destination: { kind: AGY_HELPER_DESTINATION_KIND, path: null, isolation: null },
+      destPath: null,
+      reRootPath: null,
+      hostCanReroot: false,
+      message:
+        "Directive consulted the agy helper spawn pair (self + share); agy creates the worktree.",
+      parentId,
+      leftoverIncarnation: null,
+      nurseryInherit: false,
+    };
+  }
+  if (
+    isProcessOnlyCriticSpawn(input.payload, {
+      host: input.host,
+      environ: input.environ,
+      spawnSeatId: input.spawnSeatId,
+    })
+  ) {
     return {
       allow: true,
       destProven: false,
@@ -932,7 +965,13 @@ export function evaluateImplementSpawnOccupancy(
       message: consult.message,
     };
   }
-  if (isProcessOnlyCriticSpawn(input.payload, { host: input.host, environ: input.environ })) {
+  if (
+    isProcessOnlyCriticSpawn(input.payload, {
+      host: input.host,
+      environ: input.environ,
+      spawnSeatId: input.spawnSeatId,
+    })
+  ) {
     return {
       allow: true,
       destination: consult.destination,

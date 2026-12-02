@@ -993,14 +993,13 @@ describe("class 4 counts Directive wiring only by what is committed (D-026 / #66
     // The committed wiring an older Directive version wrote: same shape, older outer.
     writeAgentHookDeposit(root);
     const hooksDir = join(root, ".cursor", "hooks");
-    const outer = readdirSync(hooksDir).find((n) => /^deft-hook-[a-f0-9]{8}\.mjs$/.test(n));
+    const outer = readdirSync(hooksDir).find((n) => n === "deft-hook.mjs");
     expect(outer).toBeDefined();
-    const currentSha8 = (outer as string).slice("deft-hook-".length, -".mjs".length);
     renameSync(join(hooksDir, outer as string), join(hooksDir, "deft-hook-00000000.mjs"));
     const hooksJsonPath = join(root, ".cursor", "hooks.json");
     writeFileSync(
       hooksJsonPath,
-      readFileSync(hooksJsonPath, "utf8").replaceAll(currentSha8, "00000000"),
+      readFileSync(hooksJsonPath, "utf8").replaceAll("deft-hook.mjs", "deft-hook-00000000.mjs"),
     );
     git(root, "add", "-A");
     git(root, "commit", "-q", "-m", "base with older Directive wiring");

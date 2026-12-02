@@ -1,0 +1,175 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7660",
+    "updated": "2026-11-30T10:41:13Z"
+  },
+  "plan": {
+    "title": "[AppSec] MEDIUM hooks-authz-13",
+    "status": "completed",
+    "narratives": {
+      "Description": "[AppSec] MEDIUM hooks-authz-13",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7660",
+      "Overview": "AppSec remediation for Directive finding `hooks-authz-13` (medium, scan 2026-11-30). Details are in the private AppSec report. Do not close until the control is in the default branch.",
+      "Labels": "bug, security",
+      "ImplementationPlan": "No arc (decision record landed in its own PR). In packages/core/src/hooks/tools.ts, `effectiveHookArgumentView` projects the nested proxy command when the nested arguments/tool_input/params carry a non-empty command, even when the wrapper tool_input also has one (the nested command is the one the host executes, as in `remapProxyShellUpdatedInput`). A new exported helper reports when wrapper and nested commands both exist and differ; the dispatcher shell proxy-unwrap denies that case (code invalid-input). Wrapper-only and nested-only behaviour and non-proxy tools are unchanged. Tests extend the #5366 cases in tools.test.ts and dispatcher.test.ts. Out of scope: other proxy fields, non-proxy tool classification, install/doctor/hook deposits."
+    },
+    "items": [
+      {
+        "title": "For MCP proxy wrappers, the nested command (arguments / tool_input / params) is the one classified when it is present, even when the wrapper also carries a command.",
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "760dff2e70cb4d51c03cccedf20413b6c60fa612",
+          "recorded_at": "2026-11-30T10:41:13Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "When wrapper and nested commands are both present and differ, the shell proxy-unwrap fails closed (deny).",
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "760dff2e70cb4d51c03cccedf20413b6c60fa612",
+          "recorded_at": "2026-11-30T10:41:13Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "Regression tests cover outer benign plus nested push (denied), identical outer and nested, nested-only, and non-proxy tools unchanged.",
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "760dff2e70cb4d51c03cccedf20413b6c60fa612",
+          "recorded_at": "2026-11-30T10:41:13Z",
+          "recorded_by": "scope:complete"
+        }
+      }
+    ],
+    "tags": [
+      "bug",
+      "security"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7660",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7660: [AppSec] MEDIUM hooks-authz-13"
+      }
+    ],
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "clauses authored on the brief from the AppSec remediation text (issue body has no acceptance list)",
+      "sentences": [
+        "For MCP proxy wrappers, the nested command (arguments / tool_input / params) is the one classified when it is present, even when the wrapper also carries a command.",
+        "When wrapper and nested commands are both present and differ, the shell proxy-unwrap fails closed (deny).",
+        "Regression tests cover outer benign plus nested push (denied), identical outer and nested, nested-only, and non-proxy tools unchanged."
+      ],
+      "clauses": [
+        {
+          "id": 1,
+          "text": "For MCP proxy wrappers, the nested command (arguments / tool_input / params) is the one classified when it is present, even when the wrapper also carries a command.",
+          "artifact_path": "packages/core/src/hooks/tools.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "When wrapper and nested commands are both present and differ, the shell proxy-unwrap fails closed (deny).",
+          "artifact_path": "packages/core/src/hooks/dispatcher.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "Regression tests cover outer benign plus nested push (denied), identical outer and nested, nested-only, and non-proxy tools unchanged.",
+          "artifact_path": "packages/core/src/hooks/dispatcher.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "hooks-proxy-command",
+        "size": "small",
+        "file_scope": [
+          "packages/core/src/hooks/tools.ts",
+          "packages/core/src/hooks/tools.test.ts",
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/hooks/dispatcher.test.ts",
+          "changelog.d/7660-proxy-nested-command.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6693000308.json"
+        ],
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "verify_commands": [
+          "pnpm exec vitest run --reporter=dot packages/core/src/hooks/tools.test.ts",
+          "pnpm exec vitest run --reporter=dot packages/core/src/hooks/dispatcher.test.ts -t 5366"
+        ],
+        "expected_outputs": [
+          "proxy wrappers classify the nested command; wrapper/nested disagreement is denied"
+        ],
+        "model_tier": "standard"
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6693000308,
+        "origin": "deftai/directive#7660",
+        "id": "github.issue.6693000308"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "b8bcaa924175ec3cdec7c381757880b1abdf0059",
+        "prNumber": 7665,
+        "prBase": "master",
+        "mergeCommit": "760dff2e70cb4d51c03cccedf20413b6c60fa612",
+        "deliveryBranch": "master",
+        "deliveryCommit": "2edc14df70c92180ad4faa6ac26922ade9bf2c09",
+        "verifiedAt": "2026-11-30T10:41:13Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7663
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T10:41:13Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T10:41:13Z"
+      }
+    },
+    "id": "github.issue.6693000308",
+    "updated": "2026-11-30T10:41:13Z"
+  }
+}

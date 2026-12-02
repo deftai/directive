@@ -9,7 +9,7 @@ Maintainer-facing map of how Directive's rules are layered and grouped. This is 
 ## Overview
 
 - **Rules:** 25 groupings, 296 documents
-- **Tasks:** 68 namespaces, 295 Taskfile declarations (includes + unlisted tasks/*.yml, not `task --list`)
+- **Tasks:** 69 namespaces, 297 Taskfile declarations (includes + unlisted tasks/*.yml, not `task --list`)
 - **Packs:** 6 source-of-truth packs (721 entries from rules|lessons|patterns|skills|strategies|entries)
 
 Three layers: **Rules** (lazy-loaded guidance under `content/`), **Tasks** (the Taskfile gates that enforce them), and the **Lifecycle** that ties them together.
@@ -442,7 +442,7 @@ _How agents prove work is done: gates, validators, coverage, review._
 | ownership | WSL root-runtime ownership doctor/fix (#1617). | 2 |
 | packs | Pack-slicing surface (#1283 design, #1294 lessons pilot, #1295 skills pack, | 8 |
 | plan-sequence | Set the active ordered-plan sequence from --file JSON (#2402) | 5 |
-| policy | Inspect every registered typed-policy field on vbrief/PROJECT-DEFINITION.vbrief.json (#1148 / N8). -- task policy:show [--… | 13 |
+| policy | Inspect every registered typed-policy field on vbrief/PROJECT-DEFINITION.vbrief.json (#1148 / N8). -- task policy:show [--… | 14 |
 | pr | PR-level merge-discipline checks. | 6 |
 | prd | Export resolved project narratives to a read-only PRD.md | 1 |
 | product-signal | Show product-signal enable/consent/sink status (#2693). -- task product-signal:status | 5 |
@@ -456,6 +456,7 @@ _How agents prove work is done: gates, validators, coverage, review._
 | session | Claim occupancy and run the quick-tier ritual for one owner (#1348/#3611). Flags: --session-id <id> / --steal --confirm --occupant… | 3 |
 | setup | Wired into the parent Taskfile.yml `includes:` block under namespace key | 1 |
 | slice-record | Retrofit a slices.jsonl entry for a hand-filed cohort (#1147 / N7). Windows note (#1231): CLI_ARGS is forwarded bare to argparse so… | 2 |
+| spawn-seat | Mint a native Grok spawn seat (#7411): freeze the envelope, print the exact prompt, record a short-lived seat for the PreToolUse hook. | 1 |
 | spec | Specification render/validate tasks (vBRIEF -> SPECIFICATION). | 4 |
 | subagent | Fail-closed query-before-cancel gate (#5278). Exit 0 only via status steer ack/observed window, heartbeat STALE/missing under grace, or… | 2 |
 | swarm | Report whether story vBRIEFs are ready for concurrent swarm allocation | 7 |

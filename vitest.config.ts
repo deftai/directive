@@ -5,11 +5,18 @@ import { defineConfig } from "vitest/config";
 import { resolveCoverageDebtIssue } from "./packages/core/src/vitest-runner/coverage-debt.ts";
 import { DurationSequencer } from "./packages/core/src/vitest-runner/duration-sequencer.ts";
 
-// macOS exposes the same temporary directory through /var and /private/var.
-// Give test workers the canonical spelling so cwd/git comparisons and cleanup
-// agree across subprocess boundaries. Refs #2526.
+// macOS exposes /var and /private/var, and Windows CI runners often set
+// TEMP/TMP to an 8.3 short path (e.g. RUNNER~1) while git and product
+// path-identity return the canonical long spelling. Give test workers the
+// canonical temp root so cwd/git comparisons and cleanup agree across
+// subprocess boundaries. Refs #2526, #7355, #7202.
+const canonicalWin32Tmp = process.platform === "win32" ? realpathSync.native(tmpdir()) : undefined;
 const testEnvironment =
-  process.platform === "darwin" ? { TMPDIR: realpathSync(tmpdir()) } : undefined;
+  process.platform === "darwin"
+    ? { TMPDIR: realpathSync(tmpdir()) }
+    : canonicalWin32Tmp !== undefined
+      ? { TEMP: canonicalWin32Tmp, TMP: canonicalWin32Tmp }
+      : undefined;
 
 // Native Windows full-suite + coverage runs can pass every test yet exit non-zero when
 // fork workers saturate the coordinator and onTaskUpdate RPC acks time out. Cap fork

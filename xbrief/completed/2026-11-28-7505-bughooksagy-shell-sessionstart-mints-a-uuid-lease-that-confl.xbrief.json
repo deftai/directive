@@ -1,0 +1,206 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7505",
+    "updated": "2026-11-29T01:39:57Z"
+  },
+  "plan": {
+    "title": "bug(hooks,agy): shell session:start mints a UUID lease that conflicts with agy's host:agy:v1 session ID",
+    "status": "completed",
+    "narratives": {
+      "Description": "bug(hooks,agy): shell session:start mints a UUID lease that conflicts with agy's host:agy:v1 session ID",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7505",
+      "Overview": "Split from #7503 (item 1). Related: #7446.\n\n## Problem\n\nOn Antigravity (`agy`), running `deft session:start` in the shell mints a random UUID occupancy lease. The agy `PreToolUse` hook presents the host-shaped session ID `host:agy:v1:<base64-conversation-id>`. The two do not match, so every `Write` is denied.\n\nThe only recovery found was manual:\n\n```text\ndeft occupancy:steal --occupant=<uuid> --session-id=host:agy:v1:... --confirm\ndeft session:start --rearm --session-id=host:agy:v1:...\n```\n\n## Expected\n\n- `deft session:start` run from an agy shell detects the agy host session ID and uses it, instead of minting a conflicting UUID; or\n- the docs say how agy passes its session ID to the shell, and the denial prints the exact `--session-id` to use.\n\n## Environment\n\nagy on macOS, consumer `deftai/evolution`, `@deftai/directive-runtime@0.132.1`.\n\n## Acceptance Criteria\n\n- [ ] `deft session:start` run from an agy shell detects the agy host and refuses to mint a conflicting UUID lease; the refusal prints the exact `--session-id=host:agy:v1:<id>` to use.\n- [ ] The agy print companion is print-only: it is never an occupancy claim source.\n- [ ] Unit tests cover the agy host presence marker, the printed `--session-id`, and the refuse-mint path in occupancy.\n\n",
+      "Labels": "bug, agent-experience, harness, area:cli, dogfood, status:child, framework-gap, core-capabilities, promise:continuity",
+      "ImplementationPlan": "Tonight's narrow fix. In packages/core/src/session/host-session-owner.ts, declare ANTIGRAVITY_CONVERSATION_ID as the agy host presence marker in DECLARED_IDENTITY_HOST_PRESENCE (replacing agy: []), and as the agy entry in PAYLOAD_HOST_PRINT_COMPANIONS, so detectDeclaredIdentityHosts sees agy and printCompanionHostOwner returns host:agy:v1:<base64 id>. Shell session:start then reaches the existing refuse-mint path in packages/core/src/session/occupancy.ts (resolveOccupancySessionClaim, before the randomUUID fallthrough) and the refusal prints the exact --session-id=host:agy:v1:<id>. The companion only prints; it is never an occupancy claim source and must not join HOST_ENV_IDENTITY_VARIABLES (#4431). Tests: host-session-owner.test.ts (marker detection, print companion, companion is not a claim source) and occupancy-mint-refusal.test.ts (agy shell env refuses mint and names the --session-id). Verification note: whether agy's run_command shell actually sets ANTIGRAVITY_CONVERSATION_ID is UNVERIFIED in the repo (the only evidence is the comment in host-session-owner.ts HOST_IDENTITY_SOURCES saying conversationId equals ANTIGRAVITY_CONVERSATION_ID, from the #7345 observation, which recorded hook payloads not shell env). Acceptance therefore rests on unit tests with an injected env, never on a live agy run. OUT OF SCOPE: any change to how host leases are claimed beyond the marker and companion; adding ANTIGRAVITY_CONVERSATION_ID to the claim lookup chain; docs/deposit/doctor changes for agy (#7346 slice); SessionEnd/Stop wiring for agy.",
+      "Traces": "clause.1 -> DECLARED_IDENTITY_HOST_PRESENCE + PAYLOAD_HOST_PRINT_COMPANIONS in host-session-owner.ts and the refuse-mint path in occupancy.ts; clause.2 -> host-session-owner.test.ts print-only assertions; clause.3 -> host-session-owner.test.ts and occupancy-mint-refusal.test.ts."
+    },
+    "items": [
+      {
+        "title": "`deft session:start` run from an agy shell detects the agy host and refuses to mint a conflicting UUID lease; the refusal prints the exact `--session-id=host:agy:v1:<id>` to use.",
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5d254d0a1b5751f0a3c97742d537712a36aeb1a5",
+          "recorded_at": "2026-11-29T01:39:57Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "The agy print companion is print-only: it is never an occupancy claim source.",
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5d254d0a1b5751f0a3c97742d537712a36aeb1a5",
+          "recorded_at": "2026-11-29T01:39:57Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "Unit tests cover the agy host presence marker, the printed `--session-id`, and the refuse-mint path in occupancy.",
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5d254d0a1b5751f0a3c97742d537712a36aeb1a5",
+          "recorded_at": "2026-11-29T01:39:57Z",
+          "recorded_by": "scope:complete"
+        }
+      }
+    ],
+    "tags": [
+      "bug",
+      "agent-experience",
+      "harness",
+      "area:cli",
+      "dogfood",
+      "status:child",
+      "framework-gap",
+      "core-capabilities",
+      "promise:continuity"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7505",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7505: bug(hooks,agy): shell session:start mints a UUID lease that conflicts with agy's host:agy:v1 session ID"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "deft occupancy:steal --occupant=<uuid> --session-id=host:agy:v1:... --confirm",
+          "reason": "shell metacharacter \"<\" is not allowed in literal AC commands",
+          "sourceSpan": "fence@L11:text"
+        },
+        {
+          "command": "deft session:start --rearm --session-id=host:agy:v1:...",
+          "reason": "wrapper subcommand must be check|doctor|test|<name>:test (task only, nothing after)|verify:*|help|--version (scope/policy/swarm/scm/merge and other ambient-authority verbs denied); for a JS workspace test runner use npx vitest run <path> or pnpm exec vitest run <path> with cwd: <workspace dir>",
+          "sourceSpan": "fence@L11:text"
+        },
+        {
+          "command": "deft session:start",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L18"
+        }
+      ],
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "agy-shell-session-start",
+        "size": "S",
+        "file_scope": [
+          "packages/core/src/session/host-session-owner.ts",
+          "packages/core/src/session/host-session-owner.test.ts",
+          "packages/core/src/session/occupancy.ts",
+          "packages/core/src/session/occupancy-mint-refusal.test.ts",
+          "changelog.d/7505-agy-shell-session-start.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6672138534.json"
+        ],
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "verify_commands": [
+          "pnpm exec vitest run --reporter=dot packages/core/src/session/host-session-owner.test.ts packages/core/src/session/occupancy-mint-refusal.test.ts"
+        ],
+        "expected_outputs": [
+          "an agy shell env (ANTIGRAVITY_CONVERSATION_ID set) refuses a UUID mint and prints the exact --session-id=host:agy:v1:<id>"
+        ],
+        "model_tier": "standard"
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6672138534,
+        "origin": "deftai/directive#7505",
+        "id": "github.issue.6672138534"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "2a0e328d45248f1f2c5c20ab11dc2bf5d0ec6f16",
+        "prNumber": 7527,
+        "prBase": "master",
+        "mergeCommit": "5d254d0a1b5751f0a3c97742d537712a36aeb1a5",
+        "deliveryBranch": "master",
+        "deliveryCommit": "2f5176fd1cfb90071dc7f9bc86b81641ff70a4a1",
+        "verifiedAt": "2026-11-29T01:39:57Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7521
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-29T01:39:57Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-29T01:39:57Z"
+      }
+    },
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (3), in order (#6333)",
+      "sentences": [
+        "`deft session:start` run from an agy shell detects the agy host and refuses to mint a conflicting UUID lease; the refusal prints the exact `--session-id=host:agy:v1:<id>` to use.",
+        "The agy print companion is print-only: it is never an occupancy claim source.",
+        "Unit tests cover the agy host presence marker, the printed `--session-id`, and the refuse-mint path in occupancy."
+      ],
+      "admitted_source_sentences": [
+        "`deft session:start` run from an agy shell detects the agy host and refuses to mint a conflicting UUID lease; the refusal prints the exact `--session-id=host:agy:v1:<id>` to use.",
+        "The agy print companion is print-only: it is never an occupancy claim source.",
+        "Unit tests cover the agy host presence marker, the printed `--session-id`, and the refuse-mint path in occupancy."
+      ],
+      "admitted_source_digest": "38f977e0ae2efb1bd3a18b83f5224c2044c52a0491ba847131833ad551bd0864",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "`deft session:start` run from an agy shell detects the agy host and refuses to mint a conflicting UUID lease; the refusal prints the exact `--session-id=host:agy:v1:<id>` to use.",
+          "artifact_path": "packages/core/src/session/host-session-owner.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "The agy print companion is print-only: it is never an occupancy claim source.",
+          "artifact_path": "packages/core/src/session/host-session-owner.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "Unit tests cover the agy host presence marker, the printed `--session-id`, and the refuse-mint path in occupancy.",
+          "artifact_path": "packages/core/src/session/host-session-owner.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "id": "github.issue.6672138534",
+    "updated": "2026-11-29T01:39:57Z"
+  }
+}

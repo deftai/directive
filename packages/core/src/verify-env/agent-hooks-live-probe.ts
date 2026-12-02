@@ -1,9 +1,14 @@
 import { spawnSync } from "node:child_process";
-import { statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { HOOK_HOSTS, type HookEvent, type HookHost } from "../hooks/dispatcher.js";
 import { READ_ONLY_HOOK_ENV } from "../hooks/tools.js";
 import { DEFT_HOOK_COMMAND_MARKER } from "../init-deposit/agent-hooks.js";
+import {
+  HOST_HOOK_OUTER_PIN_HOOK_BIN_REL,
+  hostHookOuterDepositDir,
+  hostHookRegistrationRelPath,
+} from "../init-deposit/host-hook-outer.js";
 import { DEFT_DOCTOR_HOOK_DIAGNOSTIC } from "../install-health/constants.js";
 import { SUBPROCESS_MAX_BUFFER } from "../subprocess/max-buffer.js";
 import {
@@ -35,6 +40,14 @@ export const LIVE_PROBE_TIMEOUT_RECOVERY =
   "Recovery: retry when load is lower; each write re-checks its own host, so a passing session:ready is not what admits a write. Do not reinstall @deftai/directive or disable hostHooks for a timeout.";
 export const LIVE_PROBE_BROKEN_RECOVERY =
   "Recovery: npm i -g @deftai/directive, then directive install --repair.";
+
+/** Where the probed hook command came from (#7501). */
+export type AgentHookSource = "wired-outer" | "pinned-hook-bin" | "path";
+
+/** Characters of child stdout/stderr kept in a failure detail (#7501). */
+export const LIVE_PROBE_OUTPUT_EXCERPT_CHARS = 200;
+export const LIVE_PROBE_PATH_SHADOW_RECOVERY =
+  "Recovery: the failing command is a deft-hook found on PATH, not the wired or pinned hook; remove or update that PATH file. Reinstalling @deftai/directive is not needed.";
 
 export type AgentHookLiveProbeIssue =
   | "hook-command-missing"
@@ -79,12 +92,22 @@ export interface AgentHookLiveProbeResult {
   readonly durationMs: number;
   /** Resolved hook command identity; null when the command was not resolved or not readable. */
   readonly commandIdentity?: AgentHookCommandIdentity | null;
+  /** Identity of the command each probed host ran; a host's own entry wins over `commandIdentity` (#7501). */
+  readonly hostCommandIdentities?: Partial<Record<HookHost, AgentHookCommandIdentity | null>>;
 }
 
 export interface AgentHookLiveProbeSeams {
   /** Enabled hosts to probe. Defaults to every deposited host. */
   readonly hosts?: readonly HookHost[];
   readonly resolveCommand?: (name: string) => string | null;
+  /**
+   * The hook the host actually runs for `host`: the wired outer `deft-hook-<sha8>.mjs`,
+   * else the pinned `hook-bin.js`; null when neither exists (#7501).
+   */
+  readonly resolveWiredHook?: (
+    projectRoot: string,
+    host: HookHost,
+  ) => { readonly script: string; readonly source: "wired-outer" | "pinned-hook-bin" } | null;
   /** Size and mtime of the resolved command; null when unreadable. */
   readonly statCommand?: (
     path: string,
@@ -126,6 +149,67 @@ function elapsedMs(started: number): number {
 
 function resolveHookCommand(seams: AgentHookLiveProbeSeams): string | null {
   return (seams.resolveCommand ?? resolveCommandOnPath)(DEFT_HOOK_COMMAND_MARKER);
+}
+
+interface ResolvedProbeHook {
+  readonly command: string;
+  readonly prefixArgs: readonly string[];
+  readonly display: string;
+  readonly source: AgentHookSource;
+}
+
+/** Outer file names the host registration file names; empty when it is unreadable (#7501). */
+function registeredOuterNames(projectRoot: string, host: HookHost): Set<string> {
+  try {
+    const text = readFileSync(join(projectRoot, hostHookRegistrationRelPath(host)), "utf8");
+    return new Set(text.match(/deft-hook(?:-[a-f0-9]{8})?\.mjs/g) ?? []);
+  } catch {
+    return new Set();
+  }
+}
+
+function defaultResolveWiredHook(
+  projectRoot: string,
+  host: HookHost,
+): { script: string; source: "wired-outer" | "pinned-hook-bin" } | null {
+  try {
+    const dir = join(projectRoot, hostHookOuterDepositDir(host));
+    const registered = registeredOuterNames(projectRoot, host);
+    if (registered.size > 0) {
+      // The host runs the registered outer; a missing file must fail the probe, not fall back (#7501).
+      const names = [...registered].sort();
+      const present = names.find((name) => existsSync(join(dir, name)));
+      return { script: join(dir, present ?? (names[0] as string)), source: "wired-outer" };
+    }
+    const stable = join(dir, "deft-hook.mjs");
+    if (existsSync(stable)) return { script: stable, source: "wired-outer" };
+    const outers = readdirSync(dir)
+      .filter((name) => /^deft-hook-[0-9a-f]+\.mjs$/.test(name))
+      .map((name) => ({ path: join(dir, name), mtimeMs: statSync(join(dir, name)).mtimeMs }))
+      .sort((a, b) => b.mtimeMs - a.mtimeMs);
+    if (outers[0] !== undefined) return { script: outers[0].path, source: "wired-outer" };
+  } catch {
+    // no deposit directory: fall through to the pinned hook
+  }
+  const pinned = join(projectRoot, HOST_HOOK_OUTER_PIN_HOOK_BIN_REL);
+  return existsSync(pinned) ? { script: pinned, source: "pinned-hook-bin" } : null;
+}
+
+function excerpt(text: string): string {
+  const flat = text.trim().replace(/\s+/g, " ");
+  return flat.length > LIVE_PROBE_OUTPUT_EXCERPT_CHARS
+    ? `${flat.slice(0, LIVE_PROBE_OUTPUT_EXCERPT_CHARS)}...`
+    : flat;
+}
+
+/** Failure context: the command that ran and a short stdout/stderr excerpt (#7501). */
+function probeContext(
+  hook: ResolvedProbeHook,
+  spawned: { readonly stdout: string; readonly stderr: string },
+): string {
+  const out = excerpt(spawned.stdout);
+  const err = excerpt(spawned.stderr);
+  return ` [command: ${hook.display}${out ? `; stdout: ${JSON.stringify(out)}` : ""}${err ? `; stderr: ${JSON.stringify(err)}` : ""}]`;
 }
 
 function defaultStatCommand(path: string): { size: number; mtimeMs: number } | null {
@@ -349,9 +433,21 @@ function validateFixtureOutput(
     : { ok: false, issue: "missing-deny", detail: `expected ${host} deny envelope` };
 }
 
-function liveProbeRecovery(cases: readonly AgentHookLiveProbeCase[]): string {
+function liveProbeRecovery(
+  cases: readonly AgentHookLiveProbeCase[],
+  hooks: ReadonlyMap<HookHost, ResolvedProbeHook> = new Map(),
+): string {
   if (cases.length > 0 && cases.every((entry) => entry.issue === "timed-out")) {
     return LIVE_PROBE_TIMEOUT_RECOVERY;
+  }
+  // A failing bare PATH file next to a wired or pinned hook is a shadow, not a broken install (#7501).
+  const anyWired = [...hooks.values()].some((hook) => hook.source !== "path");
+  if (
+    anyWired &&
+    cases.length > 0 &&
+    cases.every((entry) => hooks.get(entry.host)?.source === "path")
+  ) {
+    return LIVE_PROBE_PATH_SHADOW_RECOVERY;
   }
   return LIVE_PROBE_BROKEN_RECOVERY;
 }
@@ -365,7 +461,7 @@ function hostStatusFromFailure(
 }
 
 function runFixtureProbe(
-  command: string,
+  hook: ResolvedProbeHook,
   host: HookHost,
   projectRoot: string,
   fixture: "allow" | "deny",
@@ -380,8 +476,16 @@ function runFixtureProbe(
     detail: `probe deadline of ${budget.deadlineMs}ms ran out before this case finished`,
   });
   const baseInput = {
-    command,
-    args: ["--host", host, "--event", LIVE_PROBE_EVENT, "--project-root", projectRoot] as const,
+    command: hook.command,
+    args: [
+      ...hook.prefixArgs,
+      "--host",
+      host,
+      "--event",
+      LIVE_PROBE_EVENT,
+      "--project-root",
+      projectRoot,
+    ] as const,
     stdin:
       host === "agy"
         ? agyFixture(projectRoot, fixture)
@@ -413,7 +517,7 @@ function runFixtureProbe(
       event: LIVE_PROBE_EVENT,
       fixture,
       issue: "timed-out",
-      detail: `hook command exceeded ${LIVE_PROBE_CASE_TIMEOUT_MS}ms after ${LIVE_PROBE_CASE_RETRY_COUNT + 1} attempts`,
+      detail: `hook command ${hook.display} exceeded ${LIVE_PROBE_CASE_TIMEOUT_MS}ms after ${LIVE_PROBE_CASE_RETRY_COUNT + 1} attempts`,
     };
   }
   if (spawned.status !== 0) {
@@ -422,7 +526,7 @@ function runFixtureProbe(
       event: LIVE_PROBE_EVENT,
       fixture,
       issue: "spawn-failed",
-      detail: `hook command exited ${spawned.status}${spawned.stderr.trim() ? `: ${spawned.stderr.trim()}` : ""}`,
+      detail: `hook command exited ${spawned.status}${probeContext(hook, spawned)}`,
     };
   }
   const validation = validateFixtureOutput(host, fixture, spawned.stdout);
@@ -433,7 +537,7 @@ function runFixtureProbe(
         event: LIVE_PROBE_EVENT,
         fixture,
         issue: validation.issue,
-        detail: validation.detail,
+        detail: `${validation.detail}${probeContext(hook, spawned)}`,
       };
 }
 
@@ -455,11 +559,33 @@ export function probeAgentHooksLive(
     };
   }
 
-  const command = resolveHookCommand(seams);
-  if (command === null) {
+  let pathCommand: string | null | undefined;
+  const pathHook = (): string | null => {
+    if (pathCommand === undefined) pathCommand = resolveHookCommand(seams);
+    return pathCommand;
+  };
+  const wiredFor = seams.resolveWiredHook ?? defaultResolveWiredHook;
+  const resolved = new Map<HookHost, ResolvedProbeHook>();
+  for (const host of hosts) {
+    const wired = wiredFor(root, host);
+    if (wired !== null) {
+      resolved.set(host, {
+        command: process.execPath,
+        prefixArgs: [wired.script],
+        display: wired.script,
+        source: wired.source,
+      });
+      continue;
+    }
+    const onPath = pathHook();
+    if (onPath !== null) {
+      resolved.set(host, { command: onPath, prefixArgs: [], display: onPath, source: "path" });
+    }
+  }
+  if (resolved.size === 0) {
     return {
       code: 2,
-      message: `deft agent hooks live probe unavailable: installed ${DEFT_HOOK_COMMAND_MARKER} is not on PATH.`,
+      message: `deft agent hooks live probe unavailable: no wired or pinned hook found and installed ${DEFT_HOOK_COMMAND_MARKER} is not on PATH.`,
       cases: [
         {
           host: hosts[0] as HookHost,
@@ -480,7 +606,20 @@ export function probeAgentHooksLive(
     deadlineAt: seams.deadlineMs === undefined ? null : clockMs() + seams.deadlineMs,
     deadlineMs: seams.deadlineMs ?? null,
   };
-  const commandIdentity = readCommandIdentity(command, seams);
+  const firstHook = resolved.values().next().value as ResolvedProbeHook;
+  const commandIdentity = readCommandIdentity(firstHook.display, seams);
+  const hostCommandIdentities: Partial<Record<HookHost, AgentHookCommandIdentity | null>> = {};
+  for (const [host, hook] of resolved) {
+    hostCommandIdentities[host] = readCommandIdentity(hook.display, seams);
+  }
+  // A PATH deft-hook that differs from the hook the host runs is named, never probed (#7501).
+  const shadowing = [...resolved.values()].some((hook) => hook.source !== "path")
+    ? pathHook()
+    : null;
+  const shadowNote =
+    shadowing !== null && ![...resolved.values()].some((hook) => hook.display === shadowing)
+      ? ` Note: ${shadowing} on PATH is not the hook the host runs; the probe used the wired or pinned hook.`
+      : "";
   const spawnHook =
     seams.spawnHook ??
     ((input) =>
@@ -496,8 +635,20 @@ export function probeAgentHooksLive(
   const hostResults: AgentHookLiveProbeHostResult[] = [];
   for (const host of hosts) {
     let hostFailure: AgentHookLiveProbeCase | null = null;
+    const hook = resolved.get(host);
+    if (hook === undefined) {
+      failures.push({
+        host,
+        event: LIVE_PROBE_EVENT,
+        fixture: "allow",
+        issue: "hook-command-missing",
+        detail: `no wired or pinned hook for ${host} and ${DEFT_HOOK_COMMAND_MARKER} not found on PATH`,
+      });
+      hostResults.push({ host, status: "unavailable" });
+      continue;
+    }
     for (const fixture of LIVE_PROBE_FIXTURES) {
-      hostFailure = runFixtureProbe(command, host, root, fixture, spawnHook, budget);
+      hostFailure = runFixtureProbe(hook, host, root, fixture, spawnHook, budget);
       if (hostFailure !== null) {
         failures.push(hostFailure);
         break;
@@ -509,11 +660,12 @@ export function probeAgentHooksLive(
   if (failures.length === 0) {
     return {
       code: 0,
-      message: `deft agent hooks live probe passed allow/deny fixtures for ${hosts.join(", ")}.`,
+      message: `deft agent hooks live probe passed allow/deny fixtures for ${hosts.join(", ")}.${shadowNote}`,
       cases: [],
       hosts: hostResults,
       durationMs: elapsedMs(started),
       commandIdentity,
+      hostCommandIdentities,
     };
   }
   const summary = failures
@@ -521,10 +673,11 @@ export function probeAgentHooksLive(
     .join("; ");
   return {
     code: 1,
-    message: `deft agent hooks live probe FAILED: ${summary}. ${liveProbeRecovery(failures)}`,
+    message: `deft agent hooks live probe FAILED: ${summary}. ${liveProbeRecovery(failures, resolved)}${shadowNote}`,
     cases: failures,
     hosts: hostResults,
     durationMs: elapsedMs(started),
     commandIdentity,
+    hostCommandIdentities,
   };
 }

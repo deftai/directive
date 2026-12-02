@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
+import { HOOK_HOSTS } from "@deftai/directive-core/hooks";
 import { afterEach, describe, expect, it } from "vitest";
 import { initGitRepo, runDeftTs } from "./gates-cli/_helpers.js";
 import { parseArgs, parseShowArgs, run } from "./policy.js";
@@ -335,6 +336,51 @@ describe("run show + set integration", async () => {
     expect(parseArgs(["set-one-pr-scope-proof", "--set", "signed"]).onePrScopeProof).toBe("signed");
   });
 
+  it("set-hook-enforcement needs --confirm, writes strict/advisory, and shows via policy:show (#7745)", async () => {
+    const r = project();
+    const initial = captureRun(["show", "--field=hookEnforcement", "--project-root", r]);
+    expect(initial.code).toBe(0);
+    expect(initial.out).toContain("plan.policy.hookEnforcement");
+    expect(initial.out).toContain("advisory");
+
+    const usage = captureRun(["set-hook-enforcement", "--project-root", r]);
+    expect(usage.code).toBe(1);
+    expect(usage.out).toContain("usage: policy set-hook-enforcement");
+
+    const dry = captureRun(["set-hook-enforcement", "--set", "strict", "--project-root", r]);
+    expect(dry.code).toBe(1);
+    expect(dry.out).toContain("--confirm");
+
+    const setStrict = captureRun([
+      "set-hook-enforcement",
+      "--set",
+      "strict",
+      "--confirm",
+      "--project-root",
+      r,
+    ]);
+    expect(setStrict.code).toBe(0);
+    expect(setStrict.out).toContain("hookEnforcement=strict");
+
+    const shown = captureRun(["show", "--field=hookEnforcement", "--project-root", r]);
+    expect(shown.code).toBe(0);
+    expect(shown.out).toContain("strict");
+
+    const setAdv = captureRun([
+      "set-hook-enforcement",
+      "--set=advisory",
+      "--confirm",
+      "--project-root",
+      r,
+    ]);
+    expect(setAdv.code).toBe(0);
+    expect(setAdv.out).toContain("hookEnforcement=advisory");
+
+    expect(parseArgs(["set-hook-enforcement", "--set", "bogus"]).error).toContain(
+      "advisory|strict",
+    );
+  });
+
   it("policy:show reports changelog.mode inline by default (#6314)", async () => {
     const r = project();
     const show = captureRun(["show", "--field=plan.policy.changelog.mode", "--project-root", r]);
@@ -547,6 +593,20 @@ describe("run show + set integration", async () => {
 
   it("disable-host-hooks requires --host", async () => {
     expect(parseArgs(["disable-host-hooks", "--confirm"]).error).toContain("--host");
+  });
+
+  it("disable-host-hooks usage and --host errors list every HOOK_HOSTS entry (#7507)", async () => {
+    const messages = [
+      parseArgs(["disable-host-hooks", "--confirm"]).error,
+      parseArgs(["disable-host-hooks", "--host", "nope", "--confirm"]).error,
+      parseArgs(["disable-host-hooks", "--host=nope", "--confirm"]).error,
+    ];
+    for (const message of messages) {
+      expect(message).toBeDefined();
+      for (const host of HOOK_HOSTS) {
+        expect(message).toContain(host);
+      }
+    }
   });
 
   it("disable-host-hooks ignores a stray go-task -- separator", async () => {

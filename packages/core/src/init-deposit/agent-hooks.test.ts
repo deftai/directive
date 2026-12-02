@@ -60,10 +60,10 @@ import {
   writeAgentHookDeposit,
 } from "./agent-hooks.js";
 import {
+  agyHookCommand,
   hostHookEntryPrefix,
   hostHookEntryText,
   hostHookOuterFileName,
-  hostHookOuterSha8,
   hostHookOuterSource,
   isManagedAgyHookEntry,
 } from "./host-hook-outer.js";
@@ -102,7 +102,7 @@ function writeProjectDefinition(root: string, hostHooks: Record<string, boolean>
 }
 
 function expectedOuterCmd(host: "claude" | "grok" | "cursor" | "codex", event: string): string {
-  return `${hostHookEntryPrefix(host, hostHookOuterSha8())} --host ${host} --event ${event}`;
+  return `${hostHookEntryPrefix(host)} --host ${host} --event ${event}`;
 }
 
 /** Text form of every hook entry in a host config (no-shell entries included). */
@@ -291,11 +291,7 @@ describe("writeAgentHookDeposit", () => {
     expect(sessionCommands.every((cmd) => !isGrokWrapperCommand(cmd))).toBe(true);
     // #5994: live deposit no longer writes the legacy .sh wrapper.
     expect(existsSync(join(root, GROK_PRETOOLUSE_WRAPPER_REL_PATH))).toBe(false);
-    expect(
-      readdirSync(join(root, ".grok/hooks")).some(
-        (f) => f.startsWith("deft-hook-") && f.endsWith(".mjs"),
-      ),
-    ).toBe(true);
+    expect(readdirSync(join(root, ".grok/hooks")).some((f) => f === "deft-hook.mjs")).toBe(true);
     expect(readFileSync(join(root, ".cursor/hooks.json"), "utf8")).toContain(
       "--host cursor --event tool.before",
     );
@@ -609,7 +605,7 @@ describe("writeAgentHookDeposit", () => {
       expect(deposit.split(DIRECT_WRITE_HOOK_MATCHER)).toHaveLength(2);
       expect(
         entryTexts(join(root, path)).some((text) =>
-          /node (?:-e <locator> -- )?\S*deft-hook-[a-f0-9]{8}\.mjs --host/.test(text),
+          /node (?:-e <locator> -- )?\S*deft-hook\.mjs --host/.test(text),
         ),
       ).toBe(true);
       expect(deposit).not.toContain("deft-pretooluse-wrapper.sh");
@@ -1527,8 +1523,7 @@ describe("agy deposit, activation gate and doctor (#7347)", () => {
     writeFileSync(join(root, HOOKS), `${JSON.stringify(hooks, null, 2)}\n`);
   }
 
-  const outerPath = (root: string): string =>
-    join(root, ".agents", hostHookOuterFileName(hostHookOuterSha8()));
+  const outerPath = (root: string): string => join(root, ".agents", hostHookOuterFileName());
 
   /** The real deposited outer, run the way agy runs it: cwd `.agents/`, payload on stdin. */
   function runDepositedOuter(root: string): { decision: string; reason: string; reached: boolean } {
@@ -1540,7 +1535,7 @@ describe("agy deposit, activation gate and doctor (#7347)", () => {
     );
     const result = spawnSync(
       process.execPath,
-      [hostHookOuterFileName(hostHookOuterSha8()), "--host", "agy", "--event", "tool.before"],
+      [hostHookOuterFileName(), "--host", "agy", "--event", "tool.before"],
       {
         cwd: join(root, ".agents"),
         encoding: "utf8",
@@ -1570,7 +1565,7 @@ describe("agy deposit, activation gate and doctor (#7347)", () => {
     expect(hooks["aaaa-user"]).toEqual(PRE);
     expect(isManagedAgyHookEntry(hooks[AGY_DIRECTIVE_HOOK_NAME])).toBe(true);
     expect(JSON.stringify(hooks[AGY_DIRECTIVE_HOOK_NAME])).toContain(
-      `node ${hostHookOuterFileName(hostHookOuterSha8())} --host agy --event tool.before`,
+      JSON.stringify(agyHookCommand("tool.before")),
     );
     expect(existsSync(outerPath(root))).toBe(true);
     expect(inspectAgentHookDeposit(root).find((entry) => entry.host === "agy")?.status).toBe(

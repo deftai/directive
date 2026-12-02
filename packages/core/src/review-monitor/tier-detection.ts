@@ -1,9 +1,13 @@
+import { detectDeclaredIdentityHosts } from "../session/host-session-owner.js";
 import { MONITORING_TIER_1, MONITORING_TIER_2, MONITORING_TIER_3 } from "./constants.js";
 import type { HostCapabilityStamp } from "./host-capability-stamp.js";
 import {
   mergeHostCapabilityStampIntoEnviron,
   readHostCapabilityStamp,
 } from "./host-capability-stamp.js";
+
+/** Descriptor for an Antigravity-only session with no Tier-1/2 proof (#7547). */
+export const ANTIGRAVITY_DESCRIPTOR = "antigravity";
 
 const TRUTHY = new Set(["1", "true", "yes", "on"]);
 
@@ -193,8 +197,41 @@ export function probeMonitoringTier(
   } else if (typeof options.projectRoot === "string" && options.projectRoot.trim().length > 0) {
     stamp = readHostCapabilityStamp(options.projectRoot, { environ });
   }
-  const effective = mergeHostCapabilityStampIntoEnviron(environ, stamp);
+  const hosts = detectDeclaredIdentityHosts(environ);
+  if (hosts.length === 1 && hosts[0] === "agy") {
+    // Antigravity-only (#7547): drop Directive Tier-1 flags and any unbound stamp, keep a stamp
+    // bound to this session, then run today's override-then-natural logic unchanged.
+    const boundStamp = stamp !== null && stamp.host_session_id !== null ? stamp : null;
+    const agyEffective = mergeHostCapabilityStampIntoEnviron(
+      stripDirectiveTier1Flags(environ),
+      boundStamp,
+    );
+    const result = probeOverrideThenNatural(agyEffective);
+    if (result.descriptor === "generic-terminal") {
+      return { tier: MONITORING_TIER_3, primitive: null, descriptor: ANTIGRAVITY_DESCRIPTOR };
+    }
+    return result;
+  }
 
+  return probeOverrideThenNatural(mergeHostCapabilityStampIntoEnviron(environ, stamp));
+}
+
+/**
+ * Directive Tier-1 flag keys (DEFT_PROBE_* / DEFT_HAS_*) that probeNaturalTier maps to a Tier-1
+ * primitive. DEFT_HAS_AUTO_REINVOKE is the Tier-2 signal and is kept (#7547).
+ */
+function stripDirectiveTier1Flags(environ: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const next: NodeJS.ProcessEnv = { ...environ };
+  for (const key of Object.keys(next)) {
+    const flag = key.startsWith("DEFT_PROBE_") || key.startsWith("DEFT_HAS_");
+    if (flag && key !== "DEFT_HAS_AUTO_REINVOKE") {
+      delete next[key];
+    }
+  }
+  return next;
+}
+
+function probeOverrideThenNatural(effective: NodeJS.ProcessEnv): MonitoringTierProbe {
   const override = probeOverride(effective);
   if (override !== null) {
     if (override.descriptor === OVERRIDE_TIER3_DESCRIPTOR) {
@@ -206,7 +243,6 @@ export function probeMonitoringTier(
     }
     return override;
   }
-
   return probeNaturalTier(effective);
 }
 

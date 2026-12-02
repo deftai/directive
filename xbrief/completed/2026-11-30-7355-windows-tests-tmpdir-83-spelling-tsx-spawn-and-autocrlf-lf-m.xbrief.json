@@ -1,0 +1,811 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7355",
+    "updated": "2026-11-30T22:09:53Z"
+  },
+  "plan": {
+    "title": "Windows tests: tmpdir 8.3 spelling, tsx spawn, and autocrlf LF mismatch",
+    "status": "completed",
+    "narratives": {
+      "Description": "Canonicalize Windows worker TEMP/TMP in vitest.config.ts so nightly windows-latest runs stop failing 8.3 short-path assertions across 15 test files and absorbed #7202. Also harden occupancy.test.ts worktree cleanup against alias spellings, spawn tsx via process.execPath and tsx/cli in wave2q-gen-rebuild-session.test.ts, and pin core.autocrlf false in dispatcher-story-binding.test.ts.",
+      "UserStory": "As a Directive maintainer running Windows nightly CI, I want test workers and fixtures to use canonical Windows temp paths, cross-platform tsx spawning, safe worktree cleanup, and LF-pinned fixture config, so that the 17 Windows test-harness suites pass reliably without false negatives.",
+      "ImplementationPlan": "1. Add a win32 branch to testEnvironment in vitest.config.ts setting TEMP and TMP to realpathSync.native(tmpdir()) and update xbrief/evaluator-surface-disposition.json disclosure. 2. Add packages/core/src/vitest-runner/win32-tmpdir-canonical.test.ts asserting worker tmpdir() matches its native realpath on win32 and darwin. 3. Verify absorbed #7202 expectations stay aligned with git toplevel spelling without changing product resolveOccupancyLeaseRoot. 4. Update packages/core/src/session/occupancy.test.ts pruneExtraWorktrees to never remove porcelain block 0 and also skip sameWorktreePath(wt, root), plus add an ephemeral-repo alias cleanup regression. 5. Update packages/runtime/src/wave2q-gen-rebuild-session.test.ts to spawn process.execPath with fileURLToPath(import.meta.resolve('tsx/cli')) and reject on child error events. 6. Pin git config core.autocrlf false immediately after git init in packages/core/src/hooks/dispatcher-story-binding.test.ts.",
+      "Traces": "GitHub issue #7355, accepted design-critique Recut-1 comment 7172178098 and synthesis 7172302888; absorbs #7202; parent nightly tracker #7172.",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7355",
+      "Overview": "\n\n- relieves: P1 — Add a win32 branch on vitest.config.ts testEnvironment that sets TEMP and TMP to realpathSync.native(tmpdir()), mirroring the darwin TMPDIR canonicalize (#2526), so the listed 42 tmpdir fails and the open #7202 seven-file subset inherit the long spelling without a per-file helper march.\n- relieves: P1 — Add one vitest-runner fail-closed test that asserts worker tmpdir() equals realpathSync.native(tmpdir()) on win32 (and the darwin realpath form), so removal of the env branch cannot silently reopen the nightly class.\n- relieves: P1 — Absorb open #7202 into this Bound: keep resolveOccupancyLeaseRoot returning git worktreePath/toplevel spelling (no product change); fix expectations with the env canonicalize and/or samePathIdentity; close #7202 when the nightly shows its files green under this Bound.\n- relieves: P2 — In occupancy.test.ts pruneExtraWorktrees, never remove the first git worktree list --porcelain block (main worktree) and also skip any later block when sameWorktreePath(wt, root) is true, so spelling cannot move the primary into the delete path on any OS.\n- relieves: P2 — Add a focused cleanup regression that presents the primary through an alias (win32 8.3 shortSpelling or POSIX symlink) plus a real extra linked worktree and asserts the primary .git/sentinel survive while the extra worktree is removed.\n- relieves: P3 — In wave2q-gen-rebuild-session.test.ts, spawn process.execPath with fileURLToPath(import.meta.resolve(\"tsx/cli\")) argv, preserve --eval and dual-child assertions, and reject the Promise on child error events so ENOENT fails the test instead of becoming an unhandled spawn error.\n- relieves: P4 — In dispatcher-story-binding.test.ts fixture, set core.autocrlf false immediately after primary git init and before the seed commit or any worktree add/checkout that feeds the untouched-bytes master\\n assert.\n\n\n",
+      "Labels": "bug, ci-cd, test-debt, agent-experience, process, urgent, dogfood, platform:windows, design-critique:ingest-ready, framework-gap"
+    },
+    "items": [
+      {
+        "title": "relieves: P1 — Add a win32 branch on vitest.config.ts testEnvironment that sets TEMP and TMP to realpathSync.native(tmpdir()), mirroring the darwin TMPDIR canonicalize (#2526), so the listed 42 tmpdir fails and the open #7202 seven-file subset inherit the long spelling without a per-file helper march.",
+        "status": "completed",
+        "id": "clause.1",
+        "narrative": {
+          "Acceptance": "When vitest runs on win32, vitest.config.ts testEnvironment returns TEMP and TMP set to realpathSync.native(tmpdir()), mirroring the darwin TMPDIR canonicalize (#2526), so the listed 42 tmpdir tests and #7202 seven-file subset receive canonical long paths."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5beb6ef1e75d2a32496f963b5b16acd513f9b552",
+          "recorded_at": "2026-11-30T22:09:53Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "relieves: P1 — Add one vitest-runner fail-closed test that asserts worker tmpdir() equals realpathSync.native(tmpdir()) on win32 (and the darwin realpath form), so removal of the env branch cannot silently reopen the nightly class.",
+        "status": "completed",
+        "id": "clause.2",
+        "narrative": {
+          "Acceptance": "When packages/core/src/vitest-runner/win32-tmpdir-canonical.test.ts runs, it validates that worker tmpdir() equals realpathSync.native(tmpdir()) on win32 (and realpathSync(tmpdir()) on darwin) and fails if the env branch is removed."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5beb6ef1e75d2a32496f963b5b16acd513f9b552",
+          "recorded_at": "2026-11-30T22:09:53Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "relieves: P1 — Absorb open #7202 into this Bound: keep resolveOccupancyLeaseRoot returning git worktreePath/toplevel spelling (no product change); fix expectations with the env canonicalize and/or samePathIdentity; close #7202 when the nightly shows its files green under this Bound.",
+        "status": "completed",
+        "id": "clause.3",
+        "narrative": {
+          "Acceptance": "When the absorbed #7202 suites run, resolveOccupancyLeaseRoot continues returning git worktreePath/toplevel spelling with no product change and expectations pass under canonicalized TEMP/TMP or samePathIdentity."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5beb6ef1e75d2a32496f963b5b16acd513f9b552",
+          "recorded_at": "2026-11-30T22:09:53Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "relieves: P2 — In occupancy.test.ts pruneExtraWorktrees, never remove the first git worktree list --porcelain block (main worktree) and also skip any later block when sameWorktreePath(wt, root) is true, so spelling cannot move the primary into the delete path on any OS.",
+        "status": "completed",
+        "id": "clause.4",
+        "narrative": {
+          "Acceptance": "When occupancy.test.ts pruneExtraWorktrees executes, it blocks removal of porcelain block 0 (main worktree) and skips any later block where sameWorktreePath(wt, root) returns true."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5beb6ef1e75d2a32496f963b5b16acd513f9b552",
+          "recorded_at": "2026-11-30T22:09:53Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "relieves: P2 — Add a focused cleanup regression that presents the primary through an alias (win32 8.3 shortSpelling or POSIX symlink) plus a real extra linked worktree and asserts the primary .git/sentinel survive while the extra worktree is removed.",
+        "status": "completed",
+        "id": "clause.5",
+        "narrative": {
+          "Acceptance": "When the ephemeral-repo alias cleanup regression runs in occupancy.test.ts, it validates that the primary .git and sentinel survive while the extra linked worktree is deleted."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5beb6ef1e75d2a32496f963b5b16acd513f9b552",
+          "recorded_at": "2026-11-30T22:09:53Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "relieves: P3 — In wave2q-gen-rebuild-session.test.ts, spawn process.execPath with fileURLToPath(import.meta.resolve(\"tsx/cli\")) argv, preserve --eval and dual-child assertions, and reject the Promise on child error events so ENOENT fails the test instead of becoming an unhandled spawn error.",
+        "status": "completed",
+        "id": "clause.6",
+        "narrative": {
+          "Acceptance": "When wave2q-gen-rebuild-session.test.ts runs on Windows, it spawns process.execPath with tsx/cli argv, validates dual-child readiness/JSON assertions, and rejects the Promise on child error events."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5beb6ef1e75d2a32496f963b5b16acd513f9b552",
+          "recorded_at": "2026-11-30T22:09:53Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "relieves: P4 — In dispatcher-story-binding.test.ts fixture, set core.autocrlf false immediately after primary git init and before the seed commit or any worktree add/checkout that feeds the untouched-bytes master\\n assert.",
+        "status": "completed",
+        "id": "clause.7",
+        "narrative": {
+          "Acceptance": "When dispatcher-story-binding.test.ts runs under core.autocrlf=true, the fixture updates repo-local core.autocrlf to false before the seed commit and worktree checkout so the untouched-bytes master\\n assertion passes."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "5beb6ef1e75d2a32496f963b5b16acd513f9b552",
+          "recorded_at": "2026-11-30T22:09:53Z",
+          "recorded_by": "scope:complete"
+        }
+      }
+    ],
+    "tags": [
+      "bug",
+      "ci-cd",
+      "test-debt",
+      "agent-experience",
+      "process",
+      "urgent",
+      "dogfood",
+      "platform:windows",
+      "design-critique:ingest-ready",
+      "framework-gap"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7355",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7355: Windows tests: tmpdir 8.3 spelling, tsx spawn, and autocrlf LF mismatch"
+      }
+    ],
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per harvested lean item (7), in list order (#6333)",
+      "sentences": [
+        "relieves: P1 — Add a win32 branch on vitest.config.ts testEnvironment that sets TEMP and TMP to realpathSync.native(tmpdir()), mirroring the darwin TMPDIR canonicalize (#2526), so the listed 42 tmpdir fails and the open #7202 seven-file subset inherit the long spelling without a per-file helper march.",
+        "relieves: P1 — Add one vitest-runner fail-closed test that asserts worker tmpdir() equals realpathSync.native(tmpdir()) on win32 (and the darwin realpath form), so removal of the env branch cannot silently reopen the nightly class.",
+        "relieves: P1 — Absorb open #7202 into this Bound: keep resolveOccupancyLeaseRoot returning git worktreePath/toplevel spelling (no product change); fix expectations with the env canonicalize and/or samePathIdentity; close #7202 when the nightly shows its files green under this Bound.",
+        "relieves: P2 — In occupancy.test.ts pruneExtraWorktrees, never remove the first git worktree list --porcelain block (main worktree) and also skip any later block when sameWorktreePath(wt, root) is true, so spelling cannot move the primary into the delete path on any OS.",
+        "relieves: P2 — Add a focused cleanup regression that presents the primary through an alias (win32 8.3 shortSpelling or POSIX symlink) plus a real extra linked worktree and asserts the primary .git/sentinel survive while the extra worktree is removed.",
+        "relieves: P3 — In wave2q-gen-rebuild-session.test.ts, spawn process.execPath with fileURLToPath(import.meta.resolve(\"tsx/cli\")) argv, preserve --eval and dual-child assertions, and reject the Promise on child error events so ENOENT fails the test instead of becoming an unhandled spawn error.",
+        "relieves: P4 — In dispatcher-story-binding.test.ts fixture, set core.autocrlf false immediately after primary git init and before the seed commit or any worktree add/checkout that feeds the untouched-bytes master\\n assert."
+      ],
+      "admitted_source_sentences": [
+        "relieves: P1 — Add a win32 branch on vitest.config.ts testEnvironment that sets TEMP and TMP to realpathSync.native(tmpdir()), mirroring the darwin TMPDIR canonicalize (#2526), so the listed 42 tmpdir fails and the open #7202 seven-file subset inherit the long spelling without a per-file helper march.",
+        "relieves: P1 — Add one vitest-runner fail-closed test that asserts worker tmpdir() equals realpathSync.native(tmpdir()) on win32 (and the darwin realpath form), so removal of the env branch cannot silently reopen the nightly class.",
+        "relieves: P1 — Absorb open #7202 into this Bound: keep resolveOccupancyLeaseRoot returning git worktreePath/toplevel spelling (no product change); fix expectations with the env canonicalize and/or samePathIdentity; close #7202 when the nightly shows its files green under this Bound.",
+        "relieves: P2 — In occupancy.test.ts pruneExtraWorktrees, never remove the first git worktree list --porcelain block (main worktree) and also skip any later block when sameWorktreePath(wt, root) is true, so spelling cannot move the primary into the delete path on any OS.",
+        "relieves: P2 — Add a focused cleanup regression that presents the primary through an alias (win32 8.3 shortSpelling or POSIX symlink) plus a real extra linked worktree and asserts the primary .git/sentinel survive while the extra worktree is removed.",
+        "relieves: P3 — In wave2q-gen-rebuild-session.test.ts, spawn process.execPath with fileURLToPath(import.meta.resolve(\"tsx/cli\")) argv, preserve --eval and dual-child assertions, and reject the Promise on child error events so ENOENT fails the test instead of becoming an unhandled spawn error.",
+        "relieves: P4 — In dispatcher-story-binding.test.ts fixture, set core.autocrlf false immediately after primary git init and before the seed commit or any worktree add/checkout that feeds the untouched-bytes master\\n assert."
+      ],
+      "admitted_source_digest": "72ae47941db6a79700f858dd4bb24dbd24fb56629a73442e6c1f6cb58f4d832f",
+      "clauses": [
+        {
+          "id": 1,
+          "text": "relieves: P1 — Add a win32 branch on vitest.config.ts testEnvironment that sets TEMP and TMP to realpathSync.native(tmpdir()), mirroring the darwin TMPDIR canonicalize (#2526), so the listed 42 tmpdir fails and the open #7202 seven-file subset inherit the long spelling without a per-file helper march.",
+          "artifact_path": "vitest.config.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "relieves: P1 — Add one vitest-runner fail-closed test that asserts worker tmpdir() equals realpathSync.native(tmpdir()) on win32 (and the darwin realpath form), so removal of the env branch cannot silently reopen the nightly class.",
+          "artifact_path": "packages/core/src/vitest-runner/win32-tmpdir-canonical.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "relieves: P1 — Absorb open #7202 into this Bound: keep resolveOccupancyLeaseRoot returning git worktreePath/toplevel spelling (no product change); fix expectations with the env canonicalize and/or samePathIdentity; close #7202 when the nightly shows its files green under this Bound.",
+          "artifact_path": "packages/runtime/src/occupancy-release.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "relieves: P2 — In occupancy.test.ts pruneExtraWorktrees, never remove the first git worktree list --porcelain block (main worktree) and also skip any later block when sameWorktreePath(wt, root) is true, so spelling cannot move the primary into the delete path on any OS.",
+          "artifact_path": "packages/core/src/session/occupancy.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "relieves: P2 — Add a focused cleanup regression that presents the primary through an alias (win32 8.3 shortSpelling or POSIX symlink) plus a real extra linked worktree and asserts the primary .git/sentinel survive while the extra worktree is removed.",
+          "artifact_path": "packages/core/src/session/occupancy.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 6,
+          "text": "relieves: P3 — In wave2q-gen-rebuild-session.test.ts, spawn process.execPath with fileURLToPath(import.meta.resolve(\"tsx/cli\")) argv, preserve --eval and dual-child assertions, and reject the Promise on child error events so ENOENT fails the test instead of becoming an unhandled spawn error.",
+          "artifact_path": "packages/runtime/src/wave2q-gen-rebuild-session.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 7,
+          "text": "relieves: P4 — In dispatcher-story-binding.test.ts fixture, set core.autocrlf false immediately after primary git init and before the seed commit or any worktree add/checkout that feeds the untouched-bytes master\\n assert.",
+          "artifact_path": "packages/core/src/hooks/dispatcher-story-binding.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "issueCommentThread": [
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: parent\n```\n\nLean: Prefer-A (draft)\nTarget-digest: sha256:d4c48e70c6b83bb3169008638d88dfa8a02b1f5060a43cb9af6b77c65e2eeaee\nconflict_group: windows-nightly-tmpdir-tsx-autocrlf-test-harness\nspend-recommend: N≥3\nspend: N≥3\nspend-ask: resolved\narc-mode: no-ingest\nyolo-standing: on\nmateriality-bar: open\ndest: .deft-scratch/worktrees/arc-7355\ndispatch-sha: 36da82a1c48cf66d3791c71a3a9a50e9298d54c4\nREST github_issue_id: 6611596668\nKISS ceiling: #5783 Prefer-A Bound 6280270826 (Thin Fail-Closed #3265 / writing-bar #3368)\n\n## In plain English\n\nWindows nightly stays red for test-harness reasons after #7200 fixed product path identity. On the runner, os.tmpdir() is often the 8.3 spelling (RUNNER~1) while git and product return runneradmin, so tests that assert resolve(root) from mkdtempSync fail even when the product is right. Two more runner-only holes: spawning node_modules/.bin/tsx (ENOENT; wrapper is tsx.cmd) and asserting LF file text under core.autocrlf=true. Prefer-A stays in the test harness: one shared canonical temp helper for the listed fixtures (absorbs open #7202), path-identity prune in occupancy.test.ts, execPath+tsx/cli spawn, and LF-normalized (or fixture-pinned autocrlf=false) compare. Product canonicalPathIdentity and open-umbrella-warning stay out of scope.\n\n## Draft remedy sketch\n\n1. Add one shared test helper that returns realpathSync.native(mkdtempSync(join(tmpdir(), ...))) and use it (or samePathIdentity / canonicalPathIdentity compares) in the 15 listed files covering the 42 tmpdir fails; include the 7-file #7202 subset.\n2. In occupancy.test.ts pruneExtraWorktrees, compare with samePathIdentity (or equivalent) so 8.3 vs long of the same root is not treated as a foreign worktree and the shared fixture .git is not deleted.\n3. In wave2q-gen-rebuild-session.test.ts, spawn process.execPath with the tsx/cli entry; do not exec node_modules/.bin/tsx directly.\n4. In dispatcher-story-binding.test.ts, LF-normalize before compare or pin core.autocrlf=false in the fixture so the master\\n assertion holds under runner default autocrlf=true.\n5. Keep-outs: product canonicalPathIdentity sites (#7200 / #7172 product split); open-umbrella-warning.test.ts (#7336 / #7252 / #7265).\n\n## Reject list (draft)\n\n- Changing product path-identity call sites in this ticket\n- platform.skip / soft-skip of the failing Windows tests\n- Per-file ad-hoc tmpdir fixes without a shared canonical helper for the listed class\n- Taking open-umbrella-warning or #7265 classify work into this Bound\n- Closing #7202 without absorbing its fixture list into Prefer-A\n\nFiled for @MScottAdams\n\n",
+          "id": 7171830208,
+          "html_url": "https://github.com/deftai/directive/issues/7355#issuecomment-7171830208",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:06:32Z",
+          "updated_at": "2026-11-25T19:06:32Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: triage\n```\n\ndesign-critique: warranted, because Windows nightly red is a mechanism-shaped test-harness gap (8.3 tmpdir string compares, tsx.cmd spawn, autocrlf LF) after product path-identity shipped in #7200 — not prose triage.\nmechanism-shaped: true\nrefutation-target: raw resolve(root) / mkdtempSync(tmpdir()) string equality and direct .bin/tsx spawn are sufficient on windows-latest after #7200\ncharter: refutation\nspend-recommend: N≥3\nspend: N≥3\nspend-ask: resolved\narc-mode: no-ingest\nyolo-standing: on\nmateriality-bar: open\nTarget-kind: issue\nCeiling-kind: comment-id\ndest: .deft-scratch/worktrees/arc-7355\ndispatch-sha: 36da82a1c48cf66d3791c71a3a9a50e9298d54c4\nverification-path: pin-read git show 36da82a1c48cf66d3791c71a3a9a50e9298d54c4: (dest cwd-without-occupy for on-pin file reads)\ndual-stop-reserved: yes\nKISS ceiling: #5783 Prefer-A Bound 6280270826\n\npain:\n- P1\n- P2\n- P3\n- P4\n\n## Stop 1 — Gate\n\n- P1 — Observed: 15 test files / 42 fails assert resolve(root) from os.tmpdir() 8.3 (RUNNER~1) while product/git return runneradmin long path (nightly run 45567895904). Open #7202 covers a 7-file subset of this class.\n- P2 — Mechanism: occupancy.test.ts pruneExtraWorktrees uses wt === resolve(root), so cleanup can delete the shared fixture .git when spellings diverge (tests [75]-[78]).\n- P3 — Runner: wave2q-gen-rebuild-session.test.ts spawns node_modules/.bin/tsx → ENOENT on Windows (tsx.cmd); AC8.7 timeout + unhandled errors.\n- P4 — Runner: dispatcher-story-binding.test.ts:362 expects master\\n under core.autocrlf=true and reads master\\r\\n.\n\n## Charter / spend\n\ncharter: refutation (against raw tmpdir string equality + .bin/tsx spawn as sufficient on windows-latest)\nspend: N≥3 (open remedy space on shared helper vs per-file, prune identity API, LF-normalize vs autocrlf pin; high blast on nightly proof of #7172)\n\nFiled for @MScottAdams\n\n",
+          "id": 7171830659,
+          "html_url": "https://github.com/deftai/directive/issues/7355#issuecomment-7171830659",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:06:34Z",
+          "updated_at": "2026-11-25T19:06:34Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: parent\n```\n\npanel-deposit\nround: 1\nsiblings: 3\nseat-families: claude,codex,grok\ninput-ceiling: 7171837809\ndispatch-sha: 36da82a1c48cf66d3791c71a3a9a50e9298d54c4\ndest: .deft-scratch/worktrees/arc-7355\nspend: N≥3\nspend-ask: resolved\narc-mode: no-ingest\nyolo-standing: on\nverification-path: pin-read git show 36da82a1c48cf66d3791c71a3a9a50e9298d54c4: (dest cwd-without-occupy for on-pin file reads)\ndual-stop-reserved: yes\nKISS ceiling: #5783 Prefer-A Bound 6280270826\n\nRound-1 input ceiling includes Prefer-A draft 7171830208 and Stop 1 7171830659; critics MUST NOT read comments after this deposit once its id is PATCHed onto input-ceiling.\n\nFiled for @MScottAdams\n\n",
+          "id": 7171837809,
+          "html_url": "https://github.com/deftai/directive/issues/7355#issuecomment-7171837809",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:06:53Z",
+          "updated_at": "2026-11-25T19:06:54Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-5.1-codex\n```quarantined\nrole: critic\n```\n\naudit-targets: none\n\n## Verdict\n\nThe Stop 1 sufficiency claim is refuted by the pinned source. Prefer-A is the right scope, with the small sharpenings below. Product path-identity changes and open-umbrella-warning remain excluded.\n\nVerification: git show at 36da82a1c48cf66d3791c71a3a9a50e9298d54c4; issue body and comments through 7171837809 only. This is source verification, not a rerun of nightly or independent confirmation of the 42/44 failure counts. The model line is the dispatch-provided seat label.\n\n### F1 — sharpens-framing: canonicalize fixture creation, keep assertions discriminating (P1)\n\nEvidence: session/git.ts already exports canonicalPathIdentity and samePathIdentity; the latter deliberately returns false for unequal POSIX spellings and adds no equality when canonicalization fails. Native temp creation already appears in dispatcher-outside-every-checkout.test.ts:41, outside-every-checkout.test.ts:38 and path-identity.test.ts:118. The draft's choice between canonical fixture roots and identity assertions is therefore consequential: converting every assertion to the same product helper can let a product output-spelling regression pass against its own oracle.\n\nDisposition: choose one test-only native temp-root helper and keep exact output assertions where output spelling is the contract. Do not turn explicitly alias-testing fixtures into canonical-input-only tests. Absorb the #7202 fixture list into the same migration inventory, de-duplicated against the 15 files in this issue. The permitted snapshot calls #7202 a seven-file subset but does not enumerate it; I did not independently verify that membership and would not claim that ticket covered from the count alone.\n\n### F2 — sharpens-framing: prove cleanup preserves the primary worktree (P2)\n\nEvidence: occupancy.test.ts pruneExtraWorktrees compares wt === primary, then tries git worktree remove, and on failure recursively rmSync(wt). Thus a false non-match can delete the primary fixture directory, not merely produce a bad assertion. samePathIdentity already exists; no new product identity mechanism is needed.\n\nDisposition: retain the draft's explicit identity guard even after root creation is canonicalized. Add a focused cleanup regression presenting the primary through an alias and a real extra linked worktree; assert the primary .git and sentinel survive while the extra worktree is removed. An unresolved identity must not authorize recursive fallback removal of an unproven target: fail cleanup visibly instead. This is the relevant shared-state/worktree lens, confined to the test cleanup routine.\n\n### F3 — sharpens-framing: resolve the CLI entry and reject spawn errors (P3)\n\nEvidence: wave2q-gen-rebuild-session.test.ts:21 names .bin/tsx; spawnSelfComplete passes it directly to spawn and subscribes to close but not error. Existing occupancy-stress.test.ts:55 uses fileURLToPath(import.meta.resolve(\"tsx/cli\")), process.execPath and child.once(\"error\", reject).\n\nDisposition: reuse that invocation pattern, preserving --eval, the two concurrent children and their exit/status assertions. Add the error handler to make launch failure a rejected test promise rather than an unhandled event. A .cmd suffix alone is not the proposed remedy; do not add shell:true or interpolate the eval source into a shell command. Explicit argv also avoids an unnecessary shell interpretation boundary for fixture paths and script text.\n\n### F4 — sharpens-framing: normalize only the incidental worktree-text assertion (P4)\n\nEvidence: dispatcher-story-binding.test.ts's final case first proves an allowed merge, stages --chmod=+x, then proves prospective-scope-cover-deny; only its final readFileSync assertion expects master\\n. The test's subject is staged mode, not checkout EOL policy.\n\nDisposition: replace CRLF with LF only for that final text comparison. Preserve the mode change and deny assertion. This is narrower than changing Git configuration for the entire fixture and still exercises the runner's autocrlf=true environment.\n\n## Bound remedy\n\n1. One shared test-only helper returns realpathSync.native(mkdtempSync(join(tmpdir(), prefix))); migrate the 15-file inventory plus the explicit #7202 list, retaining intentional alias inputs and exact output expectations.\n2. Reuse existing identity comparison in occupancy cleanup; require positive target identification before destructive fallback and prove primary survival plus extra-worktree removal.\n3. Resolve tsx/cli to a filesystem path, spawn it with process.execPath and argv, and reject child error events.\n4. LF-normalize the single incidental story-binding text assertion; retain mode and verdict checks.\n\nRun the affected suites on Windows with a verified short-path temp parent and autocrlf=true, plus Linux regression coverage. Ordinary long-path success alone does not establish P1/P2 relief. Do not globally rewrite TEMP/TMP or skip the affected suites to obtain green.\n\n## Road not taken\n\nPer-assertion identity comparisons are a plausible smaller patch and useful where identity itself is the assertion. They lose here as the blanket remedy because fixture creation is the shared cause and exact returned spelling is sometimes what must be tested. I would reverse that choice for a fixture whose purpose is specifically to submit an alias and verify identity handling. Pinning autocrlf=false is also defensible for a byte-sensitive fixture; this mode-focused case does not need it.\n\nFiled for @MScottAdams\r\n\n",
+          "id": 7171978785,
+          "html_url": "https://github.com/deftai/directive/issues/7355#issuecomment-7171978785",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:12:58Z",
+          "updated_at": "2026-11-25T19:12:58Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus\n```quarantined\nrole: critic\n```\n\naudit-targets: none\ncharter: refutation\nround: 1\ndispatch-sha: 36da82a1c48cf66d3791c71a3a9a50e9298d54c4\ninput-ceiling: 7171837809\n\n## Verdict\n\nThe refutation target holds: raw `resolve(root)` string equality from `mkdtempSync(tmpdir())` and a direct `.bin/tsx` spawn are **not** sufficient on `windows-latest`. Prefer-A binds, but Step 1 should use a mechanism that already exists in this repo, not a new helper across 15 files.\n\n## Re-verified anchors (pin-read at dispatch-sha)\n\n- `packages/core/src/session/occupancy.test.ts:138-160`: `pruneExtraWorktrees` sets `primary = resolve(root)` and skips only when `wt === primary`. Otherwise it runs `worktree remove --force` and, on failure, `rmSync(wt)`. When the spellings differ, the primary is treated as foreign. P2 is confirmed.\n- `packages/runtime/src/wave2q-gen-rebuild-session.test.ts:21,95`: `TSX = join(REPO_ROOT, \"node_modules\", \".bin\", \"tsx\")` is passed to `spawn(TSX, ...)` with no shell. P3 is confirmed. This is the only test with that pattern.\n- `packages/core/src/hooks/dispatcher-story-binding.test.ts:117,362`: `git init -q -b master` with no `core.autocrlf` pin, then `readFileSync(...).toBe(\"master\\n\")`. P4 is confirmed.\n- `vitest.config.ts:8-12,283`: `testEnvironment = darwin ? { TMPDIR: realpathSync(tmpdir()) } : undefined` is passed to `test.env`. This is the #2526 fix for the same class on macOS (`/var` vs `/private/var`). There is no win32 branch.\n\n## Findings\n\n**F1: `sharpens-framing`. Step 1 should be one line in `vitest.config.ts`, not a 15-file helper.**\n- Evidence: `vitest.config.ts:11-12` already gives test workers a canonical temp root on darwin (#2526). On win32, `os.tmpdir()` reads `TEMP`/`TMP` on every call, so setting `TEMP` and `TMP` to `realpathSync.native(tmpdir())` in that same `testEnvironment` makes every `mkdtempSync(join(tmpdir(), ...))` return the long `runneradmin` spelling. This covers the 15 listed files, the #7202 subset, child processes that inherit the env, and future tests.\n- Failure mode of the draft: a per-file helper covers only the files that adopt it. The next test that calls `mkdtempSync(tmpdir())` turns the nightly red again. A helper in the parent also cannot change what `tmpdir()` returns in a spawned child.\n- Disposition consequence: Bound Step 1 becomes a win32 branch on the existing `testEnvironment`. #7202 is absorbed with no per-file edits: close it once the nightly shows its 7 files green. The reject-list line \"per-file ad-hoc fixes without a shared helper\" remains true, because the config is the shared mechanism. Rewrite the AC from \"15 files canonicalize\" to \"these 42 tests pass when the runner `TEMP` is 8.3\".\n\n**F2: `sharpens-framing`. Add one fail-closed guard for F1.**\n- Evidence: neither the issue nor the draft has a check that fails if the win32 env branch is removed. The darwin branch has none either.\n- Failure mode: someone removes or narrows the branch, and the result shows up only as about 42 unrelated-looking reds in the next nightly.\n- Disposition consequence: add one test in `packages/core/src/vitest-runner/` asserting `tmpdir() === realpathSync.native(tmpdir())` inside a worker on win32 (on darwin, `realpathSync`). This is the single check that Thin Fail-Closed (#3265) asks for.\n\n**F3: `sharpens-framing`. Use `sameWorktreePath` in `pruneExtraWorktrees` anyway (P2).**\n- Evidence: `packages/core/src/session/git.ts:296` already exports `sameWorktreePath`: resolve, win32 case fold, plus #7200 physical identity. After F1, `primary` and git's listing agree, so the raw `===` would pass. But this compare guards a destructive path (`--force` remove, then `rmSync`).\n- Failure mode: any remaining drift in spelling (case, junction, a test that overrides `TEMP`) deletes the shared fixture checkout and causes cascading failures ([76]-class) that hide the real cause.\n- Disposition consequence: keep Step 2, but name `sameWorktreePath`, not raw `samePathIdentity`. With its default strict `sameUnder`, `samePathIdentity` loses the case fold that every local copy had before #7200. This is a test-only edit, so the product keep-out is not affected.\n\n**F4: `sharpens-framing`. P4: pin the fixture. Do not normalize the assertion.**\n- Evidence: line 362 checks that the merge left the working-tree bytes of `packages/b/y.ts` untouched. LF-normalizing the read weakens that check. `dispatcher-story-binding.test.ts:117` is the one `git init` for the primary, and `wtA` is a linked worktree that shares that config.\n- Failure mode: with normalize, a future regression that rewrites the file with CRLF passes silently.\n- Disposition consequence: Step 4 becomes \"after `git init` at line 117, `git config core.autocrlf false`\". Remove the \"or LF-normalize\" option from the Bound and the AC.\n\n**F5: `footnote`.** P3 has an in-repo pattern: `fileURLToPath(import.meta.resolve(\"tsx/cli\"))` with `process.execPath` (`packages/core/src/scope/transition.concurrency.test.ts:35`, `session/occupancy-stress.test.ts:55`, and 2 others). Step 3 should reuse that exact form.\n\n**F6: `footnote`.** Ten test files already use inline `realpathSync.native(mkdtempSync(...))`. After F1 they are redundant but harmless. Do not change them in this ticket.\n\n```quarantined\n## Bound remedy (proposed)\n\n1. `vitest.config.ts`: add a win32 branch to `testEnvironment`: `{ TEMP: t, TMP: t }` where `t = realpathSync.native(tmpdir())`. Absorbs #7202.\n2. Add one vitest-runner test asserting that worker `tmpdir()` equals its native realpath on win32 and darwin.\n3. `occupancy.test.ts` `pruneExtraWorktrees`: skip the primary when `sameWorktreePath(wt, root)` is true.\n4. `wave2q-gen-rebuild-session.test.ts`: `spawn(process.execPath, [tsxCli, \"--eval\", ...])` with `tsxCli = fileURLToPath(import.meta.resolve(\"tsx/cli\"))`.\n5. `dispatcher-story-binding.test.ts`: `git config core.autocrlf false` after the primary `git init`.\n\nKeep-outs are unchanged: product `canonicalPathIdentity` sites (#7200) and `open-umbrella-warning.test.ts` (#7336 / #7252 / #7265).\n\n```\n## Road not taken / steelman\n\n- Per-file shared helper (the draft): explicit at each call site and independent of the vitest config. It would win if some of the 42 failures get their 8.3 path from somewhere other than `tmpdir()`, such as `USERPROFILE` or a hard-coded runner path. In that case F1 leaves reds. **Flip condition:** a Windows run with F1 applied still shows `RUNNER~1` in any of the listed files. Then add the helper only for those files.\n- Global `GIT_CONFIG_COUNT`/`core.autocrlf=false` in `testEnvironment` for P4: rejected. About 20 test files use `autocrlf`, and some (for example `init-deposit/gitattributes-framework-source.test.ts`) may depend on the runner default. A global pin would mask them. The fix is per fixture.\n\nFiled for @MScottAdams\n\n",
+          "id": 7172004303,
+          "html_url": "https://github.com/deftai/directive/issues/7355#issuecomment-7172004303",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:13:59Z",
+          "updated_at": "2026-11-25T19:13:59Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: critic\n```\n\naudit-targets: none\ncharter: refutation\nspend: N≥3\nround: 1\ndispatch-sha: 36da82a1c48cf66d3791c71a3a9a50e9298d54c4\nid-ceiling: 7171837809\nverification-path: pin-read git show 36da82a1c48cf66d3791c71a3a9a50e9298d54c4:\nKISS ceiling: #5783 Prefer-A Bound 6280270826 (Thin Fail-Closed #3265 / writing-bar #3368)\n\n## Verdict\n\n**Refutes** the recorded target: raw `resolve(root)` / `mkdtempSync(tmpdir())` string equality and direct `node_modules/.bin/tsx` spawn are **not** sufficient on `windows-latest` after #7200. Product path-identity already returns the long / native spelling; the harness still builds and compares the 8.3 spelling, still execs the POSIX-shaped `.bin/tsx` shim, and still asserts LF bytes under runner `core.autocrlf=true`.\n\n## Re-verification (pin-read)\n\nPin `36da82a1c48cf66d3791c71a3a9a50e9298d54c4` (dest cwd-without-occupy):\n\n- **P1** — Listed fixtures still call `mkdtempSync(join(tmpdir(), …))` and later `===` / `toBe(resolve(root))` against product or `git worktree list` output. Nightly evidence (run `45567895904`) shows expected `RUNNER~1` vs received `runneradmin`. Open #7202 is the same class (7 files / 8 tests), not a separate design.\n- **P2** — `packages/core/src/session/occupancy.test.ts` local `pruneExtraWorktrees` keeps `wt === primary` after `resolve(...)`. When git lists the long spelling and the shared ritual root is still 8.3, the primary is treated as foreign and force-removed (shared `.git` loss; tests [75]–[78]). This is test-harness cleanup, not a product `canonicalPathIdentity` site.\n- **P3** — `packages/runtime/src/wave2q-gen-rebuild-session.test.ts:21` still sets `TSX = join(REPO_ROOT, \"node_modules\", \".bin\", \"tsx\")` and `spawn(TSX, …)`. On Windows the shim is `tsx.cmd` → `ENOENT`. Same tree already has the working pattern: `fileURLToPath(import.meta.resolve(\"tsx/cli\"))` + `spawn(process.execPath, [tsxCli, …])` (e.g. `transition.concurrency.test.ts`, `occupancy-stress.test.ts`).\n- **P4** — `dispatcher-story-binding.test.ts:362` asserts `readFileSync(…).toBe(\"master\\n\")` while `fixture()` never pins `core.autocrlf=false`; under runner default `true` the working tree holds `master\\r\\n`.\n\nExisting mechanism inventory (do not invent a second identity stack): `canonicalPathIdentity` / `samePathIdentity` in `packages/core/src/session/git.ts` (#7200); several fixtures already inline `realpathSync.native(mkdtempSync(...))` (`path-identity.test.ts`, `dispatcher-outside-every-checkout.test.ts`, `discover.test.ts`). Prefer-A consolidates that pattern.\n\n## Prefer-A remedy (short mechanism limbs)\n\nKeep-outs unchanged: product `canonicalPathIdentity` adoption sites; `open-umbrella-warning.test.ts` (#7336 / #7252 / #7265).\n\n1. **Shared canonical temp helper** — one module, e.g. `packages/core/src/test-support/canonical-temp-root.ts`, exporting `canonicalTempRoot(prefix): string` = `realpathSync.native(mkdtempSync(join(tmpdir(), prefix)))`. Route the 15 #7355 files **and** the 7-file #7202 list through it (absorb #7202; close #7202 with this Bound). Where an assert must tolerate divergent spellings without rebasing the fixture root, compare with `samePathIdentity` instead of `===`.\n2. **`#7202` \"preserves supplied project-root\" decision (test-only)** — `resolveOccupancyLeaseRoot` already returns git `worktreePath` / toplevel spelling (long on the runner), not the caller's raw tmpdir spelling. Keep that product behavior. Fix the failing `expect(leaseRoot).toBe(resolve(root))` class by canonical fixture roots and/or `samePathIdentity`; document in the test that lease root follows git toplevel identity, while CLI `--project-root` may stay nested for the consumer-header gate (`occupancy-release` #5544 case).\n3. **Occupancy prune (test harness)** — in `pruneExtraWorktrees`, skip when `samePathIdentity(wt, primary)` (import from `./git.js`). Do not teach product occupancy a new prune API in this Bound.\n4. **tsx spawn** — replace `.bin/tsx` with `process.execPath` + `fileURLToPath(import.meta.resolve(\"tsx/cli\"))` in `wave2q-gen-rebuild-session.test.ts` (copy the in-tree pattern; do not shell out to `tsx.cmd`).\n5. **autocrlf** — in `dispatcher-story-binding.test.ts` `fixture()`, `git config core.autocrlf false` after init (one deterministic pin for the fixture). Optional belt: LF-normalize the single `readFileSync` assert.\n\n## Findings\n\n- **sharpens-framing** — Prefer-A draft leaves the helper home unnamed. Name a single module path (`packages/core/src/test-support/canonical-temp-root.ts` or equivalent) so core + runtime fixtures share one import and #7202 cannot re-open as a second helper. Evidence: draft limb 1; #7202 AC \"one shared test helper\"; runtime already imports `@deftai/directive-core/session` but has no shared temp helper today. Failure mode: two near-helpers land and #7202 stays open. Disposition: successor Prefer-A Bound names the module + the absorbed #7202 file list.\n- **sharpens-framing** — Record the #7202 lease-root spelling decision explicitly on the Bound (git toplevel / `worktreePath` spelling wins; no product change). Evidence: #7202 body asks whether product should keep caller spelling; pin-read `resolveOccupancyLeaseRoot` → `worktreePathOrNull ?? resolve`. Failure mode: implementer \"fixes\" by changing product lease-root spelling and widens past keep-out. Disposition: Bound acceptance text locks test-only compare/helper.\n- **footnote** — Inline `realpathSync.native(mkdtempSync(...))` already exists in-tree; Prefer-A is consolidation, not a new identity primitive.\n- **footnote** — P3/P4 are single-file runner holes; they ride this Bound because they share the #7172 Windows nightly red bucket, not because they share the tmpdir mechanism.\n\nNo `blocks-the-design` on the Prefer-A draft sketch once the helper home and #7202 spelling decision are named.\n\n## Injection / swarm lens\n\nP2 prune runs in shared-fixture `afterEach` against `git worktree list` on a ritual tree used across cases. False `===` inequality deletes the primary worktree and corrupts later occupancy cases (shared `.git`). Control: `samePathIdentity` at the skip check (already the product compare for win32 path identity). N/A theater avoided: this is shared worktree state in the harness.\n\n## Road-not-taken\n\n- **Per-file ad-hoc `realpath` / `samePathIdentity` only** — steels as smaller diff per file; flips when a 16th fixture regresses the same class and #7202 stays a parallel ticket. Rejected under Prefer-A reject list + Thin Fail-Closed (one helper, one Bound).\n- **Product call-site churn / soft-skip Windows** — out of charter keep-outs / Prefer-A reject list.\n- **Assert-only LF normalize without fixture `autocrlf false`** — local and fine; pin wins for whole-fixture determinism with one config line.\n\nFiled for @MScottAdams",
+          "id": 7172026727,
+          "html_url": "https://github.com/deftai/directive/issues/7355#issuecomment-7172026727",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:14:52Z",
+          "updated_at": "2026-11-25T19:14:52Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: parent\n```\n\nLean: Prefer-A Bound\nTarget-digest: sha256:d4c48e70c6b83bb3169008638d88dfa8a02b1f5060a43cb9af6b77c65e2eeaee\nconflict_group: windows-nightly-tmpdir-tsx-autocrlf-test-harness\nSpec-path: packages/core + packages/runtime Windows nightly test harness (#7355)\nspend-recommend: N≥3\nspend: N≥3\nspend-ask: resolved\narc-mode: no-ingest\nyolo-standing: on\nmateriality-bar: open\ndest: .deft-scratch/worktrees/arc-7355\ndispatch-sha: 36da82a1c48cf66d3791c71a3a9a50e9298d54c4\nREST github_issue_id: 6611596668\nRound-1 cites: Codex 7171978785, Claude 7172004303, Grok 7172026727\nKISS ceiling: #5783 Prefer-A Bound 6280270826 (Thin Fail-Closed #3265 / writing-bar #3368)\n\n## In plain English\n\nBind Prefer-A. Primary P1 relief is the existing vitest testEnvironment pattern already used on darwin (#2526): on win32 set TEMP and TMP to realpathSync.native(tmpdir()) so every mkdtempSync(tmpdir()) lands on the long spelling and absorbs open #7202 without a 15-file helper march. Keep destructive occupancy prune on sameWorktreePath with fail-closed refuse before rmSync when identity is unresolved. Spawn tsx via process.execPath + import.meta.resolve(\"tsx/cli\") with an error handler. Pin core.autocrlf=false in the story-binding fixture (do not LF-normalize the untouched-bytes assert). Product path-identity and open-umbrella stay out.\n\n## Bound remedy\n\n- relieves: P1 — Add a win32 branch on vitest.config.ts testEnvironment that sets TEMP and TMP to realpathSync.native(tmpdir()), mirroring the darwin TMPDIR canonicalize (#2526), so the listed 42 tmpdir fails and the open #7202 seven-file subset inherit the long spelling without a per-file helper march.\n- relieves: P1 — Add one vitest-runner fail-closed test that asserts worker tmpdir() equals realpathSync.native(tmpdir()) on win32 (and the darwin realpath form), so removal of the env branch cannot silently reopen the nightly class.\n- relieves: P1 — Absorb open #7202 into this Bound: keep resolveOccupancyLeaseRoot returning git worktreePath/toplevel spelling (no product change); fix expectations with the env canonicalize and/or samePathIdentity; close #7202 when the nightly shows its files green under this Bound.\n- relieves: P2 — In occupancy.test.ts pruneExtraWorktrees, skip the primary when sameWorktreePath(wt, root) is true, and refuse recursive rmSync/force-remove when identity is unresolved rather than deleting an unproven target.\n- relieves: P2 — Add a focused cleanup regression that presents the primary through an alias spelling plus a real extra linked worktree and asserts the primary .git/sentinel survive while the extra worktree is removed.\n- relieves: P3 — In wave2q-gen-rebuild-session.test.ts, spawn process.execPath with fileURLToPath(import.meta.resolve(\"tsx/cli\")) argv (reuse the in-tree occupancy-stress/transition.concurrency pattern), preserve --eval and dual-child assertions, and reject child error events so ENOENT fails the test instead of becoming an unhandled spawn error.\n- relieves: P4 — In dispatcher-story-binding.test.ts fixture after git init, set core.autocrlf false so the untouched-bytes master\\n assert stays exact under runner default autocrlf=true without LF-normalizing the read.\n\n## Reject list\n\n- Product canonicalPathIdentity / samePathIdentity call-site churn (#7200 keep-out)\n- open-umbrella-warning.test.ts / #7336 / #7252 / #7265 classify work\n- platform.skip or soft-skip of the failing Windows suites\n- Per-file shared helper as the primary P1 mechanism when the vitest env branch covers the class (helper only if a post-env Windows run still shows RUNNER~1 in a listed file)\n- LF-normalize of the story-binding untouched-bytes assert as the primary P4 fix\n- shell:true / tsx.cmd suffix / interpolating eval source into a shell command\n- Changing product resolveOccupancyLeaseRoot spelling to preserve caller tmpdir form\n\ndisposes critic 7171978785\ndisposes critic 7172004303\ndisposes critic 7172026727\n\nFiled for @MScottAdams\n\n",
+          "id": 7172071101,
+          "html_url": "https://github.com/deftai/directive/issues/7355#issuecomment-7172071101",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:16:35Z",
+          "updated_at": "2026-11-25T19:16:35Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-5.1-codex\n```quarantined\nrole: critic\n```\n\naudit-targets: pain-P1,pain-P2,pain-P3,pain-P4\nharvest-changed: false\n\nPain-audit of Prefer-A Bound 7172071101: no blocking miss; no KISS Recut required. The seven relief limbs reach the four reported harness failures. The notes below sharpen verification and implementation of the bound mechanisms, without replacing them.\n\nVerification: pin-read at 36da82a1c48cf66d3791c71a3a9a50e9298d54c4; #7355 body and comments through 7172071101 only; #5783 ceiling comment 6280270826. This is a source/design audit, not a Windows nightly rerun or independent confirmation of the reported failure totals. The model field above is the envelope-provided seat label.\n\nP1, environment limb: reachable. vitest.config.ts:11-12 already defines the darwin canonical-temp environment, :283 supplies test.env, and both unit and spawn-heavy projects extend the root configuration. The listed fixtures obtain their roots from mkdtempSync(join(tmpdir(), ...)); setting both Windows TEMP and TMP before fixture creation reaches that source, while inherited child environments carry the spelling forward. This preserves exact output assertions instead of making product identity code its own assertion oracle. Intentional alias-input tests must continue constructing aliases explicitly.\n\nP1, worker-check limb: reachable, with a verification footnote. An ambient tmpdir/native-realpath equality assertion is an invariant check, not unconditional proof that deleting the new branch will fail: it also passes without the branch on hosts whose TEMP is already canonical. Exercise this same check with a verified noncanonical 8.3 parent supplied to the runner before config evaluation; demonstrate failure without the branch and success with it. Merely setting a short TEMP inside an already-started worker does not exercise config startup. This sharpens the existing test limb rather than adding a new mechanism.\n\nP1, #7202 absorption limb: consistent with the product keep-out. Pinned session/git.ts worktreePath/worktreePathOrNull canonicalize git output on Windows; changing fixture input spelling can repair expectations without changing the lease-root contract. Closure remains evidence-dependent: enumerate the seven-file subset and show those files green in the affected Windows environment. The permitted #7355 snapshot does not enumerate that subset, so its full membership is not independently verified here; the count alone is not closure proof.\n\nP2, cleanup guard limb: reachable. occupancy.test.ts:138-169 currently compares raw resolved strings before force-remove and recursive fallback. session/git.ts:296 sameWorktreePath supplies the existing Windows spelling/case handling. Implementation footnote: its false result conflates unequal paths with failed physical resolution. Therefore the Bound's separate unresolved-identity refusal must be implemented before either destructive action; do not interpret !sameWorktreePath as positive authorization to delete. Keep that distinction local to the test cleanup routine, with the existing identity mechanism and no new product API.\n\nP2, regression limb: reachable and necessary despite P1. Feed cleanup an actual divergent alias independently of canonicalized TEMP, retain the primary .git/sentinel, and remove a real additional linked worktree. Also exercise an identity-resolution failure and verify neither force-remove nor recursive fallback runs. These are cases for the already-bound cleanup regression, not a new cleanup subsystem.\n\nP3: reachable. wave2q-gen-rebuild-session.test.ts:21 names .bin/tsx; spawnSelfComplete directly spawns it and only handles close. The Bound replaces the failing executable surface with process.execPath plus a resolved filesystem tsx/cli path, preserves --eval and the two-child result checks, and handles error events. This addresses both launch ENOENT and its unhandled-event symptom without a shell boundary. Green still requires both child exits and the readiness/JSON assertions, not merely a successfully spawned process.\n\nP4: reachable. dispatcher-story-binding.test.ts:117 initializes the primary before seed commits and linked worktree creation. Setting repository-local core.autocrlf=false there reaches the linked worktrees' checkout policy before the merge and retains the exact master\\n check at :362. Keep the staged chmod change and deny assertion intact. No global Git policy change or normalized assertion is needed.\n\nThe remaining proof obligation is an affected Windows run with the original short-path trigger verified, plus regression coverage. Canonical-path-only green must not be presented as proof of alias handling, and this audit does not claim the future implementation has already relieved the nightly failures.\n\nFiled for @MScottAdams.\r\n\n",
+          "id": 7172121062,
+          "html_url": "https://github.com/deftai/directive/issues/7355#issuecomment-7172121062",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:18:41Z",
+          "updated_at": "2026-11-25T19:18:41Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: critic\n```\n\naudit-targets: pain-P1,pain-P2,pain-P3,pain-P4\nharvest-changed: false\nfinding-classes: sharpening\ncharter: pain-audit\nround: 2\ntarget: Prefer-A Bound 7172071101\nid-ceiling: 7172071101\ndispatch-sha: 36da82a1c48cf66d3791c71a3a9a50e9298d54c4\nverification-path: pin-read git show 36da82a1c48cf66d3791c71a3a9a50e9298d54c4:\nKISS ceiling: #5783 Prefer-A Bound 6280270826\n\n## Verdict\n\nPrefer-A Bound 7172071101 clears pain-P1..P4 with reachable fail-closed limbs. No blocking false-relief. No KISS Recut required. Footnote sharpening only; harvest-changed:false.\n\nVerification: pin-read at 36da82a1c48cf66d3791c71a3a9a50e9298d54c4; issue comments with id <= 7172071101 only (Round-1 7171978785 / 7172004303 / 7172026727 and Bound 7172071101). Source verification, not a Windows nightly rerun.\n\n## Per-limb reachability\n\n### pain-P1 — reachable (env canonicalize + fail-closed + #7202 absorb)\n\nObserved: 15 files / 42 fails compare `resolve(root)` from `mkdtempSync(join(tmpdir(), …))` (8.3 `RUNNER~1`) to product/git long `runneradmin`.\n\nBound limbs:\n1. win32 `vitest.config.ts` `testEnvironment` sets `TEMP`/`TMP` to `realpathSync.native(tmpdir())`, mirroring darwin `#2526` `TMPDIR` canonicalize (pin: `vitest.config.ts` lines 8–12 currently darwin-only; `env: testEnvironment` at root with projects `extends: true`).\n2. One vitest-runner fail-closed assert that worker `tmpdir()` equals `realpathSync.native(tmpdir())` on win32 (darwin realpath form).\n3. Absorb #7202: keep `resolveOccupancyLeaseRoot` on git `worktreePath`/toplevel spelling; fix expects via env and/or `samePathIdentity`; close #7202 when nightly greens those files.\n\nReachability: Node `os.tmpdir()` on win32 reads `TEMP`/`TMP`; the same vitest `test.env` path already proves the class on darwin. Reject-list flip (helper only if a post-env Windows run still shows `RUNNER~1`) keeps residual honest. #7202 lease-root keep-out blocks product spelling churn.\n\n### pain-P2 — reachable (sameWorktreePath + unresolved refuse + regression)\n\nObserved: `pruneExtraWorktrees` skips only `wt === primary` then `worktree remove --force` / `rmSync` (pin occupancy.test.ts ~138–160). False non-match can delete the shared fixture `.git`.\n\nBound limbs: skip when `sameWorktreePath(wt, root)`; refuse recursive `rmSync`/force-remove when identity is unresolved; add alias-primary + real-extra cleanup regression.\n\nReachability: `sameWorktreePath` is already exported from `session/git.ts` (resolve + win32 case fold + physical identity). occupancy.test.ts does not import it yet — test-only import is in Bound. Unresolved refuse is implementable by probing `canonicalPathIdentity` null before destructive fallback (samePathIdentity collapses unresolved and different to `false`; the Bound already requires the refuse half).\n\n```quarantined\n### pain-P3 — reachable (execPath + tsx/cli + error reject)\n\nObserved: `wave2q-gen-rebuild-session.test.ts:21` `TSX = …/.bin/tsx` spawned with close-only handler → Windows `ENOENT` / unhandled error.\n\nBound limb: `process.execPath` + `fileURLToPath(import.meta.resolve(\"tsx/cli\"))`, preserve `--eval` and dual-child asserts, reject child `error` events.\n\nReachability: identical in-tree pattern in `occupancy-stress.test.ts` and `transition.concurrency.test.ts`. `fileURLToPath` already imported in the wave2q file.\n\n```\n### pain-P4 — reachable (fixture autocrlf pin)\n\nObserved: `dispatcher-story-binding.test.ts:362` expects `master\\n` after linked-worktree checkout under runner `core.autocrlf=true`; fixture never pins autocrlf (pin: init at ~117, assert at ~362).\n\nBound limb: after primary `git init`, `git config core.autocrlf false`; reject LF-normalize of the untouched-bytes assert as primary fix.\n\nReachability: one config line on the shared repo config before `worktree add` checkouts; keeps the mode/deny subject exact.\n\n## Sharpening (non-blocking; harvest-changed:false)\n\n1. In the P2 prune limb, name `canonicalPathIdentity(wt|root) === null` as the unresolved probe that must refuse `rmSync` (boolean `sameWorktreePath` alone does not distinguish unresolved from proven-different).\n2. In the P4 limb, keep the pin before any `worktree add` / checkout that feeds the untouched-bytes read (Bound “after git init” already implies this; spell the checkout ordering so implementers do not pin only after wtA exists).\n3. In the P3 limb, the Promise constructor must gain a `reject` path when wiring `child.on(\"error\")` (today it is `new Promise((resolve) => …)` close-only).\n\nNone of these change fail-closed association or Bound-remedy titles.\n\n## False-relief check\n\n- P1 is not false-relieved by P2 alone: env branch is the class fix; prune identity is destructive-path belt (and still required after env).\n- P2 is not false-relieved by P1 alone: Bound keeps explicit `sameWorktreePath` + unresolved refuse + regression.\n- P3/P4 are single-file, named, and match Reject list (no `shell:true` / `tsx.cmd`; no LF-normalize primary).\n- Codex Round-1 “do not globally rewrite TEMP/TMP” is a disposed design disagreement (Claude/Grok panel → Bound chose the `#2526` env mechanism); it is not an unmet Stop-1 pain under this Prefer-A.\n\n## Blocking / Recut\n\nblocking: false\nKISS Recut required: false\n\nFiled for @MScottAdams\r\n\n",
+          "id": 7172157136,
+          "html_url": "https://github.com/deftai/directive/issues/7355#issuecomment-7172157136",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:20:19Z",
+          "updated_at": "2026-11-25T19:20:19Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus\n```quarantined\nrole: critic\n```\n\naudit-targets: pain-P1,pain-P2,pain-P3,pain-P4\nharvest-changed: true\nround: 2\ncritic-role: fresh\ndispatch-sha: 36da82a1c48cf66d3791c71a3a9a50e9298d54c4\nid-ceiling: 7172071101\nverification-path: pin-read git show 36da82a1c48cf66d3791c71a3a9a50e9298d54c4:\nKISS ceiling: #5783 Prefer-A Bound 6280270826\n\n## Verdict\n\nNon-blocking. P1, P3 and P4 limbs are reachable as written. One P2 limb has no reachable signal and its regression cannot be met on POSIX. That changes the harvest (P2 limb text), but the fix stays limb-local. No KISS Recut is required.\n\n## Per-limb audit\n\n**P1 (env branch): reachable.**\n- All 15 listed files get their roots from `tmpdir()` only. Pin grep finds no `USERPROFILE`, `homedir`, `env.TEMP`/`env.TMP`, or hard-coded `RUNNER` path. The Round-1 flip condition (a non-`tmpdir()` 8.3 source) is not present at pin.\n- `vitest.config.ts:283` sets root `env: testEnvironment`. Both projects (`unit`, `spawn-heavy`) use `extends: true`, so they inherit it. On win32, `os.tmpdir()` reads `TEMP`/`TMP` on each call, so the worker value and child processes that inherit `process.env` both get the long spelling.\n- Keep `realpathSync.native` on the win32 branch. Plain JS `realpathSync` walks lstat and does not expand 8.3 names. The darwin branch (`:12`) stays on the non-native form.\n- `vitest-runner/vitest-config-contract.test.ts` does not pin the `testEnvironment` shape, so the new branch does not break a contract test.\n\n**P1 (fail-closed runner test): reachable.** `packages/core/src/vitest-runner/` is in the `unit` include glob. Assert the same realpath form the config uses on each OS (native on win32, plain on darwin). On Linux the assertion is trivially true. That is acceptable.\n\n**P1 (#7202 absorb): reachable.** `resolveOccupancyLeaseRoot` keeps the git-toplevel spelling. No product edit is needed.\n\n**P2 (sameWorktreePath skip): reachable on win32.** `git.ts:296` resolves the 8.3/long pair through `canonicalPathIdentity`.\n\n**P2 (refuse when unresolved, plus alias regression): false relief as written.** This is the harvest change.\n- Evidence: `sameWorktreePath` returns a plain boolean (`git.ts:270-283`, `:296`). `false` means either \"different path\" or \"a canonical form was null\". The caller cannot tell these apart, so \"refuse when identity is unresolved\" has no signal to act on. On POSIX, `samePathIdentity` returns `false` for any unequal spelling (\"POSIX never reaches the helper\"). A Linux regression that gives the primary as a symlink alias therefore sends the primary down the `worktree remove --force` / `rmSync` path. That deletes the shared fixture or turns the test red. The limb cannot be met on the Linux lane.\n- Failure mode: the implementer either drops the guard (destructive path stays spelling-dependent) or invents an ad-hoc \"unresolved\" probe in a test helper.\n- Disposition: replace the guard with a structural rule. `git worktree list --porcelain` always lists the main worktree first. In `pruneExtraWorktrees` (`occupancy.test.ts:138-166`), never remove block 0, and keep `sameWorktreePath(wt, root)` as a second skip. Spelling cannot move the primary into the delete path on any OS. Regression: a real extra linked worktree plus the primary given through an alias. Use a symlink alias on POSIX and the 8.3 alias from `path-identity.test.ts` `shortSpelling` on win32. Assert the primary `.git` and sentinel survive and the extra worktree is removed. Amend the Bound P2 limb: change \"refuse recursive rmSync/force-remove when identity is unresolved\" to \"never remove the first porcelain block (main worktree); sameWorktreePath as second skip\".\n\n**P3: reachable.** The `import.meta.resolve(\"tsx/cli\")` + `process.execPath` form is used four times in core at pin (`transition.concurrency.test.ts:35`, `occupancy-stress.test.ts:55`, `occupancy-stale-ritual-recovery.test.ts:214`, `session-start-occupancy-barrier-worker.test.ts:28`). `wave2q-gen-rebuild-session.test.ts:95-104` subscribes to `close` only, so adding a `once(\"error\", ...)` rejection closes the unhandled-error path.\n\n**P4: reachable.** The primary `git init` is at `dispatcher-story-binding.test.ts:117`. `wtA` is added with `git worktree add` and shares that repository config. Put `core.autocrlf false` right after init, before the seed commit at `:125`, so every later checkout (worktree add, merge) honors it. The exact `master\\n` assert at `:362` then holds.\n\n## Footnotes\n\n- footnote: With the env branch, the broad suite no longer feeds 8.3 roots into product code by accident. `path-identity.test.ts` stays the explicit 8.3 fence. Its alias comes from `%~sI` on the filesystem, not from `TEMP`, so those cases still run on the runner. Its header (`:7-9`, \"`os.tmpdir()` is itself an 8.3 spelling … so the nightly Windows lane runs them\") becomes stale. Update that rationale in the same PR.\n- footnote: The ten files that already wrap with `realpathSync.native(mkdtempSync(...))` stay as they are (Round-1 F6).\n\nFiled for @MScottAdams\n\n",
+          "id": 7172159334,
+          "html_url": "https://github.com/deftai/directive/issues/7355#issuecomment-7172159334",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:20:25Z",
+          "updated_at": "2026-11-25T19:20:25Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: parent\n```\n\nLean: Prefer-A Recut-1\nTarget-digest: sha256:d4c48e70c6b83bb3169008638d88dfa8a02b1f5060a43cb9af6b77c65e2eeaee\nconflict_group: windows-nightly-tmpdir-tsx-autocrlf-test-harness\nSpec-path: packages/core + packages/runtime Windows nightly test harness (#7355)\nRecut: 1\nspend-recommend: N≥3\nspend: N≥3\nspend-ask: resolved\narc-mode: no-ingest\nyolo-standing: on\nmateriality-bar: open\ndest: .deft-scratch/worktrees/arc-7355\ndispatch-sha: 36da82a1c48cf66d3791c71a3a9a50e9298d54c4\nREST github_issue_id: 6611596668\nPrior Bound: 7172071101\nPA-1 cites: Codex 7172121062 (harvest-changed:false), Grok 7172157136 (harvest-changed:false), Claude 7172159334 (harvest-changed:true non-blocking)\nKISS ceiling: #5783 Prefer-A Bound 6280270826 (Thin Fail-Closed #3265 / writing-bar #3368)\n\n## In plain English\n\nKISS Recut-1 absorbs Claude PA-1 P2: sameWorktreePath alone cannot tell \"different path\" from \"unresolved identity\", so the Bound's \"refuse when unresolved\" half had no boolean signal and would mis-handle POSIX symlink aliases. Prefer-A now never removes porcelain block 0 (main worktree) and keeps sameWorktreePath as a second skip. P1/P3/P4 stay; fold checkout-ordering and Promise-reject footnotes into limbs.\n\n## Bound remedy\n\n- relieves: P1 — Add a win32 branch on vitest.config.ts testEnvironment that sets TEMP and TMP to realpathSync.native(tmpdir()), mirroring the darwin TMPDIR canonicalize (#2526), so the listed 42 tmpdir fails and the open #7202 seven-file subset inherit the long spelling without a per-file helper march.\n- relieves: P1 — Add one vitest-runner fail-closed test that asserts worker tmpdir() equals realpathSync.native(tmpdir()) on win32 (and the darwin realpath form), so removal of the env branch cannot silently reopen the nightly class.\n- relieves: P1 — Absorb open #7202 into this Bound: keep resolveOccupancyLeaseRoot returning git worktreePath/toplevel spelling (no product change); fix expectations with the env canonicalize and/or samePathIdentity; close #7202 when the nightly shows its files green under this Bound.\n- relieves: P2 — In occupancy.test.ts pruneExtraWorktrees, never remove the first git worktree list --porcelain block (main worktree) and also skip any later block when sameWorktreePath(wt, root) is true, so spelling cannot move the primary into the delete path on any OS.\n- relieves: P2 — Add a focused cleanup regression that presents the primary through an alias (win32 8.3 shortSpelling or POSIX symlink) plus a real extra linked worktree and asserts the primary .git/sentinel survive while the extra worktree is removed.\n- relieves: P3 — In wave2q-gen-rebuild-session.test.ts, spawn process.execPath with fileURLToPath(import.meta.resolve(\"tsx/cli\")) argv, preserve --eval and dual-child assertions, and reject the Promise on child error events so ENOENT fails the test instead of becoming an unhandled spawn error.\n- relieves: P4 — In dispatcher-story-binding.test.ts fixture, set core.autocrlf false immediately after primary git init and before the seed commit or any worktree add/checkout that feeds the untouched-bytes master\\n assert.\n\n## Reject list\n\n- Product canonicalPathIdentity / samePathIdentity call-site churn (#7200 keep-out)\n- open-umbrella-warning.test.ts / #7336 / #7252 / #7265 classify work\n- platform.skip or soft-skip of the failing Windows suites\n- Per-file shared helper as the primary P1 mechanism when the vitest env branch covers the class\n- LF-normalize of the story-binding untouched-bytes assert as the primary P4 fix\n- shell:true / tsx.cmd suffix / interpolating eval source into a shell command\n- Changing product resolveOccupancyLeaseRoot spelling to preserve caller tmpdir form\n- Interpreting !sameWorktreePath alone as authorization to force-remove or rmSync the primary\n\n## Footnotes (non-mechanism)\n\n- Update path-identity.test.ts header rationale that claimed os.tmpdir() 8.3 alone drives the nightly alias cases; after the env branch those alias cases still come from %~sI / explicit shortSpelling, not TEMP.\n- Leave the ten files that already wrap realpathSync.native(mkdtempSync(...)) unchanged in this Bound.\n\ndisposes critic 7171978785\ndisposes critic 7172004303\ndisposes critic 7172026727\ndisposes critic 7172121062\ndisposes critic 7172157136\ndisposes critic 7172159334\n\nFiled for @MScottAdams\n\n",
+          "id": 7172178098,
+          "html_url": "https://github.com/deftai/directive/issues/7355#issuecomment-7172178098",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:21:15Z",
+          "updated_at": "2026-11-25T19:21:15Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-5.1-codex\n```quarantined\nrole: critic\n```\n\naudit-targets: pain-P1,pain-P2,pain-P3,pain-P4\nharvest-changed: false\nfinding-classes: footnote\nround: 2 reiteration (PA-2)\ntarget: Prefer-A Recut-1 7172178098\nid-ceiling: 7172178098\ndispatch-sha: 36da82a1c48cf66d3791c71a3a9a50e9298d54c4\nverification-path: pin-read git show 36da82a1c48cf66d3791c71a3a9a50e9298d54c4:\n\nNo blocking false-relief or further mechanism change found. Recut-1 closes the prior P2 gap. All seven relief limbs are reachable; the verification notes below are footnotes, not a request for another Recut. This is a pinned source/design audit, not a Windows nightly rerun. The model field is the supplied envelope seat label, not independently verified model provenance.\n\nP1, environment limb: reachable. At the pin, vitest.config.ts:11-12 has the darwin-only canonical-temp branch, :283 supplies test.env, and both projects extend the root configuration. The listed fixture files use mkdtempSync(join(tmpdir(), ...)). Setting both TEMP and TMP to the native realpath before worker fixture creation reaches their shared source; children inheriting process.env receive the same spelling. This preserves exact path expectations and avoids product identity changes.\n\nP1, worker-check limb: reachable. The unit include covers packages/core/src/vitest-runner/*.test.ts. The proposed equality check detects a worker still receiving a short spelling. Footnote: on an already-canonical host it also passes with the config branch deleted. Verify its regression sensitivity by launching the runner with a verified divergent short-path TEMP/TMP before config evaluation, then show the check red without the branch and green with it. Canonical-host green alone is not evidence that branch removal is caught. This is test setup for the existing limb, not another mechanism.\n\nP1, #7202 absorption limb: reachable with its stated evidence condition. resolveOccupancyLeaseRoot uses worktreePathOrNull(absolute) ?? absolute; git.ts canonicalizes the git path on Windows. Canonical fixture inputs can align expectations without changing that product contract. Footnote: the permitted #7355 snapshot calls #7202 a seven-file subset but does not enumerate its membership. Enumerate those files when recording implementation validation; this audit does not independently certify that subset or its future green result.\n\nP2, structural guard limb: reachable and addresses the PA-1 failure. occupancy.test.ts:138-169 currently parses porcelain blocks, compares resolved strings, then attempts force-remove with recursive rmSync as fallback. Skip block 0 before either destructive operation, retaining Git's original listing order; only then apply sameWorktreePath to later blocks. The main-worktree exclusion no longer depends on whether git.ts:270-296 can resolve an alias or distinguish unresolved identity from inequality. In particular, the POSIX helper's spelling-based false result cannot send the first block to deletion. This directly protects shared fixture state across afterEach calls; environment canonicalization alone would not provide that protection.\n\nP2, regression limb: reachable. Invoke cleanup through a genuine alias of the primary, retain its .git and a sentinel, and verify removal of an actual additional linked worktree. A POSIX symlink exercises the former helper limitation; Windows shortSpelling explicitly constructs an alias independently of TEMP. Footnote: path-identity.test.ts:68-87 can return null when the filesystem supplies no distinct short name. Do not substitute the original path and claim alias coverage. Record whether the affected Windows run actually exercised a distinct alias. Keep this regression on the local cleanup routine; no product identity API or generalized cleanup subsystem is needed.\n\nP3: reachable. wave2q-gen-rebuild-session.test.ts:21 and :95 currently execute .bin/tsx; :83-104 has a resolve-only Promise and close listener. process.execPath plus a filesystem tsx/cli path removes the shim execution failure, while the reject handler makes spawn errors test failures. Preserve both child exit assertions and readiness/generation/JSON assertions at :149 onward; successful launch alone is not relief of the convergence pain.\n\nP4: reachable. dispatcher-story-binding.test.ts:117 initializes the primary before the seed commit and linked worktree creation. Repository-local core.autocrlf=false at that point controls subsequent fixture checkouts and leaves the master\\n assertion exact. The staged mode change and deny verdict remain the test subject; no global Git configuration change is needed.\n\nThe remaining obligation is implementation evidence on the affected Windows environment, including an explicitly verified short-path trigger. No new Bound-remedy limb is required by this audit.\n\nFiled for @MScottAdams.\r\n\n",
+          "id": 7172222337,
+          "html_url": "https://github.com/deftai/directive/issues/7355#issuecomment-7172222337",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:23:15Z",
+          "updated_at": "2026-11-25T19:27:50Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: critic\n```\n\naudit-targets: pain-P1,pain-P2,pain-P3,pain-P4\nharvest-changed: false\nfinding-classes: footnote\ncharter: pain-audit\nround: 2\ncritic-role: fresh\ntarget: Prefer-A Recut-1 7172178098\nid-ceiling: 7172178098\ndispatch-sha: 36da82a1c48cf66d3791c71a3a9a50e9298d54c4\nverification-path: pin-read git show 36da82a1c48cf66d3791c71a3a9a50e9298d54c4:\nKISS ceiling: #5783 Prefer-A Bound 6280270826\n\n## Verdict\n\nPrefer-A Recut-1 7172178098 clears pain-P1..P4 with reachable fail-closed limbs. Claude PA-1 P2 false-relief (boolean sameWorktreePath cannot signal unresolved; POSIX symlink alias would force-remove) is absorbed by porcelain block-0 never-remove plus sameWorktreePath as second skip. No blocking miss. No KISS Recut required. Footnote sharpening only; harvest-changed:false.\n\nVerification: pin-read at 36da82a1c48cf66d3791c71a3a9a50e9298d54c4; issue comments with id <= 7172178098 only (Bound 7172071101, PA-1 Codex 7172121062 / Grok 7172157136 / Claude 7172159334, Recut-1 7172178098). Source/design audit, not a Windows nightly rerun.\n\n## Per-limb reachability\n\n### pain-P1 — reachable (env + fail-closed + #7202)\n\n1. win32 TEMP/TMP = realpathSync.native(tmpdir()) mirrors pin darwin TMPDIR canonicalize (vitest.config.ts:8-12); root env: testEnvironment with projects extends:true. Node os.tmpdir() on win32 reads TEMP/TMP, so the listed mkdtempSync(join(tmpdir(), …)) fixtures inherit the long spelling.\n2. One vitest-runner assert that worker tmpdir() equals the same realpath form the config uses (native on win32, plain on darwin) is in-glob and fail-closed against silent env-branch removal.\n3. #7202 absorb keeps resolveOccupancyLeaseRoot on git worktreePath/toplevel spelling; expectations move with env canonicalize and/or samePathIdentity. Closure stays evidence-dependent on a Windows run that greens the seven-file subset.\n\n### pain-P2 — reachable (block-0 never-remove + sameWorktreePath second skip + alias regression)\n\nPin pruneExtraWorktrees (occupancy.test.ts:138-166) still uses wt === resolve(root) then worktree remove --force / rmSync. Recut-1 replaces the Bound's \"refuse when unresolved\" half (no boolean signal on sameWorktreePath false) with:\n- never remove the first git worktree list --porcelain block (main worktree; git lists main first), and\n- also skip later blocks when sameWorktreePath(wt, root) is true.\n\nReachability: structural block-0 guard closes the primary on every OS, including POSIX symlink aliases where samePathIdentity returns false for unequal spellings. sameWorktreePath remains the win32 8.3/long belt (git.ts:296). Reject-list line against treating !sameWorktreePath alone as delete authorization matches the Recut. Regression limb is reachable via path-identity.test.ts shortSpelling (%~sI) on win32 and symlinkSync on POSIX, with a real extra linked worktree and primary .git/sentinel survival asserts.\n\n### pain-P3 — reachable (execPath + tsx/cli + error reject)\n\nPin wave2q-gen-rebuild-session.test.ts:21 spawns node_modules/.bin/tsx with close-only Promise((resolve) => …). Recut names process.execPath + fileURLToPath(import.meta.resolve(\"tsx/cli\")), preserves --eval / dual-child asserts, and rejects on child error events. In-tree pattern already at occupancy-stress.test.ts:55 (and siblings). fileURLToPath is already imported in the wave2q file.\n\n### pain-P4 — reachable (autocrlf pin before seed/checkout)\n\nPin fixture inits primary at dispatcher-story-binding.test.ts:~117 then seeds and worktree-adds before the untouched-bytes master\\n assert at :362. Recut places core.autocrlf false immediately after init and before seed commit or any worktree add/checkout. One repo-local config reaches shared linked-worktree checkouts; Reject keeps LF-normalize of the assert out as primary fix.\n\n## False-relief check\n\n- P1 env does not false-relieve P2: Recut keeps independent prune identity + alias regression (explicit alias construction still required after TEMP canonicalize).\n- P2 block-0 does not false-relieve P1: env remains the 42-fail class fix; prune is destructive-path belt for sharedRitual.root.\n- Recut dispose of Claude 7172159334 is honest: the unmet Bound signal (unresolved refuse) is withdrawn and replaced by a reachable structural rule, not recovery prose or --no-verify.\n- P3/P4 stay single-file and match Reject (no shell:true / tsx.cmd; no LF-normalize primary).\n\n## Sharpening (non-blocking; harvest-changed:false)\n\n1. P1 fail-closed test: ambient tmpdir/native equality can also pass on hosts whose TEMP is already canonical; strongest proof injects a verified noncanonical 8.3 parent before config evaluation (Codex PA-1 verification footnote). Mechanism unchanged.\n2. path-identity.test.ts header still claims os.tmpdir() 8.3 alone drives nightly alias cases; Recut Footnotes already schedule that rationale update.\n3. Implement block-0 by index over the porcelain split (first worktree block), not by re-deriving \"main\" via sameWorktreePath alone.\n\n## Blocking / Recut\n\nblocking: false\nKISS Recut required: false\n\nFiled for @MScottAdams\n\n",
+          "id": 7172262104,
+          "html_url": "https://github.com/deftai/directive/issues/7355#issuecomment-7172262104",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:24:55Z",
+          "updated_at": "2026-11-25T19:27:53Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus\n```quarantined\nrole: critic\n```\n\naudit-targets: pain-P1,pain-P2,pain-P3,pain-P4\nharvest-changed: false\nfinding-classes: none\nround: 2 (PA-2)\ncritic-role: fresh\ntarget: Prefer-A Recut-1 7172178098\nid-ceiling: 7172178098\ndispatch-sha: 36da82a1c48cf66d3791c71a3a9a50e9298d54c4\nverification-path: pin-read git show 36da82a1c48cf66d3791c71a3a9a50e9298d54c4:\nKISS ceiling: #5783 Prefer-A Bound 6280270826\n\n## Verdict\n\nNon-blocking. Every `relieves:` limb in Recut-1 reaches its pain. The Recut-1 P2 change (never remove porcelain block 0, then `sameWorktreePath` as a second skip) closes the PA-1 false-relief on every OS. I found no new false-relief. The notes below are implementation footnotes only. No KISS Recut is required.\n\nVerification: pin-read at dispatch-sha; issue comments with id <= 7172178098. Plus one local Windows probe for P3 (below). This is not a nightly rerun.\n\n```quarantined\n## Per-limb audit\n\n**P1 env branch: reachable.** `vitest.config.ts:283` is the only `env:` site. Both projects include `packages/*/src` (runtime included) and inherit it. The pin has no test that stubs or deletes `TEMP`/`TMP`/`TMPDIR`, so `vi.unstubAllEnvs()` cannot undo the branch. The win32 coverage `globalSetup` writes under `coverage/.tmp`, not `os.tmpdir()`, so it does not conflict.\n\n**P1 runner check: reachable on the lane that matters.** It fails on the nightly runner if the branch is removed, because there worker `tmpdir()` is `RUNNER~1`. On a host whose `TEMP` is already long it passes either way. That is acceptable for a nightly fence (Codex PA-1 note stands).\n\n**P1 #7202 absorb: reachable.** There is no product edit. Closing #7202 still needs its file list enumerated and green on the nightly (Codex PA-1 note stands).\n\n**P2 block-0 never-remove: reachable, and it is the real fix.** `pruneExtraWorktrees` has one caller (`occupancy.test.ts:176`), with `sharedRitual.root`. That root is the `git init` main worktree (`:2384-2403`), so porcelain block 0 is always the primary. The [76] failure path was: `worktree remove --force <primary>` refuses a main worktree, and the `rmSync(wt)` fallback deletes the shared root. Block 0 can no longer reach that path.\n\n**P2 `sameWorktreePath` second skip: harmless, and dead at the current call site.** It only matters if a future caller passes a linked worktree as `root`. Keep it as a belt. It is not a relief limb in itself.\n\n**P2 alias regression: reachable and discriminating.** On POSIX, git lists the physical path (`getcwd`), so a symlink alias makes the old `===` fail. On win32, the nightly showed git listing `runneradmin` against an 8.3 fixture, so the 8.3 alias also fails on the old code. Recut-1 passes on both.\n\n**P3: reachable.** `tsx` is a root devDependency only, and `import.meta.resolve(\"tsx/cli\")` walks up from `packages/runtime/src` to root `node_modules` (the four core call sites prove the form). One latent risk sat behind the ENOENT: the `--eval` body does `import ... from \"C:\\...\\self-complete.ts\"`, which had never run on Windows. A local Windows probe with tsx 4.23.12 (`node .../tsx/dist/cli.mjs --eval \"import { x } from \\\"C:\\...\\a.ts\\\"; ...\"` in a `type: module` dir) printed `ok 42`, exit 0. So the fixed spawn does not expose a second failure there.\n\n**P4: reachable.** `advanceMaster` writes `master\\n` in the primary, and `wtA` checks it out through the shared repo config. A repo-local `core.autocrlf false` set before the seed commit at `:125` overrides the runner default for all later checkouts and merges.\n\n```\n## Footnotes (implementation, not harvest)\n\n1. P2 regression: run it on its own ephemeral repo, not `sharedRitual`. Otherwise a regressed guard deletes the shared fixture and causes the cascade P2 is about.\n2. P2 regression on win32: `shortSpelling` is a non-exported function in `path-identity.test.ts`. Do not import from a `.test.ts` file, because that registers its suites in the importer. Copy the function or move it to a non-test helper. Skip the win32 case when no short name exists, the same way `path-identity.test.ts` does.\n3. Recut-1 footnote on the `path-identity.test.ts` header is correct. After the env branch, `%~sI` of the long path still yields the `RUNNER~1` ancestor on the runner, so those 8.3 cases still run.\n\nblocking: false\nKISS Recut required: false\n\nFiled for @MScottAdams\n\n",
+          "id": 7172272732,
+          "html_url": "https://github.com/deftai/directive/issues/7355#issuecomment-7172272732",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:25:20Z",
+          "updated_at": "2026-11-25T19:27:55Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: parent\n```\n\nparent takes: recorded takes for audit 7172222337; recorded takes for audit 7172262104; recorded takes for audit 7172272732.\nAccept PA-2 footnotes into implementation notes without Bound remint (harvest-changed:false ×3).\n\n- P2 regression on its own ephemeral repo, not sharedRitual; copy shortSpelling or move to a non-test helper; skip win32 alias when no distinct short name.\n- P1 worker-check: prefer exercising with a verified short-path TEMP before config evaluation where feasible; canonical-host green alone is weak proof.\n- P1 #7202 close: enumerate the seven-file subset in implementation validation evidence.\n- P3: preserve dual-child exit + readiness/JSON assertions, not launch-only green.\n- path-identity.test.ts header footnote update stays non-mechanism.\n\nFiled for @MScottAdams\n\n",
+          "id": 7172301876,
+          "html_url": "https://github.com/deftai/directive/issues/7355#issuecomment-7172301876",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:26:32Z",
+          "updated_at": "2026-11-25T19:27:56Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: parent\n```\n\n## Verified-claims table\n\n| Claim | Status | Evidence |\n|---|---|---|\n| Raw tmpdir string equality + .bin/tsx spawn are insufficient on windows-latest after #7200 | verified | Stop 1 7171830659; Round-1 Codex/Claude/Grok 7171978785/7172004303/7172026727; pin sites occupancy prune, wave2q TSX, story-binding assert |\n| Prefer-A Recut-1 relieves P1–P4 with reachable limbs | verified | Recut-1 7172178098 Bound remedy; PA-2 Codex 7172222337 / Grok 7172262104 / Claude 7172272732 harvest-changed:false |\n| P1 primary mechanism is vitest win32 TEMP/TMP canonicalize (#2526 mirror), absorbing #7202 | verified | Recut-1 P1 limbs; Claude Round-1 7172004303; PA-2 clear |\n| P2 destructive prune never removes porcelain block 0; sameWorktreePath second skip | verified | Recut-1 P2; Claude PA-1 7172159334 harvest change absorbed; PA-2 clear |\n| P3 uses execPath + tsx/cli + Promise reject on error; P4 pins autocrlf=false before worktree checkout | verified | Recut-1 P3/P4; in-tree spawn pattern; PA-2 clear |\n| Product path-identity and open-umbrella remain keep-outs | verified | Recut-1 Reject list; Round-1 consensus |\n\nbound-contract-digest: Prefer-A Recut-1 7172178098\n\nFiled for @MScottAdams\n\n",
+          "id": 7172302416,
+          "html_url": "https://github.com/deftai/directive/issues/7355#issuecomment-7172302416",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:26:33Z",
+          "updated_at": "2026-11-25T19:26:33Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: parent\n```\n\ndesign-critique: synthesis accepted, because Prefer-A Recut-1 7172178098 relieves Stop 1 P1–P4 with PA-2 harvest-changed:false across Codex/Claude/Grok, and parent takes accept PA-2 footnotes into implementation notes without Bound remint.\n\n## In plain English\n\nShip Recut-1: canonicalize Windows TEMP/TMP in vitest like darwin already does, fail-closed if that branch disappears, absorb #7202, never delete porcelain worktree block 0 in the occupancy test prune, spawn tsx via execPath+tsx/cli with error reject, and pin autocrlf=false in the story-binding fixture. Ingest remains a later operator verb (`task issue:ingest`).\n\nsuccessor lean: Prefer-A Recut-1 #issuecomment-7172178098\nverified-claims table: 7172302416\nStop 1: 7171830659\nPrefer-A draft: 7171830208\npanel-deposit: 7171837809\nRound-1: Codex 7171978785; Claude 7172004303; Grok 7172026727\nBound: 7172071101\nPA-1: Codex 7172121062; Grok 7172157136; Claude 7172159334\nRecut-1: 7172178098\nPA-2: Codex 7172222337; Grok 7172262104; Claude 7172272732\nparent takes: 7172301876\nconflict_group: windows-nightly-tmpdir-tsx-autocrlf-test-harness\narc-mode: no-ingest\npain: P1, P2, P3, P4\nrelieves: P1\nrelieves: P2\nrelieves: P3\nrelieves: P4\n\nFiled for @MScottAdams\n\n",
+          "id": 7172302888,
+          "html_url": "https://github.com/deftai/directive/issues/7355#issuecomment-7172302888",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-25T19:26:34Z",
+          "updated_at": "2026-11-25T19:26:34Z",
+          "author_association": "MEMBER"
+        }
+      ],
+      "issueBody": "## Problem\n\nThe Windows nightly full suite is still red for test-harness and runner\nissues that are not product path-identity bugs. On GitHub Actions\n`windows-latest`, `os.tmpdir()` often returns the `8.3` short spelling\n`C:\\Users\\RUNNER~1\\...` while production code (already updated by #7200)\nand `git rev-parse` return `C:\\Users\\runneradmin\\...`. Many tests still\nassert `resolve(root)` from `mkdtempSync(join(tmpdir(), ...))` and fail\nthat string compare.\n\nTwo other runner issues are in the same #7172 test-harness split:\n\n- `packages/runtime/src/wave2q-gen-rebuild-session.test.ts` spawns\n  `node_modules/.bin/tsx` directly, which is `ENOENT` on Windows (the\n  wrapper is `tsx.cmd`; use `process.execPath` plus `tsx/cli`).\n- `packages/core/src/hooks/dispatcher-story-binding.test.ts` expects\n  `\"master\\n\"` but reads `\"master\\r\\n\"` under the runner default\n  `core.autocrlf=true`.\n\nThis ticket does not change product `canonicalPathIdentity` adoption\n(that is the #7200 product split from #7172). It also does not take\n`open-umbrella-warning.test.ts` (that is the #7336 / #7252\n`--non-delivery` gate ticket; the test also failed on Linux #7265).\n\nThese failures keep #7172 red. They are test/CI problems, not product\nbreakage that would ship in `0.131.6`, but they should be fixed so the\nWindows nightly can prove the product work.\n\n## Evidence\n\nNightly workflow run #6 (`6f55e91f4c`, started 2026-11-25 01:24 AM CT):\nhttps://github.com/deftai/directive/actions/runs/45567895904\n\n- Windows full suite (fail, 37.5m; 32 files, 84 failed tests, 2 unhandled\n  errors):\n  https://github.com/deftai/directive/actions/runs/45567895904/job/139047074017\n\nThis ticket covers 44 failed tests plus 2 unhandled errors across 17\nfiles from that log (the 18th Windows-only file,\n`open-umbrella-warning.test.ts`, is out of scope):\n\n1. `tmpdir()` short vs long path in test assertions (42 fails, 15 files).\n   Production returns `runneradmin`; tests compare `resolve(root)` from\n   `os.tmpdir()` (`RUNNER~1`):\n\n   - `packages/core/src/hooks/dispatcher-active-scope.test.ts` (1)\n   - `packages/core/src/hooks/dispatcher-effective-root.test.ts` (21)\n   - `packages/core/src/hooks/dispatcher-owner-liveness.test.ts` (2)\n   - `packages/core/src/policy/acceptance-disposition-grant.test.ts` (1)\n   - `packages/core/src/policy/delivery-identity-attest-grant.test.ts` (1)\n   - `packages/core/src/session/git.test.ts` (1)\n   - `packages/core/src/session/main-worktree.test.ts` (3)\n   - `packages/core/src/session/session-start-consumer-root.test.ts` (1)\n   - `packages/core/src/session/spawn-occupancy.test.ts` (1; added with\n     #7270)\n   - `packages/core/src/swarm/routing-cli.test.ts` (1)\n   - `packages/core/src/swarm/routing.test.ts` (1)\n   - `packages/core/src/triage/evaluate/worktrees.test.ts` (2)\n   - `packages/runtime/src/hook-dispatch-worktree.test.ts` (1)\n   - `packages/runtime/src/occupancy-release.test.ts` (1)\n   - `packages/core/src/session/occupancy.test.ts` (4):\n     `pruneExtraWorktrees` at line 153 uses `wt === resolve(root)`, so\n     it can delete the shared test `.git` when git lists `runneradmin`\n     and the fixture holds `RUNNER~1` (breaks [76]); [75], [77], and\n     [78] also compare raw `resolve(root)`.\n\n   Typical assertion: expected `C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\...`,\n   received `C:\\Users\\runneradmin\\AppData\\Local\\Temp\\...`.\n\n2. `tsx` spawn `ENOENT` (1 timeout + 2 unhandled errors, 1 file):\n   `packages/runtime/src/wave2q-gen-rebuild-session.test.ts:21` and the\n   timed-out case at line 149,\n   `AC8.7 two-hook same-pin convergence` >\n   `two concurrent self-completes leave one valid readiness + intact JSON`.\n\n3. Git `core.autocrlf` LF mismatch (1 fail, 1 file):\n   `packages/core/src/hooks/dispatcher-story-binding.test.ts:362`,\n   `refuses a merge whose staged path has the MERGE_HEAD blob and a\n   different mode` (`expected 'master\\r\\n' to be 'master\\n'`).\n\n## Likely cause\n\n1. Test fixtures call `mkdtempSync(join(tmpdir(), ...))` and later assert\n   strict equality with `resolve(root)`, while #7200 product code and\n   `git` return the long / native spelling.\n2. `packages/core/src/session/occupancy.test.ts:148-153`\n   (`pruneExtraWorktrees`): `wt === resolve(root)` is not a path-identity\n   compare, so cleanup can remove the shared fixture `.git`.\n3. `packages/runtime/src/wave2q-gen-rebuild-session.test.ts:21`:\n   `const TSX = join(REPO_ROOT, \"node_modules\", \".bin\", \"tsx\")` is spawned\n   directly. On Windows the shim is `tsx.cmd`.\n4. `packages/core/src/hooks/dispatcher-story-binding.test.ts:362`: the\n   assertion does not normalize CRLF, and the fixture does not pin\n   `core.autocrlf=false`.\n\n## Proposed fix scope\n\n- Canonicalize temp roots in the 15 test helpers above (for example\n  `realpathSync.native` after `mkdtempSync`, or compare with\n  `samePathIdentity` / `canonicalPathIdentity`).\n- Fix `packages/core/src/session/occupancy.test.ts:148-153` so worktree\n  prune uses path identity and does not delete the shared `.git`.\n- In `wave2q-gen-rebuild-session.test.ts`, spawn `process.execPath` with\n  the `tsx/cli` entry (do not exec `node_modules/.bin/tsx` directly).\n- In `dispatcher-story-binding.test.ts`, normalize LF (or set\n  `core.autocrlf=false` in the fixture) before comparing file text.\n- Do not change product path-identity sites (the #7200 product split\n  from #7172). Do not change the #7336 / #7252 `--non-delivery` gate or\n  #7265 classify work.\n\n## Acceptance Criteria\n\n- The 15 listed test files canonicalize `tmpdir()` / `mkdtempSync` roots\n  or compare paths with identity, and those 42 tests pass on\n  `windows-latest` when `os.tmpdir()` is an `8.3` short path.\n- `occupancy.test.ts` `pruneExtraWorktrees` no longer treats an `8.3`\n  vs long spelling of the same root as a foreign worktree, and tests\n  [75], [76], [77], and [78] pass.\n- `wave2q-gen-rebuild-session.test.ts` starts `tsx` via\n  `process.execPath` and `tsx/cli`, and the AC8.7 test at line 149\n  completes without `ENOENT` or an unhandled spawn error.\n- `dispatcher-story-binding.test.ts:362` passes under\n  `core.autocrlf=true` (LF-normalized compare or fixture-pinned\n  `core.autocrlf=false`).\n- Product `canonicalPathIdentity` sites and\n  `open-umbrella-warning.test.ts` remain out of scope.\n- Nightly Windows full suite is no longer red for these 17 files for\n  these reasons.\n\nFiled by Grok Bot.\nFiled for @MScottAdams\n\n",
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6611596668,
+        "origin": "deftai/directive#7355",
+        "id": "github.issue.6611596668"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "d4c48e70c6b83bb3169008638d88dfa8a02b1f5060a43cb9af6b77c65e2eeaee"
+      },
+      "x-directive/spec-path-source": {
+        "schema": "deft.scope.spec-path-source.v1",
+        "repo": "deftai/directive",
+        "issue": 7355,
+        "leanCommentId": 7172178098,
+        "harvestDigest": "72ae47941db6a79700f858dd4bb24dbd24fb56629a73442e6c1f6cb58f4d832f",
+        "slice": null
+      },
+      "kind": "story",
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "windows-nightly-tmpdir-tsx-autocrlf-test-harness",
+        "model_tier": "standard",
+        "expected_outputs": [
+          "vitest.config.ts win32 TEMP/TMP canonicalization branch and evaluator-surface disclosure",
+          "packages/core/src/vitest-runner/win32-tmpdir-canonical.test.ts fail-closed worker tmpdir guard",
+          "packages/core/src/session/occupancy.test.ts porcelain block 0 + sameWorktreePath prune guard and ephemeral alias regression",
+          "packages/runtime/src/wave2q-gen-rebuild-session.test.ts process.execPath + tsx/cli spawn with error rejection",
+          "packages/core/src/hooks/dispatcher-story-binding.test.ts core.autocrlf false fixture pin",
+          "changelog.d/7355-windows-test-harness-83-tsx-autocrlf.md"
+        ],
+        "cohesion_exemption": "All 7 clauses come verbatim from accepted design-critique Recut-1 (comment 7172178098) for the single #7355 Windows test-harness split of #7172 and ship together in one focused test-harness PR.",
+        "acceptance_criteria_justification": "All 7 clauses come verbatim from accepted design-critique Recut-1 (comment 7172178098) for the single #7355 Windows test-harness split of #7172 and ship together in one focused test-harness PR.",
+        "file_scope": [
+          "vitest.config.ts",
+          "packages/core/src/vitest-runner/win32-tmpdir-canonical.test.ts",
+          "packages/core/src/session/occupancy.test.ts",
+          "packages/runtime/src/wave2q-gen-rebuild-session.test.ts",
+          "packages/core/src/hooks/dispatcher-story-binding.test.ts",
+          "packages/core/src/session/path-identity.test.ts",
+          "packages/runtime/src/occupancy-release.test.ts",
+          "changelog.d/7355-windows-test-harness-83-tsx-autocrlf.md",
+          "xbrief/evaluator-surface-disposition.json"
+        ],
+        "verify_commands": [
+          "pnpm exec vitest run packages/core/src/vitest-runner/win32-tmpdir-canonical.test.ts packages/core/src/session/occupancy.test.ts packages/runtime/src/wave2q-gen-rebuild-session.test.ts packages/core/src/hooks/dispatcher-story-binding.test.ts packages/runtime/src/occupancy-release.test.ts"
+        ],
+        "size": "medium",
+        "file_scope_confidence": "high",
+        "depends_on": []
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "60a92093213f896fb1cfc15c54c6e910f12a2833",
+        "prNumber": 7694,
+        "prBase": "master",
+        "mergeCommit": "5beb6ef1e75d2a32496f963b5b16acd513f9b552",
+        "deliveryBranch": "master",
+        "deliveryCommit": "d1981d47a67ff791c5b6353bc4562363f0385ba9",
+        "verifiedAt": "2026-11-30T22:09:53Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7691
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T22:09:53Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T22:09:53Z"
+      }
+    },
+    "id": "github.issue.6611596668",
+    "updated": "2026-11-30T22:09:53Z"
+  }
+}

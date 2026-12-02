@@ -1,0 +1,162 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7508",
+    "updated": "2026-11-29T01:39:56Z"
+  },
+  "plan": {
+    "title": "bug(hooks,agy): opt-out deletes .agents/deft-hook-*.mjs while live agy sessions still call it (MODULE_NOT_FOUND)",
+    "status": "completed",
+    "narratives": {
+      "Description": "After `policy:disable-host-hooks --host agy` removes `.agents/deft-hook-<hash>.mjs`, live agy sessions still call that module and every tool call fails with MODULE_NOT_FOUND. This slice only adds a warning to the opt-out output telling the operator to quit and respawn live agy sessions, with a test; what is deleted or deposited does not change.",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7508",
+      "Overview": "Split from #7503 (item 4).\n\n## Problem\n\nThe consumer opted out with `deft policy:disable-host-hooks --host agy --confirm` plus `directive install --repair --yes`, and merged that to `main`. Live agy subagent sessions that then rebased onto `main` lost `.agents/deft-hook-<hash>.mjs` from disk.\n\nAntigravity caches `.agents/hooks.json` in memory at session start. So every later tool call in those sessions (`edit_file`, `run_command`, even `send_message` to report the problem) failed with `MODULE_NOT_FOUND` for the deleted `.mjs`. The sessions could not recover or report; they had to be killed and respawned.\n\n## Expected\n\nOne of:\n\n- on opt-out, leave a small no-op allow shim at `.agents/deft-hook-<hash>.mjs` instead of deleting it; or\n- warn at opt-out time that live agy sessions cache `.agents/hooks.json` and must be respawned after they pick up the change.\n\nThe same risk likely applies to any host that caches its hook config, and to hook hash changes on upgrade, not only opt-out.\n\n## Environment\n\nagy on macOS, consumer `deftai/evolution`, `@deftai/directive-runtime@0.132.1`.\n\n## Acceptance Criteria\n\n- [ ] On opt-out (`policy:disable-host-hooks --host agy`), the command output warns that live agy sessions cache `.agents/hooks.json` and must be respawned, because the `.agents/deft-hook-<hash>.mjs` module is removed.\n- [ ] The warning is covered by a test of the opt-out output.\n\n",
+      "ImplementationPlan": "Tonight's narrow fix: warn-only. In packages/core/src/policy/host-hooks.ts (disableHostHooks, after the live strip, ~L268-300) add output lines telling the operator that live agy sessions may cache .agents/hooks.json and call the removed .agents/deft-hook-<hash>.mjs, so they must quit and respawn those sessions (shown for host agy when the strip removed the module). Add a test in host-hooks.test.ts asserting the agy opt-out output. No change to what is deleted or deposited. OUT OF SCOPE (need an arc): a no-op allow shim left at .agents/deft-hook-<hash>.mjs; a locator change; any change to deletion order; repair/upgrade output (packages/core/src/init-deposit/host-hook-outer.ts ~139-163, 422) and other cache-holding hosts; hook hash change on upgrade. Note: agy observation n05 says agy re-reads hook files per call, so the reported caching may instead be a workspace-root vs worktree-cwd mismatch; the warning wording says 'may cache'. Decision record: design-critique not warranted (PR #7513). Dan-area file (installer/hooks opt-out seam): packages/core/src/policy/host-hooks.ts, approved by Scott for this batch; docs/installer-refactor-ovpr/LLM-CONTEXT.md read.",
+      "Labels": "bug, agent-experience, harness, area:installer, dogfood, status:child, framework-gap, core-capabilities, promise:lifecycle"
+    },
+    "items": [
+      {
+        "title": "On opt-out (`policy:disable-host-hooks --host agy`), the command output warns that live agy sessions cache `.agents/hooks.json` and must be respawned, because the `.agents/deft-hook-<hash>.mjs` module is removed.",
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "bef4648909c9fd9e233e58383f4ce209974374d1",
+          "recorded_at": "2026-11-29T01:39:56Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "The warning is covered by a test of the opt-out output.",
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "bef4648909c9fd9e233e58383f4ce209974374d1",
+          "recorded_at": "2026-11-29T01:39:56Z",
+          "recorded_by": "scope:complete"
+        }
+      }
+    ],
+    "tags": [
+      "bug",
+      "agent-experience",
+      "harness",
+      "area:installer",
+      "dogfood",
+      "status:child",
+      "framework-gap",
+      "core-capabilities",
+      "promise:lifecycle"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7508",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7508: bug(hooks,agy): opt-out deletes .agents/deft-hook-*.mjs while live agy sessions still call it (MODULE_NOT_FOUND)"
+      }
+    ],
+    "acceptance": {
+      "commands": [
+        "pnpm exec vitest run packages/core/src/policy/host-hooks.test.ts --reporter=dot"
+      ],
+      "none_stated": false,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (2), in order (#6333)",
+      "sentences": [
+        "On opt-out (`policy:disable-host-hooks --host agy`), the command output warns that live agy sessions cache `.agents/hooks.json` and must be respawned, because the `.agents/deft-hook-<hash>.mjs` module is removed.",
+        "The warning is covered by a test of the opt-out output."
+      ],
+      "admitted_source_sentences": [
+        "On opt-out (`policy:disable-host-hooks --host agy`), the command output warns that live agy sessions cache `.agents/hooks.json` and must be respawned, because the `.agents/deft-hook-<hash>.mjs` module is removed.",
+        "The warning is covered by a test of the opt-out output."
+      ],
+      "admitted_source_digest": "1d428c9ca0629e8f3153e157a4cb5496016b6b907f899689b79772e80db65174",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "On opt-out (`policy:disable-host-hooks --host agy`), the command output warns that live agy sessions cache `.agents/hooks.json` and must be respawned, because the `.agents/deft-hook-<hash>.mjs` module is removed.",
+          "artifact_path": "packages/core/src/policy/host-hooks.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "The warning is covered by a test of the opt-out output.",
+          "artifact_path": "packages/core/src/policy/host-hooks.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [
+          "packages/core/src/policy/host-hooks.ts",
+          "packages/core/src/policy/host-hooks.test.ts"
+        ],
+        "module_boundary": "packages/core/src/policy",
+        "cohesion_exemption": "The two policy files carry the warning and its test. The generated disclosure files (PROJECT-DEFINITION, RULE-MAP, evaluator disposition, spec-drift audit) are regenerated in place by the build, with no hand edits to their large bodies"
+      },
+      "kind": "story",
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "agy-opt-out-live-session-warning",
+        "size": "S",
+        "file_scope": [
+          "packages/core/src/policy/host-hooks.ts",
+          "packages/core/src/policy/host-hooks.test.ts",
+          "changelog.d/7508-agy-opt-out-respawn-warning.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6672139374.json"
+        ]
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6672139374,
+        "origin": "deftai/directive#7508",
+        "id": "github.issue.6672139374"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "31b02f85f8eb5084d1e86c3a8708a29415278c00",
+        "prNumber": 7530,
+        "prBase": "master",
+        "mergeCommit": "bef4648909c9fd9e233e58383f4ce209974374d1",
+        "deliveryBranch": "master",
+        "deliveryCommit": "2f5176fd1cfb90071dc7f9bc86b81641ff70a4a1",
+        "verifiedAt": "2026-11-29T01:39:56Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7520
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-29T01:39:56Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-29T01:39:56Z"
+      }
+    },
+    "id": "github.issue.6672139374",
+    "updated": "2026-11-29T01:39:56Z"
+  }
+}

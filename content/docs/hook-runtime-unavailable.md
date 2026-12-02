@@ -15,8 +15,18 @@ Tracker: [#3785](https://github.com/deftai/directive/issues/3785), [#5656](https
 | Situation | Claude Code / Codex | Cursor | Grok |
 | --- | --- | --- | --- |
 | Runtime missing, or the runtime can't reach a decision | Blocks the tool call (exit 2) | Blocks (deny) | Blocks (deny) |
-| Installed runtime is not the pinned version | Blocks the tool call and names the project install. The exact install command may be let through when the hook can see the command's working folder; Codex often can't, so run it in a terminal outside the agent | Same | Same |
+| Installed runtime is not the pinned version | Blocks the tool call and names the project install. The exact install command may be let through when the hook can see the command's working folder; Codex often can't, so run it in a terminal outside the agent. An agent may run exactly the lockfile install (`pnpm install --frozen-lockfile` / `npm ci`) at the project root | Same | Same |
 | The hook never starts (Node missing, hook file not found, host timeout) | Carries on with a hook error; Directive never ran | Blocks (`failClosed: true`) | Host behaviour |
+
+Antigravity (agy) runs its hook from `.agents/`, with the registration in `.agents/hooks.json`:
+
+| Situation | agy |
+| --- | --- |
+| Runtime missing, or not the pinned version | Blocks the tool call and names the project install, as for the hosts above |
+| The hook file is missing from `.agents/` (not committed, stashed, or removed) | The registered command fails, so tool calls fail until the file is restored |
+| The registration in `.agents/hooks.json` is removed while the session runs | Directive is not running; no hook can deny |
+
+Commit `.agents/hooks.json` and the `.agents/deft-hook*.mjs` file together; a fresh clone without them has no hook file. `directive doctor` notes agy hook files that are untracked, as a warning that does not change the exit code. Committing them is the fix. To restore a missing file, a person runs `directive install --repair`.
 
 Events other than a tool call (session start, compaction) never block (#6201).
 
@@ -43,6 +53,8 @@ A person runs the fix in a terminal. The agent's own shell is blocked, and agent
 | Wiring damaged with the right runtime installed | `directive install --repair` |
 | `directive` command missing | `npm i -g @deftai/directive` |
 
+The recovery commands are exactly these, and the hook lets an agent run only the lockfile install (`pnpm install --frozen-lockfile` / `npm ci`). `npm ci --legacy-peer-deps` is refused. If your npm lockfile needs that flag, commit `legacy-peer-deps=true` in the project's `.npmrc` (npm only); the admitted `npm ci` / `npm install` then uses it. A project locked out without that line still needs a person to run the flagged install once in a terminal.
+
 CI and swarm images may use `directive install --repair --yes` with a valid exact pin.
 
 ## Out-of-band escape (disable host hooks)
@@ -54,6 +66,7 @@ directive policy:disable-host-hooks --host cursor --confirm
 directive policy:disable-host-hooks --host grok --confirm
 directive policy:disable-host-hooks --host claude --confirm
 directive policy:disable-host-hooks --host codex --confirm
+directive policy:disable-host-hooks --host agy --confirm
 directive install --repair   # or directive upgrade — refresh owned hook wiring
 ```
 

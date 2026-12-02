@@ -19,7 +19,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { hostHookOuterSha8 } from "@deftai/directive-core/dist/init-deposit/host-hook-outer.js";
+import { HOST_HOOK_OUTER_STABLE_NAME } from "@deftai/directive-core/dist/init-deposit/host-hook-outer.js";
 import { RUNTIME_PIN_PACKAGE } from "@deftai/directive-core/dist/install-health/constants.js";
 import { envGitRunner } from "@deftai/directive-core/dist/session/git.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -86,7 +86,7 @@ describe("doctor hidden Directive files (#6618)", () => {
     write(root, ".cursor/hooks.json");
     writeFileSync(join(root, ".git", "info", "exclude"), ".cursor/\n");
     const found = hidden(root, home) ?? [];
-    const outer = `.cursor/hooks/deft-hook-${hostHookOuterSha8()}.mjs`;
+    const outer = `.cursor/hooks/${HOST_HOOK_OUTER_STABLE_NAME}`;
     const hit = found.find((f) => f.path === outer);
     expect(hit).toBeDefined();
     expect(hit?.source).toBe(".git/info/exclude");
@@ -106,7 +106,7 @@ describe("doctor hidden Directive files (#6618)", () => {
     git(root, home, ["add", "-f", ".cursor/hooks.json"]);
     const found = hidden(root, home) ?? [];
     expect(found.some((f) => f.path === ".cursor/hooks.json")).toBe(false);
-    const outer = `.cursor/hooks/deft-hook-${hostHookOuterSha8()}.mjs`;
+    const outer = `.cursor/hooks/${HOST_HOOK_OUTER_STABLE_NAME}`;
     expect(found.some((f) => f.path === outer && f.kind === "ignored")).toBe(true);
   });
 

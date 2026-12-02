@@ -1,0 +1,175 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7506",
+    "updated": "2026-11-29T01:39:59Z"
+  },
+  "plan": {
+    "title": "bug(scope): #4007 multi-active guard blocks writing the new active briefs needed to bind workers",
+    "status": "completed",
+    "narratives": {
+      "Description": "The #4007 multiple-active denial in formatMultipleActiveMessage tells the operator to demote competitors, but scope:demote moves pending/ to proposed/ only and cannot clear active/. It also omits the authoring route that works: write the new brief under xbrief/proposed/ (exempt from the scope check), then scope:promote and scope:activate.",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7506",
+      "Overview": "Split from #7503 (item 2).\n\n## Problem\n\nThe consumer repo had 36 legacy active xBRIEFs in `xbrief/active/` (above the default `wipCap` of 20). With several active briefs eligible, the #4007 guard denies `Edit`/`Write` (`Multiple active xBRIEF artifacts are eligible ... cannot bind the first-sorted story`).\n\nThat was expected for the parallel workers. But when the parent tried to fix it the intended way, by writing new v0.8 scope briefs under `xbrief/active/` so `deft swarm:pre-dispatch` could bind each worktree, the parent's own writes to `xbrief/active/*.xbrief.json` were also denied by #4007. Nothing could be bound, so nothing could be written: a deadlock.\n\n## Expected\n\nOne of:\n\n- the guard admits writing a new `xbrief/active/*.xbrief.json` even when other active briefs exist; or\n- a CLI verb scaffolds and activates a brief without going through the guarded `Write` path, and the denial names it.\n\nThe denial should also name the remediation for the multi-active state (for example `deft scope:demote --batch --older-than-days 30`).\n\n## Environment\n\nagy on macOS, consumer `deftai/evolution`, `@deftai/directive-runtime@0.132.1`.\n\n## Acceptance Criteria\n\n- [ ] The #4007 multiple-active denial names the authoring route that works: Write the new brief under xbrief/proposed/ (exempt from the scope check), then scope:promote / scope:activate and swarm:pre-dispatch binding.\n- [ ] The denial names correct relief for stale briefs in xbrief/active/: scope:cancel <path> or scope:complete <path> (scope:demote moves pending/ to proposed/ only).\n\nRemaining after this slice (not in this slice; issue stays open): the guard admits writing a new xbrief/active/*.xbrief.json while other active briefs exist, or a CLI verb scaffolds and activates a brief without the guarded Write path.\n\n",
+      "Labels": "bug, swarm, agent-experience, area:vbrief, dogfood, status:child, framework-gap, core-capabilities, promise:records, promise:swarm",
+      "ImplementationPlan": "Tonight's slice is message-only. In formatMultipleActiveMessage (packages/core/src/hooks/scope.ts) the Parent/operator text names (1) the authoring route that already works: Write the new brief under xbrief/proposed/ (exempt before the scope check), then scope:promote / scope:activate and swarm:pre-dispatch binding; and (2) stale-brief relief for xbrief/active/: scope:cancel <path> or scope:complete <path>, plus WIP-cap relief. Drop the wrong 'demote' wording (scope:demote moves pending/ to proposed/ only). Keep it short; the Dispatched worker section stays free of scope:complete / scope:demote. Update scope.test.ts to assert the new names. Add a changelog fragment. Guard behaviour is unchanged. OUT OF SCOPE (issue stays open): any relaxation of the #4007 guard (age cutoff, legacy-active exclusion, direct writes into xbrief/active/) and a batch cancel verb.",
+      "UserStory": "As an operator with many legacy active briefs, I want the multiple-active denial to name the working authoring route and the correct stale-brief relief so that I can bind workers without a deadlock.",
+      "Traces": "clause.1 -> authoring-route text in formatMultipleActiveMessage (scope.ts); clause.2 -> stale-brief relief text (scope.ts) and its assertions in scope.test.ts"
+    },
+    "items": [
+      {
+        "title": "The #4007 multiple-active denial names the authoring route that works: Write the new brief under xbrief/proposed/ (exempt from the scope check), then scope:promote / scope:activate and swarm:pre-dispatch binding.",
+        "status": "completed",
+        "id": "clause.1",
+        "narrative": {
+          "Acceptance": "The denial text names xbrief/proposed/ authoring, scope:promote / scope:activate and swarm:pre-dispatch binding."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "69513dcb995476305686203c9fbe04ddd3c300b0",
+          "recorded_at": "2026-11-29T01:39:59Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "The denial names correct relief for stale briefs in xbrief/active/: scope:cancel <path> or scope:complete <path> (scope:demote moves pending/ to proposed/ only).",
+        "status": "completed",
+        "id": "clause.2",
+        "narrative": {
+          "Acceptance": "The denial text names scope:cancel <path> / scope:complete <path> for stale active briefs and no longer implies demote clears active/."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "69513dcb995476305686203c9fbe04ddd3c300b0",
+          "recorded_at": "2026-11-29T01:39:59Z",
+          "recorded_by": "scope:complete"
+        }
+      }
+    ],
+    "tags": [
+      "bug",
+      "swarm",
+      "agent-experience",
+      "area:vbrief",
+      "dogfood",
+      "status:child",
+      "framework-gap",
+      "core-capabilities",
+      "promise:records",
+      "promise:swarm"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7506",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7506: bug(scope): #4007 multi-active guard blocks writing the new active briefs needed to bind workers"
+      }
+    ],
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (2), in order (#6333)",
+      "sentences": [
+        "The #4007 multiple-active denial names the authoring route that works: Write the new brief under xbrief/proposed/ (exempt from the scope check), then scope:promote / scope:activate and swarm:pre-dispatch binding.",
+        "The denial names correct relief for stale briefs in xbrief/active/: scope:cancel <path> or scope:complete <path> (scope:demote moves pending/ to proposed/ only)."
+      ],
+      "admitted_source_sentences": [
+        "The #4007 multiple-active denial names the authoring route that works: Write the new brief under xbrief/proposed/ (exempt from the scope check), then scope:promote / scope:activate and swarm:pre-dispatch binding.",
+        "The denial names correct relief for stale briefs in xbrief/active/: scope:cancel <path> or scope:complete <path> (scope:demote moves pending/ to proposed/ only)."
+      ],
+      "admitted_source_digest": "1ad6f63d198450a2fc931907fd55d48ebbb8e9ac9636350a70ae9e98bc7414de",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "The #4007 multiple-active denial names the authoring route that works: Write the new brief under xbrief/proposed/ (exempt from the scope check), then scope:promote / scope:activate and swarm:pre-dispatch binding.",
+          "artifact_path": "packages/core/src/hooks/scope.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "The denial names correct relief for stale briefs in xbrief/active/: scope:cancel <path> or scope:complete <path> (scope:demote moves pending/ to proposed/ only).",
+          "artifact_path": "packages/core/src/hooks/scope.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": "",
+        "cohesion_exemption": "Message-only edit inside the existing formatMultipleActiveMessage function and its existing test file; no new module or responsibility, so no split."
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6672138829,
+        "origin": "deftai/directive#7506",
+        "id": "github.issue.6672138829"
+      },
+      "kind": "story",
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "scope-multi-active-message",
+        "size": "S",
+        "file_scope": [
+          "packages/core/src/hooks/scope.ts",
+          "packages/core/src/hooks/scope.test.ts",
+          "changelog.d/7506-multi-active-denial-relief.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6672138829.json"
+        ],
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "verify_commands": [
+          "pnpm exec vitest run --reporter=dot packages/core/src/hooks/scope.test.ts packages/core/src/hooks/dispatcher-active-scope.test.ts"
+        ],
+        "expected_outputs": [
+          "the multiple-active denial names the xbrief/proposed authoring route and scope:cancel / scope:complete relief, not demote for active briefs"
+        ],
+        "model_tier": "standard"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "14152ec93d116ddacdb9caf4ad742ffd50e2d02d",
+        "prNumber": 7531,
+        "prBase": "master",
+        "mergeCommit": "69513dcb995476305686203c9fbe04ddd3c300b0",
+        "deliveryBranch": "master",
+        "deliveryCommit": "2f5176fd1cfb90071dc7f9bc86b81641ff70a4a1",
+        "verifiedAt": "2026-11-29T01:39:59Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7523
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-29T01:39:59Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-29T01:39:59Z"
+      }
+    },
+    "id": "github.issue.6672138829",
+    "updated": "2026-11-29T01:39:59Z"
+  }
+}

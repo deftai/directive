@@ -274,6 +274,7 @@ Before pushing any branch:
 
 - Run `skills/deft-directive-pre-pr/SKILL.md` end-to-end. The skill's RWLD loop (read, write, lint, doc) catches the easy stuff before Greptile sees it.
 - After opening the PR, run `skills/deft-directive-review-cycle/SKILL.md` end-to-end on bot findings. Cap iterations at 3 unless the user explicitly extends.
+- Once a PR is open, update it only by merging the base branch into the PR branch and pushing normally (#7518). Never rebase, amend or force-push an open PR's branch: Greptile reviews only new pushes, so a rewritten head gets no review. The merge queue squashes, so merge commits do not reach the base branch. If a head was rewritten anyway, the PR's owner follows review-cycle `Rewrite request (#7518)`; otherwise the #564 ask stays.
 
 Anti-pattern: pushing without pre-pr and relying on Greptile to find issues. That burns review-cycle iterations on issues you could have caught locally; each iteration costs GraphQL budget under your shared identity.
 

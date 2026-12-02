@@ -1,0 +1,242 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7571",
+    "updated": "2026-11-29T16:04:06Z"
+  },
+  "plan": {
+    "title": "fix(scope): single-story scope:complete advises finalize-cohort instead of refusing (#7562 item 7)",
+    "status": "completed",
+    "narratives": {
+      "Description": "fix(scope): single-story scope:complete advises finalize-cohort instead of refusing (#7562 item 7)",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7571",
+      "UserStory": "As an agent completing one story, I can run scope:complete when my own product PR is merged even if other merged briefs are still active, and I get the finalize-cohort command for those others as advice.",
+      "Traces": "Issue #7571; item 7 of #7562; slow-path gate #7252 / #7258; cohort closer #7082.",
+      "ImplementationPlan": "In packages/core/src/scope/main.ts, evaluateSlowPathCompleteGate takes the target brief path, counts merged product PRs for the other active briefs only, and no longer refuses on the merged count or on unresolved lookups; it returns refuse:false plus an advice line naming the finalize-cohort command (PRs and cohorts of the other merged briefs, never the target). The lifecycleMain caller prints the advice after a successful complete and exits 0. --in-pr stays an early admit; runTransition refusals (delivery evidence, unmerged target, verify:ac, spec drift) are untouched. Tests in main.test.ts replace the refuse cases with advise cases and pin the target exclusion. Out of scope: swarm:finalize-cohort, --in-pr behavior, install/hook files.",
+      "Overview": "Item 7 of #7562 (reported by the consumer, 0.132.2).\n\nA single-story `deft scope:complete` refuses when two or more other active briefs already have a merged product PR (`evaluateSlowPathCompleteGate`, `packages/core/src/scope/main.ts`, #7252). In a repo with old briefs that merged but were never completed, every new story is blocked, and the printed `swarm:finalize-cohort` command can leave out the target story's own PR.\n\nDecision (Scott, 2026-11-29): the batch suggestion saves PRs but is not a safety check, so it advises instead of refusing.\n\n## Acceptance Criteria\n\n- [ ] When the target story's own product PR is merged, a single-story `scope:complete` completes it even if two or more other active briefs also have merged product PRs.\n- [ ] In that case `scope:complete` prints the `swarm:finalize-cohort` command for the other merged active briefs as advice, and it exits 0 when the completion succeeds.\n- [ ] The printed `swarm:finalize-cohort` command lists the right PR for each brief it names, and never names the target story after it is completed.\n- [ ] `--in-pr` and `swarm:finalize-cohort` behavior is unchanged.\n- [ ] All other `scope:complete` refusals (delivery evidence missing, unmerged target, verify:ac, spec drift) are unchanged.\n\n",
+      "Labels": "bug, agent-experience, promise:lifecycle"
+    },
+    "items": [
+      {
+        "title": "When the target story's own product PR is merged, a single-story `scope:complete` completes it even if two or more other active briefs also have merged product PRs.",
+        "status": "completed",
+        "id": "clause.1",
+        "narrative": {
+          "Acceptance": "a test with the target's own PR merged and two other merged briefs completes through lifecycleMain with exit 0"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4b98729bf0116f7efe874d6caa7794b183a6daa8",
+          "recorded_at": "2026-11-29T16:04:06Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "In that case `scope:complete` prints the `swarm:finalize-cohort` command for the other merged active briefs as advice, and it exits 0 when the completion succeeds.",
+        "status": "completed",
+        "id": "clause.2",
+        "narrative": {
+          "Acceptance": "the gate returns an advice line with the finalize-cohort command and lifecycleMain prints it on success"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4b98729bf0116f7efe874d6caa7794b183a6daa8",
+          "recorded_at": "2026-11-29T16:04:06Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "The printed `swarm:finalize-cohort` command lists the right PR for each brief it names, and never names the target story after it is completed.",
+        "status": "completed",
+        "id": "clause.3",
+        "narrative": {
+          "Acceptance": "the advice lists only the other merged briefs' PRs and cohorts, never the target"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4b98729bf0116f7efe874d6caa7794b183a6daa8",
+          "recorded_at": "2026-11-29T16:04:06Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "`--in-pr` and `swarm:finalize-cohort` behavior is unchanged.",
+        "status": "completed",
+        "id": "clause.4",
+        "narrative": {
+          "Acceptance": "the in-PR case still returns before any lookup and finalize-cohort code is not touched"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4b98729bf0116f7efe874d6caa7794b183a6daa8",
+          "recorded_at": "2026-11-29T16:04:06Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "All other `scope:complete` refusals (delivery evidence missing, unmerged target, verify:ac, spec drift) are unchanged.",
+        "status": "completed",
+        "id": "clause.5",
+        "narrative": {
+          "Acceptance": "runTransition refusals are not edited; the existing scope tests for them still pass"
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4b98729bf0116f7efe874d6caa7794b183a6daa8",
+          "recorded_at": "2026-11-29T16:04:06Z",
+          "recorded_by": "scope:complete"
+        }
+      }
+    ],
+    "tags": [
+      "bug",
+      "agent-experience",
+      "promise:lifecycle"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7571",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7571: fix(scope): single-story scope:complete advises finalize-cohort instead of refusing (#7562 item 7)"
+      }
+    ],
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (5), in order (#6333)",
+      "sentences": [
+        "When the target story's own product PR is merged, a single-story `scope:complete` completes it even if two or more other active briefs also have merged product PRs.",
+        "In that case `scope:complete` prints the `swarm:finalize-cohort` command for the other merged active briefs as advice, and it exits 0 when the completion succeeds.",
+        "The printed `swarm:finalize-cohort` command lists the right PR for each brief it names, and never names the target story after it is completed.",
+        "`--in-pr` and `swarm:finalize-cohort` behavior is unchanged.",
+        "All other `scope:complete` refusals (delivery evidence missing, unmerged target, verify:ac, spec drift) are unchanged."
+      ],
+      "admitted_source_sentences": [
+        "When the target story's own product PR is merged, a single-story `scope:complete` completes it even if two or more other active briefs also have merged product PRs.",
+        "In that case `scope:complete` prints the `swarm:finalize-cohort` command for the other merged active briefs as advice, and it exits 0 when the completion succeeds.",
+        "The printed `swarm:finalize-cohort` command lists the right PR for each brief it names, and never names the target story after it is completed.",
+        "`--in-pr` and `swarm:finalize-cohort` behavior is unchanged.",
+        "All other `scope:complete` refusals (delivery evidence missing, unmerged target, verify:ac, spec drift) are unchanged."
+      ],
+      "admitted_source_digest": "591abb2a455cdb1216224f6eae43199c4e90a7382319b08df05903f674cb1203",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "When the target story's own product PR is merged, a single-story `scope:complete` completes it even if two or more other active briefs also have merged product PRs.",
+          "artifact_path": "packages/core/src/scope/main.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "In that case `scope:complete` prints the `swarm:finalize-cohort` command for the other merged active briefs as advice, and it exits 0 when the completion succeeds.",
+          "artifact_path": "packages/core/src/scope/main.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "The printed `swarm:finalize-cohort` command lists the right PR for each brief it names, and never names the target story after it is completed.",
+          "artifact_path": "packages/core/src/scope/main.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "`--in-pr` and `swarm:finalize-cohort` behavior is unchanged.",
+          "artifact_path": "packages/core/src/scope/main.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "All other `scope:complete` refusals (delivery evidence missing, unmerged target, verify:ac, spec drift) are unchanged.",
+          "artifact_path": "packages/core/src/scope/main.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "kind": "story",
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "file_scope": [
+          "packages/core/src/scope/main.ts",
+          "packages/core/src/scope/main.test.ts",
+          "packages/core/src/scope/open-umbrella-warning.test.ts",
+          "changelog.d/7571-slow-path-advise.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6680255069.json"
+        ],
+        "verify_commands": [
+          "npx vitest run packages/core/src/scope/main.test.ts"
+        ],
+        "size": "small",
+        "file_scope_confidence": "high",
+        "depends_on": [],
+        "conflict_group": "scope-complete",
+        "model_tier": "standard",
+        "expected_outputs": [
+          "a single-story scope:complete with merged siblings completes and exits 0",
+          "the finalize-cohort advice names only the other merged briefs",
+          "--in-pr and the other scope:complete refusals are unchanged"
+        ]
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6680255069,
+        "origin": "deftai/directive#7571",
+        "id": "github.issue.6680255069"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "e9ab962adc9384b957c4fe9ff3fd040e76106e00",
+        "prNumber": 7576,
+        "prBase": "master",
+        "mergeCommit": "4b98729bf0116f7efe874d6caa7794b183a6daa8",
+        "deliveryBranch": "master",
+        "deliveryCommit": "4b98729bf0116f7efe874d6caa7794b183a6daa8",
+        "verifiedAt": "2026-11-29T16:04:06Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7574
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-29T16:04:06Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-29T16:04:06Z"
+      }
+    },
+    "id": "github.issue.6680255069",
+    "updated": "2026-11-29T16:04:06Z"
+  }
+}

@@ -1,0 +1,267 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7504",
+    "updated": "2026-11-29T01:57:00Z"
+  },
+  "plan": {
+    "title": "bug(hooks): worktree rebase across directive-runtime pin bump deadlocks pre-commit with AC9.7",
+    "status": "completed",
+    "narratives": {
+      "Description": "An agent that rebases a linked worktree across a runtime pin bump gets a fail-closed pin-mismatch message that says a person must run the install, and a managed AGENTS line that forbids installing anything itself. Reword both so an agent may run the exact lockfile install at the project root when the installed runtime is not the pin. Text only: no new gate, no new hook, no global-launcher fallback.",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7504",
+      "Overview": "## Problem\n\nWhen an agent works in a linked git worktree created before `origin/main` bumped `@deftai/directive-runtime` (e.g. `0.131.0` → `0.132.1`) and rebases the worktree branch onto `origin/main`:\n\n1. `package.json` in the worktree now pins `@deftai/directive-runtime@0.132.1`.\n2. The worktree's existing `node_modules/@deftai/directive-runtime` still holds `0.131.0`.\n3. Every `deft` / `directive` invocation and `.githooks/pre-commit` fails closed with:\n   `Directive can't run: the installed @deftai/directive-runtime 0.131.0 is not the pinned 0.132.1. Run npm install in a terminal in this project.`\n4. Simultaneously, `AGENTS.md` AC9.7 / #3785 instructs agents: `⊗ Install anything yourself (a person runs the AC9.7 fix)`, while git hooks cannot be bypassed.\n\nThis creates a hard deadlock for autonomous agents rebasing long-lived or pre-existing worktrees whenever `main` upgrades `@deftai/directive-runtime`.\n\n## Expected Behavior\n\nEither:\n- `.githooks/_directive-run.sh` / `directive` should gracefully handle worktree pin skew when the global launcher matches the repo pin (here global launcher was already `0.132.1` matching `package.json` `0.132.1`, only local `node_modules` was `0.131.0`), OR\n- Provide a sanctioned non-destructive sync path (e.g., `npm ci` / worktree post-rebase hook / fallback to main repo `node_modules` when identical lockfile pin is already installed there) so rebasing onto `main` doesn't brick `git commit` mid-session.\n\n## Environment\n- Repo: `deftai/evolution` (linked worktree `redesign_agent_desk_widgets`)\n- Global launcher: `0.132.1`\n- Worktree `package.json` pin after rebase onto `main` (`v5.2.5`): `0.132.1`\n- Worktree `node_modules/@deftai/directive-runtime`: `0.131.0`\n\n## Acceptance Criteria\n\n- [ ] `.githooks/pre-commit` and `directive` no longer brick a worktree rebase when only the worktree's local `node_modules` runtime lags the pin: the pin-mismatch message says an agent may run the exact lockfile install (`pnpm install --frozen-lockfile` / `npm ci` / `npm install`) at the project root, and the managed #3785 AGENTS line no longer reads as forbidding it\n- [ ] The #3785 \"install anything yourself\" ban applies only when the hook cannot run at all (hook errors instead of deciding, or `node --version` fails), not on a runtime/pin mismatch\n- [ ] No new gate, no new hook, and no fallback to the global launcher's version or to the primary checkout's `node_modules` (requirement: the project pin is the only version)\n\n",
+      "Labels": "bug, swarm, agent-experience, harness, urgent, area:installer, dogfood, framework-gap, core-capabilities, promise:lifecycle, promise:swarm",
+      "UserStory": "As an agent that rebased a worktree across a runtime pin bump, I want the pin-mismatch message and the managed AGENTS text to say I may run the exact lockfile install at the project root, so that git commit is not bricked.",
+      "ImplementationPlan": "Text only (no arc: AC2.6 and AC9.12 already admit the exact install). (1) Scope the #3785 line in content/templates/agents-entry.md to the case where the hook cannot run at all, say that on a runtime/pin mismatch an agent may run the exact lockfile install at the project root, keep the contract markers (agents_entry_contract), refresh AGENTS.md with `deft agents:refresh`, check the agentsMdBudget byte headroom. (2) Reword the pin-mismatch row in the entry-guard messages (packages/cli/src/entry-guard.ts and packages/core/src/install-health/constants.ts, kept in parity) and the pin-mismatch recovery guidance so they no longer say only a person in a terminal may run it; update the tests that pin the old text and content/docs/hook-runtime-unavailable.md. (3) No new gate, no new hook, no global-launcher or primary-checkout node_modules fallback. The recovery admit (#6313) already lets the exact install through.",
+      "Traces": "clause.1 -> entry-guard pin-mismatch rows, agents-entry.md; clause.2 -> agents-entry.md #3785 line and its contract test; clause.3 -> no new gate or fallback (review check)"
+    },
+    "items": [
+      {
+        "title": "`.githooks/pre-commit` and `directive` no longer brick a worktree rebase when only the worktree's local `node_modules` runtime lags the pin: the pin-mismatch message says an agent may run the exact lockfile install (`pnpm install --frozen-lockfile` / `npm ci` / `npm install`) at the project root, and the managed #3785 AGENTS line no longer reads as forbidding it",
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "308deebd8f4461d020e2f674266f8c674c82952e",
+          "recorded_at": "2026-11-29T01:39:55Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "The #3785 \"install anything yourself\" ban applies only when the hook cannot run at all (hook errors instead of deciding, or `node --version` fails), not on a runtime/pin mismatch",
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "308deebd8f4461d020e2f674266f8c674c82952e",
+          "recorded_at": "2026-11-29T01:39:55Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "No new gate, no new hook, and no fallback to the global launcher's version or to the primary checkout's `node_modules` (requirement: the project pin is the only version)",
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "308deebd8f4461d020e2f674266f8c674c82952e",
+          "recorded_at": "2026-11-29T01:39:55Z",
+          "recorded_by": "scope:complete"
+        }
+      }
+    ],
+    "tags": [
+      "bug",
+      "swarm",
+      "agent-experience",
+      "harness",
+      "urgent",
+      "area:installer",
+      "dogfood",
+      "framework-gap",
+      "core-capabilities",
+      "promise:lifecycle",
+      "promise:swarm"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7504",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7504: bug(hooks): worktree rebase across directive-runtime pin bump deadlocks pre-commit with AC9.7"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "Directive can't run: the installed @deftai/directive-runtime 0.131.0 is not the pinned 0.132.1. Run npm install in a terminal in this project",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L10"
+        },
+        {
+          "command": "directive",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L18"
+        },
+        {
+          "command": "pnpm install --frozen-lockfile",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L29"
+        },
+        {
+          "command": "npm ci",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L29"
+        },
+        {
+          "command": "npm install",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L29"
+        },
+        {
+          "command": "node --version",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L30"
+        }
+      ],
+      "kind": "story",
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "entry-guard-messages",
+        "size": "S",
+        "file_scope": [
+          "content/templates/agents-entry.md",
+          "AGENTS.md",
+          "packages/core/src/content-contracts/skills/agents_entry_contract.test.ts",
+          "packages/cli/src/entry-guard.ts",
+          "packages/cli/src/entry-guard-parity.test.ts",
+          "packages/cli/src/constants.ts",
+          "packages/cli/src/doctor-bookend.test.ts",
+          "packages/cli/src/hook-launcher.test.ts",
+          "packages/core/src/install-health/constants.ts",
+          "packages/core/src/install-health/in-sync.test.ts",
+          "packages/core/src/install-health/cheap.test.ts",
+          "packages/runtime/src/bin-identity.test.ts",
+          "packages/runtime/src/doctor-remedy-inventory.test.ts",
+          "content/docs/hook-runtime-unavailable.md",
+          "changelog.d/7504-pin-mismatch-agent-install.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6665768568.json"
+        ],
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "verify_commands": [
+          "pnpm exec vitest run --reporter=dot packages/core/src/content-contracts/skills/agents_entry_contract.test.ts packages/cli/src/entry-guard-parity.test.ts packages/cli/src/hook-launcher.test.ts packages/core/src/install-health/in-sync.test.ts packages/runtime/src/bin-identity.test.ts"
+        ],
+        "expected_outputs": [
+          "pin-mismatch message and the #3785 AGENTS line say an agent may run the exact lockfile install at the project root; the ban applies only when the hook cannot run"
+        ],
+        "model_tier": "standard"
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": "",
+        "cohesion_exemption": "Wording-only change: agents_entry_contract.test.ts is already over the review trigger and this slice only edits one marker list entry, not a module split."
+      },
+      "issueCommentThread": [
+        {
+          "body": "design-critique: not warranted, because the locked requirements AC2.6 and AC9.12 already let an agent run exactly `npm install`, `npm ci` or `pnpm install --frozen-lockfile` at the project root when the installed runtime is not the pin; the deadlock is wording (the #3785 managed AGENTS line and the pin-mismatch message read as \"a person must run it\"), so the fix is text only. No new gate, no global-launcher fallback.\n\n",
+          "id": 7247245922,
+          "html_url": "https://github.com/deftai/directive/issues/7504#issuecomment-7247245922",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-28T23:10:07Z",
+          "updated_at": "2026-11-28T23:10:07Z",
+          "author_association": "MEMBER"
+        }
+      ],
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6665768568,
+        "origin": "deftai/directive#7504",
+        "id": "github.issue.6665768568"
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "4ca33024ebd84e622f8c17a61d7c9b66df3c1a4b",
+        "prNumber": 7524,
+        "prBase": "master",
+        "mergeCommit": "308deebd8f4461d020e2f674266f8c674c82952e",
+        "deliveryBranch": "master",
+        "deliveryCommit": "8352fe72bff771a5695ae127a1d929fa8db1c156",
+        "verifiedAt": "2026-11-29T01:57:00Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7511
+        ]
+      },
+      "completedAt": "2026-11-29T01:57:00Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-29T01:57:00Z"
+      }
+    },
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (3), in order (#6333)",
+      "sentences": [
+        "`.githooks/pre-commit` and `directive` no longer brick a worktree rebase when only the worktree's local `node_modules` runtime lags the pin: the pin-mismatch message says an agent may run the exact lockfile install (`pnpm install --frozen-lockfile` / `npm ci` / `npm install`) at the project root, and the managed #3785 AGENTS line no longer reads as forbidding it",
+        "The #3785 \"install anything yourself\" ban applies only when the hook cannot run at all (hook errors instead of deciding, or `node --version` fails), not on a runtime/pin mismatch",
+        "No new gate, no new hook, and no fallback to the global launcher's version or to the primary checkout's `node_modules` (requirement: the project pin is the only version)"
+      ],
+      "admitted_source_sentences": [
+        "`.githooks/pre-commit` and `directive` no longer brick a worktree rebase when only the worktree's local `node_modules` runtime lags the pin: the pin-mismatch message says an agent may run the exact lockfile install (`pnpm install --frozen-lockfile` / `npm ci` / `npm install`) at the project root, and the managed #3785 AGENTS line no longer reads as forbidding it",
+        "The #3785 \"install anything yourself\" ban applies only when the hook cannot run at all (hook errors instead of deciding, or `node --version` fails), not on a runtime/pin mismatch",
+        "No new gate, no new hook, and no fallback to the global launcher's version or to the primary checkout's `node_modules` (requirement: the project pin is the only version)"
+      ],
+      "admitted_source_digest": "0267f6f636cde6237e497dac62a4b311dbba56e8af6271c3a8f14e0a46e851a6",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "`.githooks/pre-commit` and `directive` no longer brick a worktree rebase when only the worktree's local `node_modules` runtime lags the pin: the pin-mismatch message says an agent may run the exact lockfile install (`pnpm install --frozen-lockfile` / `npm ci` / `npm install`) at the project root, and the managed #3785 AGENTS line no longer reads as forbidding it",
+          "artifact_path": "packages/cli/src/entry-guard.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "The #3785 \"install anything yourself\" ban applies only when the hook cannot run at all (hook errors instead of deciding, or `node --version` fails), not on a runtime/pin mismatch",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "No new gate, no new hook, and no fallback to the global launcher's version or to the primary checkout's `node_modules` (requirement: the project pin is the only version)",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "id": "github.issue.6665768568",
+    "updated": "2026-11-29T01:57:00Z"
+  }
+}

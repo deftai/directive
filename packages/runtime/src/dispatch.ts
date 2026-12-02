@@ -122,6 +122,7 @@ export const CLI_MODULE_VERBS = [
   "preflight-gh",
   "probe-session",
   "release",
+  "release-bump",
   "release-e2e",
   "release-publish",
   "release-rollback",
@@ -213,6 +214,7 @@ export const CLI_MODULE_VERBS = [
   "verify-subagent-alive",
   "verify-subagent-steer",
   "subagent-pre-cancel",
+  "spawn-seat-mint",
   "subagent-steer-write",
   "design-critique-spend-resolve",
   "design-critique-ensure-arc-dest",
@@ -261,6 +263,7 @@ export const CORE_MODULE_VERBS = [
   "swarm-complete-cohort",
   "swarm-finalize-cohort",
   "swarm-finalize-owed",
+  "agy-admit-story",
   "swarm-pre-dispatch",
   "swarm-readiness",
   "swarm-routing-verify",
@@ -333,6 +336,7 @@ export const POLICY_ACTION_ALIAS_SUBCOMMANDS: Readonly<Record<string, string>> =
   "policy:enable-value-feedback": "enable-value-feedback",
   "policy:set-spec-guard-enforcement": "set-spec-guard-enforcement",
   "policy:set-one-pr-scope-proof": "set-one-pr-scope-proof",
+  "policy:set-hook-enforcement": "set-hook-enforcement",
   "policy:disable-host-hooks": "disable-host-hooks",
   "policy:set-ceremony-dial": "set-ceremony-dial",
   "policy:set-coverage-mode": "set-coverage-mode",
@@ -511,6 +515,7 @@ export const VERB_ALIASES: Readonly<Record<string, string>> = {
   "verify:subagent-alive": "verify-subagent-alive",
   "verify:subagent-steer": "verify-subagent-steer",
   "subagent:pre-cancel": "subagent-pre-cancel",
+  "spawn-seat:mint": "spawn-seat-mint",
   "subagent:steer": "subagent-steer-write",
   "design-critique:spend-resolve": "design-critique-spend-resolve",
   "design-critique:ensure-arc-dest": "design-critique-ensure-arc-dest",
@@ -623,6 +628,7 @@ export const VERB_ALIASES: Readonly<Record<string, string>> = {
   "scm:status": "scm-readiness",
   "scm:readiness": "scm-readiness",
   "scm:sync-default": "scm-sync-default",
+  "release:bump": "release-bump",
   "release:wait-npm": "release-wait-npm",
   "release:run": "release-run",
 };
@@ -2965,6 +2971,12 @@ async function loadCoreModuleHandler(verb: string, io: DispatchIo): Promise<Comm
         "@deftai/directive-core/dist/swarm/finalize-owed-cli.js"
       );
       return finalizeOwedMain;
+    }
+    case "agy-admit-story": {
+      const { agyAdmitStoryMain } = await import(
+        "@deftai/directive-core/dist/swarm/agy-helper-record.js"
+      );
+      return agyAdmitStoryMain;
     }
     case "swarm-pre-dispatch": {
       const { preDispatchMain } = await import(

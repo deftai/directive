@@ -24,6 +24,12 @@ Durable in-repo home for the #5490 / #5514 installer redesign that replaced the 
 
 On conflict: **requirements win** for installer semantics; architecture explains shape; `LLM-CONTEXT.md`, the problem ledger, and implementation-strategy history never relax an AC.
 
+### v261130 (2026-11-30)
+
+Operator amendment: host hook outers use one stable filename per host deposit, `<host-deposit>/deft-hook.mjs` (replacing content-hashed `deft-hook-<sha8>.mjs`), written atomically with its LF-normalized SHA-256 recorded in `.deft/GENERATION.json`. The switching upgrade or repair rewrites any prior `deft-hook-<sha8>.mjs` files as Node-built-in-only forwarders to sibling `deft-hook.mjs` (blocking in the host's own form with the `missing-hook` row when `deft-hook.mjs` is missing or not a regular file), records them as owned, and removes unreferenced forwarders on a later run (AC9.1, #7560 / #7697).
+
+Operator amendment: the `.prettierignore` hook-file line becomes `**/deft-hook*.mjs` (replacing `**/deft-hook-*.mjs` in place under the same managed header; both lines are Directive-owned and removed on uninstall), and `.gitattributes` pins `deft-hook*.mjs text=auto eol=lf` for `.agents/`, `.claude/`, `.codex/`, and `.cursor/hooks/` (retiring the older `deft-hook-*.mjs` lines) so both `deft-hook.mjs` and legacy forwarders stay LF and unformatted (AC13.3, #7560 / #7697).
+
 ### v261119 (2026-11-19)
 
 Operator amendment: where a host runs hooks from the agent's current folder, the hook entry is a no-shell Node locator (`node -e <locator> -- <outer args>`). It walks up to the top of the Git checkout it is in, stops there, and runs that checkout's committed outer; no checkout exits as outside a repository (O-08); a checkout with no outer blocks with the install message. The payload's project root is the top of the Git checkout that contains the payload's working folder, never the nearest `package.json` (AC9.1, AC9.4). Fixes hooks run from a subfolder (#5959) and from Claude worktrees (#6594).

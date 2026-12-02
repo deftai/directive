@@ -44,6 +44,10 @@ import {
   detectDeftDirectiveDisable,
   formatDeftDirectiveDisableMessage,
 } from "../policy/deft-directive-disable.js";
+import {
+  type HookEnforcementResolved,
+  resolveHookEnforcement,
+} from "../policy/hook-enforcement.js";
 import { evaluateIntentCeilingFromEnv, type IntentCeilingOp } from "../policy/intent-ceiling.js";
 import {
   detectNoDeftDirective,
@@ -71,6 +75,7 @@ import {
 } from "../policy/write-fence.js";
 import { resolveStoryWriteAllow } from "../policy/write-fence-budget.js";
 import type { RunGhFn } from "../pr-merge-readiness/types.js";
+import { evaluateReleaseBumpAdmission } from "../release-bump/admission.js";
 import { HOOK_COMPACT_HEAL_TRIGGER } from "../run-summary/types.js";
 import { SCOPE_NOT_READY_PROMOTE_THEN_ACTIVATE } from "../scope/transition-hint.js";
 import {
@@ -121,6 +126,7 @@ import { markRitualStaleAfterCompact } from "../session/ritual-sentinel.js";
 import { formatSessionStartRecoveryCommand } from "../session/session-start.js";
 import { runSessionStartHookWrite } from "../session/session-start-hook.js";
 import {
+  AGY_HELPER_DESTINATION_KIND,
   allocatedWorktreeMatches,
   applyCursorNurseryOccupancy,
   consultImplementSpawnOccupancy,
@@ -132,6 +138,11 @@ import {
   type SpawnOccupancyConsultAllow,
 } from "../session/spawn-occupancy.js";
 import {
+  type MatchSpawnSeatResult,
+  matchSpawnSeat,
+  pathIsInsideSpawnSeatStore,
+} from "../session/spawn-seat.js";
+import {
   type DetectWorkSelection,
   healCompactMarkForOwnerWrite,
   inspectSessionRitual,
@@ -141,6 +152,7 @@ import {
   WRITE_GATED_REQUIRED_STEPS,
   writeGateRitualOptions,
 } from "../session/verify-session-ritual.js";
+import { hasUnclaimedAdmittedStory } from "../swarm/agy-helper-record.js";
 import {
   countModelFlagsInLauncherArgv,
   evaluateSpawnRoutingHonor,
@@ -152,7 +164,23 @@ import {
 } from "../swarm/routing-honor.js";
 import type { ReadWorkerAuthAssignmentResult } from "../swarm/worker-auth-assignment.js";
 import {
-  agyUnsupportedSpawnDenialMessage,
+  type AgyHelperRecognised,
+  type AgyHelperSpawnAdmissionInput,
+  type AgyHelperState,
+  agyHelperFenceDenialMessage,
+  evaluateAgyHelperFence,
+  evaluateAgyHelperSpawnAdmission,
+  readAgyHelperState,
+} from "./classify/agy-helper-fences.js";
+import {
+  agyHelperDirDenial,
+  agyToolIsGated,
+  readAgyHelperShape,
+} from "./classify/agy-helper-shape.js";
+import {
+  agyNativeSpawnAdvisoryMessage,
+  isAgyHelperSpawnPair,
+  isAgyResearchSubagent,
   isAgyUnsupportedSpawnTool,
   normalizeAgyHookPayload,
   renderAgyHostDecision,
@@ -258,6 +286,7 @@ import {
   isAssistPosture,
   isEphemeralSpawn,
   isExploreSpawn,
+  isGrokSpawnToolName,
   isProcessOnlyCriticSpawn,
   isReadOnlyHookContext,
   processOnlyCriticRequiresDest,
@@ -291,6 +320,7 @@ import {
   isMcpWriteShaped,
   isShellTool,
   isSpawnTool,
+  proxyWrapperCommandsDisagree,
 } from "./tools.js";
 
 // Pure parse/classify helpers are defined in ./classify/ and re-exported from
@@ -587,7 +617,9 @@ function fieldTruthy4781(input: Record<string, unknown>, key: string): boolean {
 }
 
 /** Prefer-A #4781: process_only/plan marker present before implement-conflict gate. */
-function hasProcessOnlySkipMarker4781(payload: unknown): boolean {
+function hasProcessOnlySkipMarker4781(payload: unknown, seatAdmitted = false): boolean {
+  // #7411: a seat match is the same skip class (marker is on the dispatch input).
+  if (seatAdmitted) return true;
   const input = recordPayload4781(payload);
   if (input === null) return false;
   const toolInput = toolInput4781(input);
@@ -656,8 +688,11 @@ function namedImplementConflictSuppressor4781(payload: unknown): string | null {
   return null;
 }
 
-function processOnlyImplementConflictSuppressor4781(payload: unknown): string | null {
-  if (!hasProcessOnlySkipMarker4781(payload)) return null;
+function processOnlyImplementConflictSuppressor4781(
+  payload: unknown,
+  seatAdmitted = false,
+): string | null {
+  if (!hasProcessOnlySkipMarker4781(payload, seatAdmitted)) return null;
   return namedImplementConflictSuppressor4781(payload);
 }
 
@@ -667,7 +702,10 @@ function overlayProcessOnlyImplementConflictSuppressor(
   decision: HookDecision,
 ): HookDecision {
   if (decision.verdict !== "deny") return decision;
-  const field = processOnlyImplementConflictSuppressor4781(input.payload);
+  const field = processOnlyImplementConflictSuppressor4781(
+    input.payload,
+    typeof input.spawnSeatId === "string" && input.spawnSeatId.length > 0,
+  );
   if (field === null) return decision;
   const note = `process_only was suppressed by ${field} (implement conflict wins; not bare #2885).`;
   if (decision.message.includes(note)) return decision;
@@ -701,6 +739,7 @@ function overlayGrokCriticSpawnNotReadyRecovery(
     host: input.host,
     toolName,
     environ: input.environ,
+    spawnSeatId: input.spawnSeatId,
   });
   if (!criticClass && !isLauncherFamilySpawnNotReady(input, toolName)) {
     return decision;
@@ -742,6 +781,13 @@ export interface HookDispatchInput {
   readonly payloadContext?: HookPayloadContext;
   /** Injected for tests; defaults to `process.env`. */
   readonly environ?: NodeJS.ProcessEnv;
+  /**
+   * Internal spawn-seat marker (#7411): set by the dispatcher after a minted seat
+   * matched this native spawn. Never read from, or written onto, the host payload,
+   * so `applyRoutingConjunct` (which builds `updatedInput` from `payload`) cannot
+   * copy it out to the host.
+   */
+  readonly spawnSeatId?: string | null;
 }
 
 export interface HookPolicySeams {
@@ -775,6 +821,11 @@ export interface HookPolicySeams {
    * supplies it; callers and tests leave it unset.
    */
   readonly mergeGateSignals?: Map<string, MergeGateSignal>;
+  /**
+   * agy helper state (#7608): the helper's claim, ritual, branch and protected-branch
+   * rule. Default: no claim, so every helper write is denied (slice s4 supplies claims).
+   */
+  readonly agyHelperState?: (shape: AgyHelperRecognised) => AgyHelperState;
   readonly inspectScope?: (
     projectRoot: string,
     options?: InspectActiveScopeOptions,
@@ -795,6 +846,8 @@ export interface HookPolicySeams {
     message: string;
   };
   readonly loadRuntimeAuthority?: (projectRoot: string) => RuntimeAuthorityPolicy;
+  /** Test seam for #7745 plan.policy.hookEnforcement (`"advisory" | "strict"`). */
+  readonly resolveHookEnforcement?: (projectRoot: string) => HookEnforcementResolved;
   /**
    * Test seam for #516 / #2443 / #4956 story write fence.
    * Defaults to merge-base brief file_scope (not working-tree head).
@@ -1055,6 +1108,30 @@ function authzForMutationTargets(
     );
   }
   const targets = normalized.paths;
+  // #7411: the spawn-seat store sits under the main worktree root, so a linked
+  // worktree's absolute target reaches it without a payload-root-relative path.
+  // Direct writes into it are denied here, ahead of the assist-scratch allow.
+  if (options.isDirectWrite) {
+    for (const target of targets) {
+      let inside = false;
+      try {
+        inside = pathIsInsideSpawnSeatStore(options.projectRoot, target);
+      } catch {
+        inside = false;
+      }
+      if (inside) {
+        return deny(
+          input,
+          "authz-uat-deny",
+          toolName,
+          `Directive denied ${toolName}: ${target} is inside the spawn-seat store ` +
+            "(`.deft/spawn-seats/`). Seat records are hook-trusted state; only " +
+            "`deft spawn-seat:mint` writes them.",
+          options.scopePath,
+        );
+      }
+    }
+  }
   const paths: readonly (string | null)[] = targets.length > 0 ? targets : [null];
   const pendingConsume: string[] = [];
   for (const target of paths) {
@@ -2070,6 +2147,93 @@ function killSwitchPlantResolvesToInventoriedAuthzStore(
  * UAT lease + human-origin grant gate (#2944). Returns deny decision or null when allowed.
  * Composes before runtimeAuthority path/scope checks for direct writes and shell/MCP.
  */
+/**
+ * Quote-aware detector for `policy:set-hook-enforcement` / `policy set-hook-enforcement`
+ * in shell commands (#7745). Unquotes single/double quotes and backslash escapes
+ * (including concatenated quote segments like `set"-"hook-enforcement`) so quoted
+ * arguments cannot bypass the `settings` UAT check while keeping `authz/classify.ts`
+ * untouched (#4980).
+ */
+function shellCommandInvokesSetHookEnforcement(command: string, depth = 0): boolean {
+  if (depth > 3) return false;
+  const words: string[] = [];
+  let current = "";
+  let inSingle = false;
+  let inDouble = false;
+  let hasToken = false;
+  for (let i = 0; i < command.length; i += 1) {
+    const ch = command[i] as string;
+    if (inSingle) {
+      if (ch === "'") {
+        inSingle = false;
+      } else {
+        current += ch;
+      }
+      hasToken = true;
+      continue;
+    }
+    if (inDouble) {
+      if (ch === '"') {
+        inDouble = false;
+      } else if (ch === "\\" && i + 1 < command.length) {
+        i += 1;
+        current += command[i] as string;
+      } else {
+        current += ch;
+      }
+      hasToken = true;
+      continue;
+    }
+    if (ch === "'") {
+      inSingle = true;
+      hasToken = true;
+      continue;
+    }
+    if (ch === '"') {
+      inDouble = true;
+      hasToken = true;
+      continue;
+    }
+    if (ch === "\\" && i + 1 < command.length) {
+      i += 1;
+      current += command[i] as string;
+      hasToken = true;
+      continue;
+    }
+    if (/\s|[;&|()<>]/.test(ch)) {
+      if (hasToken) {
+        words.push(current);
+        current = "";
+        hasToken = false;
+      }
+      continue;
+    }
+    current += ch;
+    hasToken = true;
+  }
+  if (hasToken) words.push(current);
+
+  for (let i = 0; i < words.length; i += 1) {
+    const raw = words[i] as string;
+    const w = raw.toLowerCase();
+    if (w === "policy:set-hook-enforcement" || w.endsWith(":policy:set-hook-enforcement")) {
+      return true;
+    }
+    const isPolicyWord =
+      w === "policy" || w.endsWith("/policy") || w.endsWith("\\policy") || w.endsWith("/policy.js");
+    if (isPolicyWord) {
+      const next = words[i + 1]?.toLowerCase();
+      if (next === "set-hook-enforcement") return true;
+    }
+    // Quoted shell scripts such as `bash -c "deft policy:set-hook-enforcement ..."`
+    // arrive as a single word containing whitespace or shell operators — recurse.
+    if (/\s|[;&|()<>]/.test(raw) && shellCommandInvokesSetHookEnforcement(raw, depth + 1)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function authzForMutation(
   input: HookDispatchInput,
   toolName: string,
@@ -2121,6 +2285,18 @@ function authzForMutation(
     shellCommandHasPayloadRootProtectedDestAfterRealpath(projectRoot, shellCommand)
   ) {
     ops = ["unknown", ...ops];
+  }
+  // #7745: `policy:set-hook-enforcement` mutates authority-class policy.
+  // Classify as `"settings"` here so `authz/classify.ts` stays untouched (#4980).
+  // Normalize shell quotes/escapes before matching so quoted spellings like
+  // `deft policy 'set-hook-enforcement'` or `deft policy set"-"hook-enforcement`
+  // receive the exact same approval check as unquoted invocations (Greptile P1).
+  if (
+    shellCommand !== null &&
+    !ops.includes("settings") &&
+    shellCommandInvokesSetHookEnforcement(shellCommand)
+  ) {
+    ops = [...ops, "settings"];
   }
 
   // No classifiable authz ops (unrelated tools) — leave to other gates,
@@ -4646,6 +4822,27 @@ function prepareProcessOnlyDestPath(
   }
 }
 
+/**
+ * #7411: match a native spawn against minted seats. Fail-safe: any unexpected
+ * error reads as no seat, so today's verdict stands.
+ */
+function evaluateNativeSpawnSeat(
+  input: HookDispatchInput,
+  projectRoot: string,
+  environ: NodeJS.ProcessEnv,
+): MatchSpawnSeatResult {
+  try {
+    return matchSpawnSeat({
+      projectRoot,
+      host: input.host,
+      payload: input.payload,
+      environ,
+    });
+  } catch {
+    return { kind: "none" };
+  }
+}
+
 function prepareProcessOnlyCriticDest(
   payload: unknown,
   projectRoot: string,
@@ -4719,6 +4916,97 @@ function applyRoutingConjunct(
     };
   }
   return next;
+}
+
+/**
+ * #7609: admission of the agy write-capable helper spawn (`self` + `share`). Allowed
+ * only with the parent's ready gated ritual (bound to its own id), a live occupancy
+ * lease it owns, and at least one admitted, unclaimed story. The spawn has its own
+ * destination kind; no reservation is minted (agy creates the worktree).
+ */
+function decideAgyHelperSpawn(
+  input: HookDispatchInput,
+  toolName: string,
+  seams: HookPolicySeams,
+): HookDecision {
+  const environ = input.environ ?? process.env;
+  const root = resolve(input.projectRoot);
+  const runGit = memoizeGitRunner(seams.ritualRunGit ?? defaultGitRunner);
+  const refuse = (why: string): HookDecision =>
+    deny(
+      input,
+      "spawn-not-ready",
+      toolName,
+      `Directive denied agy ${toolName} (self + share): ${why}.`,
+    );
+  const consult = consultImplementSpawnOccupancy({
+    payload: input.payload,
+    payloadRoot: root,
+    host: input.host,
+    environ,
+    runGit,
+  });
+  if (!consult.allow || consult.destination.kind !== AGY_HELPER_DESTINATION_KIND) {
+    return refuse("the spawn destination consult did not name the agy helper kind");
+  }
+  const intent = evaluateIntentCeilingFromEnv("implement", environ);
+  if (!intent.allowed) return deny(input, "intent-ceiling-deny", toolName, intent.reason);
+  const actor = resolveMutationActor(input, environ);
+  if (actor.issue !== null)
+    return refuse(actor.message ?? "the parent session identity is unusable");
+  let ritual: VerifyResult;
+  try {
+    ritual = (
+      seams.verifyRitual ??
+      seams.inspectRitual ??
+      ((r) =>
+        verifySessionRitual(
+          r,
+          writeGateRitualOptions({
+            bypass: false,
+            runner: seams.ritualRunner,
+            detectWorkSelection: seams.detectWorkSelection,
+            runGit,
+            applyingHost: input.host,
+          }),
+        ))
+    )(root);
+  } catch {
+    return refuse("the parent's gated ritual could not be inspected");
+  }
+  const lease = evaluateOccupancyWriteGate(root, {
+    sessionId: actor.sessionId,
+    env: actor.hostAuthoritative ? {} : environ,
+    leaseRoot: root,
+  });
+  const identity = resolveHookHostIdentity(input.host, input.payload, environ);
+  const admission: AgyHelperSpawnAdmissionInput = {
+    ritualCode: ritual.code,
+    ritualBoundSessionId: ritual.boundSessionId,
+    actorSessionId: actor.sessionId ?? null,
+    liveLeaseOwner: lease.allow && lease.admitted === "owner" && lease.occupant !== null,
+    parentConversationId: identity.status === "ok" ? identity.rawSessionId : null,
+    commonDir: gitCommonDir(root, runGit),
+  };
+  const verdict = evaluateAgyHelperSpawnAdmission(admission, hasUnclaimedAdmittedStory);
+  if (!verdict.ok) return refuse(verdict.reason);
+  return applyRoutingConjunct(
+    input,
+    toolName,
+    {
+      verdict: "allow",
+      code: "spawn-ready",
+      event: input.event,
+      host: input.host,
+      toolName,
+      projectRoot: root,
+      message:
+        "Directive admitted the agy helper spawn (self + share): the parent has a ready gated " +
+        "ritual, a live lease and an admitted, unclaimed story.",
+      scopePath: null,
+    },
+    "implement",
+  );
 }
 
 function decideLauncherFamilyArgv(
@@ -4821,6 +5109,235 @@ export function decideHook(input: HookDispatchInput, seams: HookPolicySeams = {}
   );
 }
 
+/**
+ * Irreversible safety rails that stay fail-closed (`verdict: "deny"`) even when
+ * `plan.policy.hookEnforcement` is `"advisory"` (#7745). Process and ceremony
+ * gates outside this set downgrade to `verdict: "allow"` with a `Warning:`
+ * advisory in `"advisory"` mode.
+ */
+export const HOOK_ENFORCEMENT_SAFETY_RAIL_CODES: ReadonlySet<HookDecisionCode> = new Set([
+  "git-destructive-deny",
+  "runtime-policy-deny-path",
+  "runtime-policy-deny-scope",
+  "authz-uat-deny",
+  "authz-grant-missing",
+  "authz-grant-origin-reject",
+  "authz-grant-scope-deny",
+  "authz-grant-expired",
+  "authz-grant-revoked",
+  "authz-grant-single-use-spent",
+  "kill-attestation-deny",
+  "foreign-repository-deny",
+  "read-only-deny",
+  "installation-identity-deny",
+  "stdin-empty",
+  "invalid-input",
+]);
+
+/**
+ * Evaluate irreversible safety rails (read-only context, UAT/grants/protected
+ * stores, and project-level runtimeAuthority path/scope denials) before an
+ * earlier process/ceremony refusal (such as `ritual-not-ready` or
+ * `scope-not-ready`) is downgraded to advisory allow (#7745).
+ *
+ * Ensures a missing ritual or active brief never lets a write or shell command
+ * bypass UAT grants, protected stores, or `plan.policy.runtimeAuthority`.
+ */
+function evaluateSafetyRailsBeforeAdvisoryAllow(
+  input: HookDispatchInput,
+  decision: HookDecision,
+  seams: HookPolicySeams,
+  observation: DispatchObservation,
+): HookDecision | null {
+  const environ = input.environ ?? process.env;
+  const toolName = decision.toolName ?? hookToolName(input.payload, input.host);
+  if (toolName === null) return null;
+
+  if (isReadOnlyHookContext(input.payload, environ)) {
+    return deny(
+      input,
+      "read-only-deny",
+      toolName,
+      `Directive denied ${toolName}: read-only context forbids mutations.`,
+      decision.scopePath,
+    );
+  }
+
+  const projectRoot = resolve(input.projectRoot);
+  // #7745 Greptile P1: evaluate direct-write paths against the admitted
+  // linked worktree root (when target admission selected one), while still
+  // loading project policy and authz context from payloadRoot.
+  const effectiveRoot =
+    observation.effectiveRoots.length > 0
+      ? resolve(
+          observation.effectiveRoots[observation.effectiveRoots.length - 1] ?? decision.projectRoot,
+        )
+      : resolve(decision.projectRoot);
+
+  if (isDirectWriteTool(toolName)) {
+    const pendingConsume: string[] = [];
+    const authzDeny = authzForMutationTargets(input, toolName, seams, {
+      isDirectWrite: true,
+      scopePath: decision.scopePath,
+      projectRoot,
+      deferGrantConsume: true,
+      pendingConsumeOut: pendingConsume,
+    });
+    if (authzDeny !== null) return authzDeny;
+
+    let basePolicy: RuntimeAuthorityPolicy;
+    try {
+      basePolicy = (seams.loadRuntimeAuthority ?? loadRuntimeAuthorityFromProject)(projectRoot);
+    } catch {
+      basePolicy = DEFAULT_RUNTIME_AUTHORITY_POLICY;
+    }
+    const projectFence = resolveWriteFence(basePolicy, [], {});
+    if (projectFence.fenceActive) {
+      if (applyPatchBodyUnclassified(input.payload)) {
+        return deny(
+          input,
+          "runtime-policy-deny-path",
+          toolName,
+          APPLY_PATCH_UNCLASSIFIED_BODY_MESSAGE,
+          decision.scopePath,
+        );
+      }
+      const normalized = normalizeMutationTargetPaths(hookMutationTargetPaths(input.payload));
+      if (!normalized.ok) {
+        return deny(
+          input,
+          "runtime-policy-deny-path",
+          toolName,
+          `${UNSUPPORTED_MUTATION_URI_MESSAGE} (${normalized.detail}).`,
+          decision.scopePath,
+        );
+      }
+      if (normalized.paths.length === 0) {
+        return deny(
+          input,
+          "runtime-policy-deny-path",
+          toolName,
+          ACTIVE_FENCE_UNCLASSIFIED_TARGET_MESSAGE,
+          decision.scopePath,
+        );
+      }
+      for (const target of normalized.paths) {
+        const relPath = isOutsideProjectRootWrite(effectiveRoot, target)
+          ? null
+          : toProjectRelativePosix(effectiveRoot, target);
+        const verdict = evaluateRuntimeAuthorityDirectWrite({
+          policy: projectFence.policy,
+          relPathPosix: relPath,
+        });
+        if (!verdict.allowed) {
+          return deny(
+            input,
+            verdict.code ?? "runtime-policy-deny-path",
+            toolName,
+            verdict.reason ?? "Directive denied this direct write under runtimeAuthority policy.",
+            decision.scopePath,
+          );
+        }
+      }
+    }
+    consumePendingSingleUseGrants(projectRoot, pendingConsume);
+    return null;
+  }
+
+  const effectiveName = effectiveHookToolName(toolName, input.payload);
+  const shellProxyUnwrap =
+    isMcpProxyWrapper(toolName) && isShellTool(effectiveName) && !isShellTool(toolName);
+  const shellToolName = shellProxyUnwrap ? effectiveName : toolName;
+  if (isShellTool(shellToolName) || isMcpTool(toolName)) {
+    const shellInput: HookDispatchInput = shellProxyUnwrap
+      ? {
+          ...input,
+          payload: stampHookToolName(
+            effectiveHookArgumentView(toolName, input.payload),
+            effectiveName,
+          ),
+        }
+      : input;
+    // #7745 Greptile P1: compound launcher commands (e.g. `git reset --hard; codex exec ...`)
+    // return `spawn-not-ready` before `decideGitDestructive` runs; re-run the
+    // destructive-git rail here before converting any refusal to advisory allow.
+    if (isShellTool(shellToolName)) {
+      const destructive = decideGitDestructive(shellInput, shellToolName);
+      if (destructive !== null) return destructive;
+    }
+    const pendingConsume: string[] = [];
+    const authzDeny = authzForMutation(shellInput, shellToolName, seams, {
+      isDirectWrite: false,
+      relPath: null,
+      scopePath: decision.scopePath,
+      consumeSingleUse: false,
+      pendingConsume,
+    });
+    if (authzDeny !== null) return authzDeny;
+
+    const policy = loadRuntimeAuthorityPolicySafe(shellInput, seams);
+    if (policy?.enabled) {
+      const ops: RuntimeAuthorityShellOp[] = [];
+      if (isShellTool(shellToolName)) {
+        const command = hookShellCommand(shellInput.payload);
+        if (command !== null) ops.push(...listShellOps(command));
+      } else {
+        const mcpOp = classifyMcpTool(toolName, hookMcpArgsText(shellInput.payload));
+        if (mcpOp !== null) ops.push(mcpOp);
+      }
+      for (const op of ops) {
+        const verdict = evaluateRuntimeAuthorityShellOp({ policy, op });
+        if (!verdict.allowed) {
+          return deny(
+            shellInput,
+            verdict.code ?? "runtime-policy-deny-scope",
+            shellToolName,
+            verdict.reason ??
+              "Directive denied this shell/MCP operation under runtime authority policy.",
+            decision.scopePath,
+          );
+        }
+      }
+    }
+    consumePendingSingleUseGrants(projectRoot, pendingConsume);
+  }
+  return null;
+}
+
+/**
+ * Apply `plan.policy.hookEnforcement` at the `tool.before` exit boundary (#7745).
+ *
+ * - Safety-rail codes in `HOOK_ENFORCEMENT_SAFETY_RAIL_CODES` always stay denied.
+ * - In `"strict"` mode (or when `PROJECT-DEFINITION` is absent/unreadable), all
+ *   denials stay fail-closed.
+ * - In `"advisory"` mode (the consumer default), re-evaluates irreversible safety
+ *   rails that an earlier process gate may have short-circuited; only if every
+ *   safety rail passes does the process/ceremony denial downgrade to `verdict: "allow"`
+ *   with a `Warning:` prefix.
+ */
+function applyHookEnforcementPolicy(
+  decision: HookDecision,
+  input: HookDispatchInput,
+  seams: HookPolicySeams,
+  observation: DispatchObservation,
+): HookDecision {
+  if (decision.verdict !== "deny" || decision.event !== "tool.before") return decision;
+  if (HOOK_ENFORCEMENT_SAFETY_RAIL_CODES.has(decision.code)) return decision;
+  const resolved = (seams.resolveHookEnforcement ?? resolveHookEnforcement)(decision.projectRoot);
+  if (resolved.mode !== "advisory") return decision;
+  const safetyDeny = evaluateSafetyRailsBeforeAdvisoryAllow(input, decision, seams, observation);
+  if (safetyDeny !== null) return safetyDeny;
+  const trimmed = decision.message.trim();
+  const advisoryMessage = /\bWarning:/.test(trimmed)
+    ? trimmed
+    : `Warning: [advisory hookEnforcement, ${decision.code}] ${trimmed}`;
+  return {
+    ...decision,
+    verdict: "allow",
+    message: advisoryMessage,
+  };
+}
+
 function decideHookWithSignals(input: HookDispatchInput, seams: HookPolicySeams): HookDecision {
   if (input.event === "session.end") {
     // #6274: shutdown must not restamp liveness or run policy; the runtime
@@ -4844,7 +5361,12 @@ function decideHookWithSignals(input: HookDispatchInput, seams: HookPolicySeams)
       input.host === "agy" ? normalizeAgyHookPayload(input.payload) : input.payload,
     ),
   };
-  const decision = routeHookDecision(landed, seams, observation);
+  const decision = applyHookEnforcementPolicy(
+    routeHookDecision(landed, seams, observation),
+    landed,
+    seams,
+    observation,
+  );
   // Skipped for the #3039 kill-switch and #2926 opt-out, which short-circuit
   // before any Directive enforcement runs — including this bookkeeping.
   if (decision.code !== "directive-disabled" && decision.code !== "session-start-disabled") {
@@ -4895,8 +5417,102 @@ function routeHookDecision(
     // #7346: native agy spawn tools carry no child checkout or process-only class; deny.
     // After the kill-switch stand-down above, so a disabled project is not blocked.
     const agyTool = hookToolName(input.payload, input.host);
+    // #7606: under the agy worktrees folder the call is a helper or an unknown shape;
+    // every gated write and spawn is denied, never judged as an ordinary session.
+    const helperShape = readAgyHelperShape(input.payload);
+    // #7608: a recognised helper is judged by the helper fences. A deny is final and
+    // returns here, before any warner path; an allow still meets the shared gates below.
+    if (helperShape.kind === "helper" && agyToolIsGated(agyTool)) {
+      const fence = evaluateAgyHelperFence(
+        agyTool,
+        input.payload,
+        helperShape,
+        (
+          seams.agyHelperState ??
+          ((shape) =>
+            readAgyHelperState(shape, input.payload, {
+              environ: input.environ ?? process.env,
+              runGit: seams.ritualRunGit ?? defaultGitRunner,
+              ...(seams.inspectRitual !== undefined ? { inspectRitual: seams.inspectRitual } : {}),
+            }))
+        )(helperShape),
+      );
+      if (fence.verdict === "deny") {
+        return deny(
+          input,
+          "spawn-not-ready",
+          agyTool,
+          agyHelperFenceDenialMessage(agyTool, fence.reason),
+        );
+      }
+    } else {
+      const helperDenial = agyHelperDirDenial(agyTool, helperShape);
+      if (helperDenial !== null) {
+        return deny(input, "spawn-not-ready", agyTool, helperDenial);
+      }
+    }
+    // #7502: one exception, a read-only research child (TypeName "research",
+    // Workspace absent or "inherit", #7563). It takes the explore allow and the explore routing conjunct; the
+    // child runs its own PreToolUse hooks, so its tool calls stay gated.
+    if (agyTool !== null && isAgyResearchSubagent(agyTool, input.payload)) {
+      return applyRoutingConjunct(
+        input,
+        agyTool,
+        {
+          verdict: "allow",
+          code: "spawn-explore-ready",
+          event: input.event,
+          host: input.host,
+          toolName: agyTool,
+          projectRoot,
+          message: `Directive allowed agy research ${agyTool} spawn without implementation gates.`,
+          scopePath: null,
+        },
+        "explore",
+      );
+    }
+    // #7759: read-only posture (DEFT_HOOK_READ_ONLY=1 / read-only payload) is a fail-closed
+    // safety rail across both strict and consumer advisory hookEnforcement modes; enforce it
+    // before admitting write-capable agy helper (#7609) or native multi-agent (#7734) spawns.
+    if (
+      agyTool !== null &&
+      (isAgyHelperSpawnPair(agyTool, input.payload) || isAgyUnsupportedSpawnTool(agyTool)) &&
+      isReadOnlyHookContext(input.payload, input.environ ?? process.env)
+    ) {
+      return deny(
+        input,
+        "read-only-deny",
+        agyTool,
+        `Directive denied ${agyTool}: read-only posture blocks implementation sub-agent spawns. ` +
+          spawnReadOnlyRecoveryFor(input.host, agyTool),
+      );
+    }
+    // #7609: the one write-capable admission, exactly `self` + `share`. A helper or an
+    // unknown shape under the worktrees folder was denied above, so only the parent
+    // session reaches here.
+    if (agyTool !== null && isAgyHelperSpawnPair(agyTool, input.payload)) {
+      return decideAgyHelperSpawn(input, agyTool, seams);
+    }
+    // #7734: admit remaining native agy multi-agent spawns (`invoke_subagent` beyond
+    // `research` and `self`+`share`, plus `swarm` and `run_workflow`) with advisory
+    // context instead of fail-closed deny so parallel Antigravity swarms run natively.
+    // Spawned children still fire their own `.agents/hooks.json` PreToolUse hooks.
     if (agyTool !== null && isAgyUnsupportedSpawnTool(agyTool)) {
-      return deny(input, "spawn-not-ready", agyTool, agyUnsupportedSpawnDenialMessage(agyTool));
+      return applyRoutingConjunct(
+        input,
+        agyTool,
+        {
+          verdict: "allow",
+          code: "spawn-ready",
+          event: input.event,
+          host: input.host,
+          toolName: agyTool,
+          projectRoot,
+          message: agyNativeSpawnAdvisoryMessage(agyTool),
+          scopePath: null,
+        },
+        "implement",
+      );
     }
   }
 
@@ -5072,6 +5688,27 @@ function routeHookDecision(
   }
 
   if (isSpawnTool(toolName)) {
+    // #7411: parent-minted native spawn seat. Evaluated once here, after kill-switch
+    // and tool-name resolution and before the read-only spawn deny. The result is
+    // carried as an internal marker on the dispatch input (never on the payload);
+    // any caller-supplied marker is overwritten.
+    const seatDecision =
+      isGrokSpawnToolName(toolName) && !isExploreSpawn(input.payload)
+        ? evaluateNativeSpawnSeat(input, projectRoot, environ)
+        : ({ kind: "none" } as const);
+    // The mismatch deny never blocks a call the flag or `plan` path already admits.
+    if (
+      seatDecision.kind === "deny" &&
+      !isProcessOnlyCriticSpawn(input.payload, { host: input.host, toolName, environ })
+    ) {
+      return overlayGrokCriticSpawnNotReadyRecovery(
+        input,
+        toolName,
+        deny(input, "spawn-not-ready", toolName, seatDecision.message),
+      );
+    }
+    const seatId = seatDecision.kind === "match" ? seatDecision.seatId : null;
+    const seatInput: HookDispatchInput = { ...input, spawnSeatId: seatId };
     if (
       readOnly &&
       !isExploreSpawn(input.payload) &&
@@ -5079,6 +5716,7 @@ function routeHookDecision(
         host: input.host,
         toolName,
         environ,
+        spawnSeatId: seatId,
       })
     ) {
       return deny(
@@ -5114,12 +5752,13 @@ function routeHookDecision(
         host: input.host,
         toolName,
         environ,
+        spawnSeatId: seatId,
       })
     ) {
       const destNote = prepareProcessOnlyCriticDest(input.payload, projectRoot, seams);
       if (destNote !== null && destNote.ok === false) {
         return overlayGrokCriticSpawnNotReadyRecovery(
-          input,
+          seatInput,
           toolName,
           deny(input, "spawn-not-ready", toolName, destNote.message),
         );
@@ -5130,10 +5769,11 @@ function routeHookDecision(
           host: input.host,
           toolName,
           environ,
+          spawnSeatId: seatId,
         })
       ) {
         return overlayGrokCriticSpawnNotReadyRecovery(
-          input,
+          seatInput,
           toolName,
           deny(
             input,
@@ -5146,6 +5786,7 @@ function routeHookDecision(
         );
       }
       const pin = destNote?.ok ? ` ${destNote.record}` : "";
+      const seatNote = seatId !== null ? ` Admitted by minted spawn seat ${seatId}.` : "";
       return applyRoutingConjunct(
         input,
         toolName,
@@ -5158,7 +5799,7 @@ function routeHookDecision(
           projectRoot,
           message:
             `Directive allowed process-only critic ${toolName} spawn without dest occupancy ` +
-            `or implementation gates (subagent_type plan or process_only).${pin}`,
+            `or implementation gates (subagent_type plan or process_only).${seatNote}${pin}`,
           scopePath: null,
         },
         "process-only",
@@ -5208,6 +5849,16 @@ function routeHookDecision(
   const shellProxyUnwrap =
     isMcpProxyWrapper(toolName) && isShellTool(effectiveName) && !isShellTool(toolName);
   const shellToolName = shellProxyUnwrap ? effectiveName : toolName;
+  // #7660: wrapper and nested commands that disagree cannot be classified
+  // safely; fail closed instead of trusting either one.
+  if (shellProxyUnwrap && proxyWrapperCommandsDisagree(toolName, input.payload)) {
+    return deny(
+      input,
+      "invalid-input",
+      toolName,
+      "Directive denied this proxy tool call: the wrapper command and the nested command differ. Send one command.",
+    );
+  }
   const shellInput: HookDispatchInput = shellProxyUnwrap
     ? {
         ...input,
@@ -5639,6 +6290,35 @@ function admitCommitTargetRoot(
 }
 
 /**
+ * True when a `git commit` command carries `--amend` (git accepts any unique prefix
+ * down to `--am`). Quoted text, such as a commit message, is removed first so a
+ * message that mentions the flag does not count (#6235).
+ */
+export function commandAmendsCommit(command: string): boolean {
+  // One linear pass (no backtracking regex on shell text): drop quoted spans.
+  let unquoted = "";
+  let quote: string | null = null;
+  for (let i = 0; i < command.length; i++) {
+    const ch = command.charAt(i);
+    if (quote === null) {
+      if (ch === '"' || ch === "'") {
+        quote = ch;
+        unquoted += " ";
+      } else {
+        unquoted += ch;
+      }
+      continue;
+    }
+    if (quote === '"' && ch === "\\") {
+      i++;
+      continue;
+    }
+    if (ch === quote) quote = null;
+  }
+  return /(^|\s)--am(?:e(?:n(?:d)?)?)?(\s|=|$)/.test(unquoted);
+}
+
+/**
  * Shell `git commit` → prospective staged/index scope-cover (#5656 limb 3).
  * The target root is the checkout the commit names (`git -C <abs>` or one
  * `cd <abs> &&`), admitted through `admitEffectiveHookRoot`; a commit with
@@ -5736,6 +6416,7 @@ function decideProspectiveGitCommitScopeCover(
   const cover = evaluateProspectiveScopeCover({
     projectRoot: targetRoot,
     stagedRelPaths: staged,
+    commitAmend: commandAmendsCommit(command),
     ...(stagedEntries !== undefined ? { stagedEntries } : {}),
     ...(seams.readStagedBlob !== undefined ? { readStagedBlob: seams.readStagedBlob } : {}),
     ...(seams.readHeadTree !== undefined ? { readHeadTree: seams.readHeadTree } : {}),
@@ -5805,6 +6486,10 @@ export interface ProspectiveScopeCoverInput {
   readonly readHeadBlob?: BlobReader;
   /** Merge-commit excuse (#6379 item 6); defaults to {@link excuseMergeArrivals}. */
   readonly excuseMergeArrivals?: typeof excuseMergeArrivals;
+  /** Release-bump lane admission (#6235); defaults to {@link evaluateReleaseBumpAdmission}. */
+  readonly evaluateReleaseBumpAdmission?: typeof evaluateReleaseBumpAdmission;
+  /** True for `git commit --amend`; the release-bump lane never admits it (#6235). */
+  readonly commitAmend?: boolean;
 }
 
 export interface ProspectiveScopeCoverResult {
@@ -5867,6 +6552,25 @@ export function evaluateProspectiveScopeCover(
       uncovered: [],
       scopePath: null,
     };
+  }
+  // Release-bump lane (#6235 B4): a staged set that matches a live release-bump
+  // grant's use record is admitted before the story binding and the ready-scope
+  // check. Reserves under the authz store lock and spends nothing; any other
+  // set (and every refusal) falls through to the rails below unchanged.
+  if (input.stagedEntries !== undefined) {
+    const bump = (input.evaluateReleaseBumpAdmission ?? evaluateReleaseBumpAdmission)({
+      projectRoot,
+      entries: input.stagedEntries.map((entry) => ({
+        path: entry.path,
+        kind: entry.kind,
+        mode: entry.mode,
+        blob: entry.blob,
+      })),
+      ...(input.commitAmend === true ? { amend: true } : {}),
+    });
+    if (bump.admitted) {
+      return { ok: true, message: bump.message, uncovered: [], scopePath: null };
+    }
   }
   let productStaged = staged.filter((rel) => !isLifecycleOrInstallerRelPath(rel));
   if (productStaged.length === 0) {

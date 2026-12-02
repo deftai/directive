@@ -577,7 +577,13 @@ function evaluateWithContext(
       code: 1,
       message: [
         `❌ deft cache-fresh: cache is ${ageH.toFixed(1)}h old (max-age=${maxAgeHours}h); oldest in-scope entry ${display}.`,
-        recoveryHintForStaleFailure({ ageStale: true, driftDetected: false }, resolvedRepo),
+        recoveryHintForStaleFailure({ ageStale: true, driftDetected: false }, resolvedRepo, {
+          windowDiffers:
+            maxAgeHours !==
+            (envMaxAgeParsed !== null && !Number.isNaN(envMaxAgeParsed)
+              ? envMaxAgeParsed
+              : DEFAULT_MAX_AGE_HOURS),
+        }),
       ].join("\n"),
     };
   }

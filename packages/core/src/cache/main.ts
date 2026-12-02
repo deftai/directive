@@ -204,7 +204,7 @@ function cmdFetchAll(args: string[]): number {
   let delayMs = DEFAULT_DELAY_MS;
   let ttlSeconds: number | undefined;
   let state = "open";
-  let limit = 1000;
+  let limit: number | undefined;
   const labels: string[] = [];
   let author: string | undefined;
   let skipRefreshClosed = false;

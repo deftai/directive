@@ -145,6 +145,7 @@ function fixtureProject(): { root: string; head: string } {
       xBRIEFInfo: { version: "0.8" },
       plan: {
         policy: {
+          hookEnforcement: "strict",
           hostHooks: { claude: false, grok: false, cursor: false, codex: false, agy: false },
         },
       },

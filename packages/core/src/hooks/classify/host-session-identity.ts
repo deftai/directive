@@ -466,6 +466,12 @@ function analyzeLifecycleArguments(
   verb: ExactLifecycleVerb,
   args: readonly string[],
 ): LifecycleArgumentAnalysis {
+  // #7579: `session:start` whose only forwarded argument is exactly --help or -h
+  // prints usage; it owns nothing and publishes nothing. Help combined with any
+  // other argument keeps its prior classification.
+  if (verb === "session:start" && args.length === 1 && (args[0] === "--help" || args[0] === "-h")) {
+    return { rewriteSafe: false, readOnly: true };
+  }
   const policy = LIFECYCLE_ARGUMENT_POLICIES[verb];
   let rewriteSafe = true;
   let readOnly = false;

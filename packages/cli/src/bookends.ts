@@ -39,6 +39,7 @@ import {
   resolveInstallShape,
 } from "./legacy-shapes/index.js";
 import { checkNodeVersion } from "./node-check.js";
+import { samePathIdentity } from "./path-identity.js";
 import type { ProjectInstallState } from "./pin.js";
 import { isContractSupported, readInstalledRuntime, readProjectInstallState } from "./pin.js";
 import {
@@ -426,12 +427,14 @@ function gitOut(projectRoot: string, args: readonly string[]): string | null {
 }
 
 function samePath(a: string, b: string): boolean {
-  if (a === b) return true;
-  try {
-    return realpathSync(a) === realpathSync(b);
-  } catch {
-    return false;
-  }
+  return samePathIdentity(a, b, (left, right) => {
+    if (left === right) return true;
+    try {
+      return realpathSync(left) === realpathSync(right);
+    } catch {
+      return false;
+    }
+  });
 }
 
 /**

@@ -57,6 +57,10 @@ import {
 import { emptyVerdict, parseGreptileBody } from "./parse.js";
 import { attachPlatformStatusUrls } from "./platform-status.js";
 import {
+  fetchRequiredWorkflowAbsences,
+  type RequiredWorkflowsResult,
+} from "./required-workflows.js";
+import {
   botReviewCheckPresent,
   evaluateReviewerExpectation,
   MERGE_READY_NO_REVIEWER_FAILURE,
@@ -144,6 +148,11 @@ export interface ComputeGateOptions extends CiGateOptions, SlizardGateOptions {
    */
   readonly fetchRequiredContextsFn?: FetchRequiredContextsFn;
   /**
+   * Override required `workflows` ruleset detection (#7601). Tests inject a
+   * hermetic result; production leaves it unset (REST read of rules + runs).
+   */
+  readonly requiredWorkflows?: RequiredWorkflowsResult;
+  /**
    * When true, skip the #3875 closeout invoker (tests that only score Greptile).
    * Must be set explicitly — inherited `VITEST=true` does not skip. Production
    * merge-ready always runs closeout after a Greptile-clean verdict.
@@ -191,6 +200,7 @@ function evaluateCiAndSlizard(
     nowMs: options.nowMs,
     // Prefer explicit inject (tests) over resolved ruleset/BP list (#3234).
     requiredContexts: options.requiredContexts ?? requiredContexts,
+    requiredWorkflows: options.requiredWorkflows,
   };
   const ciResult = evaluateCiGate(checkRuns, ciOptions);
   const ci: Record<string, unknown> = {
@@ -360,7 +370,22 @@ function applyCiGateForHead(
     };
   }
 
-  const outcome = evaluateCiAndSlizard(check.checkRuns, options, requiredContexts, requiredMeta);
+  // #7601: a `workflows` ruleset rule with no run on HEAD blocks the merge even
+  // when every check-run is green. Needs the resolved base branch.
+  const baseRef = requiredMeta.required_contexts_base_ref;
+  const withWorkflows: ComputeGateOptions =
+    options.requiredWorkflows === undefined && typeof baseRef === "string"
+      ? {
+          ...options,
+          requiredWorkflows: fetchRequiredWorkflowAbsences(repo, baseRef, headSha, runGh, prNumber),
+        }
+      : options;
+  const outcome = evaluateCiAndSlizard(
+    check.checkRuns,
+    withWorkflows,
+    requiredContexts,
+    requiredMeta,
+  );
   return { failures: outcome.failures, ci: outcome.ci, slizard: outcome.slizard };
 }
 

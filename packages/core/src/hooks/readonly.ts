@@ -319,6 +319,17 @@ export interface ProcessOnlyCriticSpawnContext {
   readonly host: string;
   readonly toolName?: string | null;
   readonly environ?: NodeJS.ProcessEnv;
+  /**
+   * Internal seat marker (#7411): set by the dispatcher only after a minted
+   * spawn seat matched this call. Lives on the dispatch input, never on the host
+   * payload, so it cannot reach `updatedInput`. A seat match is a process-only
+   * class that requires dest `cwd`.
+   */
+  readonly spawnSeatId?: string | null;
+}
+
+function hasSpawnSeatMarker(context: ProcessOnlyCriticSpawnContext): boolean {
+  return typeof context.spawnSeatId === "string" && context.spawnSeatId.length > 0;
 }
 
 function normalizedHookToolName(toolName: string): string {
@@ -401,7 +412,7 @@ export function isProcessOnlyCriticSpawn(
     fieldString(input, "subagentType");
   const isPlan = subagentType?.toLowerCase() === PROCESS_ONLY_CRITIC_SUBAGENT_TYPE;
   const isFlag = hasProcessOnlyCriticFlag(toolInput, input);
-  if (!isPlan && !isFlag) return false;
+  if (!isPlan && !isFlag && !hasSpawnSeatMarker(context)) return false;
   return !hasImplementConflictSignal(toolInput, input);
 }
 
@@ -414,5 +425,5 @@ export function processOnlyCriticRequiresDest(
   const input = record(payload);
   if (input === null) return false;
   const toolInput = toolInputRecord(input) ?? input;
-  return hasProcessOnlyCriticFlag(toolInput, input);
+  return hasProcessOnlyCriticFlag(toolInput, input) || hasSpawnSeatMarker(context);
 }

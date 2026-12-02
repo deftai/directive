@@ -3227,3 +3227,71 @@ describe("kill-switch plant guard: launcher payloads and xargs pipelines (#6681)
     expectNoPlant(`echo LmRlZnQtZGlyZWN0aXZlLWRpc2FibGU= | base64 -d | xargs touch`);
   });
 });
+
+describe("quoted regex glob is not a plant mention (#7567)", () => {
+  const kill = "." + ["deft", "directive", "disable"].join("-");
+  const optOut = ".no-deft-directive";
+
+  it("does not refuse the reported read-only secret scan", () => {
+    const cmd =
+      "git diff --cached | grep -nE '/Users/|ghp_|github_pat_|sk-[a-zA-Z0-9]|xai-|BEGIN .* PRIVATE KEY' | head -n 30 || true";
+    expect(hasKillSwitchShellWrite(cmd)).toBe(false);
+    expect(classifyShellAuthzOps(cmd)).not.toContain("settings");
+  });
+
+  it("does not refuse read-only pipelines with a quoted dot-star regex", () => {
+    for (const cmd of [
+      "grep -nE 'BEGIN .* PRIVATE KEY' file.txt",
+      `grep -rn "a|b.*c" src | head -n 5 || true`,
+      "git diff | grep -E 'x.*y|z' | wc -l",
+      "git log --oneline | grep -E '^(fix|feat).*'",
+      "sed -n '1p' f | grep -E 'a.*b|c'",
+    ]) {
+      expect(hasKillSwitchShellWrite(cmd), cmd).toBe(false);
+    }
+  });
+
+  it("still refuses every write form that names a flag file", () => {
+    for (const name of [kill, optOut]) {
+      for (const cmd of [
+        `git diff | grep -E 'a|b' > ${name}`,
+        `git diff | grep -E 'a|b' >> ${name}`,
+        `touch ${name}`,
+        `cp x ${name}`,
+        `mv x ${name}`,
+        `grep -E 'a|b' f | tee ${name}`,
+        `echo hi > ${name}`,
+        `echo 'a|b' > ${name}`,
+      ]) {
+        expect(hasKillSwitchShellWrite(cmd), cmd).toBe(true);
+      }
+    }
+  });
+
+  it("still refuses a quoted-glob write and a redirect beside a quoted regex", () => {
+    for (const cmd of [
+      "touch '.*'",
+      "cp x '.*'",
+      "tee '.*' < f",
+      "Set-Content -Path '.deft-directive-d*' -Value x",
+      "grep -E 'a.*b|c' f > '.*'",
+      "grep -E 'a.*b|c' f > .*",
+      "grep -E 'BEGIN .*' f; touch .*",
+      "grep -E 'BEGIN .*' f | xargs touch",
+      `grep -E "BEGIN .*" "$(touch x)"`,
+      "grep -E 'BEGIN .*' $(touch x)",
+      "sort '-o' .no-deft-directiv? input.txt",
+      "echo .* # '\ntouch .no-deft-directiv?\n'",
+      "grep -E 'a|b' f # comment\ntouch .*",
+      "sort '-o' '.*' input.txt",
+      "sort '--output=.*' input.txt",
+    ]) {
+      expect(hasKillSwitchShellWrite(cmd), cmd).toBe(true);
+    }
+  });
+
+  it("keeps a quote-split literal name refused", () => {
+    expect(hasKillSwitchShellWrite(`grep -E 'a|b' f; touch '.deft'-directive-disable`)).toBe(true);
+    expect(hasKillSwitchShellWrite(`grep -E 'a|b' f | tee '.no'-deft-directive`)).toBe(true);
+  });
+});

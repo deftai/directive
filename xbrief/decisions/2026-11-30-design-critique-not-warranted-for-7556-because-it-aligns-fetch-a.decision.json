@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7556-because-it-aligns-fetch-a",
+  "decision": "design-critique: not warranted for #7556, because it aligns fetch-all's skip window with the existing verify:cache-fresh max-age (same constant, same env override) and drops --force from the age-stale recovery hint; no new threshold, TTL change, or authority",
+  "governingRule": {
+    "description": "Before issue:ingest record arc or design-critique: not warranted, because ... (AGENTS.md)",
+    "path": null,
+    "rfc2119": null
+  },
+  "alternativesConsidered": [
+    {
+      "option": "run a design-critique arc on #7556"
+    },
+    {
+      "option": "lower SOURCE_TTL_SECONDS to 24h"
+    }
+  ],
+  "whyWinner": "Mechanical reuse of the gate's own max-age in the writer's skip check; the TTL stays 168h",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-11-30T18:02:12Z",
+  "revisitTrigger": "If fetch-all gains a second freshness window",
+  "relatedIssues": [
+    7556
+  ]
+}

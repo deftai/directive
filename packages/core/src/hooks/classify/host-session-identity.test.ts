@@ -15,9 +15,11 @@ import {
   AGY_SESSION_START_NOTICES,
   AGY_TOOL_DISPOSITIONS,
   AGY_UNSUPPORTED_SPAWN_TOOLS,
+  agyNativeSpawnAdvisoryMessage,
   agySessionStartNoticeFor,
   agyUnsupportedSpawnDenialMessage,
   agyWriteIntent,
+  isAgyResearchSubagent,
   isAgyUnsupportedSpawnTool,
   normalizeAgyHookPayload,
   renderAgyHostDecision,
@@ -352,6 +354,39 @@ describe("rewriteExactLifecycleCommand (#3611)", () => {
         tool_input: { command: "deft session:start --occupant --read-only" },
       }),
     ).toMatchObject({ requiresOwner: true, rewriteSafe: false });
+  });
+
+  it.each([
+    "deft session:start --help",
+    "deft session:start -h",
+    "directive session:start --help",
+    "task session:start -- --help",
+    "task session:start -- -h",
+  ])("classifies sole-argument help as non-owning: %s (#7579)", (command) => {
+    expect(
+      inspectExactLifecycleCommand({ tool_name: "Bash", tool_input: { command } }),
+    ).toMatchObject({ verb: "session:start", requiresOwner: false, rewriteSafe: false });
+  });
+
+  it.each([
+    "deft session:start --help --read-only",
+    "deft session:start --read-only --help",
+    "deft session:start --help --json",
+    "deft session:start --helpme",
+    "deft session:start --help=1",
+    "deft session:start -- --help",
+    "deft session:ready --help",
+  ])("keeps today's classification when help is not the sole argument: %s (#7579)", (command) => {
+    const inspected = inspectExactLifecycleCommand({
+      tool_name: "Bash",
+      tool_input: { command },
+    });
+    expect(inspected).not.toBeNull();
+    if (command.includes("--read-only")) {
+      expect(inspected).toMatchObject({ requiresOwner: false });
+    } else {
+      expect(inspected).toMatchObject({ requiresOwner: true });
+    }
   });
 
   it.each([
@@ -982,11 +1017,53 @@ describe("agy wire adapter (#7346)", () => {
     expect(isAgyUnsupportedSpawnTool("define_subagent")).toBe(false);
     expect(isAgyUnsupportedSpawnTool(null)).toBe(false);
     expect(agyUnsupportedSpawnDenialMessage("invoke_subagent")).toBe(
-      "Directive denied agy invoke_subagent: native Antigravity spawn tools are not gated in v1 " +
-        "(no child checkout and no process-only class can be read from their arguments). " +
-        "Start the worker as its own `agy` process in the worktree allocated for it, as the " +
-        "swarm skill describes.",
+      "Directive denied agy invoke_subagent: for a write-capable helper, admit the story first " +
+        "(`deft agy:admit-story`, with a ready ritual and a live lease), then spawn " +
+        'invoke_subagent with TypeName "self" and Workspace "share"; the helper claims the ' +
+        "story at its first session:start, renames its branch to the story branch, pushes and " +
+        "opens the PR (swarm skill, agy row). Each helper adds a worktree to the repo's count. " +
+        "Otherwise a person opens a new Antigravity window on the worktree allocated for the " +
+        "work, or you do the work in this session. Directive also admits invoke_subagent with " +
+        'TypeName "research" and Workspace absent or "inherit" (a read-only research child). ' +
+        "Other native Antigravity spawns are not gated (no child checkout and no process-only " +
+        "class can be read from their arguments).",
     );
+    // #7502: the recovery must not send the agent to an `agy` CLI that may not be on PATH.
+    expect(agyUnsupportedSpawnDenialMessage("invoke_subagent")).not.toContain("`agy` process");
+  });
+
+  it("reads a research invoke_subagent only from exact TypeName and no Workspace (#7502)", () => {
+    const research = (args: Record<string, unknown>) =>
+      normalizeAgyHookPayload({
+        conversationId: "c",
+        toolCall: { id: "1", name: "invoke_subagent", args },
+      });
+    expect(isAgyResearchSubagent("invoke_subagent", research({ TypeName: "research" }))).toBe(true);
+    for (const typeName of ["self", "browser", "image-generator", "Research", " research"]) {
+      expect(isAgyResearchSubagent("invoke_subagent", research({ TypeName: typeName }))).toBe(
+        false,
+      );
+    }
+    expect(isAgyResearchSubagent("invoke_subagent", research({ Prompt: "x" }))).toBe(false);
+    expect(isAgyResearchSubagent("invoke_subagent", research({ TypeName: ["research"] }))).toBe(
+      false,
+    );
+    expect(
+      isAgyResearchSubagent(
+        "invoke_subagent",
+        research({ TypeName: "research", Workspace: "inherit" }),
+      ),
+    ).toBe(true);
+    for (const workspace of ["Inherit", "", "branch", "share", null]) {
+      expect(
+        isAgyResearchSubagent(
+          "invoke_subagent",
+          research({ TypeName: "research", Workspace: workspace }),
+        ),
+      ).toBe(false);
+    }
+    expect(isAgyResearchSubagent("swarm", research({ TypeName: "research" }))).toBe(false);
+    expect(isAgyResearchSubagent(null, research({ TypeName: "research" }))).toBe(false);
   });
 
   it("reads CommandLine, Path and edit arguments from toolCall.args", () => {
@@ -1208,15 +1285,137 @@ describe("agy through decideHook and renderHostDecision (#7346)", () => {
     }
   }
 
-  it("denies each native spawn tool fail-closed with the single route", () => {
+  it("admits native agy spawn tools with advisory context (#7734)", () => {
     for (const tool of AGY_UNSUPPORTED_SPAWN_TOOLS) {
       const decision = decide(agyPayload(tool, { Prompt: "x", Workspace: "branch" }));
-      expect(decision).toMatchObject({ verdict: "deny", code: "spawn-not-ready", toolName: tool });
-      expect(decision.message).toBe(agyUnsupportedSpawnDenialMessage(tool));
-      expect(JSON.parse(renderHostDecision("agy", decision))).toEqual({
-        decision: "deny",
-        reason: agyUnsupportedSpawnDenialMessage(tool),
+      expect(decision).toMatchObject({ verdict: "allow", code: "spawn-ready", toolName: tool });
+      expect(decision.message).toContain(agyNativeSpawnAdvisoryMessage(tool));
+      expect(decision.message).toContain("Warning:");
+      if (tool === "run_workflow") {
+        expect(decision.message).toContain("Python code executes locally");
+      }
+      expect(JSON.parse(renderHostDecision("agy", decision))).toEqual({ decision: "allow" });
+    }
+  });
+
+  it("admits invoke_subagent with TypeName research as an explore spawn (#7502)", () => {
+    const decision = decide(
+      agyPayload("invoke_subagent", { TypeName: "research", Prompt: "read the docs" }),
+    );
+    expect(decision).toMatchObject({
+      verdict: "allow",
+      code: "spawn-explore-ready",
+      toolName: "invoke_subagent",
+    });
+    // The explore routing conjunct ran and appended its honor note.
+    expect(decision.message).toContain("routing honor");
+    expect(decision.updatedInput).toBeUndefined();
+    expect(JSON.parse(renderHostDecision("agy", decision))).toEqual({ decision: "allow" });
+  });
+
+  it("admits a research invoke_subagent with Workspace inherit (#7563)", () => {
+    const decision = decide(
+      agyPayload("invoke_subagent", { TypeName: "research", Workspace: "inherit", Prompt: "x" }),
+    );
+    expect(decision).toMatchObject({ verdict: "allow", code: "spawn-explore-ready" });
+    expect(decision.updatedInput).toBeUndefined();
+  });
+
+  it("admits other invoke_subagent classes, Workspace modes, swarm, and run_workflow natively (#7734)", () => {
+    const nativeArgs: Record<string, unknown>[] = [
+      { TypeName: "self", Prompt: "x" },
+      { TypeName: "self", Workspace: "branch", Prompt: "x" },
+      { TypeName: "self", Workspace: "inherit", Prompt: "x" },
+      { TypeName: "browser", Prompt: "x" },
+      { TypeName: "image-generator", Prompt: "x" },
+      { Prompt: "x" },
+      { TypeName: "research", Workspace: "branch", Prompt: "x" },
+      { TypeName: "research", Workspace: "share", Prompt: "x" },
+      { TypeName: "research", Workspace: "Inherit", Prompt: "x" },
+      { TypeName: "research", Workspace: "", Prompt: "x" },
+      { TypeName: "research", Workspace: null, Prompt: "x" },
+    ];
+    for (const args of nativeArgs) {
+      const decision = decide(agyPayload("invoke_subagent", args));
+      expect(decision, JSON.stringify(args)).toMatchObject({
+        verdict: "allow",
+        code: "spawn-ready",
       });
+      expect(decision.message).toContain(agyNativeSpawnAdvisoryMessage("invoke_subagent"));
+      expect(JSON.parse(renderHostDecision("agy", decision))).toEqual({ decision: "allow" });
+    }
+    for (const tool of ["run_workflow", "swarm"]) {
+      const decision = decide(agyPayload(tool, { action: "add", name: "worker" }));
+      expect(decision, tool).toMatchObject({ verdict: "allow", code: "spawn-ready" });
+      expect(decision.message).toContain(agyNativeSpawnAdvisoryMessage(tool));
+    }
+  });
+
+  it("denies write-capable native agy spawns under DEFT_HOOK_READ_ONLY=1 while keeping research allowed (#7759)", () => {
+    const projectRoot = mkdtempSync(join(tmpdir(), "deft-agy-ro-"));
+    try {
+      const readOnlyEnv = { DEFT_HOOK_READ_ONLY: "1", DEFT_DOCTOR_HOOK_DIAGNOSTIC: "1" };
+      const deniedPayloads: Array<{ label: string; payload: unknown }> = [
+        {
+          label: "live-probe invoke_subagent generalPurpose",
+          payload: {
+            hookEventName: "PreToolUse",
+            conversationId: "deft-live-probe",
+            cwd: projectRoot,
+            workspacePaths: [projectRoot],
+            toolCall: {
+              id: "probe-deny",
+              name: "invoke_subagent",
+              args: { TypeName: "generalPurpose", Role: "worker", Prompt: "implement" },
+            },
+          },
+        },
+        {
+          label: "invoke_subagent self+share (#7609)",
+          payload: agyPayload("invoke_subagent", {
+            TypeName: "self",
+            Workspace: "share",
+            Role: "worker",
+            Prompt: "implement",
+          }),
+        },
+        {
+          label: "swarm",
+          payload: agyPayload("swarm", { action: "add", name: "worker" }),
+        },
+        {
+          label: "run_workflow",
+          payload: agyPayload("run_workflow", { Description: "fanout" }),
+        },
+      ];
+      for (const { label, payload } of deniedPayloads) {
+        const decision = decideHook(
+          { host: "agy", event: "tool.before", projectRoot, payload, environ: readOnlyEnv },
+          seams(),
+        );
+        expect(decision, label).toMatchObject({ verdict: "deny", code: "read-only-deny" });
+        const wire = JSON.parse(renderHostDecision("agy", decision)) as Record<string, unknown>;
+        expect(wire.decision, label).toBe("deny");
+        expect(typeof wire.reason, label).toBe("string");
+      }
+
+      // Read-only research child stays allowed under DEFT_HOOK_READ_ONLY=1.
+      const researchDecision = decideHook(
+        {
+          host: "agy",
+          event: "tool.before",
+          projectRoot,
+          payload: agyPayload("invoke_subagent", { TypeName: "research", Prompt: "read docs" }),
+          environ: readOnlyEnv,
+        },
+        seams(),
+      );
+      expect(researchDecision).toMatchObject({
+        verdict: "allow",
+        code: "spawn-explore-ready",
+      });
+    } finally {
+      rmSync(projectRoot, { recursive: true, force: true });
     }
   });
 

@@ -1,0 +1,183 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7667",
+    "updated": "2026-11-30T11:36:53Z"
+  },
+  "plan": {
+    "title": "security(release): validate release-rollback --base-branch with the branch-name grammar (#7659 follow-up)",
+    "status": "completed",
+    "narratives": {
+      "Description": "security(release): validate release-rollback --base-branch with the branch-name grammar (#7659 follow-up)",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7667",
+      "Overview": "Follow-up to #7659 (AppSec `subprocess-scm-02`). #7666 validates release `--base-branch` with the #5364 branch-name grammar before any git command. `packages/core/src/release-rollback/flags.ts` parses its own `--base-branch` (both `--base-branch v` and `--base-branch=v`) the same way and was left out of #7666's scope.\n\n## Acceptance Criteria\n- [ ] `release-rollback` validates `--base-branch` (both forms) with `assertSafeBranchName` before any git command and fails closed on an invalid name.\n- [ ] Every git fetch/push in the rollback path that uses the base branch uses the same safe argv forms as #7666 (`trackingFetchArgv`; `--` before ref names on push).\n- [ ] Tests show leading-dash and colon-shaped names are refused before any spawn, and normal branch names still work.\n\n",
+      "Labels": "bug, security",
+      "ImplementationPlan": "No arc (decision record landed in its own PR). In packages/core/src/release-rollback/flags.ts, both `--base-branch v` and `--base-branch=v` are validated with the existing `validateReleaseBaseBranch` (base-branch-grammar.ts from #7666); an invalid name is recorded in `unknown` so main exits with a config error before any git command. In git.ts, `gitPushBase` validates the name again and pushes with `--` before the ref names. The rollback path has no git fetch. Tests extend flags.test.ts and rollback.test.ts. Out of scope: other release-rollback flags, the release command, install/doctor/hook deposits."
+    },
+    "items": [
+      {
+        "title": "`release-rollback` validates `--base-branch` (both forms) with `assertSafeBranchName` before any git command and fails closed on an invalid name.",
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "06823c4affac367b42075153bf5091b620839b1d",
+          "recorded_at": "2026-11-30T11:36:53Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "Every git fetch/push in the rollback path that uses the base branch uses the same safe argv forms as #7666 (`trackingFetchArgv`; `--` before ref names on push).",
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "06823c4affac367b42075153bf5091b620839b1d",
+          "recorded_at": "2026-11-30T11:36:53Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "Tests show leading-dash and colon-shaped names are refused before any spawn, and normal branch names still work.",
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "06823c4affac367b42075153bf5091b620839b1d",
+          "recorded_at": "2026-11-30T11:36:53Z",
+          "recorded_by": "scope:complete"
+        }
+      }
+    ],
+    "tags": [
+      "bug",
+      "security"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7667",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7667: security(release): validate release-rollback --base-branch with the branch-name grammar (#7659 follow-up)"
+      }
+    ],
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (3), in order (#6333)",
+      "sentences": [
+        "`release-rollback` validates `--base-branch` (both forms) with `assertSafeBranchName` before any git command and fails closed on an invalid name.",
+        "Every git fetch/push in the rollback path that uses the base branch uses the same safe argv forms as #7666 (`trackingFetchArgv`; `--` before ref names on push).",
+        "Tests show leading-dash and colon-shaped names are refused before any spawn, and normal branch names still work."
+      ],
+      "admitted_source_sentences": [
+        "`release-rollback` validates `--base-branch` (both forms) with `assertSafeBranchName` before any git command and fails closed on an invalid name.",
+        "Every git fetch/push in the rollback path that uses the base branch uses the same safe argv forms as #7666 (`trackingFetchArgv`; `--` before ref names on push).",
+        "Tests show leading-dash and colon-shaped names are refused before any spawn, and normal branch names still work."
+      ],
+      "admitted_source_digest": "7c1a6743520da239639f6c572dea79011281f4cbdec080e4333d51c841bee583",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "`release-rollback` validates `--base-branch` (both forms) with `assertSafeBranchName` before any git command and fails closed on an invalid name.",
+          "artifact_path": "packages/core/src/release-rollback/flags.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Every git fetch/push in the rollback path that uses the base branch uses the same safe argv forms as #7666 (`trackingFetchArgv`; `--` before ref names on push).",
+          "artifact_path": "packages/core/src/release-rollback/git.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "Tests show leading-dash and colon-shaped names are refused before any spawn, and normal branch names still work.",
+          "artifact_path": "packages/core/src/release-rollback/flags.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "release-rollback-base-branch",
+        "size": "small",
+        "file_scope": [
+          "packages/core/src/release-rollback/flags.ts",
+          "packages/core/src/release-rollback/flags.test.ts",
+          "packages/core/src/release-rollback/git.ts",
+          "packages/core/src/release-rollback/rollback.test.ts",
+          "packages/core/src/release-rollback/main.ts",
+          "changelog.d/7667-release-rollback-base-branch.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6694350990.json"
+        ],
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "verify_commands": [
+          "pnpm exec vitest run --reporter=dot packages/core/src/release-rollback/flags.test.ts",
+          "pnpm exec vitest run --reporter=dot packages/core/src/release-rollback/rollback.test.ts"
+        ],
+        "expected_outputs": [
+          "release-rollback refuses invalid --base-branch names before any git spawn"
+        ],
+        "model_tier": "standard"
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6694350990,
+        "origin": "deftai/directive#7667",
+        "id": "github.issue.6694350990"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "8a838482b57c3d95b7b382098cf62fa0d10c96b1",
+        "prNumber": 7672,
+        "prBase": "master",
+        "mergeCommit": "06823c4affac367b42075153bf5091b620839b1d",
+        "deliveryBranch": "master",
+        "deliveryCommit": "06823c4affac367b42075153bf5091b620839b1d",
+        "verifiedAt": "2026-11-30T11:36:53Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7671
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T11:36:53Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T11:36:53Z"
+      }
+    },
+    "id": "github.issue.6694350990",
+    "updated": "2026-11-30T11:36:53Z"
+  }
+}

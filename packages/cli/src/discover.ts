@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, resolve } from "node:path";
+import { canonicalPathIdentity } from "./path-identity.js";
 
 export type DiscoverErrorKind =
   | "git_error"
@@ -31,8 +32,10 @@ export interface DiscoverErr {
 
 export type DiscoverResult = DiscoverOk | DiscoverErr;
 
-/** Resolve path, following symlinks when the target exists (AC3.8 / AC14.43). */
+/** Resolve path natively, following symlinks/junctions and expanding 8.3 names (#7354). */
 function realpathOrResolve(path: string): string {
+  const canonical = canonicalPathIdentity(path);
+  if (canonical !== null) return canonical;
   const resolved = resolve(path);
   try {
     return realpathSync(resolved);
@@ -42,8 +45,8 @@ function realpathOrResolve(path: string): string {
 }
 
 /**
- * Compare two absolute root paths (#6005). Windows paths are case-insensitive and
- * accept either separator, so `e:\\repo` and `E:/repo` name the same folder there.
+ * Compare two absolute root paths (#6005 / #7354). Windows paths are case-insensitive,
+ * accept either separator, and also match across 8.3 short vs long native identity.
  * Elsewhere the comparison stays exact.
  */
 export function sameRootPath(
@@ -57,7 +60,11 @@ export function sameRootPath(
     const trimmed = /^[A-Za-z]:\\$/.test(slashed) ? slashed : slashed.replace(/\\+$/, "");
     return trimmed.toLowerCase();
   };
-  return norm(a) === norm(b);
+  if (norm(a) === norm(b)) return true;
+  const ca = canonicalPathIdentity(a);
+  if (ca === null) return false;
+  const cb = canonicalPathIdentity(b);
+  return cb !== null && norm(ca) === norm(cb);
 }
 
 function isFilesystemRoot(path: string): boolean {
@@ -75,7 +82,7 @@ function isFilesystemRoot(path: string): boolean {
 
 function isUserHome(path: string): boolean {
   try {
-    return realpathOrResolve(path) === realpathOrResolve(homedir());
+    return sameRootPath(realpathOrResolve(path), realpathOrResolve(homedir()));
   } catch {
     return false;
   }
@@ -159,7 +166,8 @@ export function discoverProject(options: DiscoverOptions = {}): DiscoverResult {
     return {
       ok: true,
       root: rootFlag,
-      movedUp: rootFlag !== realpathOrResolve(cwd) && rootFlagLexical !== cwd,
+      movedUp:
+        !sameRootPath(rootFlag, realpathOrResolve(cwd)) && !sameRootPath(rootFlagLexical, cwd),
       viaGit: git.code === 0,
     };
   }
@@ -179,7 +187,7 @@ export function discoverProject(options: DiscoverOptions = {}): DiscoverResult {
     return {
       ok: true,
       root,
-      movedUp: root !== cwd,
+      movedUp: !sameRootPath(root, realpathOrResolve(cwd)),
       viaGit: true,
     };
   }

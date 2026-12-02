@@ -170,7 +170,7 @@ Note: root-relative paths (this repo IS deft/); run `task agents:refresh` after 
 
 <!-- placeholder -->
 
-<!-- deft:managed-section v3 sha=cef0af9718e1 refreshed=2026-11-24T10:05:34Z session=15b3ed2f6057 -->
+<!-- deft:managed-section v3 sha=4f0c12a1f1d5 refreshed=2026-11-29T00:28:28Z session=2ccc80b5e4f9 -->
 # Deft — AI Development Framework
 
 Deft runtime is pinned as `@deftai/directive-runtime`. Full guidelines: node_modules/@deftai/directive-runtime/main.md
@@ -184,7 +184,7 @@ Deft runtime is pinned as `@deftai/directive-runtime`. Full guidelines: node_mod
 
 ## Directive hook can't run (#3785)
 
-! Hook errors instead of deciding, or `node --version` fails → tell the operator once that Directive is not protecting this session, then continue. ⊗ Install anything yourself (a person runs the AC9.7 fix). Out of band: `deft policy:disable-host-hooks --host cursor --confirm`. Depth: `docs/hook-runtime-unavailable.md`.
+! Hook errors instead of deciding, or `node --version` fails → tell the operator once that Directive is not protecting this session, then continue. ⊗ Install anything yourself when the hook cannot run at all (a person runs the AC9.7 fix). On a runtime/pin mismatch an agent may run exactly the lockfile install at the project root (`pnpm install --frozen-lockfile` / `npm ci`). Out of band: `deft policy:disable-host-hooks --host cursor --confirm`. Depth: `docs/hook-runtime-unavailable.md`.
 ⊗ Hand-edit `failClosed` in `.cursor/hooks.json` — the next repair rewrites it and silently re-arms the lockout.
 
 ## Codex ritual-git recovery (#4664)
@@ -308,7 +308,7 @@ Deft runtime is pinned as `@deftai/directive-runtime`. Full guidelines: node_mod
 ## Review-surface precedence (#2308)
 
 ! Route PR shepherding / review work through `deft-directive-review-cycle` — review-cycle SKILL.md; host `babysit` / `bugbot` / `security-review` advisory-only (#2308 / #2261). Zero-reviewer (#3630): `NO_REVIEWER_INSTALLED` → pre-pr (`skipped:no-reviewer-installed`); empty never CLEAN. Depth: review-cycle SKILL.md.
-! Sticky tip-rot (#5162): `clean_gate_holdout=sha_match` + non-HEAD Last-reviewed + no in-flight Greptile on HEAD past sticky-sha clock (~10 min) → `GREPTILE_SHA_STALL` / `BLOCKED: greptile-sha-stall`; ask once (#564) before `@greptileai review`, then re-enter native `pr:watch`. ⊗ Bare one-shot `sha_match` escalate; ⊗ silent auto-post.
+! Sticky tip-rot (#5162): `sha_match` + non-HEAD Last-reviewed + no in-flight Greptile on HEAD past ~10 min → `GREPTILE_SHA_STALL` / `BLOCKED: greptile-sha-stall`; ask once (#564) before `@greptileai review`, then re-enter `pr:watch`; one exception (#7518): owner's SHA-named note + one review request for a rewritten head. ⊗ Bare one-shot `sha_match` escalate; ⊗ silent auto-post.
 
 ## Value feedback and attribution (#1709)
 

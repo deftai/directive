@@ -16,6 +16,7 @@
 - **#6740** -- security(kill-switch): honor the kill switch only when a human mints it -- `[running]`
 - **#7127** -- feat(scope): operator-authorized correction of a clause's required axis after activation that keeps its test evidence -- `[running]`
 - **#7420** -- feat(authz): TOTP-armed operator delegation so the orchestrator can run terminal-only steps from a phone-only operator -- `[running]`
+- **#7546** -- [framework-gap] BLOCKER verify:ac clause-walk treats English possessive apostrophes as a single-quoted literal token -- `[running]`
 
 ## Proposed
 
@@ -49,31 +50,31 @@ _Scopes not yet promoted to pending. Orientation only — not a substitute for `
 
 ## Completed
 
-_Showing 25 of 2137 completed scopes (newest first). Full history: lifecycle `completed/` (or `task report` when available)._
+_Showing 25 of 2186 completed scopes (newest first). Full history: lifecycle `completed/` (or `task report` when available)._
 
-- **#7450** -- [framework-gap] Deposited 5-second SessionStart hook timeout is routinely exceeded on Windows (4.9s-6.5s measured on agy 1.5.18) -- `[completed]`
-- **#7446** -- [framework-gap] deft verify:session-ritual -- --tier=gated prints a false foreign-occupant denial to the lease owner on Antigravity -- `[completed]`
-- **#7416** -- bug(hooks,win32): agent_hooks live-probe timeouts on non-active hosts block every gated write, and session:ready cannot recover -- `[completed]`
-- **#7438** -- [framework-gap] directive upgrade to 0.132.0 omits .agents/hooks.json, .agents/deft-hook-*.mjs, and Claude SessionEnd hook until verify:hooks-installed --repair runs -- `[completed]`
-- **#7451** -- [framework-gap] launcher-argv AGY_WORKER_FLAGS misses agy 1.5.18 worker flags (-i/--prompt-interactive, --dangerously-skip-permissions, --output-format, --input-format) -- `[completed]`
-- **#7445** -- [framework-gap] Antigravity PreToolUse hook blocks writes to host artifact directory (~/.gemini/antigravity/brain/<conversation-id>) as a configuration area -- `[completed]`
-- **#7442** -- [framework-gap] Antigravity PreToolUse hook unconditionally denies ask_question because normalizeAgyHookPayload drops toolCall.args.questions -- `[completed]`
-- **#7440** -- [framework-gap] BLOCKER Deposited .agents/hooks.json uses grouped SessionStart shape, causing agy 1.5.18 to reject the entire file and fail open on all PreToolUse hooks -- `[completed]`
-- **#7347** -- feat(harness): agy host deposit-doctor slice (#7332) -- `[completed]`
-- **#6826** -- bug(spec): task spec:render deletes about 23k lines of SPECIFICATION.md -- `[completed]`
-- **#7413** -- docs(scm): github.md quotes the old merge-gate aggregator guard (always()) after #7408 -- `[completed]`
-- **#7378** -- feat(harness): admit agy hook activation under sort-last + doctor integrity mitigation (#7332) -- `[completed]`
-- **#7014** -- ci: merge-gate job has no timeout, so a hung merge-group run holds the queue for 6 hours -- `[completed]`
-- **#7346** -- feat(harness): agy host classify-identity slice (#7332) -- `[completed]`
-- **#7345** -- feat(harness): agy host observe slice (#7332) -- `[completed]`
-- **#7358** -- [framework-gap] Replace retiring gemini-3.8-flash-high in AGY design-critique critic seat before Nov 30, 2026 sunset -- `[completed]`
-- **#7384** -- fix(test): stub the #7252 slow-path gate in open-umbrella-warning test so it stays offline (#7265) -- `[completed]`
-- **#6424** -- bug(ci): one-pr-unit-merge-group fails on every merge-queue run with "missing constituent PR" -- `[completed]`
-- **#7252** -- Refuse a one-story scope:complete when another merged story is still active -- `[completed]`
-- **#7351** -- [framework-gap] Admit same-repo Claude/Directive linked worktrees under host-hook root check (split from #7349) -- `[completed]`
-- **#7328** -- release: Step 5 must not re-test tip when merge-gate already green -- `[completed]`
-- **#7352** -- [framework-gap] Claude host-hook matcher gates host MCP/UI tools (split from #7349) -- `[completed]`
-- **#7265** -- Nightly lane red: Nightly coverage (Linux) -- `[completed]`
-- **#7327** -- release:run: dry-run dirties tree then clean-tree readiness fails -- `[completed]`
-- **#7326** -- release: drop github-issue triage cache fetch-all as hard Phase 1 preflight (#4399) -- `[completed]`
+- **#7759** -- fix(hooks,agy): enforce read-only-deny before #7734/#7609 native spawn admission -- `[completed]`
+- **#7745** -- feat(hooks,policy): add plan.policy.hookEnforcement (advisory default for consumers, strict opt-in) -- `[completed]`
+- **#7734** -- enhancement(hooks/agy): admit native invoke_subagent multi-agent child spawns without manual window jump-start -- `[completed]`
+- **#7732** -- [framework-gap] deft doctor dangling-node-modules-links fails gated session ritual on local file:../ optionalDependencies in worktrees -- `[completed]`
+- **#7698** -- bug(hooks,agy): cached hook entry deadlocks live session (slice s2-agy-entry) -- `[completed]`
+- **#7722** -- bug(doctor): resolveVersion prints Deft CLI vdev - Doctor on OVPR repos without .deft-version -- `[completed]`
+- **#7719** -- enhancement(cli): accept --pr on pr:watch and --help on feedback:file -- `[completed]`
+- **#7699** -- bug(hooks,agy): cached hook entry deadlocks live session (slice s3-skew) -- `[completed]`
+- **#7697** -- bug(hooks,agy): cached hook entry deadlocks live session (slice s1-stable-name) -- `[completed]`
+- **#7354** -- Windows: incomplete #7200 canonicalPathIdentity adoption for 8.3 paths -- `[completed]`
+- **#7355** -- Windows tests: tmpdir 8.3 spelling, tsx spawn, and autocrlf LF mismatch -- `[completed]`
+- **#7700** -- bug(hooks,agy): cached hook entry deadlocks live session (slice s4-text) -- `[completed]`
+- **#7556** -- bug(cache): SOURCE_TTL_SECONDS (168h) mismatches verify:cache-fresh max-age (24h), forcing full --force re-downloads -- `[completed]`
+- **#7555** -- bug(cache): cache fetch-all defaults to --limit 1000 and silently misses older open issues when open count exceeds 1000 -- `[completed]`
+- **#7676** -- docs(release skill): describe the pin-pr fragment name and --issue (#7614 follow-up) -- `[completed]`
+- **#7581** -- scope:complete: transient rate-limit probe failure refuses merged-PR identity scan (25-35 min lifecycle) -- `[completed]`
+- **#7614** -- fix(release): release:pin-pr writes a changelog fragment name the merge gate rejects -- `[completed]`
+- **#7667** -- security(release): validate release-rollback --base-branch with the branch-name grammar (#7659 follow-up) -- `[completed]`
+- **#7659** -- [AppSec] HIGH subprocess-scm-02 -- `[completed]`
+- **#7660** -- [AppSec] MEDIUM hooks-authz-13 -- `[completed]`
+- **#7610** -- s5-delivery: helper branch rename, PR delivery and docs (#7580) -- `[completed]`
+- **#7609** -- s4-admit-claim: spawn admission, admitted stories and helper claim (#7580) -- `[completed]`
+- **#7411** -- feat(hooks,grok-build): admit native process-only seats from a parent-minted seat record (no host schema change) -- `[completed]`
+- **#7608** -- s3-fences: helper write fences and double-run outcome (#7580) -- `[completed]`
+- **#6235** -- feat(authz,hooks): a human-minted, path-limited maintainer write grant for work no story owns -- `[completed]`
 

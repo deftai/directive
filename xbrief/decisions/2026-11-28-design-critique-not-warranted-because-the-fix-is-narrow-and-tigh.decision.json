@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-because-the-fix-is-narrow-and-tigh",
+  "decision": "design-critique: not warranted, because the fix is narrow and tightening: declare ANTIGRAVITY_CONVERSATION_ID as the agy host presence marker and print companion, so shell session:start refuses to mint a UUID lease and prints the exact --session-id=host:agy:v1:<id>; the companion only prints, it is never a claim source (#4431)",
+  "governingRule": {
+    "description": "Significant choices leave durable rationale (#3434 two-pass triage)",
+    "path": "content/docs/decision-log.md",
+    "rfc2119": "MUST"
+  },
+  "alternativesConsidered": [
+    {
+      "option": "run a design-critique arc"
+    }
+  ],
+  "whyWinner": "Narrow tightening of an existing refuse-mint path; no new claim source",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-11-28T23:14:27Z",
+  "revisitTrigger": "If agy shell does not set ANTIGRAVITY_CONVERSATION_ID, revisit the marker",
+  "tags": [
+    "process"
+  ],
+  "relatedIssues": [
+    7505
+  ]
+}

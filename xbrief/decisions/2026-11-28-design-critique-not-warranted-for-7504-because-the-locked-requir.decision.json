@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7504-because-the-locked-requir",
+  "decision": "design-critique: not warranted for #7504, because the locked requirements AC2.6 and AC9.12 (install-ovpr-requirements.md) already let an agent run exactly `npm install`, `npm ci` or `pnpm install --frozen-lockfile` at the project root when the installed runtime is not the pin; the deadlock is text: the #3785 managed AGENTS line ('Install anything yourself') is read as covering a pin mismatch, and the pin-mismatch message says a person must run the install",
+  "governingRule": {
+    "description": "Before issue:ingest record arc or design-critique: not warranted, because ...",
+    "path": "AGENTS.md",
+    "rfc2119": "MUST"
+  },
+  "alternativesConsidered": [
+    {
+      "option": "run a design-critique arc on #7504",
+      "whyNot": "The requirements already settle the behavior; an arc would re-derive AC2.6 and AC9.12"
+    },
+    {
+      "option": "fall back to the global launcher or the primary checkout node_modules",
+      "whyNot": "Locked requirement: the project pin is the only version; never substitute the global version"
+    }
+  ],
+  "whyWinner": "Wording-only fix: scope the #3785 line to a hook that cannot run at all, and let the pin-mismatch message say an agent may run the exact lockfile install. No new gate, no new hook.",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-11-28T23:26:00Z",
+  "revisitTrigger": "If an agent still cannot recover from a pin mismatch after the wording change, or the recovery admit (#6313) refuses the exact install",
+  "tags": [
+    "process",
+    "hooks"
+  ],
+  "relatedIssues": [
+    7504
+  ]
+}

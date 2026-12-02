@@ -14,7 +14,7 @@ import {
   CURSOR_SESSION_HOOK_TIMEOUT_SECONDS,
   CURSOR_TOOL_BEFORE_TIMEOUT_SECONDS,
 } from "../init-deposit/agent-hooks.js";
-import { hostHookOuterCommand, hostHookOuterSha8 } from "../init-deposit/host-hook-outer.js";
+import { hostHookOuterCommand } from "../init-deposit/host-hook-outer.js";
 import {
   isClosedPlanSequenceShape,
   PLAN_SEQUENCE_CONTRACT,
@@ -43,7 +43,7 @@ const CURSOR_MATCHERS = [
 ] as const;
 
 function cursorOuterCommand(event: string): string {
-  return `${hostHookOuterCommand("cursor", hostHookOuterSha8())} --host cursor --event ${event}`;
+  return `${hostHookOuterCommand("cursor")} --host cursor --event ${event}`;
 }
 
 function canonicalCursorRegistration(extras?: { readonly customSession?: unknown }): string {

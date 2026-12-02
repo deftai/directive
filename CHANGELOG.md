@@ -7,13 +7,216 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- [release-line] v0.132.1
+- [release-line] v0.132.6
 
 ### Added
 
 ### Changed
 
 ### Fixed
+
+### Removed
+
+## [0.132.6] - 2026-12-02
+
+> Hotfix #7759: enforce read-only-deny before #7734/#7609 agy spawn admission, restoring agy/deny live-probe and verify:session-ritual
+
+### Added
+
+### Changed
+
+- Recorded operator-approved no-arc decision and activated P0 hotfix `#7759` (`agy` `read-only-deny` ordering before `#7734`/`#7609` spawn admission).
+- Completed scope lifecycle for `#7759` (`agy` `read-only-deny` ordering before `#7734`/`#7609` spawn admission; product PR #7762, merge `ad394d1b5`).
+- Recorded operator-approved no-arc design-critique decision for `#7759` (`agy` `read-only-deny` ordering before `#7734`/`#7609` spawn admission).
+
+### Fixed
+
+- Enforced `read-only-deny` (`DEFT_HOOK_READ_ONLY=1` / read-only payload) before `#7609` helper and `#7734` native Antigravity (`agy`) spawn admission in `packages/core/src/hooks/dispatcher.ts`, restoring fail-closed read-only safety and fixing `agent-hooks-live-probe` (`agy/deny`), `directive doctor --full`, and `deft verify:session-ritual -- --tier=gated` in both `"strict"` and consumer `"advisory"` modes (#7759).
+
+### Removed
+
+## [0.132.5] - 2026-12-02
+
+> Unblock Antigravity consumer workflows: advisory hookEnforcement default (#7745), native multi-agent spawn admission (#7734), and doctor dangling optionalDependencies handling (#7732)
+
+### Added
+
+- Add `plan.policy.hookEnforcement` (`"advisory" | "strict"`), defaulting consumer repositories to `"advisory"` (irreversible safety rails stay fail-closed while process/ceremony PreToolUse gates downgrade to `allow` with a `Warning:` advisory) and pinning `"strict"` explicitly in `deftai/directive` (#7745).
+
+### Changed
+
+- Recorded no-arc design-critique decision for `#7732` (`checkDanglingNodeModulesLinks` stays read-only under OVPR `AC8.8`/`AC9.10`).
+- Recorded operator-approved no-arc design-critique decisions for `#7734` (`agy` native multi-agent spawn admission) and `#7745` (`plan.policy.hookEnforcement` advisory default for consumers, strict opt-in).
+- Admit native Antigravity (`agy`) multi-agent spawns (`invoke_subagent`, `swarm`, `run_workflow`) with advisory context instead of fail-closed deny while preserving `#7609` fenced helper admission and `#7608` helper worktree fences (#7734).
+- Completed scope lifecycle for `#7734` after product PR #7750 merged (`7bdbd6c5f`).
+- chore(dogfood): pin Directive to 0.132.4.
+- Completed scope lifecycle for `#7745` (`plan.policy.hookEnforcement` advisory default; product PR #7751, merge `0a4917833`).
+
+### Fixed
+
+- Fixed `deft doctor` `dangling-node-modules-links` false positives on non-Directive `@deftai/*` org packages and declared local `file:` `optionalDependencies` in worktrees and standalone clones while keeping Directive runtime package dangling links fail-closed (#7732).
+
+### Removed
+
+## [0.132.4] - 2026-12-01
+### Added
+
+- Add the `release-bump` grant template: an operator-minted, single-use grant that names one version, one worktree and one branch, with its use record, reservation and spend kept in the authz store (#6235).
+- Add `deft release:bump` and the commit admission for the operator-minted `release-bump` grant: an agent can bump only the project version or the Directive runtime pin, regenerate the lockfile, and commit that exact output in a project with active stories; the commit spends the grant (#6235).
+
+### Changed
+
+- Complete #6235 (parent slice) after merge of #7623 and #7636.
+- Complete #7354 lifecycle after product PR #7696 merged (absorbs #7201; P4 CRLF carved out to #7695).
+- Complete #7355 lifecycle after product PR #7694 merged (absorbs #7202).
+- A Grok Build parent can now start a native `spawn_subagent` critic or review-monitor seat: run `deft spawn-seat:mint`, then spawn with the printed prompt and the dest `cwd`. The hook admits it as process-only only on a matching seat record. Refs #7411.
+- Complete #7411 after merge of #7649.
+- Agent writes into `.deft/spawn-seats/` are now denied like the other inventoried stores, ahead of the native Grok seat admission that will keep records there. Refs #7411.
+- Record the no-arc decision for the cache fetch-all 1000-item cap fix (#7555).
+- Complete #7555 after merge of #7687.
+- Recorded the no-arc decision for #7556 (cache fetch-all skip window aligned with verify:cache-fresh max-age).
+- Complete #7556 after merge of #7686.
+- Hook recovery doc gains an agy table and the npm-only `.npmrc` note for lockfiles that need `legacy-peer-deps`; `directive doctor` warns when agy hook files are untracked (#7700, #7560).
+- Host hook outers now use one stable filename per host (`<host dir>/deft-hook.mjs`) written atomically, with its LF-normalized SHA-256 recorded in `.deft/GENERATION.json` (AC9.1 amendment, #7560 / #7697).
+- Switching upgrades and repairs rewrite legacy `deft-hook-<sha8>.mjs` files as Node-built-in-only forwarders that block with the `missing-hook` row when `deft-hook.mjs` is missing, and remove unreferenced forwarders on a later run.
+- Updated `.prettierignore` (`**/deft-hook*.mjs`, AC13.3 amendment) and `.gitattributes` (`deft-hook*.mjs text=auto eol=lf`, including `.agents/deft-hook*.mjs`), and switched the agy helper outer integrity check to verify against `.deft/GENERATION.json`.
+- Record the no-arc decision for #7581 (retry the rate-limit probe in scope:complete's merged-PR scan).
+- chore(xbrief): declare the intent-constraint record for the #7581 rate-limit probe attempt count.
+- Complete #7581 after merge of #7632.
+- Record the no-arc decision for #7582 (decision:write scope-pointer attach failure).
+- Complete #7582 after merge of #7633.
+- Complete #7596 after merge of #7638.
+- Record the no-arc decision for #7601 (pr:watch and pr:merge-ready must see required workflow rulesets).
+- Complete #7601 after merge of #7611.
+- chore(dogfood): pin Directive to 0.132.3.
+- Antigravity (agy) calls that run under the helper worktrees folder are now read by a helper shape reader; an unmatched shape or a lost parent repo denies every gated write and spawn, and copied `.deft/` state is never used (#7606, slice of #7580).
+- Complete #7606 after merge of #7617.
+- On an Antigravity (agy) helper call the deposited hook outer now takes the runtime from the parent repo, denies when the helper's copied hook entry or outer file differs from the parent's by any byte, and denies when the parent's hook, outer file or runtime is missing or broken (#7607, slice of #7580). The outer file name changes; `directive install --repair` refreshes it.
+- Complete #7607 after merge of #7635.
+- Antigravity (agy) helper calls are fenced: a helper writes only inside its own worktree and its claimed story's `file_scope`, never into hook files, `.deft/` or `.git`, and moves only its own branch. With no claim record every helper write is denied, and a helper never spawns (#7608, slice of #7580).
+- Complete #7608 after merge of #7646.
+- Antigravity (agy) write-capable helpers can be admitted: the parent records the stories it admits with `deft agy:admit-story`, `invoke_subagent` with exactly `TypeName: "self"` and `Workspace: "share"` is allowed with a ready ritual, a live lease and an admitted story, and a helper's first `session:start` claims exactly one story (#7609, slice of #7580). Branch delivery follows in a later slice.
+- Complete #7609 after merge of #7654.
+- Antigravity (agy) helpers deliver their own work: a helper renames its generated branch to the story branch with a plain `git branch -m` (a forcing `-M` is now denied), pushes, opens the PR with `deft-story: N` and drives it to merge-ready. The agy deny text, the swarm agy row and the agy host docs describe the helper path (#7610, slice of #7580).
+- Complete #7610 after merge of #7657.
+- chore(process): record no-arc decision for #7614.
+- Complete #7614 after merge of #7674.
+- Record the no-arc decision for #7615 (pr:watch and pr:merge-ready report required workflows that never run in the merge queue, and show remediation text).
+- Complete #7615 after merge of #7639.
+- Record the no-arc decision for #7629 (move the release-only archive packer out of the published runtime's dependencies).
+- Complete #7629 after merge of #7640.
+- Record the no-arc decision for #7659 (validate release --base-branch with the branch-name grammar before git fetch/push).
+- Complete #7659 after merge of #7666.
+- Record the no-arc decision for #7660 (proxy wrappers: classify the nested command; AppSec hooks-authz-13).
+- Complete #7660 after merge of #7665.
+- Recorded the no-arc decision for #7667 (release-rollback base-branch validation).
+- Complete #7667 after merge of #7672.
+- Recorded the no-arc decision for #7676 (release skill text for the pin-pr fragment name).
+- Complete #7676 after merge of #7685.
+- The release skill now says `release:pin-pr` writes `changelog.d/<release-pr-number>-pin-directive-<version>.md`, takes `--issue <N>`, and stops without writing when no release PR resolves (#7676).
+- Recorded operator intent-constraint for #7699 (minimum hook protocol level 1).
+- Complete #7700 after merge of #7704.
+- Recorded no-arc design-critique decisions for #7719 (`pr:watch --pr` and `feedback:file --help`) and #7722 (read-only `package.json` version fallback in `resolveVersion`).
+- `deft pr:watch` now accepts `--pr <N>` and `--pr=<N>` alongside positional `<N>`, rejecting missing, non-positive, or conflicting PR numbers with exit 2; `deft feedback:file` now supports `--help` and `-h` (#7719).
+
+### Fixed
+
+- Match Windows 8.3 short paths, long paths, and junctions consistently across write-fence membership, git memoization, own-git-root detection, orphan-active candidate scope, hooks-path wiring, CLI discovery, tutorial paths, and uninstall containment without loosening escape refusals (#7354, absorbs #7201).
+- Canonicalize Windows worker temp directories, harden worktree-pruning cleanup against alias spellings, spawn the TypeScript CLI directly with error propagation, and pin LF checkout config in Windows test fixtures (#7355, absorbs #7202).
+- `deft cache fetch-all` and the cache drift probe no longer stop at 1,000 open issues, so `verify:cache-fresh` can pass on a repository with more open issues than that; an explicit `--limit` still bounds the listing (#7555).
+- `cache fetch-all` now skips only entries fetched within the `verify:cache-fresh` max-age (24h by default), so a plain run refreshes the stale ones without `--force`, and the cache-fresh recovery hint no longer asks for `--force` (#7556).
+- Antigravity hooks now run correctly on Windows and POSIX shells from the project root and subfolders. Missing hooks block tool calls with the same clear recovery message in Antigravity and Claude (#7560 / #7698).
+- Committed host-hook outers now check the installed `@deftai/directive-runtime` version against the root `package.json` pin before spawning `hook-bin.js` (admitting the three exact project installs on `pin-mismatch` without running the stale runtime), and check the runtime's hook protocol level against `MIN_RUNTIME_HOOK_PROTOCOL` (`1`), blocking with the `hook-protocol-skew` message when older (#7560 / #7699).
+- `deft scope:complete` retries a failed rate-limit probe up to 3 times before refusing the merged-PR scan, and the refusal now names gh's exit code, stderr and the retry command (#7581).
+- `deft decision:write` no longer fails with "Unexpected token #" when the scope ref is an issue ref or a non-JSON file; a failed scope-pointer attach now names the file and parse error and says the decision file was written and how to retry (#7582).
+- `deft check` now re-walks a just-completed story at the merge commit `scope:complete` proved, so a later refactor no longer fails a shipped story; a delivered brief whose proof no longer matches is refused, never read from the working tree (#7596).
+- `pr:watch` and `pr:merge-ready` now read required `workflows` rulesets and report `ci_absent_required` (naming the workflow path) instead of CLEAN or ready when the required workflow has not run on the head commit (#7601).
+- `task release:pin-pr` now names its changelog fragment `<release-pr-number>-pin-directive-<version>.md`, from the merged `release/v<version>` PR or `--issue <N>`, and writes nothing when neither resolves (#7614).
+- `pr:watch` and `pr:merge-ready` now report `ci_never_scheduled`, naming the workflow path and the missing `merge_group` trigger, when a queued PR's required `workflows` rule has no run on the merge-group head. `pr:watch` text and `--json` output now show the remediation text for `ci_absent_required` and `ci_never_scheduled` (#7615).
+- The published runtime no longer installs the release-only `archiver` package (and with it a vulnerable `minimatch`, GHSA-g3hv-75wg-m249); it is now a dev dependency loaded lazily by the release build (#7629).
+- Release `--base-branch` is validated with the branch-name grammar before any git fetch or push, release fetches use the tracking-fetch argv, and the release push separates refs with `--` (AppSec subprocess-scm-02, #7659).
+- Proxy wrappers: the nested command is classified, and a wrapper/nested command disagreement is denied (AppSec hooks-authz-13).
+- `release-rollback --base-branch` is validated with the branch-name grammar before any git command, and the rollback push separates refs with `--` (follow-up to AppSec subprocess-scm-02, #7659).
+- `directive doctor` falls back to `frameworkRoot/package.json` `version` (ignoring `0.0.0`) when `VERSION` and legacy `.deft-version` are absent, fixing `Deft CLI vdev - Doctor` on OVPR repositories (#7722).
+
+### Removed
+
+## [0.132.3] - 2026-11-30
+
+> agy: research helpers with Workspace inherit, recovery installs on pin mismatch, research child no longer locks the parent session; scope:complete reads clause files at the merge commit and advises finalize-cohort instead of refusing; scope:confess and scope:complete share one sentence list; read-only grep no longer reads as a kill-switch plant; agents give Greptile feedback with evidence; agy babysits PRs via Approach 3
+
+### Added
+
+- Review-cycle skill: agents that own a PR now give Greptile feedback on its inline review comments (+1 for valid findings, -1 only with a cited reply). Best-effort, never a gate (#7545).
+
+### Changed
+
+- Complete #7432 after merge of #7598.
+- Complete #7501 after merge of #7525.
+- Complete #7502 after merge of #7532.
+- Complete #7504 after merge of #7524.
+- Complete #7505 after merge of #7527.
+- Complete #7506 after merge of #7531.
+- Complete #7507 after merge of #7529.
+- Complete #7508 after merge of #7530.
+- Complete #7518 after merge of #7533.
+- chore(dogfood): pin Directive to 0.132.2.
+- Complete #7545 after merge of #7553.
+- Record the no-arc decision for #7546 (apostrophe after closing markdown is not a quote opener).
+- Complete #7547 after merge of #7557.
+- Complete #7563 after merge of #7590.
+- Record the no-arc decision for #7564 (agy recovery admits read the command through the host normalizer).
+- Complete #7564 after merge of #7569.
+- Record the no-arc decision for #7567 (read-only pipelines are not kill-switch plants).
+- Complete #7567 after merge of #7573.
+- Record the no-arc decision for #7571 (single-story `scope:complete` advises `swarm:finalize-cohort` instead of refusing).
+- Complete #7571 after merge of #7576.
+- `scope:complete` for one story no longer refuses when other active briefs already have merged product PRs; it completes the target and prints the `swarm:finalize-cohort` command for the other merged briefs as advice (#7571).
+- Complete #7579 after merge of #7591.
+- Record the no-arc decision for #7587 (scope:confess uses the sentence list scope:complete computes).
+- Complete #7587 after merge of #7592.
+
+### Fixed
+
+- `scope:complete` now checks each bound acceptance file at the delivered merge commit, so a later refactor, rename or deletion no longer blocks closing a shipped story (#7432).
+- An Antigravity-only session now probes as Tier 3 (descriptor `antigravity`) so bare `pr:watch` is allowed after a person's yes (Approach 3), and `review-monitor:register` refuses a Tier-1 primitive there before writing a lease or stamp (#7547).
+- Antigravity now admits a read-only research subagent with `Workspace` absent or exactly `"inherit"`; every write-capable spawn stays denied. The deny text names the person-opened window first, the swarm agy row says #3032 worktree dispatch is unavailable there, and a sole-agy session resolves its dispatch provider to `antigravity` without rewriting spawn input (#7563).
+- On Antigravity, the hook now reads the command of its own pin-mismatch and root-mismatch recovery (`npm install`, `npm ci`, `pnpm install --frozen-lockfile`, the diagnostics), so it admits them (#7564).
+- A read-only `git diff | grep -E '...|... .* ...' | head || true` scan is no longer refused as a kill-switch plant (#7567); write forms stay refused.
+- A parent session is no longer locked out of mutation `session:start` when a same-provider research child overwrote the applying-host record and no live lease backs it: the caller is admitted under its own id. The repair text now names the caller's id and `applying-host:release`, and `session:start --help` / `-h` prints usage without any applying-host check or write (#7579).
+- `scope:confess` now reads the same acceptance sentence list `scope:complete` checks, computes it when none is stored, and stores it with the confessions (#7587).
+
+### Removed
+
+## [0.132.2] - 2026-11-29
+
+> agy hook relief: live probe uses the wired hook, research subagents, lease marker, pin-mismatch install, #4007 relief text; Greptile merge-not-rebase guidance
+
+### Added
+
+### Changed
+
+- chore(dogfood): pin Directive to 0.132.1.
+- Recorded the decision that #7501 needs no design-critique arc, in `xbrief/decisions/` (#7501).
+- chore(xbrief): declare the intent-constraint record for the #7501 live-probe output excerpt length.
+- chore(decisions): record the no-arc decision for #7502 (agy invoke_subagent research admit).
+- Widen the #7502 story scope for the swarm skill pack source.
+- chore(decision): record why #7504 (pin-mismatch wording) needs no design-critique arc.
+- chore(decision): record no-arc decision for #7505.
+- chore(xbrief): record the no-arc decision for #7506 (message-only fix).
+- chore(xbrief): record the no-arc decision for #7507 (disable-host-hooks usage omits agy).
+- chore(decision): record that no arc is needed for #7508 (warn-only agy opt-out output).
+- docs(review-cycle): update open PRs by base merge, never rebase or force-push, because Greptile reviews only new pushes; the PR owner may post one SHA-named note and one plain `@greptileai review` for a rewritten head with no Greptile run (#7518).
+
+### Fixed
+
+- The agent-hooks live probe now runs the wired or pinned hook instead of a PATH deft-hook, names a shadowing PATH file, and failure messages include the command path and an output excerpt (#7501).
+- fix(hooks,agy): admit Antigravity `invoke_subagent` with `TypeName: "research"` and no `Workspace` as a read-only explore spawn; other spawns stay denied with a recovery that needs no `agy` CLI, and the swarm skill has an agy host row (#7502).
+- fix(hooks): the pin-mismatch message and the managed #3785 line now say an agent may run the exact lockfile install at the project root (#7504).
+- fix(hooks,agy): shell `session:start` on Antigravity now refuses to mint a UUID lease and prints the `--session-id=host:agy:v1:<id>` to use (#7505).
+- fix(scope): the multiple-active write denial now names the working route (write the new brief under `xbrief/proposed/`, then promote and activate) and the real relief for stale actives (`scope:cancel` or `scope:complete`), not demote (#7506).
+- `policy:disable-host-hooks` usage and `--host` errors, and the hook-runtime-unavailable doc, now list every deposited host including agy (#7507).
+- fix(hooks): `disable-host-hooks --host agy` warns that live agy sessions may cache the removed hook module and should be quit and respawned (#7508).
 
 ### Removed
 
@@ -50,7 +253,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Activate Prefer-A Bound briefs for #7265/#7326/#7327/#7328/#7331 and #7332 slices #7345/#7346/#7347 under onePrScopeProof=off.
 - Antigravity (`agy`) is a recognised classify host with an audited tool surface, real hook payload fixtures from agy 1.5.16, and a committed admission verdict (argument integrity fails: a later hook's overwrite wins, so deposit activation stays halted). Tracking #7345.
-- Antigravity (`agy`) is a registered hook host: identity from `conversationId` (`host:agy:v1:`), `plan.policy.hostHooks.agy` default off, agy-keyed payload reading, `overwrite.CommandLine` lifecycle rewrites, a closed SessionStart notice catalog, and fail-closed denial of native spawn tools. Nothing is deposited yet. Tracking #7346.
+- Antigravity (`agy`) is a registered hook host: identity from `conversationId` (`host:agy:v1:`), agy-keyed payload reading, `overwrite.CommandLine` lifecycle rewrites, a closed SessionStart notice catalog, and fail-closed denial of native spawn tools. Tracking #7346.
 - Antigravity (agy) hooks are installed, repaired and removed with the other hosts and are on by default. Install only runs when the recorded host check passes, `directive doctor` reports a halted install, and turning the host off removes only Directive's own hook.
 - Queue #7349 to make disabling Claude hooks clear them or require repair before reporting success. This activates the work plan; it does not ship the fix.
 - agy hook-order mitigation (#7378): a sort-last entry name, one ordering predicate run on every agy tool call and by `directive doctor`, and an agy outer that prints an explicit decision and denies empty or invalid child output.
@@ -8731,7 +8934,12 @@ If you have custom scripts or references to deft files, update these paths:
 
 
 
-[Unreleased]: https://github.com/deftai/directive/compare/v0.132.1...HEAD
+[Unreleased]: https://github.com/deftai/directive/compare/v0.132.6...HEAD
+[0.132.6]: https://github.com/deftai/directive/compare/v0.132.5...v0.132.6
+[0.132.5]: https://github.com/deftai/directive/compare/v0.132.4...v0.132.5
+[0.132.4]: https://github.com/deftai/directive/compare/v0.132.3...v0.132.4
+[0.132.3]: https://github.com/deftai/directive/compare/v0.132.2...v0.132.3
+[0.132.2]: https://github.com/deftai/directive/compare/v0.132.1...v0.132.2
 [0.132.1]: https://github.com/deftai/directive/compare/v0.132.0...v0.132.1
 [0.132.0]: https://github.com/deftai/directive/compare/v0.131.5...v0.132.0
 [0.131.5]: https://github.com/deftai/directive/compare/v0.131.4...v0.131.5

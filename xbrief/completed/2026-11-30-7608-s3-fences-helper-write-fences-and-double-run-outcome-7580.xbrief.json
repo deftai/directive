@@ -1,0 +1,246 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7608",
+    "updated": "2026-11-30T05:17:07Z"
+  },
+  "plan": {
+    "title": "s3-fences: helper write fences and double-run outcome (#7580)",
+    "status": "completed",
+    "narratives": {
+      "Description": "s3-fences: helper write fences and double-run outcome (#7580)",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7608",
+      "Overview": "- Helper fences. A helper write is denied outside its own worktree, outside its claimed story's `file_scope`, into Directive's hook files (`.agents/hooks.json`, `.agents/deft-hook-*`) in either root, and into the git common dir except git's own writes for the helper's own branch and the item 6 claim. A ref update to any branch other than the helper's own branch is denied, and protected-branch rules apply. These denies are never downgraded to a warning (including the merge-gate warner path).\n- Double run. A deny from either run is final. A lifecycle rewrite that sees its own earlier `overwrite` leaves it unchanged, so the two runs reach the same outcome in either order.\n- A helper write outside its worktree, outside its story's `file_scope`, into Directive's hook files, or into the git common dir (other than the claim and git's own writes for the helper's own branch), and a ref update to another branch, are denied and not downgraded to a warning; git's own writes for the helper's own branch, including the delivery rename and push, are allowed.\n- A helper write other than its own `session:start` setup is denied while the helper's ritual is not ready, and while the helper's current branch is a protected branch.\n- Double-run tests cover both run orders and a lifecycle rewrite applied first, and reach the same outcome.\n\n",
+      "Constraint": "- A user-level `~/.gemini/config/hooks.json` deposit in this arc (operator decision (a), comment 7265796654; 7265712333 answer 1 and 7265712589 answer 1 asked for a backstop, met by item 4).\n- Trusting a workspace `zzzz-directive` entry by its name alone (all three critics, finding 1).\n- Judging an unmatched shape as an ordinary session (7265712333 finding 3; 7265712589 finding 2).\n- One parent-keyed record that binds every child to one story (7265712047 finding 3; 7265712333 finding 4).\n- Mapping `share` to `host-isolation` or adding `agy` to `HOSTS_THAT_REROOT` (#7563 record 7261259796).\n- Admitting `branch`, or any `TypeName` other than exactly `\"self\"`.",
+      "Labels": "swarm, agent-experience, framework-gap",
+      "ImplementationPlan": "Add classify/agy-helper-fences.ts: a pure fence evaluator for a recognised agy helper call (writes only inside its own worktree and its claimed story file_scope, never hook files, .deft/ or .git, git writes only for its own branch, deny on no claim, revoked claim, unready ritual, protected or unknown branch, any spawn). Resolve paths with realpath, not text. Wire it in the dispatcher agy branch with a claim-state seam that returns no claim until s4-admit-claim, so every helper write is denied (fail closed). Carry the s1 notes: the helper cwd must lie within the helper root before the shape is trusted; the worktrees-folder test uses path segments, not text substrings. Tests: negative case for each fence, both run orders and a lifecycle rewrite applied first.\n\nOut of scope (s4-admit-claim and s5-delivery): the claim record and its writer, the helper's session:start setup exception, spawn admission, the rename-and-PR delivery path, deny text, swarm row and host docs."
+    },
+    "items": [
+      {
+        "title": "Helper fences. A helper write is denied outside its own worktree, outside its claimed story's `file_scope`, into Directive's hook files (`.agents/hooks.json`, `.agents/deft-hook-*`) in either root, and into the git common dir except git's own writes for the helper's own branch and the item 6 claim. A ref update to any branch other than the helper's own branch is denied, and protected-branch rules apply. These denies are never downgraded to a warning (including the merge-gate warner path).",
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "acc329b956bbd5f17b44b89bc715b572e6da971c",
+          "recorded_at": "2026-11-30T05:17:07Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "Double run. A deny from either run is final. A lifecycle rewrite that sees its own earlier `overwrite` leaves it unchanged, so the two runs reach the same outcome in either order.",
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "acc329b956bbd5f17b44b89bc715b572e6da971c",
+          "recorded_at": "2026-11-30T05:17:07Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "A helper write outside its worktree, outside its story's `file_scope`, into Directive's hook files, or into the git common dir (other than the claim and git's own writes for the helper's own branch), and a ref update to another branch, are denied and not downgraded to a warning; git's own writes for the helper's own branch, including the delivery rename and push, are allowed.",
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "acc329b956bbd5f17b44b89bc715b572e6da971c",
+          "recorded_at": "2026-11-30T05:17:07Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "A helper write other than its own `session:start` setup is denied while the helper's ritual is not ready, and while the helper's current branch is a protected branch.",
+        "status": "completed",
+        "id": "clause.4",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "acc329b956bbd5f17b44b89bc715b572e6da971c",
+          "recorded_at": "2026-11-30T05:17:07Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "Double-run tests cover both run orders and a lifecycle rewrite applied first, and reach the same outcome.",
+        "status": "completed",
+        "id": "clause.5",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "acc329b956bbd5f17b44b89bc715b572e6da971c",
+          "recorded_at": "2026-11-30T05:17:07Z",
+          "recorded_by": "scope:complete"
+        }
+      }
+    ],
+    "tags": [
+      "swarm",
+      "agent-experience",
+      "framework-gap"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7608",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7608: s3-fences: helper write fences and double-run outcome (#7580)"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/7580",
+        "type": "x-xbrief/refs",
+        "title": "Issue #7580"
+      }
+    ],
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per harvested lean item (5), in list order (#6333)",
+      "sentences": [
+        "Helper fences. A helper write is denied outside its own worktree, outside its claimed story's `file_scope`, into Directive's hook files (`.agents/hooks.json`, `.agents/deft-hook-*`) in either root, and into the git common dir except git's own writes for the helper's own branch and the item 6 claim. A ref update to any branch other than the helper's own branch is denied, and protected-branch rules apply. These denies are never downgraded to a warning (including the merge-gate warner path).",
+        "Double run. A deny from either run is final. A lifecycle rewrite that sees its own earlier `overwrite` leaves it unchanged, so the two runs reach the same outcome in either order.",
+        "A helper write outside its worktree, outside its story's `file_scope`, into Directive's hook files, or into the git common dir (other than the claim and git's own writes for the helper's own branch), and a ref update to another branch, are denied and not downgraded to a warning; git's own writes for the helper's own branch, including the delivery rename and push, are allowed.",
+        "A helper write other than its own `session:start` setup is denied while the helper's ritual is not ready, and while the helper's current branch is a protected branch.",
+        "Double-run tests cover both run orders and a lifecycle rewrite applied first, and reach the same outcome."
+      ],
+      "admitted_source_sentences": [
+        "Helper fences. A helper write is denied outside its own worktree, outside its claimed story's `file_scope`, into Directive's hook files (`.agents/hooks.json`, `.agents/deft-hook-*`) in either root, and into the git common dir except git's own writes for the helper's own branch and the item 6 claim. A ref update to any branch other than the helper's own branch is denied, and protected-branch rules apply. These denies are never downgraded to a warning (including the merge-gate warner path).",
+        "Double run. A deny from either run is final. A lifecycle rewrite that sees its own earlier `overwrite` leaves it unchanged, so the two runs reach the same outcome in either order.",
+        "A helper write outside its worktree, outside its story's `file_scope`, into Directive's hook files, or into the git common dir (other than the claim and git's own writes for the helper's own branch), and a ref update to another branch, are denied and not downgraded to a warning; git's own writes for the helper's own branch, including the delivery rename and push, are allowed.",
+        "A helper write other than its own `session:start` setup is denied while the helper's ritual is not ready, and while the helper's current branch is a protected branch.",
+        "Double-run tests cover both run orders and a lifecycle rewrite applied first, and reach the same outcome."
+      ],
+      "admitted_source_digest": "94f4928ee2a43e137e93cea8d094eb9d350ce54662d38667ce5d19aff9b76964",
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Helper fences. A helper write is denied outside its own worktree, outside its claimed story's `file_scope`, into Directive's hook files (`.agents/hooks.json`, `.agents/deft-hook-*`) in either root, and into the git common dir except git's own writes for the helper's own branch and the item 6 claim. A ref update to any branch other than the helper's own branch is denied, and protected-branch rules apply. These denies are never downgraded to a warning (including the merge-gate warner path).",
+          "artifact_path": "packages/core/src/hooks/classify/agy-helper-fences.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Double run. A deny from either run is final. A lifecycle rewrite that sees its own earlier `overwrite` leaves it unchanged, so the two runs reach the same outcome in either order.",
+          "artifact_path": "packages/core/src/hooks/classify/agy-helper-fences.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "A helper write outside its worktree, outside its story's `file_scope`, into Directive's hook files, or into the git common dir (other than the claim and git's own writes for the helper's own branch), and a ref update to another branch, are denied and not downgraded to a warning; git's own writes for the helper's own branch, including the delivery rename and push, are allowed.",
+          "artifact_path": "packages/core/src/hooks/classify/agy-helper-fences.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "A helper write other than its own `session:start` setup is denied while the helper's ritual is not ready, and while the helper's current branch is a protected branch.",
+          "artifact_path": "packages/core/src/hooks/classify/agy-helper-fences.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "Double-run tests cover both run orders and a lifecycle rewrite applied first, and reach the same outcome.",
+          "artifact_path": "packages/core/src/hooks/classify/agy-helper-fences.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "issueBody": "Slice s3-fences of #7580. Bound lean: comment 7266140498 (record 7266184267).\r\n\r\nRefs #7580\r\n\r\ndeft-slice: #7580 s3-fences\r\n\r\n## Bound remedy items\r\n\r\n7. Helper fences. A helper write is denied outside its own worktree, outside its claimed story's `file_scope`, into Directive's hook files (`.agents/hooks.json`, `.agents/deft-hook-*`) in either root, and into the git common dir except git's own writes for the helper's own branch and the item 6 claim. A ref update to any branch other than the helper's own branch is denied, and protected-branch rules apply. These denies are never downgraded to a warning (including the merge-gate warner path).\r\n\r\n8. Double run. A deny from either run is final. A lifecycle rewrite that sees its own earlier `overwrite` leaves it unchanged, so the two runs reach the same outcome in either order.\r\n\r\n## Acceptance Criteria\r\n\r\n- [ ] A helper write outside its worktree, outside its story's `file_scope`, into Directive's hook files, or into the git common dir (other than the claim and git's own writes for the helper's own branch), and a ref update to another branch, are denied and not downgraded to a warning; git's own writes for the helper's own branch, including the delivery rename and push, are allowed.\r\n- [ ] A helper write other than its own `session:start` setup is denied while the helper's ritual is not ready, and while the helper's current branch is a protected branch.\r\n- [ ] Double-run tests cover both run orders and a lifecycle rewrite applied first, and reach the same outcome.\r\n\n",
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6686912409,
+        "origin": "deftai/directive#7608",
+        "id": "github.issue.6686912409"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "544fc3d12e0ad46fc9dfa0697e79b440fae03c1c3162cc62d2289c7062724c85"
+      },
+      "x-directive/spec-path-source": {
+        "schema": "deft.scope.spec-path-source.v1",
+        "repo": "deftai/directive",
+        "issue": 7580,
+        "leanCommentId": 7266140498,
+        "harvestDigest": "555a1ea82f8fbf4d856c7302ff0ef0098799d1ec9ceafe667f82b9d5bb26b405",
+        "slice": "s3-fences"
+      },
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "agy-helper-7580",
+        "size": "medium",
+        "file_scope": [
+          "packages/core/src/hooks/classify/agy-helper-fences.ts",
+          "packages/core/src/hooks/classify/agy-helper-fences.test.ts",
+          "packages/core/src/hooks/classify/agy-helper-shape.ts",
+          "packages/core/src/hooks/classify/agy-helper-shape.test.ts",
+          "packages/core/src/hooks/classify/host-session-identity.test.ts",
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/hooks/dispatcher-agy-helper-fences.test.ts",
+          "packages/core/src/hooks/dispatcher-agy-helper-shape.test.ts",
+          "changelog.d/7608-agy-helper-fences.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6686912409.json"
+        ],
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "verify_commands": [
+          "pnpm exec vitest run --reporter=dot packages/core/src/hooks/classify/agy-helper-fences.test.ts packages/core/src/hooks/dispatcher-agy-helper-fences.test.ts packages/core/src/hooks/dispatcher-agy-helper-shape.test.ts packages/core/src/hooks/classify/agy-helper-shape.test.ts"
+        ],
+        "expected_outputs": [
+          "a recognised agy helper call is allowed only inside its own worktree and claimed file_scope with a claim, a ready ritual and an unprotected branch; with no claim every helper write is denied"
+        ],
+        "model_tier": "standard"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "bddf94f59f5f3e08ee4148a4914e471ba6cdce3e",
+        "prNumber": 7646,
+        "prBase": "master",
+        "mergeCommit": "acc329b956bbd5f17b44b89bc715b572e6da971c",
+        "deliveryBranch": "master",
+        "deliveryCommit": "acc329b956bbd5f17b44b89bc715b572e6da971c",
+        "verifiedAt": "2026-11-30T05:17:07Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7643
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T05:17:07Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "agentic-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T05:17:07Z"
+      }
+    },
+    "id": "github.issue.6686912409",
+    "updated": "2026-11-30T05:17:07Z"
+  }
+}

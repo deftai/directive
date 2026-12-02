@@ -210,11 +210,11 @@ describe("doctor failure-shaped remedy map (#5798)", () => {
     const npmDiag = runDoctorDiagnosis(root, { probeHooks: false });
     expect(npmDiag.failClosed).toBe(true);
     expect(npmDiag.remedy).toContain("installed @deftai/directive-runtime 0.0.1 is not the pinned");
-    expect(npmDiag.remedy).toContain("Run `npm install`");
+    expect(npmDiag.remedy).toContain("run exactly `npm install`");
     rmSync(join(root, "package-lock.json"));
     writeFileSync(join(root, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
     const pnpmDiag = runDoctorDiagnosis(root, { probeHooks: false });
-    expect(pnpmDiag.remedy).toContain(`Run ${projectInstallCommand(root)}`);
+    expect(pnpmDiag.remedy).toContain(`run exactly ${projectInstallCommand(root)}`);
     expect(pnpmDiag.remedy).toContain("`pnpm install --frozen-lockfile`");
     const text = formatDoctorReport(pnpmDiag);
     expect(text).not.toMatch(/npm i -g @deftai\/directive/);

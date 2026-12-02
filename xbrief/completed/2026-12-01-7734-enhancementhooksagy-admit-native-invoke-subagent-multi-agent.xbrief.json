@@ -1,0 +1,224 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7734",
+    "updated": "2026-12-01T22:03:03Z"
+  },
+  "plan": {
+    "title": "enhancement(hooks/agy): admit native invoke_subagent multi-agent child spawns without manual window jump-start",
+    "status": "completed",
+    "narratives": {
+      "Description": "enhancement(hooks/agy): admit native invoke_subagent multi-agent child spawns without manual window jump-start",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7734",
+      "Overview": "## Summary\nAdmit Antigravity (`agy`) native multi-agent child spawning (`invoke_subagent` beyond read-only `research`, plus native parent-child orchestration) under Directive's occupancy and scope fences, so `agy` users do not have to manually open separate Antigravity windows and copy/paste jump-start prompts for every parallel worker.\n\n## Context\nAntigravity (`agy`) is a primary host harness whose core strength is spawning and orchestrating child subagents with built-in agent-to-agent messaging (e.g., running multi-wave parallel work such as 3 waves × 3 agents unattended).\n\nIn v1 (`#7346` / `#7502` / `#7563`), `packages/core/src/hooks/classify/agy-wire.ts:71-111` denies `invoke_subagent` (except `TypeName: \"research\"` with `Workspace` absent or `\"inherit\"`), `run_workflow`, and `swarm` fail-closed because:\n1. Antigravity's `invoke_subagent` tool arguments pass `Workspace: \"share\" | \"branch\" | \"inherit\"` rather than a concrete child worktree path on disk.\n2. Each child receives its own `conversationId` without naming the parent `conversationId` in hook payloads.\n\nAs a result, Directive forces the operator to manually open new Antigravity windows per worktree and paste prompts (\"agent jump start\") for every wave, preventing unattended multi-wave execution.\n\n## Expected behavior\nAn `agy` parent session orchestrating scoped work should be able to spawn and coordinate child `agy` agents natively under Directive without requiring manual window creation and prompt copy/pasting, while preserving Directive's occupancy isolation and scope-fence guarantees.\n\n## Design questions for arc\n1. **Isolated workspace admission (`Workspace: \"share\"` / `\"branch\"`)**: How can the parent pre-authorize a cohort/story allocation (e.g., via `swarm:launch` manifest or an allocation handoff token) so a spawned child binds its own `conversationId` to its isolated worktree and story scope on `SessionStart` without weakening single-owner occupancy or scope fences?\n2. **Pre-allocated worktree admission (`Workspace: \"inherit\"` + explicit worktree)**: Can a child spawned with `Workspace: \"inherit\"` targeting a pre-allocated, pre-dispatched worktree claim/receive an `occupancy:grant` for that worktree cleanly?\n3. **Hook & identity parity**: What minimal payload/env/session-bind contract lets `agy` children prove provenance back to a parent allocation without forging scope or bypassing hooks?\n\n## Acceptance Criteria\n- [ ] Design-critique arc defines the `agy` native child-spawn admission and binding contract (covering `invoke_subagent`, occupancy isolation, and scope-fence preservation).\n- [ ] Parent `agy` session can spawn scoped implementation/verification child agents natively without manual window jump-start.\n- [ ] Unscoped or unallocated spawns remain fail-closed.\n\nRefs #7346, #7502, #7563\n\n",
+      "Labels": "enhancement, agent-experience, patterns:multi-agent, framework-gap"
+    },
+    "items": [
+      {
+        "title": "Design-critique arc defines the `agy` native child-spawn admission and binding contract (covering `invoke_subagent`, occupancy isolation, and scope-fence preservation).",
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "7bdbd6c5f081e3b6c49de3b5c8ee6b0c80f39b6a",
+          "recorded_at": "2026-12-01T22:00:14Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "Parent `agy` session can spawn scoped implementation/verification child agents natively without manual window jump-start.",
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "7bdbd6c5f081e3b6c49de3b5c8ee6b0c80f39b6a",
+          "recorded_at": "2026-12-01T22:00:14Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "Unscoped or unallocated spawns remain fail-closed.",
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "7bdbd6c5f081e3b6c49de3b5c8ee6b0c80f39b6a",
+          "recorded_at": "2026-12-01T22:00:14Z",
+          "recorded_by": "scope:complete"
+        }
+      }
+    ],
+    "tags": [
+      "enhancement",
+      "agent-experience",
+      "patterns:multi-agent",
+      "framework-gap"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7734",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7734: enhancement(hooks/agy): admit native invoke_subagent multi-agent child spawns without manual window jump-start"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/7346",
+        "type": "x-xbrief/refs",
+        "title": "Issue #7346"
+      }
+    ],
+    "acceptance": {
+      "commands": [
+        "pnpm exec vitest run packages/core/src/hooks/classify/host-session-identity.test.ts packages/core/src/hooks/dispatcher-agy-helper-admit.test.ts packages/core/src/hooks/dispatcher-agy-helper-fences.test.ts packages/core/src/content-contracts/skills/swarm_skill.test.ts"
+      ],
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (3), in order (#6333)",
+      "sentences": [
+        "Design-critique arc defines the `agy` native child-spawn admission and binding contract (covering `invoke_subagent`, occupancy isolation, and scope-fence preservation).",
+        "Parent `agy` session can spawn scoped implementation/verification child agents natively without manual window jump-start.",
+        "Unscoped or unallocated spawns remain fail-closed."
+      ],
+      "admitted_source_sentences": [
+        "Design-critique arc defines the `agy` native child-spawn admission and binding contract (covering `invoke_subagent`, occupancy isolation, and scope-fence preservation).",
+        "Parent `agy` session can spawn scoped implementation/verification child agents natively without manual window jump-start.",
+        "Unscoped or unallocated spawns remain fail-closed."
+      ],
+      "admitted_source_digest": "1eece6d3664b205350bbf84c64e80ec6703409834c8e73322cb46a817b1bf195",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Design-critique arc defines the `agy` native child-spawn admission and binding contract (covering `invoke_subagent`, occupancy isolation, and scope-fence preservation).",
+          "artifact_path": "packages/core/src/hooks/classify/agy-wire.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Parent `agy` session can spawn scoped implementation/verification child agents natively without manual window jump-start.",
+          "artifact_path": "packages/core/src/hooks/dispatcher.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "Unscoped or unallocated spawns remain fail-closed.",
+          "artifact_path": "packages/core/src/hooks/dispatcher-agy-helper-admit.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "swarm": {
+        "file_scope": [
+          "packages/core/src/hooks/classify/agy-wire.ts",
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/hooks/classify/host-session-identity.test.ts",
+          "packages/core/src/hooks/dispatcher-agy-helper-admit.test.ts",
+          "content/packs/skills/skills-pack-0.1.json",
+          "content/skills/deft-directive-swarm/SKILL.md",
+          "content/docs/agy-host.md",
+          "changelog.d/7734-agy-native-multi-agent-spawns.md"
+        ],
+        "verify_commands": [
+          "pnpm exec vitest run packages/core/src/hooks/classify/host-session-identity.test.ts packages/core/src/hooks/dispatcher-agy-helper-admit.test.ts packages/core/src/hooks/dispatcher-agy-helper-fences.test.ts packages/core/src/content-contracts/skills/swarm_skill.test.ts"
+        ],
+        "depends_on": [],
+        "conflict_group": "agy-hooks-dispatcher",
+        "model_tier": "standard",
+        "expected_outputs": [
+          "Native Antigravity (agy) invoke_subagent, swarm, and run_workflow spawns are admitted with advisory context while preserving #7609 fenced helper admission and #7608 helper worktree fences"
+        ]
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [
+          "packages/core/src/hooks/classify/agy-wire.ts",
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/hooks/classify/host-session-identity.test.ts",
+          "packages/core/src/hooks/dispatcher-agy-helper-admit.test.ts",
+          "content/packs/skills/skills-pack-0.1.json",
+          "content/skills/deft-directive-swarm/SKILL.md",
+          "content/docs/agy-host.md",
+          "changelog.d/7734-agy-native-multi-agent-spawns.md"
+        ],
+        "module_boundary": "packages/core/src/hooks",
+        "cohesion_exemption": "packages/core/src/hooks/dispatcher.ts (6673 lines) and packages/core/src/hooks/classify/host-session-identity.test.ts (1415 lines) are the existing home of the PreToolUse hook dispatcher and agy wire/dispatch unit tests. This story updates the agy native-spawn branch in place and updates the corresponding tests; splitting those existing files is out of scope."
+      },
+      "issueCommentThread": [
+        {
+          "body": "### Code-grounded arc-prep note (`packages/core/src/hooks/classify/agy-wire.ts:71-111`)\n\nIn v1 (`#7346` / `#7502` / `#7563`), `AGY_UNSUPPORTED_SPAWN_TOOLS` denies `invoke_subagent` for anything except `TypeName === \"research\"` (`Workspace` absent or `\"inherit\"`), noting that `Workspace` does not carry a `worktree_path` string and `Role`/`Prompt` do not prove a process-only worker.\n\nTwo runtime facts make native `agy` child subagent admission clean without weakening occupancy or scope fences:\n\n1. **Per-child hook enforcement is already isolated by conversation ID**: Every `agy` subagent launched via `invoke_subagent` runs under its own distinct `ANTIGRAVITY_CONVERSATION_ID` (`host:agy:v1:<child-id>`) and fires its own `PreToolUse` hooks on every mutating tool call (`run_command`, `write_file`, `edit_file`).\n2. **Checkout isolation comes from both `Workspace` mode and occupancy**:\n   - When `Workspace` is `\"share\"` or `\"branch\"`, Antigravity itself creates an isolated worktree/clone for the child, so the child cannot mutate the parent's checkout; the child runs its own `deft session:start` / `verify:session-ritual` in its own worktree.\n   - When `Workspace` is `\"inherit\"` and the child is directed to a pre-allocated linked worktree (e.g. `wt/<story>`), Directive's existing occupancy fence still blocks the child (`host:agy:v1:<child-id>`) from mutating the parent's occupied checkout while letting it claim and mutate the linked worktree.\n   - Non-code subagents (`research`, `browser`, `image-generator`) stay read-only / non-product-tree.\n\n**Proposed direction for design-critique arc**:\n- Admit `invoke_subagent` on `agy` when it passes Directive's deliberate model-routing conjunct (`#1877` / `#3703`) and routes through the existing spawn gate (`Workspace: \"share\" | \"branch\"` as isolated worker spawn; `Workspace: \"inherit\"` allowed for read-only `research`/`browser` or when parent-child occupancy/pre-dispatch rules are satisfied), keeping `run_workflow` / `swarm` gated separately or scoped explicitly in the arc.\n- Preserve fail-closed behavior for unknown/unobserved spawn shapes and preserve per-child `PreToolUse` hook enforcement.\n\n",
+          "id": 7316593473,
+          "html_url": "https://github.com/deftai/directive/issues/7734#issuecomment-7316593473",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-12-01T15:50:20Z",
+          "updated_at": "2026-12-01T15:50:20Z",
+          "author_association": "MEMBER"
+        }
+      ],
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6720146831,
+        "origin": "deftai/directive#7734",
+        "id": "github.issue.6720146831"
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "e718f5ea1373ac6a7e047b072829659bfe5b8602",
+        "prNumber": 7750,
+        "prBase": "master",
+        "mergeCommit": "7bdbd6c5f081e3b6c49de3b5c8ee6b0c80f39b6a",
+        "deliveryBranch": "master",
+        "deliveryCommit": "7bdbd6c5f081e3b6c49de3b5c8ee6b0c80f39b6a",
+        "verifiedAt": "2026-12-01T22:03:03Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7747,
+          7749
+        ]
+      },
+      "completedAt": "2026-12-01T22:03:03Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-01T22:03:03Z"
+      }
+    },
+    "id": "github.issue.6720146831",
+    "updated": "2026-12-01T22:03:03Z"
+  }
+}

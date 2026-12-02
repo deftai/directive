@@ -1,0 +1,1322 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #6235",
+    "updated": "2026-11-30T05:11:22Z"
+  },
+  "plan": {
+    "title": "feat(authz,hooks): a human-minted, path-limited maintainer write grant for work no story owns",
+    "status": "completed",
+    "narratives": {
+      "Description": "An agent cannot do a release version bump in a project with active stories, because the commit check admits a file only when a bound story's file_scope covers it and package.json and the lockfile belong to no story. This story adds a verb-owned release-bump lane: a `deft release:bump` verb that changes only the project version or the Directive runtime pin, run under a human-minted grant that names the version, the worktree and the branch, with one matching rule that admits and spends that exact commit.",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/6235",
+      "Overview": "- A new verb, `deft release:bump`, has two modes. Version mode (`--to <version>`) changes only the root `package.json` `version` field. Pin mode (`--pin <version>`) changes, in place, only the existing `@deftai/directive-runtime` entry in whichever of `devDependencies` or `dependencies` holds it (here `devDependencies`), never moving or duplicating it, plus its matching `minimumReleaseAgeExclude` entry in `pnpm-workspace.yaml`. Then it regenerates the lockfile with the package manager in lockfile-only mode, which runs no install scripts. Every other byte stays as on HEAD, including `scripts`, `allowBuilds` and `overrides`. The verb refuses when a target file already has uncommitted changes. v1 supports `package.json` with an npm or pnpm lockfile and refuses other layouts with a named message.\n- The verb runs only under a live, unspent `release-bump` grant. This is a new template on the existing `authz:grant` mint path and authz store, so agent and CI shells cannot mint it. The grant names the target version as its surface, plus the worktree and the branch, and all three are required. It carries no path list and refuses globs.\n- After a successful run, the verb writes a use record on the grant. The record holds the base commit (HEAD at the run), the written paths, the old and new version, and the blob hash and file mode of each written file. A re-run replaces the record only while the grant is unspent and no commit matches the record under the B4 rule; otherwise the verb refuses.\n- One matching rule decides both admission and spend. A change set matches when its parent is the recorded base, its paths are exactly the recorded paths with or without one free changelog entry, and every recorded path's blob and mode equals the record. The commit check gets a release-bump admission, placed with the planning-only admission in `hooks/dispatcher.ts`, before the story binding and the ready-scope check. It admits a staged set that matches (with HEAD as the parent) when the commit is on the grant's worktree and branch and no other reservation on the grant is live. Admission takes a short-lived reservation under the authz store lock that holds the full admitted set, including any changelog entry, and spends nothing. It clears both refusals the issue met: the story allow layer / prospective scope-cover (`resolveStoryWriteAllow`, #6221) and `scope-not-ready`. Any other staged set runs the normal checks unchanged and touches neither the reservation nor the grant.\n- The grant is spent only by a real commit: a commit reachable from the bound branch that matches under the B4 rule, with or without its changelog entry. The next verb run, admission or audit read that sees such a commit marks the grant spent with that commit sha, under the store lock. Because admission needs HEAD to equal the base, no second commit can be admitted once the first lands. A refused or failed commit leaves HEAD at the base, so the reservation lapses and the same grant admits a retry. No new git hook is added.\n- The bump commit lands in its own PR with no xBRIEF in the change set. `verify:scope-provenance` passes it because the root manifest, workspace file and lockfile are neither source, test nor fixture paths: the Path-independent check ignores that class even when active stories have non-empty merge-base scope, and membership applies only with an active brief in the change set. The lane adds no CI reader of the local grant store and relaxes no fence. Tag and publish stay with the existing release verbs. The human merge gate and one-PR-unit consent are unchanged.\n- The mint, each verb run (paths, versions, blob hashes), each admission and the spend (commit sha) each write one line to the existing authz audit trail. A refused run or commit writes a deny line and spends nothing.\n- The release docs describe the lane and the grant, and name the two refusals it clears. The docs drop the earlier attribution to positive governing allow (#5656).\n- With a live grant for version X on worktree W and branch B, `deft release:bump --to X` run from an agent shell changes only the `package.json` `version` field and the lockfile.\n- On a manifest shaped like this repository's (runtime pin in `devDependencies`), `deft release:bump --pin X` changes only that entry in place, its `minimumReleaseAgeExclude` entry and the lockfile, and runs no install scripts.\n- With no grant, a grant for another version, worktree or branch, or a spent or expired grant, the verb refuses and writes nothing.\n- In a fixture repo with several active stories and an unbound checkout, the commit of the verb's output is admitted, the grant is then marked spent with that commit sha, and a second commit under the same grant is refused.\n- A staged set that adds any other path, or a recorded path whose staged blob or mode differs from the record (for example a changed `scripts` entry), meets the normal checks, is refused, and spends nothing.\n- When HEAD has moved since the run, the admission refuses and spends nothing.\n- When the commit fails after admission (a later hook refusal or a git error), the grant stays unspent and a retry under the same grant is admitted once.\n- Two concurrent admissions under one grant yield one reservation, and only one commit is admitted.\n- A target file with uncommitted changes before the run, or an unsupported manifest or lockfile layout, makes the verb refuse with a named message.\n- An agent or CI shell cannot mint `release-bump`, and the template refuses a glob or a missing worktree or branch.\n- In a fixture repo with several non-empty active scopes, a bump-only PR with no brief passes `verify:scope-provenance` for the actual bump paths.\n- The audit trail shows the mint, the run, the admission and the spend, and a refused attempt writes a deny line without spending the grant.\n- A bump committed together with a CHANGELOG entry is admitted and marks the grant spent with that commit sha, and a later verb run under the same grant refuses without replacing the record; the same holds for a bump committed without a CHANGELOG entry.\n- CHANGELOG `[Unreleased]` entry.\n\n",
+      "Labels": "enhancement, agent-experience, design-critique:ingest-ready, framework-gap",
+      "UserStory": "As a Directive operator, I want a human-minted release-bump grant that lets an agent bump only the project version or the Directive runtime pin and commit that exact output, so that a release bump no longer needs a hand edit while every other gate stays intact.",
+      "Traces": "Issue #6235; accepted arc on #6235: synthesis record comment 7266027732, bound lean 7265989095, verified-claims table 7266024062, clean pain-audit 7266017545; delegation slice #7420 (out of scope here).",
+      "ImplementationPlan": "Build the bound remedy of the accepted lean (comment 7265989095) in one product PR, parent slice only.\n1. Template: add a `release-bump` grant template on the existing `authz:grant` mint path (packages/core/src/authz/release-bump-grant.ts, packages/runtime/src/authz.ts). The grant names the target version as its surface plus worktree and branch, all three required; no path list; globs refused; own surface-prefix string constants.\n2. Verb: `deft release:bump` (`--to <version>` or `--pin <version>`) in packages/core/src/release-bump/ (manifest.ts, run.ts) wired through packages/runtime/src/release-bump.ts, dispatch.ts and Taskfile.yml. It edits only the root package.json `version` field, or the existing `@deftai/directive-runtime` entry in place plus its `minimumReleaseAgeExclude` entry in pnpm-workspace.yaml, then regenerates the lockfile in lockfile-only mode (no install scripts). It refuses dirty target files, a missing/other/spent/expired grant and unsupported layouts with named messages, and writes a use record (base commit, paths, old and new version, blob hash and mode per path) on the grant.\n3. One matching rule (release-bump/match.ts) for admission and spend: parent equals the recorded base, paths equal the recorded paths with or without one free changelog entry, each recorded blob and mode equals the record.\n4. Admission: release-bump/admission.ts, called from packages/core/src/hooks/dispatcher.ts beside the planning-only admission, before the story binding and the ready-scope check. It takes a short-lived reservation under the authz store lock holding the full admitted set, and spends nothing; any other staged set runs the normal checks unchanged.\n5. Spend: a commit reachable from the bound branch that matches under the rule marks the grant spent with its sha, under the store lock, seen by the next verb run, admission or audit read. A failed commit leaves HEAD at the base so the reservation lapses and a retry is admitted. No new git hook.\n6. Audit: mint, run, admission and spend each write one line to the existing authz audit trail; a refusal writes a deny line.\n7. Docs: docs/RELEASING.md, the release skill (via its pack source), content/docs/scope-provenance.md and content/contracts/human-origin-authz.md describe the lane and name the two refusals it clears; drop the attribution to positive governing allow (#5656).\n8. Tests use temporary project roots and fixture grants only; no test writes a real .deft/authz/ grant. Negative tests cover each refusal in the acceptance. Add changelog.d/6235-release-bump-lane.md.\nOUT OF SCOPE: the `delegate` slice (lean B8 and criterion A13: #7420 TOTP delegation of release-bump); tagging and publish; the human merge gate; any CI reader of the local grant store; any new git hook; any path-list grant. Generated and disclosure files in file_scope: docs/RULE-MAP.md, xbrief/evaluator-surface-disposition.json, xbrief/PROJECT-DEFINITION.xbrief.json, xbrief/.audit/spec-drift/github.issue.6361238304.json."
+    },
+    "items": [
+      {
+        "title": "A new verb, `deft release:bump`, has two modes. Version mode (`--to <version>`) changes only the root `package.json` `version` field. Pin mode (`--pin <version>`) changes, in place, only the existing `@deftai/directive-runtime` entry in whichever of `devDependencies` or `dependencies` holds it (here `devDependencies`), never moving or duplicating it, plus its matching `minimumReleaseAgeExclude` entry in `pnpm-workspace.yaml`. Then it regenerates the lockfile with the package manager in lockfile-only mode, which runs no install scripts. Every other byte stays as on HEAD, including `scripts`, `allowBuilds` and `overrides`. The verb refuses when a target file already has uncommitted changes. v1 supports `package.json` with an npm or pnpm lockfile and refuses other layouts with a named message.",
+        "status": "completed",
+        "id": "clause.1",
+        "narrative": {
+          "Acceptance": "Given a manifest with the runtime pin in devDependencies, when deft release:bump runs with --to or --pin, then only the version field or the pin entry plus its minimumReleaseAgeExclude entry and the lockfile change, the lockfile is regenerated lockfile-only, dirty target files and unsupported layouts are refused with a named message."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "The verb runs only under a live, unspent `release-bump` grant. This is a new template on the existing `authz:grant` mint path and authz store, so agent and CI shells cannot mint it. The grant names the target version as its surface, plus the worktree and the branch, and all three are required. It carries no path list and refuses globs.",
+        "status": "completed",
+        "id": "clause.2",
+        "narrative": {
+          "Acceptance": "Given no live unspent release-bump grant, when the verb runs, then it refuses; the template is minted only through authz:grant, requires version, worktree and branch, carries no path list and refuses globs."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "After a successful run, the verb writes a use record on the grant. The record holds the base commit (HEAD at the run), the written paths, the old and new version, and the blob hash and file mode of each written file. A re-run replaces the record only while the grant is unspent and no commit matches the record under the B4 rule; otherwise the verb refuses.",
+        "status": "completed",
+        "id": "clause.3",
+        "narrative": {
+          "Acceptance": "Given a successful run, then the grant carries a use record with the base commit, written paths, old and new version and blob hash and mode per path, and a re-run replaces it only while the grant is unspent and no commit matches the record."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "One matching rule decides both admission and spend. A change set matches when its parent is the recorded base, its paths are exactly the recorded paths with or without one free changelog entry, and every recorded path's blob and mode equals the record. The commit check gets a release-bump admission, placed with the planning-only admission in `hooks/dispatcher.ts`, before the story binding and the ready-scope check. It admits a staged set that matches (with HEAD as the parent) when the commit is on the grant's worktree and branch and no other reservation on the grant is live. Admission takes a short-lived reservation under the authz store lock that holds the full admitted set, including any changelog entry, and spends nothing. It clears both refusals the issue met: the story allow layer / prospective scope-cover (`resolveStoryWriteAllow`, #6221) and `scope-not-ready`. Any other staged set runs the normal checks unchanged and touches neither the reservation nor the grant.",
+        "status": "completed",
+        "id": "clause.4",
+        "narrative": {
+          "Acceptance": "Given a staged set matching the record under one rule, when git commit runs on the grant's worktree and branch, then the commit check admits it before the story binding and ready-scope check by taking a reservation under the store lock and spending nothing; any other staged set meets the normal checks unchanged."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "The grant is spent only by a real commit: a commit reachable from the bound branch that matches under the B4 rule, with or without its changelog entry. The next verb run, admission or audit read that sees such a commit marks the grant spent with that commit sha, under the store lock. Because admission needs HEAD to equal the base, no second commit can be admitted once the first lands. A refused or failed commit leaves HEAD at the base, so the reservation lapses and the same grant admits a retry. No new git hook is added.",
+        "status": "completed",
+        "id": "clause.5",
+        "narrative": {
+          "Acceptance": "Given a commit on the bound branch that matches under the rule, when the next verb run, admission or audit read sees it, then the grant is marked spent with that commit sha under the store lock; a failed commit leaves the grant unspent and no git hook is added."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "The bump commit lands in its own PR with no xBRIEF in the change set. `verify:scope-provenance` passes it because the root manifest, workspace file and lockfile are neither source, test nor fixture paths: the Path-independent check ignores that class even when active stories have non-empty merge-base scope, and membership applies only with an active brief in the change set. The lane adds no CI reader of the local grant store and relaxes no fence. Tag and publish stay with the existing release verbs. The human merge gate and one-PR-unit consent are unchanged.",
+        "status": "completed",
+        "id": "clause.6",
+        "narrative": {
+          "Acceptance": "Given a bump-only change set with no xBRIEF, when verify:scope-provenance runs, then it passes for the bump paths, and the lane adds no CI reader of the local grant store and relaxes no fence."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "The mint, each verb run (paths, versions, blob hashes), each admission and the spend (commit sha) each write one line to the existing authz audit trail. A refused run or commit writes a deny line and spends nothing.",
+        "status": "completed",
+        "id": "clause.7",
+        "narrative": {
+          "Acceptance": "Given a mint, a verb run, an admission, a spend or a refusal, then the authz audit trail gains one line for it, and a refusal writes a deny line without spending the grant."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "The release docs describe the lane and the grant, and name the two refusals it clears. The docs drop the earlier attribution to positive governing allow (#5656).",
+        "status": "completed",
+        "id": "clause.8",
+        "narrative": {
+          "Acceptance": "Given the release docs, then they describe the release-bump lane and grant, name the two refusals it clears (story allow layer and scope-not-ready) and no longer attribute the stop to positive governing allow (#5656)."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "With a live grant for version X on worktree W and branch B, `deft release:bump --to X` run from an agent shell changes only the `package.json` `version` field and the lockfile.",
+        "status": "completed",
+        "id": "clause.9",
+        "narrative": {
+          "Acceptance": "Given a live grant for version X on worktree W and branch B, when deft release:bump --to X runs from an agent shell, then only the package.json version field and the lockfile change."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "On a manifest shaped like this repository's (runtime pin in `devDependencies`), `deft release:bump --pin X` changes only that entry in place, its `minimumReleaseAgeExclude` entry and the lockfile, and runs no install scripts.",
+        "status": "completed",
+        "id": "clause.10",
+        "narrative": {
+          "Acceptance": "Given a manifest shaped like this repository's with the runtime pin in devDependencies, when deft release:bump --pin X runs, then only that entry, its minimumReleaseAgeExclude entry and the lockfile change in place and no install script runs."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "With no grant, a grant for another version, worktree or branch, or a spent or expired grant, the verb refuses and writes nothing.",
+        "status": "completed",
+        "id": "clause.11",
+        "narrative": {
+          "Acceptance": "Given no grant, a grant for another version, worktree or branch, or a spent or expired grant, when the verb runs, then it refuses and writes nothing."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "In a fixture repo with several active stories and an unbound checkout, the commit of the verb's output is admitted, the grant is then marked spent with that commit sha, and a second commit under the same grant is refused.",
+        "status": "completed",
+        "id": "clause.12",
+        "narrative": {
+          "Acceptance": "Given a fixture repo with several active stories and an unbound checkout, when the verb's output is committed, then the commit is admitted, the grant is marked spent with that commit sha and a second commit under the same grant is refused."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "A staged set that adds any other path, or a recorded path whose staged blob or mode differs from the record (for example a changed `scripts` entry), meets the normal checks, is refused, and spends nothing.",
+        "status": "completed",
+        "id": "clause.13",
+        "narrative": {
+          "Acceptance": "Given a staged set that adds any other path or a recorded path whose staged blob or mode differs from the record (for example a changed scripts entry), when committing, then the normal checks refuse it and nothing is spent."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "When HEAD has moved since the run, the admission refuses and spends nothing.",
+        "status": "completed",
+        "id": "clause.14",
+        "narrative": {
+          "Acceptance": "Given HEAD has moved since the run, when admission runs, then it refuses and spends nothing."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "When the commit fails after admission (a later hook refusal or a git error), the grant stays unspent and a retry under the same grant is admitted once.",
+        "status": "completed",
+        "id": "clause.15",
+        "narrative": {
+          "Acceptance": "Given a commit that fails after admission (a later hook refusal or a git error), then the grant stays unspent and a retry under the same grant is admitted once."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "Two concurrent admissions under one grant yield one reservation, and only one commit is admitted.",
+        "status": "completed",
+        "id": "clause.16",
+        "narrative": {
+          "Acceptance": "Given two concurrent admissions under one grant, then they yield one reservation and only one commit is admitted."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "A target file with uncommitted changes before the run, or an unsupported manifest or lockfile layout, makes the verb refuse with a named message.",
+        "status": "completed",
+        "id": "clause.17",
+        "narrative": {
+          "Acceptance": "Given a target file with uncommitted changes before the run, or an unsupported manifest or lockfile layout, then the verb refuses with a named message."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "An agent or CI shell cannot mint `release-bump`, and the template refuses a glob or a missing worktree or branch.",
+        "status": "completed",
+        "id": "clause.18",
+        "narrative": {
+          "Acceptance": "Given an agent or CI shell, then it cannot mint release-bump, and the template refuses a glob or a missing worktree or branch."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "In a fixture repo with several non-empty active scopes, a bump-only PR with no brief passes `verify:scope-provenance` for the actual bump paths.",
+        "status": "completed",
+        "id": "clause.19",
+        "narrative": {
+          "Acceptance": "Given a fixture repo with several non-empty active scopes, when a bump-only PR with no brief is checked, then verify:scope-provenance passes for the actual bump paths."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "The audit trail shows the mint, the run, the admission and the spend, and a refused attempt writes a deny line without spending the grant.",
+        "status": "completed",
+        "id": "clause.20",
+        "narrative": {
+          "Acceptance": "Given a mint, a run, an admission and a spend, then the audit trail shows each, and a refused attempt writes a deny line without spending the grant."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "A bump committed together with a CHANGELOG entry is admitted and marks the grant spent with that commit sha, and a later verb run under the same grant refuses without replacing the record; the same holds for a bump committed without a CHANGELOG entry.",
+        "status": "completed",
+        "id": "clause.21",
+        "narrative": {
+          "Acceptance": "Given a bump committed together with a CHANGELOG entry, then it is admitted and marks the grant spent with that commit sha, and a later verb run under the same grant refuses without replacing the record; the same holds for a bump committed without a CHANGELOG entry."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "CHANGELOG `[Unreleased]` entry.",
+        "status": "completed",
+        "id": "clause.22",
+        "narrative": {
+          "Acceptance": "Given the change, then CHANGELOG.md [Unreleased] gains an entry through the changelog.d/6235-release-bump-lane.md fragment."
+        },
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+          "recorded_at": "2026-11-30T05:11:22Z",
+          "recorded_by": "scope:complete"
+        }
+      }
+    ],
+    "tags": [
+      "enhancement",
+      "agent-experience",
+      "design-critique:ingest-ready",
+      "framework-gap"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/6235",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #6235: feat(authz,hooks): a human-minted, path-limited maintainer write grant for work no story owns"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/5980",
+        "type": "x-xbrief/refs",
+        "title": "Issue #5980"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "deft release:bump --to X",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L11"
+        }
+      ],
+      "kind": "story",
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": false,
+        "file_scope": [
+          "packages/core/src/authz/release-bump-grant.ts",
+          "packages/core/src/authz/release-bump-grant.test.ts",
+          "packages/core/src/authz/index.ts",
+          "packages/core/src/authz/store.ts",
+          "packages/core/src/authz/types.ts",
+          "packages/core/src/release-bump/manifest.ts",
+          "packages/core/src/release-bump/manifest.test.ts",
+          "packages/core/src/release-bump/match.ts",
+          "packages/core/src/release-bump/match.test.ts",
+          "packages/core/src/release-bump/run.ts",
+          "packages/core/src/release-bump/run.test.ts",
+          "packages/core/src/release-bump/admission.ts",
+          "packages/core/src/release-bump/admission.test.ts",
+          "packages/core/src/release-bump/scope-provenance-bump.test.ts",
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/hooks/dispatcher-release-bump.test.ts",
+          "packages/core/src/index.ts",
+          "packages/runtime/src/authz.ts",
+          "packages/runtime/src/authz-release-bump.test.ts",
+          "packages/runtime/src/release-bump.ts",
+          "packages/runtime/src/release-bump.test.ts",
+          "packages/runtime/src/dispatch.ts",
+          "packages/runtime/src/orchestration-cli/release-cli.test.ts",
+          "packages/core/src/content-contracts/standards/taskfile_release_project_root.test.ts",
+          "Taskfile.yml",
+          "docs/RELEASING.md",
+          "content/packs/skills/skills-pack-0.1.json",
+          "content/skills/deft-directive-release/SKILL.md",
+          "content/docs/scope-provenance.md",
+          "content/contracts/human-origin-authz.md",
+          "content/commands.md",
+          "changelog.d/6235-release-bump-lane.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6361238304.json"
+        ],
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "verify_commands": [
+          "npx vitest run packages/core/src/authz/release-bump-grant.test.ts packages/core/src/release-bump/manifest.test.ts packages/core/src/release-bump/match.test.ts",
+          "npx vitest run packages/core/src/release-bump/run.test.ts packages/core/src/release-bump/admission.test.ts packages/core/src/hooks/dispatcher-release-bump.test.ts",
+          "npx vitest run packages/core/src/release-bump/scope-provenance-bump.test.ts packages/runtime/src/release-bump.test.ts packages/runtime/src/authz-release-bump.test.ts"
+        ],
+        "expected_outputs": [
+          "a release-bump grant template minted only through authz:grant, naming version, worktree and branch, refusing globs and missing fields",
+          "a deft release:bump verb with version and pin modes that edits only the version field or the runtime pin entry plus its minimumReleaseAgeExclude entry and the lockfile, and writes a use record on the grant",
+          "one matching rule shared by the commit-check admission (reservation) and the spend marker, with or without a CHANGELOG entry",
+          "authz audit lines for mint, run, admission, spend and deny; docs and release skill describe the lane"
+        ],
+        "conflict_group": "release-bump-lane",
+        "size": "large",
+        "model_tier": "high",
+        "acceptance_criteria_justification": "22 criteria because ingest harvests one clause per item of the arc's bound lean (comment 7265989095): 8 Bound remedy items and 14 Acceptance Criteria items (the delegate slice items B8 and A13 are excluded). The admitted source is digest-pinned by the arc record and the remedy is one security-sensitive lane, so the criteria are kept whole rather than split."
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": "",
+        "cohesion_exemption": "The verb, the grant record and the admission share one matching rule and one use record; splitting them would duplicate the rule and open a gap between admission and spend."
+      },
+      "issueCommentThread": [
+        {
+          "body": "New evidence (2026-11-29, consumer repo on runtime 0.132.2): the operator asked the agent for a release version bump (package.json + lockfile), a tag and a redeploy. The PreToolUse write fence refused the edit because no bound story's `file_scope` covers `package.json` (dispatcher.ts positive-governing-allow, #5656; several active stories do not change that). There is no agent-runnable path for a consumer release bump today: no version-file exemption, no release lane, and adding the path to a story's `file_scope` needs a human mint. The agent stopped and the operator deployed by hand.\n\nThis is the case this issue describes. Raising it for prioritization.\n\n",
+          "id": 7265605334,
+          "html_url": "https://github.com/deftai/directive/issues/6235#issuecomment-7265605334",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T00:49:17Z",
+          "updated_at": "2026-11-30T00:49:17Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: triage\n```\n\nmechanism-shaped: true\ndesign-critique: warranted, because #6235 adds a human-minted grant that makes the PreToolUse write fence (#5656 positive governing allow) and the commit-side scope-cover check admit writes no story brief covers. That changes authority (who may write outside a story), identity (what the grant binds to: session, worktree, branch) and shared state (a protected grant store and its use record). A wrong call either keeps routine non-story writes, such as a release version bump, operator-only, or gives agents a reusable way around the story fence.\n\narc-mode: no-ingest\nyolo-standing: on\nmateriality-bar: open\nspend-recommend: N≥3\nspend: N≥3\nspend-ask: resolved\ncharter: refutation\nrefutation-target: A human-minted, time-limited grant naming concrete paths, which lets the write fence and the commit check admit exactly those paths, is the narrow fix for work no story owns; the human mint step adds no judgement beyond running what the agent already prepared, and the grant cannot be used to loosen a gate, a verifier or policy.\nstop-2-why: refutation (the body drafts the grant shape and asserts it is the narrow, expiring form of the human decision); N≥3 panel permission applies because the target opens a second admission path past the story write fence in every consumer project, so a wrong call is a fence bypass or a permanent operator stop.\ndest: C:\\Repos\\deft\\directive\\.deft-scratch\\worktrees\\arc-6235\norigin-ref: origin/HEAD\ndispatch-sha: 5e6fade86d32480f8b664f211dc5beab168bebe4\nverification-path: pin-read git show 5e6fade86d32480f8b664f211dc5beab168bebe4:; dest cwd-without-occupy\ndual-stop-reserved: first post-lean pain-audit of asserted coverage in-cap via evaluateDualStopParentPath; raise after reserved spent\nparent-posture: read-only. This arc writes nothing in the primary checkout (comments and catalog chips only).\n\npain: P1, P2\n\n- **P1**: An agent cannot do a release version bump (version field in `package.json`, the lockfile, then a tag) in a project with active stories, because no bound story's `file_scope` covers those files; the operator does it by hand (evidence comment 7265605334, a consumer repo on 0.132.2).\n- **P2**: Maintainer writes that belong to no story (the dogfood pin bump after a release: `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, CHANGELOG) become \"agent writes a script, operator runs it\" (issue body, PR #6228).\n\nNot pains (named in the body, out of this arc): repairs to an active brief (#6061 / #6216 / #6217) and the branch-policy flag commit (`xbrief/PROJECT-DEFINITION.xbrief.json`, `meta/policy-changes.log`); the body itself says the grant never loosens policy.\n\nkeep: agents never mint (agent and CI markers refuse, as for other mints); the grant never admits gate, verifier or policy files (#3156); the human merge gate is unchanged; nothing here changes installer, doctor, hook-deposit or setup behaviour (#6358 area).\n\nOperator test points for this arc:\n1. General concrete-path grant versus a narrow built-in release-bump lane (version field, lockfile, tag) versus a verb that owns the write. Which removes the stop with the least new surface?\n2. Grant shape: template name, exact paths or globs, single-use versus TTL, and what it binds to (session, worktree, branch, commit).\n3. Who mints: human only, and how this composes with the TOTP delegation in #7420 (delegable or not).\n4. How the write fence and the commit-side check read the grant and record each use, and how that shows in audit.\n5. Abuse: an agent widening the path list, reusing a grant on another branch, or naming gate or policy files.\n6. Interaction with scope-provenance and the one-PR-unit checks when the bumped files land in a PR.\n\nOperator direction: prefer remedies that remove stops over ones that add gates.\n\nRelated: #5771, #6019, #5954, #5980 (human-only mint for loosening policy), #3110, #6221, #6189, #680, #7420 (TOTP delegation), #6358 (installer area; out of scope).\n\n",
+          "id": 7265690491,
+          "html_url": "https://github.com/deftai/directive/issues/6235#issuecomment-7265690491",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T00:55:22Z",
+          "updated_at": "2026-11-30T00:55:22Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\npanel-deposit\nround: 1\nsiblings: 3\ninput-ceiling: this comment (round-start snapshot taken after POST; the envelope id ceiling is authoritative)\nfamilies: grok, claude, codex\nseat: grok launcher: grok\nseat: claude launcher: spawn_subagent\nseat: codex launcher: codex\nverification-path: pin-read git show 5e6fade86d32480f8b664f211dc5beab168bebe4:; dest cwd-without-occupy\nlaunch-probe: pass. Codex exec with the read-only sandbox and the dest as its working root; the Grok CLI with the dest as cwd in auto permission mode, web search and subagents off; the Claude seat as a native Claude Code subagent (model opus). All three replied pong. The parent runs in Claude Code auto mode, so read-only launcher forms stand in for the bypass argv. Disclosed here. Critics read only and get a parent-written snapshot of the thread up to the ceiling; the parent posts each critic body verbatim.\n\n",
+          "id": 7265703350,
+          "html_url": "https://github.com/deftai/directive/issues/6235#issuecomment-7265703350",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T00:56:14Z",
+          "updated_at": "2026-11-30T00:56:14Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: none\n\nThe refutation target **fails as written**. Concrete paths and a short lifetime bound where and when edits happen, but do not establish that those edits cannot weaken gates. The release and pin-bump pains justify a narrower operation; they do not yet justify general out-of-story file authority.\n\nEvidence below is pin-read at `5e6fade86d32480f8b664f211dc5beab168bebe4`. No builds, mutations or later comments were used.\n\n### Existing mechanisms\n\n- `authz/templates.ts`, `authz/types.ts` and `authz/evaluate.ts` already provide templates, origin checks, expiry, revocation, optional repo/branch/worktree bindings and audit records. General authz admission is a UAT control, not positive story authority.\n- `hooks/dispatcher.ts` independently checks authz, positive story allowance, runtime path policy and prospective staged scope cover. A new template alone cannot remove the stop.\n- `policy/write-fence-budget.ts` already frees changelog paths within its story admission logic and shares extra-path rules with scope provenance.\n- `hooks/directive-only-drop.ts` already recognizes qualifying Directive-only staged changes from their content. It is commit-side admission, not unrestricted write authority.\n- `authz/store.ts` has an exclusive claim-and-apply mechanism for structural grants. `authz/delegation/` has session-bound delegation, with deliberately restricted consumers.\n\nThese are reuse points, not proof that either reported pain is already solved.\n\n### F1 — blocks-the-design — Path permission cannot guarantee gate integrity\n\n**Evidence:** The pinned `package.json` contains both release-related metadata and `scripts.test`/`scripts.lint`, plus verifier and runtime dependencies. `authz/evaluate.ts` checks operation, surface and context; its surface matcher does not inspect the proposed change.\n\n**Failure mode:** A grant for `package.json` admits changes outside its version field. The same approved path can change how verification runs. Conversely, forbidding every file that contains gate configuration would exclude a principal file needed by P1 and P2. A filename denylist cannot resolve this contradiction.\n\nThis also matters under injection: untrusted release instructions can influence the edits after the human approves the path list. Human presence at mint proves neither the meaning nor the final bytes of those edits.\n\n**Consequence:** Do not bind the claim that this general path grant “never loosens a gate.” Prefer a bounded transformation: version fields for P1; specifically named runtime-pin fields and corresponding workspace/lockfile changes for P2. The permitted pin update must be explicit—changing the runtime itself has authority implications. An alternative is approval bound to a concrete patch, but a patch digest alone still does not prove semantic gate preservation.\n\n### F2 — blocks-the-design — “Single-session” is not supplied by the existing grant schema\n\n**Evidence:** `authz/types.ts` defines optional repo, branch and worktree bindings in `GrantScope`, but no session binding. `authz/evaluate.ts::grantContextMatches` enforces those fields only when populated. Delegation separately defines `hostSessionId` and liveness checks.\n\n**Failure mode:** Reusing the current grant shape with only paths and expiry leaves the promised cross-session refusal unenforced. Binding only the worktree and branch also leaves a later session in that checkout eligible. In a swarm, a caller-supplied session label must not let a sibling borrow the grant.\n\n**Consequence:** Require a runtime-resolved session identity, canonical repository/worktree identity and branch binding, with missing or mismatched context refusing admission. Define whether descendants share authority; for the stated single-session requirement, do not inherit it implicitly. Bind the intended starting state or patch as well so repeated work on the same branch is not automatically the same authorized operation.\n\n### F3 — blocks-the-design — Edit admission, commit admission and durable PR proof are different things\n\n**Evidence:** `hooks/dispatcher.ts` evaluates prospective scope cover from staged entries and a selected story fence. `content/docs/scope-provenance.md` separately describes merge-time membership and path-independent checks, using merge-base authority. `one-pr-unit/evaluate.ts` checks the closer-origin set: zero or one origin needs no grant; multiple origins require their own exact-set claim.\n\n**Failure mode:** Letting local edits and commits through does not specify what happens when the resulting PR reaches scope provenance. A maintenance change mixed with a story can still fail downstream. Alternatively, treating the local maintenance grant as blanket PR proof would silently waive unrelated scope checks. Requiring a still-live one-hour grant in CI creates a different failure: valid completed work becomes unmergeable after expiry.\n\n**Consequence:** Specify the full disposition for a maintenance-only PR and for a mixed PR. Prefer a maintenance-only change set whose bounded content can be checked again at commit and PR time. Expiry should stop new authorized mutations; it should not erase evidence of a completed operation. Do not promote an agent-writable audit line into human authorization. Keep one-PR-unit consent and human merge policy independent.\n\n### F4 — sharpens-framing — Choose operation lifetime, not “TTL versus single-use” in isolation\n\n**Evidence:** `authz/store.ts::markGrantUsed` loads and saves a spent flag. `hooks/dispatcher.ts::consumePendingSingleUseGrants` catches persistence failures. The same store also supplies an exclusive claim/revalidate/apply path for structural operations.\n\n**Failure mode:** Consuming a grant on the first successful Edit prevents the remaining manifest, lockfile and changelog edits or commit. Leaving it reusable for an hour permits repeated unrelated changes within the approved files. A check-then-mark sequence also does not make concurrent admission exclusive. A PreToolUse allow records permission, not successful completion of the tool.\n\n**Consequence:** Define one bounded maintenance transaction, with TTL as its outer deadline. Reuse the exclusive claim mechanism where the verb owns the write. Record attempted admission separately from completed output and commit identity. Define retry behavior after partial failure without silently granting fresh authority.\n\n### F5 — sharpens-framing — Delegation must remain an explicit boundary\n\n**Evidence:** `authz/types.ts` deliberately excludes `operator-delegated` from general human-origin kinds; its documented accepting consumer is the release closed-verb evaluator. `authz/delegation/types.ts` limits delegation to named flows and explicitly records its same-OS-user trust limitation.\n\n**Failure mode:** Adding the maintenance template to a common release-template collection could accidentally make out-of-story editing delegable. Conversely, advertising existing TOTP delegation as equivalent to the proposed real-TTY mint would contradict the stated human-only requirement.\n\n**Consequence:** Keep this admission non-delegable initially, and test rejection of delegated provenance. If remote delegation is wanted, make that a separate explicit authority decision. Replace “the human step adds no judgement” with the narrower claim that it adds operational friction: selecting the permitted transformation is a substantive authorization decision.\n\n### Mechanism choice and road not taken\n\nI prefer a **verb that owns a bounded release/pin-bump transformation**, using existing authz and content-checking machinery. It should cover both P1 and P2; a version-only lane leaves the dogfood runtime pin and workspace changes unresolved. Tag creation remains a separate release action bound to the resulting commit, not a side effect of file-write authority.\n\nThe strongest case for the general path grant is portability: consumer projects use different release tools and file formats, and a shared grant avoids maintaining many adapters. That is a real advantage. I would reconsider it if the remedy supplied an enforceable change-content boundary, mandatory session/worktree binding, and a complete commit-to-PR proof contract. Path names plus TTL do not meet that bar.\n\nA narrow hook lane is another plausible choice, but it must validate proposed content across supported mutation tools. Owning the write makes that boundary smaller and gives partial failure a defined recovery path. Neither approach should execute arbitrary project release scripts with ambient maintenance authority.\n\n### Suggested bound remedy\n\n- Add a bounded release/pin-bump operation covering P1 and P2, reusing the existing authz store and human mint.\n- Bind permitted transformations and exact paths to session, repository, worktree, branch and starting content.\n- Preserve protected-store, UAT, project deny and story protections; define overlap with live story scope explicitly.\n- Claim one transaction atomically, with expiry, revocation and retry-safe completion records.\n- Validate resulting content at commit and PR boundaries; keep merge, tag and one-PR-unit authority separate.\n- Keep delegated provenance excluded unless separately authorized and designed.",
+          "id": 7265762674,
+          "html_url": "https://github.com/deftai/directive/issues/6235#issuecomment-7265762674",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T01:00:31Z",
+          "updated_at": "2026-11-30T01:00:31Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: critic\n```\naudit-targets: none\n\n**Verdict: fails.** The stated target (a general human-minted concrete-path grant that opens write-fence and commit admission for work no story owns, while treating the mint as judgement-free) does not hold. P1/P2 are real stops; the remedy as written is the wrong width and the wrong authority story.\n\n### Existing mechanisms (inventory)\n\n- Story write fence + positive governing allow: `hasPositiveGoverningStoryAllow` / `requirePositiveGoverningAllow` in `packages/core/src/policy/write-fence.ts` and `packages/core/src/hooks/dispatcher.ts` (#5656). Non-empty merge-base `file_scope` is required once a brief is selected; path cover is a later story-allow / runtimeAuthority step.\n- Extra-path budget (#6221): `resolveStoryWriteAllow` in `packages/core/src/policy/write-fence-budget.ts`; same rule as membership / Path-independent provenance (`content/docs/scope-provenance.md`). `isChangelogEntryPath` frees CHANGELOG limbs; `package.json` / lockfiles stay product.\n- Commit-side prospective scope-cover: same fence + extra-path path in `dispatcher.ts` (`Prospective scope-cover denied`).\n- Land-time Path-independent `verify:scope-provenance`: reads mint or concrete merge-base `file_scope`; no authz grant reader.\n- Human-origin grant store + templates (`packages/core/src/authz/`): `release-cut|publish|rollback|promote-latest` (version/tag surfaces for closed verbs), `finish-loop` (edit/push/pr/merge + optional surfaces), `gate-override`, `one-pr-unit`, etc. Surface match is `matchAny` globs (`evaluate.ts` `grantCoversSurface`). When UAT is inactive, authz does not substitute for the story fence; grants and fence are separate limbs (`authzForMutationTargets` then positive-allow then `runtimeAuthorityForDirectWrite`).\n- One-PR mint: `scope:record-approved-scope` widens story authority with a human mint that land already understands.\n- #7420 delegation: release templates + `scope:record-approved-scope` are delegable; `finish-loop` / `gate-override` / `one-pr-unit` are never-delegable; live delegation may audit-allow `prospective-scope-cover-deny:advisory-capable` only.\n- Protected authz store: covering-grant escape refused (`evaluate.ts`).\n- Process release path: `deft release:run` / release closed verbs own maintainer cut/publish flows; they do not admit a consumer version-field edit under an active unrelated story fence.\n\n### F1 — blocks-the-design — General path grant is not the narrow fix for the declared pains\n\n**Evidence:** Stop 1 pains are P1 (version field + lockfile + tag) and P2 (dogfood pin bump set). Proposed template is arbitrary concrete paths past the story fence in every consumer project. Existing AFK set already separates release closed-verbs from finish-loop and never-delegable templates (`templates.ts`, `delegation/types.ts` `NEVER_DELEGABLE_TEMPLATES`).\n**Failure mode:** A reusable second admission channel for any named path, while the filed pains are a small closed class.\n**Disposition:** Reject “narrow fix” as written; bound width must be the pain class or a verb that owns those writes.\n\n### F2 — blocks-the-design — Write+commit admit without land admit moves the operator stop\n\n**Evidence:** Target names only write fence + commit check. Land Path-independent check uses mint/concrete `file_scope` only (`content/docs/scope-provenance.md`; `write-fence-budget.ts` shares that allowlist authority). Grant store is not on that path.\n**Failure mode:** Agent edits and commits under the grant; CI / `verify:scope-provenance` still refuses the same paths; operator still finishes by hand or remints a story/mint.\n**Disposition:** Any fence bypass must compose with land (verb-owned free class, story/mint path, or an explicit grant reader at provenance) or it fails Prefer-A “remove the stop”.\n\n### F3 — blocks-the-design — “Mint adds no judgement” collapses path selection into agent-drafted authority\n\n**Evidence:** Issue body and refutation target both say the human step adds no judgement beyond running the agent-prepared script/paths. Mint already requires human presence markers (`evaluate.ts` recovery text; other mints refuse agent/CI). Surfaces today are agent-influenced argv consumed by glob match.\n**Failure mode:** Presence-only mint on an agent-built path list is a rubber stamp. Under swarm, one live grant in `.deft/authz` is shared state; without hard path-class refuses, the list can name gate, verifier, policy, or active-brief paths the prose says are out of scope.\n**Disposition:** Drop the no-judgement claim. Treat mint as choosing a closed operation or a closed path class; enforce denies in code at mint and admit (protected-store pattern), not in acceptance prose.\n\n### F4 — sharpens-framing — Grant shape must not reuse open glob surfaces or silent session binding\n\n**Evidence:** `grantCoversSurface` uses `matchAny` on `scope.surfaces`. Grant context can pin repo/branch/worktree/plan/story (`evaluate.ts` `grantContextMatches`); there is no first-class “single-session” field. #7420 allowlists only release templates for `authz:grant` delegation.\n**Failure mode:** “Concrete paths, no globs, single-session” as prose on top of the current grant model admits globs or cross-worktree reuse unless exact-path match and worktree+branch pins are mandatory, and the template is never-delegable.\n**Disposition:** If any grant remains, require exact path equality, mandatory worktree+branch bind, TTL or single-use spend recorded per admit, and `NEVER_DELEGABLE_TEMPLATES` membership.\n\n### F5 — sharpens-framing — “Never loosens gate/verifier/policy” needs a deny class, not a keep line\n\n**Evidence:** Protected store already refuses covering-grant escape. Gate-override is a different template with closed refuse codes (`gate-override.ts`). Target only asserts #3156 in words.\n**Failure mode:** Without a mint/admit deny class for policy, verifier, hook, and grant-store paths, a concrete-path grant is a second way to reach those files whenever the operator types `mint`.\n**Disposition:** Hard refuse those classes in the template resolver and again at fence admit.\n\n### F6 — footnote — CHANGELOG limb of P2 is already free on the extra-path budget\n\n`isChangelogEntryPath` already treats root CHANGELOG / fragments as free. That does not unlock `package.json` / lockfiles (`check/consumer-header-placeholder` treats them as product).\n\n### Injection / swarm lens\n\nThis target changes authority (second path past story allow), identity (what the grant binds to), and shared state (grant store + use record across workers). An agent-prepared path list plus a TTL grant without worktree bind is a cross-worker reuse channel. Delegation must not mint it. Audit use on every Write/Edit/commit admit, and do not spend on deny (`deferGrantConsume` pattern already in `dispatcher.ts`).\n\n### Road not taken\n\n**Chosen direction for remedy:** verb-owned or closed release-bump lane for the P1/P2 file class, reusing human mint + grant store patterns without a general path escape.\n\n**Rejected (steelman):** General `maintainer-write` path grant — one mint covers pin bumps, lockfile churn, and future one-off maintainer files without new verbs; mirrors “human decision, expiring” vs committed policy switches (#5980).\n\n**Flip condition:** Evidence that P1/P2 are a minority of a large, open set of lawful no-story paths, and a land-time grant reader plus exact-path + worktree bind + hard deny classes are in the same Bound — then a constrained path grant could hold. Absent that, width stays wrong.\n\n### Suggested bound remedy\n\n1. Prefer a closed verb or release-bump lane that owns version field + lockfile (+ tag) writes as process-owned, human-minted, audited.\n2. Keep story fence as the default product admission path; do not add an open concrete-path escape.\n3. If a grant template remains, exact paths only (no `matchAny` globs), mandatory worktree+branch pin, TTL or single-use, never-delegable.\n4. Hard deny gate/verifier/policy/authz-store/active-brief classes at mint and admit.\n5. Same authority must satisfy commit prospective cover and land Path-independent provenance, or the verb stages through a land-understood free/mint class.\n6. Record each admit; denied attempts must not spend (`deferGrantConsume` / claim-then-apply).\n7. Out of band for this arc: active-brief repair and PROJECT-DEFINITION policy flag writes stay refused.\n\n\n",
+          "id": 7265762911,
+          "html_url": "https://github.com/deftai/directive/issues/6235#issuecomment-7265762911",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T01:00:32Z",
+          "updated_at": "2026-11-30T01:00:32Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: critic\n```\naudit-targets: none\n\n## Verdict\n\n**Holds with changes.** A human-minted, expiring grant that names concrete paths is the right *authority carrier*. It reuses the authz store, origin checks, expiry, single-use spend and audit. As drafted, it does not hold in three places:\n\n1. It plugs into the wrong seam. A grant that widens a *selected story's* fence fails at merge on the CI membership check.\n2. The claim that \"the human mint adds no judgement\" conflicts with the claim that \"the grant cannot loosen a gate\". The paths named in the pains carry security controls.\n3. \"Single-session\" has no binding primitive. The existing fields that do work are worktree and branch.\n\n## Findings\n\n### F1 — blocks-the-design — A grant on a story branch fails at merge; it must be a no-story change set, not a wider story fence\n\nEvidence:\n- `packages/core/src/hooks/dispatcher.ts` `runtimeAuthorityForDirectWrite`: the per-path refusal comes from the story allow layer (`resolveStoryWriteAllow`, #6221). It does not come from `requirePositiveGoverningAllow`, which only checks that the bound story has a non-empty `file_scope` (`write-fence.ts` `hasPositiveGoverningStoryAllow`). The evidence comment names the wrong deny.\n- `policy/write-fence-budget.ts` calls `assessExtraPaths` with `otherClass: \"refuse\"`. `package.json` and lockfiles are class `other`, so a mint is the only thing that admits them.\n- `scope-provenance/base-fence.ts` `evaluateApprovedScopeMembership` also uses `otherClass: \"refuse\"`. The grant store is local `.deft/authz` and CI cannot read it.\n\nFailure mode: an agent edits and commits `package.json` under the grant on a story branch. The PR then fails membership at merge, which is a local/CI parity break (#6221). The alternative is to add a second CI reader of a local store.\n\nThere is a further problem. In a repo with several active stories and an unbound branch, the first refusal is `scope-not-ready` (`multiple-eligible`), which fires before any path check. A grant read only by the path layer does not remove the P1 stop.\n\nDisposition: bind the grant as its own *binding kind*. A worktree or branch bound to a maintainer grant selects no story, and admits a change set only when every path is in the grant. This is the same shape as the existing planning-only admission in the commit check (`planning?.admitted`, \"needs no implementation scope\"). It also matches CI: an empty or absent merge-base scope gives no production-fence finding (`content/docs/scope-provenance.md` § #3715). The phrase \"never admits paths under a live story's fence\" becomes \"never runs while a story is bound\".\n\n### F2 — blocks-the-design — Paths in the pains carry gate and security controls; a path grant cannot honour \"never loosens a gate\" (#3156)\n\nEvidence:\n- At the pin, `pnpm-workspace.yaml` holds `overrides` and the `onlyBuiltDependencies` install-script allowlist.\n- `package.json` holds `verify:*` scripts.\n- The body names both files as maintainer writes.\n- No single classifier covers gate, verifier, policy, hook or CI files. `presentation-ceiling/evaluate.ts` `isGateToolingPath` is local to one check.\n\nFailure mode: the grant is minted for `pnpm-workspace.yaml` to change a pin. The same live grant admits an edit that adds a package to the install-script allowlist, or that weakens a verify script. That runs code on install or loosens a gate. Under the target's own premise, the operator pastes what the agent prepared. Nothing deterministic then stops it, and \"the operator reviews the list\" is a reviewer-catch close.\n\nDisposition:\n- Replace \"the human mint adds no judgement\" with a deterministic deny set checked at mint and at use: authz and protected stores, `.githooks/`, CI workflows, hook config, Taskfiles and `tasks/`, policy and xBRIEF records, and gate tooling. Refuse at mint, not at use.\n- For files that mix a version with control fields, either accept that the grant is coarse and say so, or route those files through F4's lane.\n\n### F3 — sharpens-framing — Bind to worktree and branch, not \"session\"\n\nEvidence: `authz/types.ts` `GrantScope` has `repo`, `branch`, `worktree`, `planRef` and `surfaces`, and no session field. `authz/evaluate.ts` treats `worktree: null` as unrestricted. `authzForMutation` keeps grant scoping on payloadRoot (#3794), so linked swarm worktrees under `.deft-scratch/worktrees/` read the same store.\n\nFailure mode: the template mints with a null worktree. A sibling cohort worker sharing the payload root then gets the same admission for the TTL. That is cross-worker reuse, the abuse named in operator test point 5.\n\nDisposition:\n- The template requires non-null `worktree` and `branch` and a short TTL.\n- `surfaces` hold concrete paths only. Refuse globs at mint.\n- A new session identity is not needed. The host `session_id` is weaker than worktree binding, because subagents share it.\n\n### F4 — sharpens-framing — The pains are narrower than the mechanism\n\nEvidence: the Stop 1 write-back: P1 is a version field plus lockfile plus tag. P2 is pin strings in `package.json` and `pnpm-workspace.yaml`, plus the lockfile and CHANGELOG. Brief repairs and policy flags are explicitly out. CHANGELOG is already free (`isChangelogEntryPath` in `write-fence-budget.ts`).\n\nFailure mode: a general path grant also admits non-version edits to those same files (F2) and future uses no pain justified.\n\nDisposition: state the grant as covering \"version and pin bumps plus regenerated lockfiles\" in v1, with the general shape behind the F2 deny set. The road not taken follows.\n\n### F5 — sharpens-framing — Lockfiles are written by shell, not Edit\n\nThe acceptance names Write, Edit and `git commit`. `pnpm-lock.yaml` is regenerated by a package-manager shell command. I found no package-manager classification in `authz/classify.ts`, so the shell write may or may not be fenced. Either way the commit-side check must admit it.\n\nDisposition: the acceptance adds \"a regenerated lockfile is admitted at commit when the grant names it\". Test it at the commit seam, not only the Edit seam.\n\n### F6 — sharpens-framing — Delegation (#7420) decides whether this removes a stop\n\nEvidence: `authz/delegation/store.ts` allows only `scope:record-approved-scope` and the four release templates.\n\nIf maintainer-write is TTY-only, P1 still stops for a person at a terminal, against the operator's \"remove stops\" direction. Make it delegable only after the F2 deny set ships, because a phone approver reviews even less than a TTY one.\n\n### F7 — footnote — Existing near-paths, inventoried\n\n- `record-approved-scope` (delegable) can add `package.json` to a story mint, but the mint must reach the merge base and it ties a release bump to an unrelated story.\n- `release-cut`'s closure set (`verb-classification.ts`) has no version-file bump.\n- The `finish-loop` template carries `edit` plus `surfaces`, but only on the authz layer. It never widens the story fence. So the fence-plus-grant coupling is new surface, which F1 keeps to one binding seam.\n\n### F8 — footnote — Injection lens\n\nIssue text, PR comments or tool output can prompt an agent to propose a mint command with extra paths. Only F2's mint-time deny set and F3's binding close this deterministically. Each use should log the grant id, path, worktree and tool to the existing authz audit trail.\n\n## Road not taken\n\nThe road not taken is a verb that owns a narrow release-bump write (for example a bump verb under a release grant that edits only the version or pin field and regenerates the lockfile). Steelman: it is content-checked, not path-checked, so F2 cannot occur. It emits a commit shape CI can recognise, and it covers both P1 and P2. I did not lead with it because consumer repos span many manifest formats, and a per-ecosystem parser is a large new surface.\n\nWhat would flip me: consumer evidence that most stops are in one or two manifest formats, or a showing that the F2 deny set cannot be kept complete. Either would make the verb-owned lane the better v1.\n\n## Suggested bound remedy\n\n- New binding kind: a worktree or branch bound to a `maintainer-write` grant selects no story. The scope selector, Write/Edit fence and commit scope-cover admit only grant-listed paths, mirroring planning-only admission. Refuse while any story is bound.\n- Mint-time deterministic deny set: protected stores, hooks, CI, Taskfiles and `tasks/`, policy and brief records, and gate tooling. Concrete paths only, no globs.\n- The template requires non-null `worktree` and `branch`, a 1h TTL and single-use per path. Spend the grant only after all gates pass (the existing deferred-consume behaviour).\n- The commit seam admits regenerated lockfiles named in the grant.\n- The authz audit trail logs each use (grant id, path, tool, worktree).\n- Delegable via #7420 only after the deny set ships. Agent and CI mint refusal is unchanged.\n- Correct the issue's deny attribution: the refusal comes from the story allow layer and `scope-not-ready`, not positive governing allow.\n\n",
+          "id": 7265763195,
+          "html_url": "https://github.com/deftai/directive/issues/6235#issuecomment-7265763195",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T01:00:34Z",
+          "updated_at": "2026-11-30T01:00:34Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\nOperator resume after Round 1 (live, 2026-11-29, relayed by the coordinator session that started this arc). The round split on one design fork: a general path grant (Claude seat 7265763195) or a verb-owned release and pin-bump lane (Codex seat 7265762674, Grok seat 7265762911). The operator's answers, verbatim:\n\n1. Fork: \"a\". A verb-owned release / pin-bump lane. The verb edits only the version field (or the Directive pin) and the lockfile. The grant is human-minted and reuses the authz store. The tag stays a separate release action.\n2. Binding: \"worktree + branch single-use\". The grant names the target version, the worktree and the branch. The first commit it admits consumes it. No session binding.\n3. Delegation: \"yes phone\". The grant template is delegable through the #7420 TOTP delegation, as its own story.\n\nThese are operator decisions, not parent premises.\n\nRelay disclosure for Round 1: the Grok seat ran with plain output. Its stdout began with three lines of progress narration before the `model:` line (one of them said a hook had blocked its shell, so it read files with its file tools instead). The parent removed those three lines and posted the rest of the body unchanged as comment 7265762911. The Codex and Claude bodies were posted unchanged.\n\n",
+          "id": 7265824462,
+          "html_url": "https://github.com/deftai/directive/issues/6235#issuecomment-7265824462",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T01:04:54Z",
+          "updated_at": "2026-11-30T01:04:54Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## In plain English\n\nAn agent cannot do a release version bump in a project that has active stories. The write fence and the commit check admit a file only when a bound story's `file_scope` covers it, and `package.json` and the lockfile belong to no story. So the operator does the bump by hand. This happened in the consumer repo on 0.132.2, and it happens here after every release with the Directive pin bump. The issue proposed a grant that opens any named paths for an hour. All three critics found that a path grant cannot keep gates intact, because `package.json` and `pnpm-workspace.yaml` also hold scripts and install settings. They also found that it would still fail at merge, and that \"single-session\" has no binding today. The issue also blamed the wrong refusal: the stop comes from the story allow layer and `scope-not-ready`, not from the positive-allow check.\n\nThe operator chose a narrow lane instead. A new `deft release:bump` verb changes only the project version, or only the Directive runtime pin, and regenerates the lockfile. It runs only under a human-minted grant that names the target version, the worktree and the branch. The commit check admits that exact output once and then the grant is spent. Any other change still meets the normal checks. The bump goes in its own PR with no brief, which scope provenance already passes. Tagging stays with the existing release verbs, and the merge gate is unchanged. The grant can also be minted from a phone through the #7420 delegation, as a separate slice. If the operator confirms this map, the synthesis would record this lane as the bound design. Nothing is left over to file.\n\n**Lean:** Accept all Round-1 findings and recut #6235 into the verb-owned release-bump lane below, with the operator's three decisions (resume 7265824462).\nSupersedes the Stop 1 write-back 7265690491.\nSpec-path: harvest `## Bound remedy` and `## Acceptance Criteria` below (supersedes the #6235 body).\nTarget-digest: sha256:4dbeac315b8c335b040ddecc9503f3fed886c753ded05adf700b4a68912d0eab\n\nrelieves: P1\nrelieves: P2\n\n`P1` is relieved by B1-B5: under a live grant, an agent shell runs the verb in version mode, commits its output past both refusals, and lands it in a brief-free PR. `P2` is relieved by B1-B5 in pin mode (the runtime dependency, its `minimumReleaseAgeExclude` entry and the lockfile; the CHANGELOG line is already a free path).\n\nOperator decisions (live, 2026-11-29, relayed by the coordinator session; resume 7265824462): \"a\" (verb-owned lane), \"worktree + branch single-use\" (no session binding), \"yes phone\" (delegable, own slice). These are operator confirms, not parent premises.\n\n## Per-heading takes\n\nRound 1: dispatched siblings 3, all posted. Codex comment 7265762674 (`gpt-6`), Grok comment 7265762911 (`grok-4.5`), Claude comment 7265763195 (`claude-opus-5-5`). Input ceiling `7265703350`.\n\n- `7265762674` F1 (`blocks-the-design`: path permission cannot guarantee gate integrity): `accept-into-contract` (B1, B4, A1, A2, A5).\n- `7265762674` F2 (`blocks-the-design`: single-session is not in the grant schema): `accept-into-contract` as amended by the operator decision \"worktree + branch single-use\" (B2, B3, B4, A3, A4).\n- `7265762674` F3 (`blocks-the-design`: edit admission, commit admission and PR proof differ): `accept-into-contract` (B4, B5, A4, A8).\n- `7265762674` F4 (`sharpens-framing`: one bounded transaction, not TTL versus single-use): `accept-into-contract` (B3, B4, B6, A4, A9).\n- `7265762674` F5 (`sharpens-framing`: delegation must stay an explicit boundary): `accept-into-contract` as decided by the operator (\"yes phone\", own slice with one consumer; B7, A10).\n- `7265762911` F1 (`blocks-the-design`: a general path grant is not the narrow fix): `accept-into-contract` (B1, B2).\n- `7265762911` F2 (`blocks-the-design`: write and commit admission without land admission moves the stop): `accept-into-contract` (B5, A8).\n- `7265762911` F3 (`blocks-the-design`: \"the mint adds no judgement\" makes the mint a rubber stamp): `accept-into-contract` (B1, B2: the mint names a version, not a path list).\n- `7265762911` F4 (`sharpens-framing`: no open globs, no silent session binding): `accept-into-contract` (B2, A7).\n- `7265762911` F5 (`sharpens-framing`: \"never loosens a gate\" needs a deny class): `accept-into-contract` (B1, B4: no path is admitted beyond the recorded version-only output, so gate files cannot be reached; A5).\n- `7265763195` F1 (`blocks-the-design`: a grant on a story branch fails at merge; refusal misnamed): `accept-into-contract` (B4, B5, B8, A4, A8).\n- `7265763195` F2 (`blocks-the-design`: the pain paths carry gate and security controls): `accept-into-contract` (B1, B4, A5).\n- `7265763195` F3 (`sharpens-framing`: bind to worktree and branch, not session): `accept-into-contract` (B2, A3, A7).\n- `7265763195` F4 (`sharpens-framing`: the pains are narrower than the mechanism): `accept-into-contract` (B1).\n- `7265763195` F5 (`sharpens-framing`: lockfiles are written by a shell command): `accept-into-contract` (B1, B4, A1, A2).\n- `7265763195` F6 (`sharpens-framing`: delegation decides whether this removes a stop): `accept-into-contract` as decided by the operator (\"yes phone\"; B7, A10).\n\nStill-open residual: none (`disagree`: 0, `defer`: 0).\nFootnotes recorded (non-denominator census): Grok 7265762911 F6 (the CHANGELOG line is already free); Claude 7265763195 F7 (existing near-paths inventoried) and F8 (injection lens: a proposed mint names only a version, B2).\nAudit markers introduced by this lean: none. The `relieves` cites are asserted coverage for the pain-audit to target.\nDual-stop: the three Round-1 posts are spent; the reserved slot covers the first pain-audit of this lean.\n\n## Bound remedy\n\n1. A new verb, `deft release:bump`, has two modes. Version mode (`--to <version>`) changes only the root `package.json` `version` field. Pin mode (`--pin <version>`) changes only the `@deftai/directive-runtime` version in `package.json` dependencies and its matching `minimumReleaseAgeExclude` entry in `pnpm-workspace.yaml`. Then it regenerates the lockfile with the package manager in lockfile-only mode, which runs no install scripts. Every other byte stays as on HEAD, including `scripts`, `allowBuilds` and `overrides`. The verb refuses when a target file already has uncommitted changes. v1 supports `package.json` with an npm or pnpm lockfile and refuses other layouts with a named message.\n2. The verb runs only under a live `release-bump` grant. This is a new template on the existing `authz:grant` mint path and authz store, so agent and CI shells cannot mint it. The grant names the target version as its surface, plus the worktree and the branch, and all three are required. It carries no path list and refuses globs.\n3. After a successful run, the verb writes a use record on the grant. The record holds the base commit, the written paths, the old and new version, and the blob hash of each written file. A re-run while the grant is live and unconsumed replaces that record.\n4. The commit check gets a release-bump admission, placed with the planning-only admission in `hooks/dispatcher.ts`, before the story binding and the ready-scope check. It admits a staged set when three conditions hold: the paths are exactly the recorded paths, plus an optional free changelog entry; every staged blob equals its recorded hash; and the commit is on the grant's worktree and branch. That admission consumes the grant. It clears both refusals the issue met: the story allow layer / prospective scope-cover (`resolveStoryWriteAllow`, #6221) and `scope-not-ready`. Any other staged set runs the normal checks unchanged, so a mixed or edited commit is refused as today and consumes nothing.\n5. The bump commit lands in its own PR with no xBRIEF in the change set. `verify:scope-provenance` gives no finding for it: with no merge-base `file_scope` there is no fence finding (#3715), and membership applies only with an active brief in the change set. The lane adds no CI reader of the local grant store. Tag and publish stay with the existing release verbs. The human merge gate and one-PR-unit consent are unchanged.\n6. The mint, each verb run (paths, versions, blob hashes) and the admitting commit (sha, grant consumed) each write one line to the existing authz audit trail. A refused run or commit writes a deny line and consumes nothing.\n7. Delegation: `release-bump` joins the #7420 delegable release templates. A delegated `release-bump` grant carries the delegated origin. Only the B1 verb and the B4 admission accept it, and it stops admitting when the delegation ends. Every other consumer keeps refusing a delegated origin.\n8. The release docs describe the lane and the grant, and name the two refusals it clears. The docs drop the earlier attribution to positive governing allow (#5656).\n\n## Acceptance Criteria\n\n- [ ] With a live grant for version X on worktree W and branch B, `deft release:bump --to X` run from an agent shell changes only the `package.json` `version` field and the lockfile.\n- [ ] With a live grant, `deft release:bump --pin X` changes only the runtime dependency version, its `minimumReleaseAgeExclude` entry and the lockfile, and runs no install scripts.\n- [ ] With no grant, a grant for another version, worktree or branch, or a consumed or expired grant, the verb refuses and writes nothing.\n- [ ] In a fixture repo with several active stories and an unbound checkout, the commit of the verb's output is admitted and consumes the grant, and a second commit under the same grant is refused.\n- [ ] A staged set that adds any other path, or a recorded path whose staged blob differs from the record (for example a changed `scripts` entry), meets the normal checks, is refused, and does not consume the grant.\n- [ ] A target file with uncommitted changes before the run, or an unsupported manifest or lockfile layout, makes the verb refuse with a named message.\n- [ ] An agent or CI shell cannot mint `release-bump`, and the template refuses a glob or a missing worktree or branch.\n- [ ] A bump-only PR with no brief passes `verify:scope-provenance`.\n- [ ] The audit trail shows the mint, the run and the admitting commit, and a refused attempt writes a deny line without consuming the grant.\n- [ ] With a live #7420 delegation, an agent shell mints `release-bump`, the verb and the commit admission accept it, it stops admitting after disarm, and every other consumer refuses the delegated origin.\n- [ ] CHANGELOG `[Unreleased]` entry.\n\n## Slices\n\n- delegate: B7, A10\n\n",
+          "id": 7265850608,
+          "html_url": "https://github.com/deftai/directive/issues/6235#issuecomment-7265850608",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T01:06:42Z",
+          "updated_at": "2026-11-30T01:06:42Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: pain-P1, pain-P2\nharvest-digest: sha256:f77a43bd237eba47ff7d7eb84969d8ac8bbbbdc9a1f24275fcd091d5b1f3327d\nfinding-classes: blocking, sharpening\nharvest-changed: true\n\n`P1` is not yet relieved safely. The narrow verb and prospective admission address the original stop, but B4 spends permission before Git succeeds and does not validate the recorded base. Tagging can remain separate as the operator decided.\n\n`P2` has those same gaps. Its real manifest also places the runtime pin in `devDependencies`, which B1 should explicitly cover. B5’s explanation of merge admission is incorrect: leaving briefs unchanged does not remove their merge-base fences.\n\n### F1 — blocks-the-design — Prospective admission is not a successful commit\n\nEvidence at dispatch SHA: `packages/core/src/hooks/dispatcher.ts`, `decideProspectiveGitCommitScopeCover`, returns `null` when scope-cover passes. The shell route then continues through write-reissue and runtime-authority checks. Git has not executed. `packages/core/src/authz/store.ts` already provides a locked single-use claim with rollback when its owned operation throws.\n\nB4 consumes inside that prospective check. A later refusal, failing Git hook or signing error can therefore spend the grant without creating a commit. The retry then needs another human mint, recreating the stop. B6 also cannot record the resulting commit SHA at this point.\n\nDisposition: B3/B4/B6 and A4/A9 need an explicit transaction boundary: reserve authority atomically, finalize consumption against the successful commit, and release or reconcile failed attempts without admitting a second commit. Test a later-hook failure, a Git failure and competing attempts. This preserves the operator’s single-use decision; it makes that decision executable.\n\n### F2 — blocks-the-design — The recorded base is never checked\n\nEvidence: B3 records a base commit, but B4’s exhaustive three conditions check only paths, output blobs, worktree and branch. At the pin, `packages/core/src/hooks/dispatcher.ts`, `evaluateProspectiveScopeCover`, places the proposed admission before ordinary story checks. Git blob identity describes file contents, not the change relative to the current parent.\n\nIf HEAD advances on the same branch after the bump runs, an old recorded output can still pass B4. Committing that output can overwrite newer manifest controls, even though the original transformation changed only a version. Worktree and branch binding do not establish that the patch is still version-only.\n\nDisposition: require current HEAD to equal the recorded base at admission and bind the committed tree delta to that base, including file modes. Coordinate record replacement and consumption under the same reservation. Add an acceptance case where HEAD changes between the run and commit; admission must refuse without spending. B4 cannot bind safely without this check.\n\n### F3 — sharpens-framing — “No changed brief” does not mean “no merge-base fence”\n\nEvidence at dispatch SHA: `packages/core/src/scope-provenance/evaluate.ts` iterates active briefs and evaluates their production fences even when those briefs are unchanged. Its multi-story handling explicitly charges orphan production extras to fenced stories. `packages/core/src/scope-provenance/base-fence.ts`, `evaluateProductionScopeFence`, skips an empty base scope and otherwise uses `otherClass: \"ignore\"`.\n\nThus a brief-free PR can pass for these root manifest paths because of path classification, not because existing active stories have no merge-base scope. B5 conflates membership’s changed-brief condition with the independent production fence.\n\nDisposition: correct B5 and strengthen A8 to test the actual bump paths in a repository with several existing, nonempty active scopes. State the supported path-classification boundary. Otherwise a test with no active scopes can pass while failing to exercise either named pain. No CI grant-store reader or relaxed fence is justified by this finding.\n\n### F4 — sharpens-framing — Pin mode must name the manifest section actually used\n\nEvidence at dispatch SHA: root `package.json` stores `@deftai/directive-runtime` under `devDependencies`; `pnpm-workspace.yaml` contains its version-qualified `minimumReleaseAgeExclude` entry. B1 says “in `package.json` dependencies,” leaving the literal supported field unclear.\n\nAn implementation targeting only the `dependencies` object would refuse the dogfood case or add a second pin while leaving the installed development pin unchanged. A generic A2 fixture would miss this.\n\nDisposition: specify that pin mode updates the existing runtime entry in the supported dependency section, explicitly including `devDependencies`, without moving or duplicating it. A2 should use the pinned repository’s manifest shape and verify that only that entry, its matching exclusion and the lockfile change.",
+          "id": 7265888565,
+          "html_url": "https://github.com/deftai/directive/issues/6235#issuecomment-7265888565",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T01:09:15Z",
+          "updated_at": "2026-11-30T01:09:15Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n**Lean:** retraction map after pain-audit 7265888565 (not for bind)\n**Recut:** retracts the Bound remedy on successor lean 7265850608\n\n## In plain English\n\nThe pain-audit accepted the lane itself: a verb that changes only the version or the runtime pin, under a version-, worktree- and branch-bound grant, admitted at the commit check and landed in a brief-free PR. It found two gaps that block binding, both in how the commit admission spends the grant. First, the lean spends the grant at the prospective check, before git has run. A later hook, a git error or a signing failure would then use up the grant with no commit made, and the agent would need a new human mint, which brings the stop back. Second, the lean records the base commit but never checks it. If the branch moves between the bump and the commit, the old output could still be admitted and could undo newer changes to the same files. The audit also found two smaller points. The lean's reason why scope provenance passes a brief-free PR is wrong: it passes because of how those root files are classified, not because no brief is in the change set. And in this repository the runtime pin is in `devDependencies`, not `dependencies`.\n\nThe Bound remedy on 7265850608 is withdrawn and will not be ingested. B1, B2, B7 and B8 stand, apart from the pin-section wording in B1. A recut would reserve the grant at the prospective check and finalize it only on a successful commit, releasing it on failure without admitting a second commit. It would also require HEAD to equal the recorded base, correct the B5 reasoning with a test in a repo that has several non-empty active scopes, and name `devDependencies`. No independent critic has checked that recut.\n\nTarget-digest: sha256:4dbeac315b8c335b040ddecc9503f3fed886c753ded05adf700b4a68912d0eab\n\ndoes-not-relieve: P1\ndoes-not-relieve: P2\n\n## Takes\n\n- `7265888565` F1 (`blocks-the-design`: prospective admission is not a successful commit): `accept-into-contract`. A recut reserves at admission, finalizes against the successful commit, and releases or reconciles a failed attempt; acceptance adds later-hook failure, git failure and competing attempts.\n- `7265888565` F2 (`blocks-the-design`: the recorded base is never checked): `accept-into-contract`. A recut requires HEAD to equal the recorded base at admission, binds the committed delta to that base including file modes, and adds a moved-HEAD refusal case that spends nothing.\n- `7265888565` F3 (`sharpens-framing`: no changed brief does not mean no merge-base fence): `accept-into-contract`. A recut corrects B5 and tests the bump paths in a repo with several non-empty active scopes.\n- `7265888565` F4 (`sharpens-framing`: pin mode must name the manifest section used): `accept-into-contract`. A recut names the existing runtime entry in `devDependencies` (or `dependencies`), updated in place.\n\nDual-stop: three numbered Round-1 posts and the reserved pain-audit slot are spent. A further audit needs an operator cap raise.\n\n",
+          "id": 7265893965,
+          "html_url": "https://github.com/deftai/directive/issues/6235#issuecomment-7265893965",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T01:09:36Z",
+          "updated_at": "2026-11-30T01:09:36Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\nHandoff: after retraction map 7265893965 (`does-not-relieve` on a Recut map, two blocking pain-audit findings).\nopen-question: May the arc raise its cap by one post so the parent can recut the commit admission (reserve the grant at the prospective check, finalize on a successful commit, require HEAD to equal the recorded base) plus the two sharpenings, and run one more pain-audit?\n\n## In plain English\n\nThe release-bump lane passed the audit as a design. The open part is two fixes in how the commit admission spends its single-use grant: spend it only when a commit really succeeds, and refuse it if the branch moved since the bump. Both are needed before binding. The arc's posts are spent, and the standing one-raise rule covers only a single narrow finding, so the operator decides whether to allow one more audited recut.\n\n",
+          "id": 7265894297,
+          "html_url": "https://github.com/deftai/directive/issues/6235#issuecomment-7265894297",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T01:09:37Z",
+          "updated_at": "2026-11-30T01:09:37Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\nOperator resume after Handoff 7265894297 (live, 2026-11-29, relayed by the coordinator session that started this arc). The operator's answer to the open question, verbatim: \"raise the cap by one post on #6235 for audit 2\".\n\nThe cap rises by one post for this arc. That post is the pain-audit of the recut lean that follows. The recut covers the two blocking pain-audit findings and the two sharpenings from comment 7265888565, and no other change.\n\n",
+          "id": 7265909915,
+          "html_url": "https://github.com/deftai/directive/issues/6235#issuecomment-7265909915",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T01:10:40Z",
+          "updated_at": "2026-11-30T01:10:40Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## In plain English\n\nAn agent cannot do a release version bump in a project that has active stories. The write fence and the commit check admit a file only when a bound story's `file_scope` covers it, and `package.json` and the lockfile belong to no story, so the operator does the bump by hand. This happened in the consumer repo on 0.132.2, and it happens here after every release with the Directive pin bump. The issue asked for a grant that opens any named paths. The critics found that a path grant cannot keep gates intact, would still fail at merge, and had no real \"single-session\" binding. They also found that the issue blamed the wrong refusal: the stop comes from the story allow layer and `scope-not-ready`.\n\nThe operator chose a narrow lane. A new `deft release:bump` verb changes only the project version, or only the Directive runtime pin in place, and regenerates the lockfile. It runs only under a human-minted grant that names the target version, the worktree and the branch. The commit check admits that exact output once, and only while the branch still sits on the commit the bump started from. The grant counts as spent only when that commit really exists, so a failed commit can be retried and a second commit cannot get in. Any other change meets the normal checks. The bump lands in its own PR with no brief. Scope provenance passes it because those root files are not product, test or fixture paths. Tagging stays with the release verbs, the merge gate is unchanged, and a separate slice makes the grant mintable from a phone through #7420. This recut fixes the two blocking points and two smaller points the first pain-audit found. If the operator confirms this map, the synthesis would record this lane as the bound design. Nothing is left over to file.\n\n**Lean:** Accept all Round-1 and pain-audit findings and recut #6235 into the verb-owned release-bump lane below, with the operator's decisions (resume 7265824462) and cap raise (resume 7265909915).\nSupersedes retraction map 7265893965 and successor lean 7265850608.\nSpec-path: harvest `## Bound remedy` and `## Acceptance Criteria` below (supersedes the #6235 body).\nTarget-digest: sha256:4dbeac315b8c335b040ddecc9503f3fed886c753ded05adf700b4a68912d0eab\n\nrelieves: P1\nrelieves: P2\n\n`P1` is relieved by B1-B6: under a live grant, an agent shell runs the verb in version mode, commits its output past both refusals, and lands it in a brief-free PR. `P2` is relieved by B1-B6 in pin mode (the runtime entry in `devDependencies`, its `minimumReleaseAgeExclude` entry and the lockfile; the CHANGELOG line is already a free path).\n\nOperator decisions (live, 2026-11-29, relayed by the coordinator session): \"a\", \"worktree + branch single-use\" and \"yes phone\" (resume 7265824462); \"raise the cap by one post on #6235 for audit 2\" (resume 7265909915). These are operator confirms, not parent premises.\n\n## Per-heading takes\n\nRound 1: dispatched siblings 3, all posted. Codex comment 7265762674 (`gpt-6`), Grok comment 7265762911 (`grok-4.5`), Claude comment 7265763195 (`claude-opus-5-5`). Input ceiling `7265703350`. Pain-audit 1: Codex comment 7265888565 (`gpt-6`), ceiling `7265850608`.\n\n- `7265762674` F1 (`blocks-the-design`: path permission cannot guarantee gate integrity): `accept-into-contract` (B1, B4, A1, A2, A5).\n- `7265762674` F2 (`blocks-the-design`: single-session is not in the grant schema): `accept-into-contract` as amended by the operator decision \"worktree + branch single-use\" (B2, B3, B4, B5, A3, A4, A6).\n- `7265762674` F3 (`blocks-the-design`: edit admission, commit admission and PR proof differ): `accept-into-contract` (B4, B5, B6, A4, A11).\n- `7265762674` F4 (`sharpens-framing`: one bounded transaction, not TTL versus single-use): `accept-into-contract` (B3, B4, B5, B7, A7, A8, A12).\n- `7265762674` F5 (`sharpens-framing`: delegation must stay an explicit boundary): `accept-into-contract` as decided by the operator (\"yes phone\", own slice with one consumer; B8, A13).\n- `7265762911` F1 (`blocks-the-design`: a general path grant is not the narrow fix): `accept-into-contract` (B1, B2).\n- `7265762911` F2 (`blocks-the-design`: write and commit admission without land admission moves the stop): `accept-into-contract` (B6, A11).\n- `7265762911` F3 (`blocks-the-design`: \"the mint adds no judgement\" makes the mint a rubber stamp): `accept-into-contract` (B1, B2: the mint names a version, not a path list).\n- `7265762911` F4 (`sharpens-framing`: no open globs, no silent session binding): `accept-into-contract` (B2, A10).\n- `7265762911` F5 (`sharpens-framing`: \"never loosens a gate\" needs a deny class): `accept-into-contract` (B1, B4: nothing is admitted beyond the recorded version-only output; A5).\n- `7265763195` F1 (`blocks-the-design`: a grant on a story branch fails at merge; refusal misnamed): `accept-into-contract` (B4, B6, B9, A4, A11).\n- `7265763195` F2 (`blocks-the-design`: the pain paths carry gate and security controls): `accept-into-contract` (B1, B4, A5).\n- `7265763195` F3 (`sharpens-framing`: bind to worktree and branch, not session): `accept-into-contract` (B2, A3, A10).\n- `7265763195` F4 (`sharpens-framing`: the pains are narrower than the mechanism): `accept-into-contract` (B1).\n- `7265763195` F5 (`sharpens-framing`: lockfiles are written by a shell command): `accept-into-contract` (B1, B4, A1, A2).\n- `7265763195` F6 (`sharpens-framing`: delegation decides whether this removes a stop): `accept-into-contract` as decided by the operator (\"yes phone\"; B8, A13).\n- `7265888565` F1 (`blocks-the-design`: prospective admission is not a successful commit): `accept-into-contract` (B4, B5, A7, A8).\n- `7265888565` F2 (`blocks-the-design`: the recorded base is never checked): `accept-into-contract` (B3, B4, A6).\n- `7265888565` F3 (`sharpens-framing`: no changed brief does not mean no merge-base fence): `accept-into-contract` (B6, A11).\n- `7265888565` F4 (`sharpens-framing`: pin mode must name the manifest section used): `accept-into-contract` (B1, A2).\n\nStill-open residual: none (`disagree`: 0, `defer`: 0).\nFootnotes recorded (non-denominator census): Grok 7265762911 F6 (the CHANGELOG line is already free); Claude 7265763195 F7 (existing near-paths inventoried) and F8 (injection lens: a proposed mint names only a version, B2).\nAudit markers introduced by this lean: none. The `relieves` cites are asserted coverage for the pain-audit to target.\nDual-stop: three Round-1 posts and the reserved pain-audit slot are spent; the operator's one-post raise (resume 7265909915) covers the pain-audit of this lean.\n\n## Bound remedy\n\n1. A new verb, `deft release:bump`, has two modes. Version mode (`--to <version>`) changes only the root `package.json` `version` field. Pin mode (`--pin <version>`) changes, in place, only the existing `@deftai/directive-runtime` entry in whichever of `devDependencies` or `dependencies` holds it (here `devDependencies`), never moving or duplicating it, plus its matching `minimumReleaseAgeExclude` entry in `pnpm-workspace.yaml`. Then it regenerates the lockfile with the package manager in lockfile-only mode, which runs no install scripts. Every other byte stays as on HEAD, including `scripts`, `allowBuilds` and `overrides`. The verb refuses when a target file already has uncommitted changes. v1 supports `package.json` with an npm or pnpm lockfile and refuses other layouts with a named message.\n2. The verb runs only under a live, unspent `release-bump` grant. This is a new template on the existing `authz:grant` mint path and authz store, so agent and CI shells cannot mint it. The grant names the target version as its surface, plus the worktree and the branch, and all three are required. It carries no path list and refuses globs.\n3. After a successful run, the verb writes a use record on the grant. The record holds the base commit (HEAD at the run), the written paths, the old and new version, and the blob hash and file mode of each written file. A re-run replaces the record while the grant is unspent.\n4. The commit check gets a release-bump admission, placed with the planning-only admission in `hooks/dispatcher.ts`, before the story binding and the ready-scope check. It admits a staged set when all of these hold: HEAD equals the recorded base; the paths are exactly the recorded paths, plus an optional free changelog entry; every staged blob and mode equals the record; the commit is on the grant's worktree and branch; and no other reservation on the grant is live. Admission takes a short-lived reservation under the authz store lock and spends nothing. It clears both refusals the issue met: the story allow layer / prospective scope-cover (`resolveStoryWriteAllow`, #6221) and `scope-not-ready`. Any other staged set runs the normal checks unchanged and touches neither the reservation nor the grant.\n5. The grant is spent only by a real commit: a commit reachable from the bound branch whose parent is the recorded base and whose change equals the record. The next verb run, admission or audit read that sees such a commit marks the grant spent with that commit sha, under the store lock. Because admission needs HEAD to equal the base, no second commit can be admitted once the first lands. A refused or failed commit leaves HEAD at the base, so the reservation lapses and the same grant admits a retry. No new git hook is added.\n6. The bump commit lands in its own PR with no xBRIEF in the change set. `verify:scope-provenance` passes it because the root manifest, workspace file and lockfile are neither source, test nor fixture paths: the Path-independent check ignores that class even when active stories have non-empty merge-base scope, and membership applies only with an active brief in the change set. The lane adds no CI reader of the local grant store and relaxes no fence. Tag and publish stay with the existing release verbs. The human merge gate and one-PR-unit consent are unchanged.\n7. The mint, each verb run (paths, versions, blob hashes), each admission and the spend (commit sha) each write one line to the existing authz audit trail. A refused run or commit writes a deny line and spends nothing.\n8. Delegation: `release-bump` joins the #7420 delegable release templates. A delegated `release-bump` grant carries the delegated origin. Only the B1 verb and the B4 admission accept it, and it stops admitting when the delegation ends. Every other consumer keeps refusing a delegated origin.\n9. The release docs describe the lane and the grant, and name the two refusals it clears. The docs drop the earlier attribution to positive governing allow (#5656).\n\n## Acceptance Criteria\n\n- [ ] With a live grant for version X on worktree W and branch B, `deft release:bump --to X` run from an agent shell changes only the `package.json` `version` field and the lockfile.\n- [ ] On a manifest shaped like this repository's (runtime pin in `devDependencies`), `deft release:bump --pin X` changes only that entry in place, its `minimumReleaseAgeExclude` entry and the lockfile, and runs no install scripts.\n- [ ] With no grant, a grant for another version, worktree or branch, or a spent or expired grant, the verb refuses and writes nothing.\n- [ ] In a fixture repo with several active stories and an unbound checkout, the commit of the verb's output is admitted, the grant is then marked spent with that commit sha, and a second commit under the same grant is refused.\n- [ ] A staged set that adds any other path, or a recorded path whose staged blob or mode differs from the record (for example a changed `scripts` entry), meets the normal checks, is refused, and spends nothing.\n- [ ] When HEAD has moved since the run, the admission refuses and spends nothing.\n- [ ] When the commit fails after admission (a later hook refusal or a git error), the grant stays unspent and a retry under the same grant is admitted once.\n- [ ] Two concurrent admissions under one grant yield one reservation, and only one commit is admitted.\n- [ ] A target file with uncommitted changes before the run, or an unsupported manifest or lockfile layout, makes the verb refuse with a named message.\n- [ ] An agent or CI shell cannot mint `release-bump`, and the template refuses a glob or a missing worktree or branch.\n- [ ] In a fixture repo with several non-empty active scopes, a bump-only PR with no brief passes `verify:scope-provenance` for the actual bump paths.\n- [ ] The audit trail shows the mint, the run, the admission and the spend, and a refused attempt writes a deny line without spending the grant.\n- [ ] With a live #7420 delegation, an agent shell mints `release-bump`, the verb and the commit admission accept it, it stops admitting after disarm, and every other consumer refuses the delegated origin.\n- [ ] CHANGELOG `[Unreleased]` entry.\n\n## Slices\n\n- delegate: B8, A13\n\n",
+          "id": 7265923894,
+          "html_url": "https://github.com/deftai/directive/issues/6235#issuecomment-7265923894",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T01:11:37Z",
+          "updated_at": "2026-11-30T01:11:37Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: pain-P1, pain-P2\nharvest-digest: sha256:a3887310a1d3dc25a73cf56a58b32a400b83c6fe9366c699cae18c2a6bb7fa10\nfinding-classes: blocking, footnote\nharvest-changed: true\n\n`P1` is relieved on the bump-only path, but the single-use guarantee remains incomplete for a commit containing the optional CHANGELOG entry. The admission and spend predicates must agree before the lane can bind. Tagging remains separate under the locked decision.\n\n`P2` has the same gap on its ordinary CHANGELOG-bearing path. The recut correctly covers the existing runtime pin in `devDependencies` and corrects the scope-provenance explanation, but its successful commit can fail the stated spend predicate.\n\n### F1 — blocks-the-design — An admitted CHANGELOG-bearing commit does not match the spend record\n\nEvidence: at pinned SHA `5e6fade86d32480f8b664f211dc5beab168bebe4`, `packages/core/src/authz/store.ts` persists consumption through `semantics.usedAt`; `parseGrant` and `parseSemantics` provide no automatic Git reconciliation. The proposed reconciliation therefore has to establish consumption itself. `packages/core/src/policy/write-fence-budget.ts` treats CHANGELOG entries as free paths, consistent with B4 admitting one.\n\nB3 records only files written by the bump verb. B4 admits those files **plus** an optional CHANGELOG entry. B5 spends only when the committed change equals the record. A successful commit containing that extra entry does not equal B3’s record, so the specified reconciliation leaves its grant unspent. HEAD equality blocks immediate reuse of the old record, but B3 permits a subsequent run to replace an unspent record; it is not a durable substitute for consumption.\n\nDisposition: do not bind B3–B5 unchanged. Define one matching rule shared by admission and reconciliation, explicitly covering the optional CHANGELOG entry. Either preserve the complete admitted set in the reservation or specify the same narrowly bounded CHANGELOG exclusion at reconciliation. Extend A4/A12 to commit a bump **with** CHANGELOG, reconcile it, and verify that rerunning the verb cannot replace the record or reuse the grant.\n\n### F2 — footnote — The other corrected integration points match the pinned source\n\n`packages/core/src/hooks/dispatcher.ts`, `evaluateProspectiveScopeCover`, places planning admission before story binding and ready-scope inspection, supporting B4’s chosen insertion point. Its shell route does not automatically treat a verb’s internal filesystem writes as direct Edit/Write calls; the bounded verb can own those writes without a general path grant.\n\n`packages/core/src/scope-provenance/base-fence.ts`, `evaluateProductionScopeFence`, uses `otherClass: \"ignore\"`; `scope-provenance/evaluate.ts` independently limits membership findings to changed briefs. B6 and A11 now address those distinct checks.\n\nThe existing authz store locks and separate delegated-origin handling, together with `authz/delegation/types.ts`’s explicit template allowlist, provide the intended extension points. These observations support the narrow lane and do not reopen the operator’s fork, binding or delegation decisions.",
+          "id": 7265954599,
+          "html_url": "https://github.com/deftai/directive/issues/6235#issuecomment-7265954599",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T01:13:41Z",
+          "updated_at": "2026-11-30T01:13:41Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n**Lean:** retraction map after pain-audit 7265954599 (not for bind)\n**Recut:** retracts the Bound remedy on successor lean 7265923894\n\n## In plain English\n\nThe second pain-audit agreed that the recut fixes the earlier points: the grant is checked against the starting commit, the runtime pin is updated in place in `devDependencies`, and the scope-provenance reasoning is right. It found one gap that blocks binding. The commit check admits the bump plus an optional CHANGELOG entry, but the rule that marks the grant spent looks for a commit equal to the bump alone. A bump committed together with its CHANGELOG line would therefore never mark the grant spent, and a later re-run of the verb could replace the record and use the same grant again.\n\nThe Bound remedy on 7265923894 is withdrawn and will not be ingested. Everything else in it stands. A recut would use one matching rule for admission and for spend, keeping the full admitted set (including any CHANGELOG entry) in the reservation, and would refuse a re-run once a matching commit exists. Acceptance would add a bump committed with a CHANGELOG entry, then a re-run that must refuse. No independent critic has checked that recut.\n\nTarget-digest: sha256:4dbeac315b8c335b040ddecc9503f3fed886c753ded05adf700b4a68912d0eab\n\ndoes-not-relieve: P1\ndoes-not-relieve: P2\n\n## Takes\n\n- `7265954599` F1 (`blocks-the-design`: an admitted CHANGELOG-bearing commit does not match the spend record): `accept-into-contract`. A recut shares one matching rule between admission and spend, records the full admitted set in the reservation, and refuses a re-run after a matching commit; acceptance adds the CHANGELOG-bearing case.\n- `7265954599` F2 (`footnote`): census only.\n\nDual-stop: three Round-1 posts, the reserved pain-audit slot and the operator's one-post raise are spent. A further audit needs another operator cap raise.\n\n",
+          "id": 7265957943,
+          "html_url": "https://github.com/deftai/directive/issues/6235#issuecomment-7265957943",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T01:13:54Z",
+          "updated_at": "2026-11-30T01:13:54Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\nHandoff: after retraction map 7265957943 (`does-not-relieve` on a Recut map, one blocking finding in audit 2).\nopen-question: May the arc raise its cap by one more post so the parent can recut admission and spend onto one shared matching rule that includes the optional CHANGELOG entry, and run audit 3?\n\n## In plain English\n\nThe release-bump lane passed its second audit apart from one point: the grant must count as spent when the bump is committed together with its CHANGELOG line, and a re-run must then be refused. The fix is small, but the arc has used the operator's one-post raise, so the operator decides whether to allow one more audited recut.\n\n",
+          "id": 7265958430,
+          "html_url": "https://github.com/deftai/directive/issues/6235#issuecomment-7265958430",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T01:13:56Z",
+          "updated_at": "2026-11-30T01:13:56Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\nOperator resume after Handoff 7265958430 (live, 2026-11-29, relayed by the coordinator session that started this arc). The operator's answer to the open question, verbatim: \"raise the cap by one post on #6235 for audit 3\".\n\nThe cap rises by one more post for this arc. That post is the pain-audit of the recut lean that follows. The recut covers the single blocking finding in comment 7265954599 (one matching rule shared by admission and spend, with or without the CHANGELOG entry) and no other change.\n\n",
+          "id": 7265976235,
+          "html_url": "https://github.com/deftai/directive/issues/6235#issuecomment-7265976235",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T01:15:08Z",
+          "updated_at": "2026-11-30T01:15:08Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## In plain English\n\nAn agent cannot do a release version bump in a project that has active stories. The write fence and the commit check admit a file only when a bound story's `file_scope` covers it, and `package.json` and the lockfile belong to no story, so the operator does the bump by hand. This happened in the consumer repo on 0.132.2, and it happens here after every release with the Directive pin bump. The issue asked for a grant that opens any named paths. The critics found that a path grant cannot keep gates intact, would still fail at merge, and had no real \"single-session\" binding. They also found that the issue blamed the wrong refusal: the stop comes from the story allow layer and `scope-not-ready`.\n\nThe operator chose a narrow lane. A new `deft release:bump` verb changes only the project version, or only the Directive runtime pin in place, and regenerates the lockfile. It runs only under a human-minted grant that names the target version, the worktree and the branch. The commit check admits that exact output once, and only while the branch still sits on the commit the bump started from. The grant counts as spent only when that commit really exists, so a failed commit can be retried and a second commit cannot get in. Any other change meets the normal checks. The bump lands in its own PR with no brief. Scope provenance passes it because those root files are not product, test or fixture paths. Tagging stays with the release verbs, the merge gate is unchanged, and a separate slice makes the grant mintable from a phone through #7420. This recut fixes the points both pain-audits found; the last one was that a bump committed together with its CHANGELOG line must also spend the grant, so admission and spend now use one matching rule. If the operator confirms this map, the synthesis would record this lane as the bound design. Nothing is left over to file.\n\n**Lean:** Accept all Round-1 and pain-audit findings and recut #6235 into the verb-owned release-bump lane below, with the operator's decisions (resume 7265824462) and cap raises (resumes 7265909915 and 7265976235).\nSupersedes retraction map 7265957943 and successor lean 7265923894.\nSpec-path: harvest `## Bound remedy` and `## Acceptance Criteria` below (supersedes the #6235 body).\nTarget-digest: sha256:4dbeac315b8c335b040ddecc9503f3fed886c753ded05adf700b4a68912d0eab\n\nrelieves: P1\nrelieves: P2\n\n`P1` is relieved by B1-B6: under a live grant, an agent shell runs the verb in version mode, commits its output past both refusals, and lands it in a brief-free PR. `P2` is relieved by B1-B6 in pin mode (the runtime entry in `devDependencies`, its `minimumReleaseAgeExclude` entry and the lockfile; the CHANGELOG line is already a free path).\n\nOperator decisions (live, 2026-11-29, relayed by the coordinator session): \"a\", \"worktree + branch single-use\" and \"yes phone\" (resume 7265824462); \"raise the cap by one post on #6235 for audit 2\" (resume 7265909915); \"raise the cap by one post on #6235 for audit 3\" (resume 7265976235). These are operator confirms, not parent premises.\n\n## Per-heading takes\n\nRound 1: dispatched siblings 3, all posted. Codex comment 7265762674 (`gpt-6`), Grok comment 7265762911 (`grok-4.5`), Claude comment 7265763195 (`claude-opus-5-5`). Input ceiling `7265703350`. Pain-audit 1: Codex comment 7265888565 (`gpt-6`), ceiling `7265850608`. Pain-audit 2: Codex comment 7265954599 (`gpt-6`), ceiling `7265923894`.\n\n- `7265762674` F1 (`blocks-the-design`: path permission cannot guarantee gate integrity): `accept-into-contract` (B1, B4, A1, A2, A5).\n- `7265762674` F2 (`blocks-the-design`: single-session is not in the grant schema): `accept-into-contract` as amended by the operator decision \"worktree + branch single-use\" (B2, B3, B4, B5, A3, A4, A6).\n- `7265762674` F3 (`blocks-the-design`: edit admission, commit admission and PR proof differ): `accept-into-contract` (B4, B5, B6, A4, A11).\n- `7265762674` F4 (`sharpens-framing`: one bounded transaction, not TTL versus single-use): `accept-into-contract` (B3, B4, B5, B7, A7, A8, A12).\n- `7265762674` F5 (`sharpens-framing`: delegation must stay an explicit boundary): `accept-into-contract` as decided by the operator (\"yes phone\", own slice with one consumer; B8, A13).\n- `7265762911` F1 (`blocks-the-design`: a general path grant is not the narrow fix): `accept-into-contract` (B1, B2).\n- `7265762911` F2 (`blocks-the-design`: write and commit admission without land admission moves the stop): `accept-into-contract` (B6, A11).\n- `7265762911` F3 (`blocks-the-design`: \"the mint adds no judgement\" makes the mint a rubber stamp): `accept-into-contract` (B1, B2: the mint names a version, not a path list).\n- `7265762911` F4 (`sharpens-framing`: no open globs, no silent session binding): `accept-into-contract` (B2, A10).\n- `7265762911` F5 (`sharpens-framing`: \"never loosens a gate\" needs a deny class): `accept-into-contract` (B1, B4: nothing is admitted beyond the recorded version-only output; A5).\n- `7265763195` F1 (`blocks-the-design`: a grant on a story branch fails at merge; refusal misnamed): `accept-into-contract` (B4, B6, B9, A4, A11).\n- `7265763195` F2 (`blocks-the-design`: the pain paths carry gate and security controls): `accept-into-contract` (B1, B4, A5).\n- `7265763195` F3 (`sharpens-framing`: bind to worktree and branch, not session): `accept-into-contract` (B2, A3, A10).\n- `7265763195` F4 (`sharpens-framing`: the pains are narrower than the mechanism): `accept-into-contract` (B1).\n- `7265763195` F5 (`sharpens-framing`: lockfiles are written by a shell command): `accept-into-contract` (B1, B4, A1, A2).\n- `7265763195` F6 (`sharpens-framing`: delegation decides whether this removes a stop): `accept-into-contract` as decided by the operator (\"yes phone\"; B8, A13).\n- `7265888565` F1 (`blocks-the-design`: prospective admission is not a successful commit): `accept-into-contract` (B4, B5, A7, A8).\n- `7265888565` F2 (`blocks-the-design`: the recorded base is never checked): `accept-into-contract` (B3, B4, A6).\n- `7265888565` F3 (`sharpens-framing`: no changed brief does not mean no merge-base fence): `accept-into-contract` (B6, A11).\n- `7265888565` F4 (`sharpens-framing`: pin mode must name the manifest section used): `accept-into-contract` (B1, A2).\n- `7265954599` F1 (`blocks-the-design`: an admitted CHANGELOG-bearing commit does not match the spend record): `accept-into-contract` (B3, B4, B5, A14).\n\nStill-open residual: none (`disagree`: 0, `defer`: 0).\nFootnotes recorded (non-denominator census): Grok 7265762911 F6 (the CHANGELOG line is already free); Claude 7265763195 F7 (existing near-paths inventoried) and F8 (injection lens: a proposed mint names only a version, B2); pain-audit 2 7265954599 F2 (integration points match the pinned source).\nAudit markers introduced by this lean: none. The `relieves` cites are asserted coverage for the pain-audit to target.\nDual-stop: three Round-1 posts, the reserved pain-audit slot and the first operator raise are spent; the second one-post raise (resume 7265976235) covers the pain-audit of this lean.\n\n## Bound remedy\n\n1. A new verb, `deft release:bump`, has two modes. Version mode (`--to <version>`) changes only the root `package.json` `version` field. Pin mode (`--pin <version>`) changes, in place, only the existing `@deftai/directive-runtime` entry in whichever of `devDependencies` or `dependencies` holds it (here `devDependencies`), never moving or duplicating it, plus its matching `minimumReleaseAgeExclude` entry in `pnpm-workspace.yaml`. Then it regenerates the lockfile with the package manager in lockfile-only mode, which runs no install scripts. Every other byte stays as on HEAD, including `scripts`, `allowBuilds` and `overrides`. The verb refuses when a target file already has uncommitted changes. v1 supports `package.json` with an npm or pnpm lockfile and refuses other layouts with a named message.\n2. The verb runs only under a live, unspent `release-bump` grant. This is a new template on the existing `authz:grant` mint path and authz store, so agent and CI shells cannot mint it. The grant names the target version as its surface, plus the worktree and the branch, and all three are required. It carries no path list and refuses globs.\n3. After a successful run, the verb writes a use record on the grant. The record holds the base commit (HEAD at the run), the written paths, the old and new version, and the blob hash and file mode of each written file. A re-run replaces the record only while the grant is unspent and no commit matches the record under the B4 rule; otherwise the verb refuses.\n4. One matching rule decides both admission and spend. A change set matches when its parent is the recorded base, its paths are exactly the recorded paths with or without one free changelog entry, and every recorded path's blob and mode equals the record. The commit check gets a release-bump admission, placed with the planning-only admission in `hooks/dispatcher.ts`, before the story binding and the ready-scope check. It admits a staged set that matches (with HEAD as the parent) when the commit is on the grant's worktree and branch and no other reservation on the grant is live. Admission takes a short-lived reservation under the authz store lock that holds the full admitted set, including any changelog entry, and spends nothing. It clears both refusals the issue met: the story allow layer / prospective scope-cover (`resolveStoryWriteAllow`, #6221) and `scope-not-ready`. Any other staged set runs the normal checks unchanged and touches neither the reservation nor the grant.\n5. The grant is spent only by a real commit: a commit reachable from the bound branch that matches under the B4 rule, with or without its changelog entry. The next verb run, admission or audit read that sees such a commit marks the grant spent with that commit sha, under the store lock. Because admission needs HEAD to equal the base, no second commit can be admitted once the first lands. A refused or failed commit leaves HEAD at the base, so the reservation lapses and the same grant admits a retry. No new git hook is added.\n6. The bump commit lands in its own PR with no xBRIEF in the change set. `verify:scope-provenance` passes it because the root manifest, workspace file and lockfile are neither source, test nor fixture paths: the Path-independent check ignores that class even when active stories have non-empty merge-base scope, and membership applies only with an active brief in the change set. The lane adds no CI reader of the local grant store and relaxes no fence. Tag and publish stay with the existing release verbs. The human merge gate and one-PR-unit consent are unchanged.\n7. The mint, each verb run (paths, versions, blob hashes), each admission and the spend (commit sha) each write one line to the existing authz audit trail. A refused run or commit writes a deny line and spends nothing.\n8. Delegation: `release-bump` joins the #7420 delegable release templates. A delegated `release-bump` grant carries the delegated origin. Only the B1 verb and the B4 admission accept it, and it stops admitting when the delegation ends. Every other consumer keeps refusing a delegated origin.\n9. The release docs describe the lane and the grant, and name the two refusals it clears. The docs drop the earlier attribution to positive governing allow (#5656).\n\n## Acceptance Criteria\n\n- [ ] With a live grant for version X on worktree W and branch B, `deft release:bump --to X` run from an agent shell changes only the `package.json` `version` field and the lockfile.\n- [ ] On a manifest shaped like this repository's (runtime pin in `devDependencies`), `deft release:bump --pin X` changes only that entry in place, its `minimumReleaseAgeExclude` entry and the lockfile, and runs no install scripts.\n- [ ] With no grant, a grant for another version, worktree or branch, or a spent or expired grant, the verb refuses and writes nothing.\n- [ ] In a fixture repo with several active stories and an unbound checkout, the commit of the verb's output is admitted, the grant is then marked spent with that commit sha, and a second commit under the same grant is refused.\n- [ ] A staged set that adds any other path, or a recorded path whose staged blob or mode differs from the record (for example a changed `scripts` entry), meets the normal checks, is refused, and spends nothing.\n- [ ] When HEAD has moved since the run, the admission refuses and spends nothing.\n- [ ] When the commit fails after admission (a later hook refusal or a git error), the grant stays unspent and a retry under the same grant is admitted once.\n- [ ] Two concurrent admissions under one grant yield one reservation, and only one commit is admitted.\n- [ ] A target file with uncommitted changes before the run, or an unsupported manifest or lockfile layout, makes the verb refuse with a named message.\n- [ ] An agent or CI shell cannot mint `release-bump`, and the template refuses a glob or a missing worktree or branch.\n- [ ] In a fixture repo with several non-empty active scopes, a bump-only PR with no brief passes `verify:scope-provenance` for the actual bump paths.\n- [ ] The audit trail shows the mint, the run, the admission and the spend, and a refused attempt writes a deny line without spending the grant.\n- [ ] With a live #7420 delegation, an agent shell mints `release-bump`, the verb and the commit admission accept it, it stops admitting after disarm, and every other consumer refuses the delegated origin.\n- [ ] A bump committed together with a CHANGELOG entry is admitted and marks the grant spent with that commit sha, and a later verb run under the same grant refuses without replacing the record; the same holds for a bump committed without a CHANGELOG entry.\n- [ ] CHANGELOG `[Unreleased]` entry.\n\n## Slices\n\n- delegate: B8, A13\n\n",
+          "id": 7265989095,
+          "html_url": "https://github.com/deftai/directive/issues/6235#issuecomment-7265989095",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T01:15:59Z",
+          "updated_at": "2026-11-30T01:15:59Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: pain-P1, pain-P2\nharvest-digest: sha256:a5ffe0aaffdb583e4184c8acba3a4b6bdfc803f87b2f9ac5b2b934216ab46d1b\nfinding-classes: footnote\nharvest-changed: false\n\n`P1` is relieved by the proposed design. B1–B6 cover the bounded version bump, admission before story checks, retry after a failed commit, and brief-free scope provenance. The shared admission/spend predicate closes the previous CHANGELOG mismatch. Tagging remains separate under the locked decision.\n\n`P2` is relieved by the proposed design. Pin mode covers the existing runtime entry in `devDependencies`, its workspace exclusion and the lockfile. B4–B5 and A14 now cover successful consumption with or without the CHANGELOG entry. B8 supplies the operator-approved delegated route without introducing general path permission.\n\n### F1 — footnote — Admission and spend now agree\n\nPin-read at `5e6fade86d32480f8b664f211dc5beab168bebe4`: `packages/core/src/authz/store.ts`, particularly `parseGrant`, `parseSemantics` and the claim-lock implementation, persists consumption explicitly; it does not infer successful commits.\n\nB3–B5 now define that missing reconciliation consistently: the same parent, paths, blobs and modes determine admission and consumption, including the optional free CHANGELOG entry. A14 checks both forms and refuses subsequent record replacement. The prior blocking finding is resolved. The new record and reservation remain implementation work; the existing claim helper’s spend-before-apply behavior is not itself the specified transaction.\n\n### F2 — footnote — The hook and provenance integration points support this lane\n\nIn `packages/core/src/hooks/dispatcher.ts`, `evaluateProspectiveScopeCover` admits planning-only sets before story binding and ready-scope inspection. This supports B4’s insertion point. The shell route and `hooks/shell-write-targets.ts` classify recognizable shell writes; they do not automatically turn a verb’s internal filesystem writes into direct Edit/Write calls. A verb-owned transformation therefore addresses the original write stop without a general path grant.\n\nIn `packages/core/src/scope-provenance/base-fence.ts`, `evaluateProductionScopeFence` uses `otherClass: \"ignore\"`, while `evaluateApprovedScopeMembership` returns immediately when the brief is absent from the change set. `scope-provenance/evaluate.ts` composes these distinct checks. B6’s explanation matches these mechanisms for the stated bump paths; A11 provides the concrete acceptance check.\n\n### F3 — footnote — Authority stays bounded by output and named consumers\n\n`packages/core/src/authz/templates.ts` supplies the existing release-template mint structure; `authz/delegation/types.ts` explicitly enumerates delegable release templates. Neither currently supplies this new lane, but both provide the stated extension points.\n\nThe authority and concurrency safeguards are present in the contract: required worktree/branch/version binding, exact recorded output, a locked reservation, successful-commit reconciliation, and delegation liveness at admission. A5, A8 and A13 exercise those boundaries. No further Bound-remedy or Acceptance-Criteria change is required by this pin-read audit.",
+          "id": 7266017545,
+          "html_url": "https://github.com/deftai/directive/issues/6235#issuecomment-7266017545",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T01:17:56Z",
+          "updated_at": "2026-11-30T01:17:56Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## Verified-claims table\n\nSuccessor lean 7265989095; pain-audit 3 7266017545. All reads at `5e6fade86d32480f8b664f211dc5beab168bebe4`. The parent re-derived each measured row from primary source; no row rests on critic agreement alone.\n\n| # | Claim | Method | Result |\n|---|---|---|---|\n| 1 | The commit check has a planning-only admission that runs before the story binding and ready-scope check, so B4 has a seat there. | pin-read `packages/core/src/hooks/dispatcher.ts` (`planning?.admitted` branch, then `resolveWorktreeStoryBinding`) | measured |\n| 2 | The per-path write refusal comes from the story allow layer, not from positive governing allow. | pin-read `dispatcher.ts` (`resolveStoryWriteAllow` seam) and `policy/write-fence.ts` (`hasPositiveGoverningStoryAllow` checks only for a non-empty `file_scope`) | measured |\n| 3 | `scope-not-ready` has a `multiple-eligible` case that fires before any path check. | pin-read `dispatcher.ts` (`scope.denyKind === \"multiple-eligible\"`) | measured |\n| 4 | The Path-independent production fence ignores paths that are neither source, test nor fixture; membership refuses them. | pin-read `scope-provenance/base-fence.ts`: `evaluateProductionScopeFence` passes `otherClass: \"ignore\"`, `evaluateApprovedScopeMembership` passes `otherClass: \"refuse\"` | measured |\n| 5 | An empty or absent merge-base `file_scope` gives no production-fence finding. | pin-read `content/docs/scope-provenance.md` § Merge-base empty-skip posture (#3715) | measured (doc) |\n| 6 | Grant scope has no session field; branch and worktree are optional. | pin-read `authz/types.ts` `GrantScope` (`branch: string \\| null`, `worktree: string \\| null`, `surfaces`) | measured |\n| 7 | In this repository the runtime pin is in `devDependencies`, and `pnpm-workspace.yaml` holds a matching `minimumReleaseAgeExclude` entry next to `allowBuilds`. | pin-read `package.json` and `pnpm-workspace.yaml` | measured |\n| 8 | The #7420 delegation keeps an explicit list of delegable release templates. | pin-read `authz/delegation/store.ts` (`DELEGABLE_RELEASE_TEMPLATES`) | measured |\n| 9 | The CHANGELOG entry path is already free in the extra-path rule. | pin-read `policy/write-fence-budget.ts` (`isChangelogEntryPath`) | measured |\n| 10 | A path grant on `package.json` or `pnpm-workspace.yaml` would also reach scripts and install settings. | cross-family re-check: Codex, Grok and Claude seats each derived it in Round 1; parent pin-read confirms `scripts` in `package.json` and `allowBuilds` in `pnpm-workspace.yaml` | measured (file content); consequence is reasoning |\n\n",
+          "id": 7266024062,
+          "html_url": "https://github.com/deftai/directive/issues/6235#issuecomment-7266024062",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T01:18:22Z",
+          "updated_at": "2026-11-30T01:18:22Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## In plain English\n\nAn agent could not do a release version bump in a project with active stories. The write fence and the commit check admit a file only when a bound story's `file_scope` covers it, and `package.json` and the lockfile belong to no story, so the operator had to bump by hand. That happened in the consumer repo and after every Directive pin bump here. The arc found that the issue's general path grant could not keep gates intact, because those files also hold scripts and install settings. It would also fail at merge, and it had no real session binding. The real refusals were the story allow layer and `scope-not-ready`.\n\nThe bound design is a narrow lane chosen by the operator. A `deft release:bump` verb changes only the project version, or only the Directive runtime pin in place, and regenerates the lockfile. It runs under a human-minted grant that names the version, the worktree and the branch. One matching rule admits that exact output at the commit check while the branch still sits on its starting commit, with or without a CHANGELOG line. The same rule marks the grant spent once that commit exists, so a failed commit can be retried and a second one cannot get in. The bump lands in its own brief-free PR, which scope provenance already passes. Tagging and the merge gate are unchanged. A separate slice makes the grant mintable from a phone through #7420. The verified-claims table is comment 7266024062 and the clean pain-audit is comment 7266017545. No leftover next-build is split off.\n\ndesign-critique: synthesis accepted, because agents agreed (empty disagreement set)\n\nBound contract: successor lean 7265989095.\n\n",
+          "id": 7266027732,
+          "html_url": "https://github.com/deftai/directive/issues/6235#issuecomment-7266027732",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-30T01:18:38Z",
+          "updated_at": "2026-11-30T01:18:38Z",
+          "author_association": "MEMBER"
+        }
+      ],
+      "issueBody": "## Problem\n\nMaintainer work that belongs to no story cannot be done by an agent at all, so each case becomes \"agent writes a script, operator reads and runs it\". On 2026-11-12 this happened for:\n\n- the dogfood pin bump after the 0.129.7 release (`package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, CHANGELOG; PR #6228);\n- the branch-policy flag commit and restore around the release (`xbrief/PROJECT-DEFINITION.xbrief.json`, `meta/policy-changes.log`);\n- repairs to an active brief (#6216, #6217).\n\nThe write fence (#4007 / #5656) admits a write only when a story brief's `file_scope` on the merge base covers it. These files are in no story's scope, so every Write, Edit and commit is denied. The only lawful path is the operator's own terminal. The human step adds no judgement: the operator runs a script the agent already wrote and checked.\n\n## Requested behaviour\n\nA grant the operator mints once, on a real TTY, that admits a short list of writes:\n\n- `deft authz:grant -- --template maintainer-write --paths <p1,p2,…> --confirm` plus the typed `mint`, like the release grants.\n- Path-limited: concrete paths only, no globs, no `xbrief/active/**` beyond the briefs named.\n- Time-limited (for example 1 hour) and single-session.\n- The hook admits Write, Edit and `git commit` for exactly those paths while the grant is live, and records each use.\n- It never admits paths under a live story's fence, and it never loosens a gate, a verifier or policy (#3156).\n\n## Why not a policy switch\n\nA policy switch is committed project state that stays off until someone turns it back on, and #5980 is making those human-only. This grant is the narrow, expiring form of the same human decision: these files, for this hour.\n\n## Acceptance\n\n- With a live grant for `package.json` and `pnpm-lock.yaml`, an agent can Edit and commit exactly those files and is refused for any other path.\n- After expiry, or in another session, the same writes are refused.\n- An agent shell cannot mint the grant (agent and CI markers refuse, as for other mints).\n- CHANGELOG `[Unreleased]` entry.\n\n## Related\n\n#5980 (human-only mint for loosening policy and gates), #3110 (human presence), #6061 (agents cannot write active briefs or the activation CHANGELOG), #6221 (fence parity), #680 (lifecycle overhead; the lifecycle-PR CHANGELOG and verb-owned writes are being folded there), #6189 (fence outside the repo).\n\n",
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6361238304,
+        "origin": "deftai/directive#6235",
+        "id": "github.issue.6361238304"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "4dbeac315b8c335b040ddecc9503f3fed886c753ded05adf700b4a68912d0eab"
+      },
+      "x-directive/spec-path-source": {
+        "schema": "deft.scope.spec-path-source.v1",
+        "repo": "deftai/directive",
+        "issue": 6235,
+        "leanCommentId": 7265989095,
+        "harvestDigest": "a5ffe0aaffdb583e4184c8acba3a4b6bdfc803f87b2f9ac5b2b934216ab46d1b",
+        "slice": null
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "20a47cf7a119bc2761506914244cf49ebd15771a",
+        "prNumber": 7636,
+        "prBase": "master",
+        "mergeCommit": "54926e6e0ae2e920e1dbd744fd781f161e2f35bc",
+        "deliveryBranch": "master",
+        "deliveryCommit": "acc329b956bbd5f17b44b89bc715b572e6da971c",
+        "verifiedAt": "2026-11-30T05:11:22Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7605,
+          7623
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T05:11:22Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T05:11:22Z"
+      }
+    },
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per harvested lean item (22), in list order (#6333)",
+      "sentences": [
+        "A new verb, `deft release:bump`, has two modes. Version mode (`--to <version>`) changes only the root `package.json` `version` field. Pin mode (`--pin <version>`) changes, in place, only the existing `@deftai/directive-runtime` entry in whichever of `devDependencies` or `dependencies` holds it (here `devDependencies`), never moving or duplicating it, plus its matching `minimumReleaseAgeExclude` entry in `pnpm-workspace.yaml`. Then it regenerates the lockfile with the package manager in lockfile-only mode, which runs no install scripts. Every other byte stays as on HEAD, including `scripts`, `allowBuilds` and `overrides`. The verb refuses when a target file already has uncommitted changes. v1 supports `package.json` with an npm or pnpm lockfile and refuses other layouts with a named message.",
+        "The verb runs only under a live, unspent `release-bump` grant. This is a new template on the existing `authz:grant` mint path and authz store, so agent and CI shells cannot mint it. The grant names the target version as its surface, plus the worktree and the branch, and all three are required. It carries no path list and refuses globs.",
+        "After a successful run, the verb writes a use record on the grant. The record holds the base commit (HEAD at the run), the written paths, the old and new version, and the blob hash and file mode of each written file. A re-run replaces the record only while the grant is unspent and no commit matches the record under the B4 rule; otherwise the verb refuses.",
+        "One matching rule decides both admission and spend. A change set matches when its parent is the recorded base, its paths are exactly the recorded paths with or without one free changelog entry, and every recorded path's blob and mode equals the record. The commit check gets a release-bump admission, placed with the planning-only admission in `hooks/dispatcher.ts`, before the story binding and the ready-scope check. It admits a staged set that matches (with HEAD as the parent) when the commit is on the grant's worktree and branch and no other reservation on the grant is live. Admission takes a short-lived reservation under the authz store lock that holds the full admitted set, including any changelog entry, and spends nothing. It clears both refusals the issue met: the story allow layer / prospective scope-cover (`resolveStoryWriteAllow`, #6221) and `scope-not-ready`. Any other staged set runs the normal checks unchanged and touches neither the reservation nor the grant.",
+        "The grant is spent only by a real commit: a commit reachable from the bound branch that matches under the B4 rule, with or without its changelog entry. The next verb run, admission or audit read that sees such a commit marks the grant spent with that commit sha, under the store lock. Because admission needs HEAD to equal the base, no second commit can be admitted once the first lands. A refused or failed commit leaves HEAD at the base, so the reservation lapses and the same grant admits a retry. No new git hook is added.",
+        "The bump commit lands in its own PR with no xBRIEF in the change set. `verify:scope-provenance` passes it because the root manifest, workspace file and lockfile are neither source, test nor fixture paths: the Path-independent check ignores that class even when active stories have non-empty merge-base scope, and membership applies only with an active brief in the change set. The lane adds no CI reader of the local grant store and relaxes no fence. Tag and publish stay with the existing release verbs. The human merge gate and one-PR-unit consent are unchanged.",
+        "The mint, each verb run (paths, versions, blob hashes), each admission and the spend (commit sha) each write one line to the existing authz audit trail. A refused run or commit writes a deny line and spends nothing.",
+        "The release docs describe the lane and the grant, and name the two refusals it clears. The docs drop the earlier attribution to positive governing allow (#5656).",
+        "With a live grant for version X on worktree W and branch B, `deft release:bump --to X` run from an agent shell changes only the `package.json` `version` field and the lockfile.",
+        "On a manifest shaped like this repository's (runtime pin in `devDependencies`), `deft release:bump --pin X` changes only that entry in place, its `minimumReleaseAgeExclude` entry and the lockfile, and runs no install scripts.",
+        "With no grant, a grant for another version, worktree or branch, or a spent or expired grant, the verb refuses and writes nothing.",
+        "In a fixture repo with several active stories and an unbound checkout, the commit of the verb's output is admitted, the grant is then marked spent with that commit sha, and a second commit under the same grant is refused.",
+        "A staged set that adds any other path, or a recorded path whose staged blob or mode differs from the record (for example a changed `scripts` entry), meets the normal checks, is refused, and spends nothing.",
+        "When HEAD has moved since the run, the admission refuses and spends nothing.",
+        "When the commit fails after admission (a later hook refusal or a git error), the grant stays unspent and a retry under the same grant is admitted once.",
+        "Two concurrent admissions under one grant yield one reservation, and only one commit is admitted.",
+        "A target file with uncommitted changes before the run, or an unsupported manifest or lockfile layout, makes the verb refuse with a named message.",
+        "An agent or CI shell cannot mint `release-bump`, and the template refuses a glob or a missing worktree or branch.",
+        "In a fixture repo with several non-empty active scopes, a bump-only PR with no brief passes `verify:scope-provenance` for the actual bump paths.",
+        "The audit trail shows the mint, the run, the admission and the spend, and a refused attempt writes a deny line without spending the grant.",
+        "A bump committed together with a CHANGELOG entry is admitted and marks the grant spent with that commit sha, and a later verb run under the same grant refuses without replacing the record; the same holds for a bump committed without a CHANGELOG entry.",
+        "CHANGELOG `[Unreleased]` entry."
+      ],
+      "admitted_source_sentences": [
+        "A new verb, `deft release:bump`, has two modes. Version mode (`--to <version>`) changes only the root `package.json` `version` field. Pin mode (`--pin <version>`) changes, in place, only the existing `@deftai/directive-runtime` entry in whichever of `devDependencies` or `dependencies` holds it (here `devDependencies`), never moving or duplicating it, plus its matching `minimumReleaseAgeExclude` entry in `pnpm-workspace.yaml`. Then it regenerates the lockfile with the package manager in lockfile-only mode, which runs no install scripts. Every other byte stays as on HEAD, including `scripts`, `allowBuilds` and `overrides`. The verb refuses when a target file already has uncommitted changes. v1 supports `package.json` with an npm or pnpm lockfile and refuses other layouts with a named message.",
+        "The verb runs only under a live, unspent `release-bump` grant. This is a new template on the existing `authz:grant` mint path and authz store, so agent and CI shells cannot mint it. The grant names the target version as its surface, plus the worktree and the branch, and all three are required. It carries no path list and refuses globs.",
+        "After a successful run, the verb writes a use record on the grant. The record holds the base commit (HEAD at the run), the written paths, the old and new version, and the blob hash and file mode of each written file. A re-run replaces the record only while the grant is unspent and no commit matches the record under the B4 rule; otherwise the verb refuses.",
+        "One matching rule decides both admission and spend. A change set matches when its parent is the recorded base, its paths are exactly the recorded paths with or without one free changelog entry, and every recorded path's blob and mode equals the record. The commit check gets a release-bump admission, placed with the planning-only admission in `hooks/dispatcher.ts`, before the story binding and the ready-scope check. It admits a staged set that matches (with HEAD as the parent) when the commit is on the grant's worktree and branch and no other reservation on the grant is live. Admission takes a short-lived reservation under the authz store lock that holds the full admitted set, including any changelog entry, and spends nothing. It clears both refusals the issue met: the story allow layer / prospective scope-cover (`resolveStoryWriteAllow`, #6221) and `scope-not-ready`. Any other staged set runs the normal checks unchanged and touches neither the reservation nor the grant.",
+        "The grant is spent only by a real commit: a commit reachable from the bound branch that matches under the B4 rule, with or without its changelog entry. The next verb run, admission or audit read that sees such a commit marks the grant spent with that commit sha, under the store lock. Because admission needs HEAD to equal the base, no second commit can be admitted once the first lands. A refused or failed commit leaves HEAD at the base, so the reservation lapses and the same grant admits a retry. No new git hook is added.",
+        "The bump commit lands in its own PR with no xBRIEF in the change set. `verify:scope-provenance` passes it because the root manifest, workspace file and lockfile are neither source, test nor fixture paths: the Path-independent check ignores that class even when active stories have non-empty merge-base scope, and membership applies only with an active brief in the change set. The lane adds no CI reader of the local grant store and relaxes no fence. Tag and publish stay with the existing release verbs. The human merge gate and one-PR-unit consent are unchanged.",
+        "The mint, each verb run (paths, versions, blob hashes), each admission and the spend (commit sha) each write one line to the existing authz audit trail. A refused run or commit writes a deny line and spends nothing.",
+        "The release docs describe the lane and the grant, and name the two refusals it clears. The docs drop the earlier attribution to positive governing allow (#5656).",
+        "With a live grant for version X on worktree W and branch B, `deft release:bump --to X` run from an agent shell changes only the `package.json` `version` field and the lockfile.",
+        "On a manifest shaped like this repository's (runtime pin in `devDependencies`), `deft release:bump --pin X` changes only that entry in place, its `minimumReleaseAgeExclude` entry and the lockfile, and runs no install scripts.",
+        "With no grant, a grant for another version, worktree or branch, or a spent or expired grant, the verb refuses and writes nothing.",
+        "In a fixture repo with several active stories and an unbound checkout, the commit of the verb's output is admitted, the grant is then marked spent with that commit sha, and a second commit under the same grant is refused.",
+        "A staged set that adds any other path, or a recorded path whose staged blob or mode differs from the record (for example a changed `scripts` entry), meets the normal checks, is refused, and spends nothing.",
+        "When HEAD has moved since the run, the admission refuses and spends nothing.",
+        "When the commit fails after admission (a later hook refusal or a git error), the grant stays unspent and a retry under the same grant is admitted once.",
+        "Two concurrent admissions under one grant yield one reservation, and only one commit is admitted.",
+        "A target file with uncommitted changes before the run, or an unsupported manifest or lockfile layout, makes the verb refuse with a named message.",
+        "An agent or CI shell cannot mint `release-bump`, and the template refuses a glob or a missing worktree or branch.",
+        "In a fixture repo with several non-empty active scopes, a bump-only PR with no brief passes `verify:scope-provenance` for the actual bump paths.",
+        "The audit trail shows the mint, the run, the admission and the spend, and a refused attempt writes a deny line without spending the grant.",
+        "A bump committed together with a CHANGELOG entry is admitted and marks the grant spent with that commit sha, and a later verb run under the same grant refuses without replacing the record; the same holds for a bump committed without a CHANGELOG entry.",
+        "CHANGELOG `[Unreleased]` entry."
+      ],
+      "admitted_source_digest": "7a8af8d77dffb1d36eee301cb6b981f648ee88eed83f9f5541a96c9908b69c2d",
+      "clauses": [
+        {
+          "id": 1,
+          "text": "A new verb, `deft release:bump`, has two modes. Version mode (`--to <version>`) changes only the root `package.json` `version` field. Pin mode (`--pin <version>`) changes, in place, only the existing `@deftai/directive-runtime` entry in whichever of `devDependencies` or `dependencies` holds it (here `devDependencies`), never moving or duplicating it, plus its matching `minimumReleaseAgeExclude` entry in `pnpm-workspace.yaml`. Then it regenerates the lockfile with the package manager in lockfile-only mode, which runs no install scripts. Every other byte stays as on HEAD, including `scripts`, `allowBuilds` and `overrides`. The verb refuses when a target file already has uncommitted changes. v1 supports `package.json` with an npm or pnpm lockfile and refuses other layouts with a named message.",
+          "artifact_path": "packages/core/src/release-bump/manifest.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "The verb runs only under a live, unspent `release-bump` grant. This is a new template on the existing `authz:grant` mint path and authz store, so agent and CI shells cannot mint it. The grant names the target version as its surface, plus the worktree and the branch, and all three are required. It carries no path list and refuses globs.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "After a successful run, the verb writes a use record on the grant. The record holds the base commit (HEAD at the run), the written paths, the old and new version, and the blob hash and file mode of each written file. A re-run replaces the record only while the grant is unspent and no commit matches the record under the B4 rule; otherwise the verb refuses.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "One matching rule decides both admission and spend. A change set matches when its parent is the recorded base, its paths are exactly the recorded paths with or without one free changelog entry, and every recorded path's blob and mode equals the record. The commit check gets a release-bump admission, placed with the planning-only admission in `hooks/dispatcher.ts`, before the story binding and the ready-scope check. It admits a staged set that matches (with HEAD as the parent) when the commit is on the grant's worktree and branch and no other reservation on the grant is live. Admission takes a short-lived reservation under the authz store lock that holds the full admitted set, including any changelog entry, and spends nothing. It clears both refusals the issue met: the story allow layer / prospective scope-cover (`resolveStoryWriteAllow`, #6221) and `scope-not-ready`. Any other staged set runs the normal checks unchanged and touches neither the reservation nor the grant.",
+          "artifact_path": "packages/core/src/hooks/dispatcher.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "The grant is spent only by a real commit: a commit reachable from the bound branch that matches under the B4 rule, with or without its changelog entry. The next verb run, admission or audit read that sees such a commit marks the grant spent with that commit sha, under the store lock. Because admission needs HEAD to equal the base, no second commit can be admitted once the first lands. A refused or failed commit leaves HEAD at the base, so the reservation lapses and the same grant admits a retry. No new git hook is added.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 6,
+          "text": "The bump commit lands in its own PR with no xBRIEF in the change set. `verify:scope-provenance` passes it because the root manifest, workspace file and lockfile are neither source, test nor fixture paths: the Path-independent check ignores that class even when active stories have non-empty merge-base scope, and membership applies only with an active brief in the change set. The lane adds no CI reader of the local grant store and relaxes no fence. Tag and publish stay with the existing release verbs. The human merge gate and one-PR-unit consent are unchanged.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 7,
+          "text": "The mint, each verb run (paths, versions, blob hashes), each admission and the spend (commit sha) each write one line to the existing authz audit trail. A refused run or commit writes a deny line and spends nothing.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 8,
+          "text": "The release docs describe the lane and the grant, and name the two refusals it clears. The docs drop the earlier attribution to positive governing allow (#5656).",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 9,
+          "text": "With a live grant for version X on worktree W and branch B, `deft release:bump --to X` run from an agent shell changes only the `package.json` `version` field and the lockfile.",
+          "artifact_path": "packages/core/src/release-bump/manifest.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 10,
+          "text": "On a manifest shaped like this repository's (runtime pin in `devDependencies`), `deft release:bump --pin X` changes only that entry in place, its `minimumReleaseAgeExclude` entry and the lockfile, and runs no install scripts.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 11,
+          "text": "With no grant, a grant for another version, worktree or branch, or a spent or expired grant, the verb refuses and writes nothing.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 12,
+          "text": "In a fixture repo with several active stories and an unbound checkout, the commit of the verb's output is admitted, the grant is then marked spent with that commit sha, and a second commit under the same grant is refused.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 13,
+          "text": "A staged set that adds any other path, or a recorded path whose staged blob or mode differs from the record (for example a changed `scripts` entry), meets the normal checks, is refused, and spends nothing.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 14,
+          "text": "When HEAD has moved since the run, the admission refuses and spends nothing.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 15,
+          "text": "When the commit fails after admission (a later hook refusal or a git error), the grant stays unspent and a retry under the same grant is admitted once.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 16,
+          "text": "Two concurrent admissions under one grant yield one reservation, and only one commit is admitted.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 17,
+          "text": "A target file with uncommitted changes before the run, or an unsupported manifest or lockfile layout, makes the verb refuse with a named message.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 18,
+          "text": "An agent or CI shell cannot mint `release-bump`, and the template refuses a glob or a missing worktree or branch.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 19,
+          "text": "In a fixture repo with several non-empty active scopes, a bump-only PR with no brief passes `verify:scope-provenance` for the actual bump paths.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 20,
+          "text": "The audit trail shows the mint, the run, the admission and the spend, and a refused attempt writes a deny line without spending the grant.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 21,
+          "text": "A bump committed together with a CHANGELOG entry is admitted and marks the grant spent with that commit sha, and a later verb run under the same grant refuses without replacing the record; the same holds for a bump committed without a CHANGELOG entry.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 22,
+          "text": "CHANGELOG `[Unreleased]` entry.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "id": "github.issue.6361238304",
+    "updated": "2026-11-30T05:11:22Z"
+  }
+}

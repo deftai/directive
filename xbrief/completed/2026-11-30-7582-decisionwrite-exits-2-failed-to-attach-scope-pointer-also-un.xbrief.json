@@ -1,0 +1,200 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7582",
+    "updated": "2026-11-30T03:37:26Z"
+  },
+  "plan": {
+    "title": "decision:write exits 2 \"failed to attach scope pointer\" (also \"Unexpected token #\")",
+    "status": "completed",
+    "narratives": {
+      "Description": "decision:write exits 2 \"failed to attach scope pointer\" (also \"Unexpected token #\")",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7582",
+      "Overview": "`deft decision:write` exits 2 with \"failed to attach scope pointer\". Seen twice on 2026-11-29; once the error read \"Unexpected token #\" (looks like a JSON parse of non-JSON text, probably a `#N` issue ref or markdown). The decision file may be written while the scope pointer step fails, leaving the caller unsure what state it is in.\n\nWhere: packages/core/src/decision/write.ts (scope pointer attach step).\n\n## Acceptance Criteria\n- [ ] The error names the file it tried to parse and the underlying parse error.\n- [ ] The scope-pointer step never parses non-JSON input as JSON; `#N` refs are handled.\n- [ ] On failure the command says whether the decision file was written and how to retry or attach the pointer.\n- [ ] A test covers a scope ref containing `#` and a failed attach.\n\n",
+      "Labels": "framework-gap",
+      "ImplementationPlan": "No arc (decision record in the decision PR). In packages/core/src/decision/write.ts appendScopeDecisionPointer: treat a scope ref that is an issue ref (`#N` or bare digits) or not a *.json path as no scope xBRIEF to patch: skip the pointer and say so, never JSON.parse it. Wrap the scope-file JSON.parse so the error names the file and the parse error. On any attach failure the message states that the decision file WAS written (path) and how to retry (fix the scope path, then re-run with --force, or add the pointer line to plan.narratives.Decisions by hand). Tests in write.test.ts: scope ref with `#`, non-JSON scope file, failed attach message. OUT OF SCOPE: decision schema changes, list/index code, gate or authority changes, other decision verbs.",
+      "Traces": "clause.1 -> write.ts; clause.2 -> write.ts; clause.3 -> write.ts; clause.4 -> write.test.ts"
+    },
+    "items": [
+      {
+        "title": "The error names the file it tried to parse and the underlying parse error.",
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4ea08c79b7d6ee5c16b19177230474d19355a4f0",
+          "recorded_at": "2026-11-30T03:37:26Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "The scope-pointer step never parses non-JSON input as JSON; `#N` refs are handled.",
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4ea08c79b7d6ee5c16b19177230474d19355a4f0",
+          "recorded_at": "2026-11-30T03:37:26Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "On failure the command says whether the decision file was written and how to retry or attach the pointer.",
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4ea08c79b7d6ee5c16b19177230474d19355a4f0",
+          "recorded_at": "2026-11-30T03:37:26Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "A test covers a scope ref containing `#` and a failed attach.",
+        "status": "completed",
+        "id": "clause.4",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4ea08c79b7d6ee5c16b19177230474d19355a4f0",
+          "recorded_at": "2026-11-30T03:37:26Z",
+          "recorded_by": "scope:complete"
+        }
+      }
+    ],
+    "tags": [
+      "framework-gap"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7582",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7582: decision:write exits 2 \"failed to attach scope pointer\" (also \"Unexpected token #\")"
+      }
+    ],
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (4), in order (#6333)",
+      "sentences": [
+        "The error names the file it tried to parse and the underlying parse error.",
+        "The scope-pointer step never parses non-JSON input as JSON; `#N` refs are handled.",
+        "On failure the command says whether the decision file was written and how to retry or attach the pointer.",
+        "A test covers a scope ref containing `#` and a failed attach."
+      ],
+      "admitted_source_sentences": [
+        "The error names the file it tried to parse and the underlying parse error.",
+        "The scope-pointer step never parses non-JSON input as JSON; `#N` refs are handled.",
+        "On failure the command says whether the decision file was written and how to retry or attach the pointer.",
+        "A test covers a scope ref containing `#` and a failed attach."
+      ],
+      "admitted_source_digest": "32b839a377e3a728bf15cb8d312503733d2075d91f00d1e4d11f3d62b90fcd2c",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "The error names the file it tried to parse and the underlying parse error.",
+          "artifact_path": "packages/core/src/decision/write.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "The scope-pointer step never parses non-JSON input as JSON; `#N` refs are handled.",
+          "artifact_path": "packages/core/src/decision/write.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "On failure the command says whether the decision file was written and how to retry or attach the pointer.",
+          "artifact_path": "packages/core/src/decision/write.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "A test covers a scope ref containing `#` and a failed attach.",
+          "artifact_path": "packages/core/src/decision/write.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "decision-write",
+        "size": "small",
+        "file_scope": [
+          "packages/core/src/decision/write.ts",
+          "packages/core/src/decision/write.test.ts",
+          "changelog.d/7582-decision-write-scope-pointer.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6683039325.json"
+        ],
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "verify_commands": [
+          "pnpm exec vitest run --reporter=dot packages/core/src/decision/write.test.ts"
+        ],
+        "expected_outputs": [
+          "decision:write skips non-JSON or issue-ref scope pointers and reports whether the decision file was written"
+        ],
+        "model_tier": "standard"
+      },
+      "kind": "story",
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6683039325,
+        "origin": "deftai/directive#7582",
+        "id": "github.issue.6683039325"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "3b62f0031535f4ee0d26793918a605c3f60bbe80",
+        "prNumber": 7633,
+        "prBase": "master",
+        "mergeCommit": "4ea08c79b7d6ee5c16b19177230474d19355a4f0",
+        "deliveryBranch": "master",
+        "deliveryCommit": "f873903a5af7162ea7ba68815c614de0a5f3f579",
+        "verifiedAt": "2026-11-30T03:37:26Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7630
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-30T03:37:26Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-30T03:37:26Z"
+      }
+    },
+    "id": "github.issue.6683039325",
+    "updated": "2026-11-30T03:37:26Z"
+  }
+}

@@ -90,7 +90,11 @@ export const GROK_SPAWN_WRITING_SKIP_CLASS_FIELD = "process_only" as const;
 export const PROCESS_ONLY_FLAG_KEYS = [GROK_SPAWN_WRITING_SKIP_CLASS_FIELD, "processOnly"] as const;
 
 /**
- * Advertised Grok spawn_subagent JSON (#4794).
+ * Directive's own spawn_subagent shape for the flag path (#4794). This is NOT the
+ * Grok host schema: the host sends no `process_only` field and carries only what
+ * the call really has (`prompt`, `cwd`, `subagent_type`, `isolation`, `resume_from`,
+ * a call id). Native Grok seats are admitted from a parent-minted seat record
+ * instead (`session/spawn-seat.ts`, #7411), which does not read this constant.
  * Writing skip-class is process_only. Dest-path (cwd) is not skip class.
  * Implement-class never sets the skip-class field.
  */

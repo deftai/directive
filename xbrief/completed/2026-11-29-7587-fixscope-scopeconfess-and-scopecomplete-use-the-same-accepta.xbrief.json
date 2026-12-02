@@ -1,0 +1,204 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7587",
+    "updated": "2026-11-29T21:03:02Z"
+  },
+  "plan": {
+    "title": "fix(scope): scope:confess and scope:complete use the same acceptance sentence list",
+    "status": "completed",
+    "narratives": {
+      "Description": "fix(scope): scope:confess and scope:complete use the same acceptance sentence list",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7587",
+      "Overview": "Half B of #7360 (reported by the consumer). Half A (grant store in a linked worktree) is already fixed on master; see the evaluate comment on #7360.\n\n`scope:confess` and `scope:complete` disagree about whether a brief has acceptance sentences. `scope:confess` reads only a stored `plan.acceptance.sentences` list (`packages/core/src/scope/confess.ts` ~89) and refuses \"nothing to confess\" when none is stored. `scope:complete` builds the list in memory when none is stored (`evaluate.ts` ~1745, `acceptanceForSentenceFloor`) and refuses `unmapped-sentence`. So an agent is told to confess sentences that the confess verb cannot see.\n\nDecision: design-critique not warranted, because it aligns scope:confess to the sentence list the scope:complete floor already computes; it does not widen what can be confessed, change who may confess, or touch grant/authz paths.\n\n## Acceptance Criteria\n- [ ] `scope:confess` and `scope:complete` resolve acceptance sentences through one shared resolver.\n- [ ] On a brief with no stored sentence list, `scope:confess --all-unmapped` confesses the same sentences that `scope:complete` reports as unmapped.\n- [ ] When confess works on a computed list, it stores that list with the confessions.\n- [ ] The admitted-source (#5055) and clause-text refusals are unchanged.\n\n",
+      "Labels": "bug, agent-experience, framework-gap",
+      "ImplementationPlan": "1. Lift acceptanceForSentenceFloor (and its helpers) from packages/core/src/product-first-done-gate/evaluate.ts into packages/core/src/product-first-done-gate/sentence-floor-acceptance.ts; evaluate.ts imports it. 2. packages/core/src/scope/confess.ts resolves the sentence list through that resolver, uses the resolved admitted-source list for refusals, and when the list was computed (none stored) writes it to plan.acceptance.sentences with the confessions. 3. Tests in packages/core/src/scope/confess.test.ts: brief with clauses and narrative and no stored list, --all-unmapped confesses the same sentences the floor reports; admitted-source and clause-text refusals unchanged. Out of scope: widening what can be confessed, who may confess, grant/authz paths, the admitted-source pin or digest, scope:complete verdicts."
+    },
+    "items": [
+      {
+        "title": "`scope:confess` and `scope:complete` resolve acceptance sentences through one shared resolver.",
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "287f86c73ddc0c3e87db32cebc89aceb3ec763ab",
+          "recorded_at": "2026-11-29T21:03:02Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "On a brief with no stored sentence list, `scope:confess --all-unmapped` confesses the same sentences that `scope:complete` reports as unmapped.",
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "287f86c73ddc0c3e87db32cebc89aceb3ec763ab",
+          "recorded_at": "2026-11-29T21:03:02Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "When confess works on a computed list, it stores that list with the confessions.",
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "287f86c73ddc0c3e87db32cebc89aceb3ec763ab",
+          "recorded_at": "2026-11-29T21:03:02Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "title": "The admitted-source (#5055) and clause-text refusals are unchanged.",
+        "status": "completed",
+        "id": "clause.4",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "287f86c73ddc0c3e87db32cebc89aceb3ec763ab",
+          "recorded_at": "2026-11-29T21:03:02Z",
+          "recorded_by": "scope:complete"
+        }
+      }
+    ],
+    "tags": [
+      "bug",
+      "agent-experience",
+      "framework-gap"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7587",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7587: fix(scope): scope:confess and scope:complete use the same acceptance sentence list"
+      }
+    ],
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (4), in order (#6333)",
+      "sentences": [
+        "`scope:confess` and `scope:complete` resolve acceptance sentences through one shared resolver.",
+        "On a brief with no stored sentence list, `scope:confess --all-unmapped` confesses the same sentences that `scope:complete` reports as unmapped.",
+        "When confess works on a computed list, it stores that list with the confessions.",
+        "The admitted-source (#5055) and clause-text refusals are unchanged."
+      ],
+      "admitted_source_sentences": [
+        "`scope:confess` and `scope:complete` resolve acceptance sentences through one shared resolver.",
+        "On a brief with no stored sentence list, `scope:confess --all-unmapped` confesses the same sentences that `scope:complete` reports as unmapped.",
+        "When confess works on a computed list, it stores that list with the confessions.",
+        "The admitted-source (#5055) and clause-text refusals are unchanged."
+      ],
+      "admitted_source_digest": "fff2e28ac2ce51348aea4ecb58ea00693bed0aa7f1f291ac103b41f0d3b3b051",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "`scope:confess` and `scope:complete` resolve acceptance sentences through one shared resolver.",
+          "artifact_path": "packages/core/src/product-first-done-gate/sentence-floor-acceptance.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "On a brief with no stored sentence list, `scope:confess --all-unmapped` confesses the same sentences that `scope:complete` reports as unmapped.",
+          "artifact_path": "packages/core/src/scope/confess.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "When confess works on a computed list, it stores that list with the confessions.",
+          "artifact_path": "packages/core/src/scope/confess.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "The admitted-source (#5055) and clause-text refusals are unchanged.",
+          "artifact_path": "packages/core/src/scope/confess.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "kind": "story",
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "file_scope": [
+          "packages/core/src/product-first-done-gate/sentence-floor-acceptance.ts",
+          "packages/core/src/product-first-done-gate/evaluate.ts",
+          "packages/core/src/scope/confess.ts",
+          "packages/core/src/scope/confess.test.ts",
+          "changelog.d/7587-confess-shared-sentence-list.md",
+          "docs/RULE-MAP.md",
+          "xbrief/evaluator-surface-disposition.json",
+          "xbrief/PROJECT-DEFINITION.xbrief.json",
+          "xbrief/.audit/spec-drift/github.issue.6683632200.json"
+        ],
+        "verify_commands": [
+          "npx vitest run packages/core/src/scope/confess.test.ts packages/core/src/product-first-done-gate/sentence-floor.test.ts"
+        ],
+        "acceptance_criteria_justification": "The issue states four acceptance criteria; ingest keeps each as one clause.",
+        "size": "small",
+        "file_scope_confidence": "medium",
+        "depends_on": [],
+        "conflict_group": "scope-confess",
+        "model_tier": "standard",
+        "expected_outputs": [
+          "scope:confess --all-unmapped on a brief with no stored sentence list confesses the sentences the floor reports unmapped and stores the list"
+        ]
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [],
+        "module_boundary": ""
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6683632200,
+        "origin": "deftai/directive#7587",
+        "id": "github.issue.6683632200"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "30905ea37515e4534deee1e37d3201d9ab56e154",
+        "prNumber": 7592,
+        "prBase": "master",
+        "mergeCommit": "287f86c73ddc0c3e87db32cebc89aceb3ec763ab",
+        "deliveryBranch": "master",
+        "deliveryCommit": "1e0751b6d8dec5887cf3047ef435883055c5aabe",
+        "verifiedAt": "2026-11-29T21:03:02Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7589
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-11-29T21:03:02Z",
+      "completedSessionId": "host:claude:v1:OWEwZDY5MDktOTZkNS00NjFiLWIzMTUtODg5ZjNlZjFkNTI0",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-11-29T21:03:02Z"
+      }
+    },
+    "id": "github.issue.6683632200",
+    "updated": "2026-11-29T21:03:02Z"
+  }
+}

@@ -1,3 +1,4 @@
+import { validateReleaseBaseBranch } from "../release/base-branch-grammar.js";
 import { runGit } from "../release/git.js";
 import { RELEASE_COMMIT_SUBJECT_PREFIX } from "./constants.js";
 import type { RollbackSeams } from "./types.js";
@@ -117,7 +118,11 @@ export function gitPushBase(
   baseBranch: string,
   seams: RollbackSeams = {},
 ): [boolean, string] {
-  const result = runGit(projectRoot, ["push", "origin", baseBranch], seams);
+  const safe = validateReleaseBaseBranch(baseBranch);
+  if (!safe.ok) {
+    return [false, safe.error];
+  }
+  const result = runGit(projectRoot, ["push", "origin", "--", baseBranch], seams);
   if (result.status !== 0) {
     return [false, `git push failed: ${result.stderr.trim()}`];
   }

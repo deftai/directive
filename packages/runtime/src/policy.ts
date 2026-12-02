@@ -25,6 +25,8 @@ import {
   FIELD_VALUE_FEEDBACK,
   FIELD_VALUE_FEEDBACK_CLI_ALIAS,
   formatValueFeedbackStatusLine,
+  HOOK_ENFORCEMENT_MODES,
+  HOOK_HOST_USAGE,
   type HookHost,
   humanMergeDisclosureLine,
   inspectAllPolicies,
@@ -54,6 +56,7 @@ import {
   setCeremonyDial,
   setChangelogMode,
   setCoverageMode,
+  setHookEnforcement,
   setOnePrScopeProof,
   setPolicy,
   setRequireHumanMerge,
@@ -96,6 +99,7 @@ interface SetArgs {
     | "set-changelog-mode"
     | "set-spec-guard-enforcement"
     | "set-one-pr-scope-proof"
+    | "set-hook-enforcement"
     | "disable-host-hooks"
     | "disable-directive"
     | "enable-directive"
@@ -120,6 +124,8 @@ interface SetArgs {
   specGuardEnforcement?: SpecGuardEnforcement;
   /** #6273 onePrScopeProof target for set-one-pr-scope-proof (signed is refused later). */
   onePrScopeProof?: string;
+  /** #7745 hookEnforcement target for set-hook-enforcement. */
+  hookEnforcement?: string;
   /** #4375 audited setter for valueFeedback.upstreamPrompt. */
   upstreamPrompt?: boolean;
   error?: string;
@@ -278,6 +284,72 @@ function parseSetOnePrScopeProof(argv: string[]): SetArgs {
   };
 }
 
+const HOOK_ENFORCEMENT_EXPECTED = `expected one of ${HOOK_ENFORCEMENT_MODES.join("|")}`;
+
+function parseHookEnforcementValue(v: string): string | { error: string } {
+  if (!(HOOK_ENFORCEMENT_MODES as readonly string[]).includes(v)) {
+    return { error: `argument --set: ${HOOK_ENFORCEMENT_EXPECTED}, got ${JSON.stringify(v)}` };
+  }
+  return v;
+}
+
+/** Parse `policy set-hook-enforcement -- --set advisory|strict --confirm` (#7745). */
+function parseSetHookEnforcement(argv: string[]): SetArgs {
+  let confirm = false;
+  let actor = policyColonInvocation("set-hook-enforcement");
+  let note = "";
+  let projectRoot = ".";
+  let hookEnforcement: string | undefined;
+  for (let i = 1; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === "--confirm") {
+      confirm = true;
+    } else if (
+      arg === "--actor" ||
+      arg === "--note" ||
+      arg === "--project-root" ||
+      arg === "--set"
+    ) {
+      const v = argv[i + 1];
+      if (v === undefined) return makeSetError(`argument ${arg}: expected one argument`);
+      i += 1;
+      if (arg === "--actor") actor = v;
+      else if (arg === "--note") note = v;
+      else if (arg === "--project-root") projectRoot = v;
+      else {
+        const parsed = parseHookEnforcementValue(v);
+        if (typeof parsed !== "string") return makeSetError(parsed.error);
+        hookEnforcement = parsed;
+      }
+    } else if (arg?.startsWith("--actor=")) {
+      actor = arg.slice("--actor=".length);
+    } else if (arg?.startsWith("--note=")) {
+      note = arg.slice("--note=".length);
+    } else if (arg?.startsWith("--project-root=")) {
+      projectRoot = arg.slice("--project-root=".length);
+    } else if (arg?.startsWith("--set=")) {
+      const parsed = parseHookEnforcementValue(arg.slice("--set=".length));
+      if (typeof parsed !== "string") return makeSetError(parsed.error);
+      hookEnforcement = parsed;
+    } else if (arg === "--") {
+      // pass-through separator
+    } else {
+      return makeSetError(`unrecognized argument: ${arg}`);
+    }
+  }
+  return {
+    cmd: "set-hook-enforcement",
+    confirm,
+    actor,
+    note,
+    projectRoot,
+    format: "text",
+    changedOnly: false,
+    field: null,
+    hookEnforcement,
+  };
+}
+
 /** Parse `policy set-changelog-mode` argv (#6314); mode values are validated in core. */
 function parseSetChangelogModeArgs(argv: string[]): SetArgs {
   let confirm = false;
@@ -328,7 +400,7 @@ function parseSetChangelogModeArgs(argv: string[]): SetArgs {
 export function parseArgs(argv: string[]): SetArgs {
   if (argv.length === 0) {
     const usage =
-      "usage: policy [show|enforce-branches|allow-direct-commits|allow-destructive-gh-verbs|enforce-destructive-gh-verbs|allow-bot-merge|enable-value-feedback|clear-value-feedback|set-ceremony-dial|set-coverage-mode|set-changelog-mode|set-spec-guard-enforcement|set-one-pr-scope-proof|disable-host-hooks|disable-directive|enable-directive|resolve] ...";
+      "usage: policy [show|enforce-branches|allow-direct-commits|allow-destructive-gh-verbs|enforce-destructive-gh-verbs|allow-bot-merge|enable-value-feedback|clear-value-feedback|set-ceremony-dial|set-coverage-mode|set-changelog-mode|set-spec-guard-enforcement|set-one-pr-scope-proof|set-hook-enforcement|disable-host-hooks|disable-directive|enable-directive|resolve] ...";
     return makeSetError(usage);
   }
 
@@ -474,6 +546,9 @@ export function parseArgs(argv: string[]): SetArgs {
   }
   if (cmd === "set-one-pr-scope-proof") {
     return parseSetOnePrScopeProof(argv);
+  }
+  if (cmd === "set-hook-enforcement") {
+    return parseSetHookEnforcement(argv);
   }
   if (cmd === "show") {
     const show = parseShowArgs(argv.slice(1));
@@ -622,14 +697,14 @@ export function parseArgs(argv: string[]): SetArgs {
         const v = argv[i + 1];
         const parsedHost = parseHookHost(v);
         if (parsedHost === null) {
-          return makeSetError("argument --host: expected claude|cursor|grok|codex");
+          return makeSetError(`argument --host: expected ${HOOK_HOST_USAGE}`);
         }
         host = parsedHost;
         i += 1;
       } else if (cmd === "disable-host-hooks" && arg?.startsWith("--host=")) {
         const parsedHost = parseHookHost(arg.slice("--host=".length));
         if (parsedHost === null) {
-          return makeSetError("argument --host: expected claude|cursor|grok|codex");
+          return makeSetError(`argument --host: expected ${HOOK_HOST_USAGE}`);
         }
         host = parsedHost;
       } else if (arg === "--") {
@@ -638,7 +713,7 @@ export function parseArgs(argv: string[]): SetArgs {
       }
     }
     if (cmd === "disable-host-hooks" && host === undefined) {
-      return makeSetError("disable-host-hooks requires --host claude|cursor|grok|codex");
+      return makeSetError(`disable-host-hooks requires --host ${HOOK_HOST_USAGE}`);
     }
     return {
       cmd,
@@ -753,7 +828,7 @@ function runEnableValueFeedback(args: SetArgs): number {
 function runDisableHostHooks(args: SetArgs): number {
   const host = args.host;
   if (host === undefined) {
-    process.stderr.write("policy: disable-host-hooks requires --host claude|cursor|grok|codex\n");
+    process.stderr.write(`policy: disable-host-hooks requires --host ${HOOK_HOST_USAGE}\n`);
     return 2;
   }
   const result = disableHostHooks(pathResolve(args.projectRoot), {
@@ -1002,6 +1077,9 @@ export function run(argv: string[]): number {
   if (args.cmd === "set-one-pr-scope-proof") {
     return runSetOnePrScopeProof(args);
   }
+  if (args.cmd === "set-hook-enforcement") {
+    return runSetHookEnforcement(args);
+  }
   if (args.cmd === "disable-directive") {
     return runDisableDirective(args);
   }
@@ -1046,6 +1124,28 @@ function runSetOnePrScopeProof(args: SetArgs): number {
   }
   const result = setOnePrScopeProof(root, {
     level: args.onePrScopeProof,
+    confirm: args.confirm,
+    actor: args.actor,
+    note: args.note,
+  });
+  process.stdout.write(result.stdout);
+  return result.exitCode;
+}
+
+/** Persist plan.policy.hookEnforcement (#7745). */
+function runSetHookEnforcement(args: SetArgs): number {
+  const root = pathResolve(args.projectRoot);
+  if (args.hookEnforcement === undefined) {
+    process.stdout.write(
+      "usage: policy set-hook-enforcement -- --set advisory|strict [--confirm] [--project-root PATH]\n" +
+        "  advisory (consumer default): irreversible safety rails stay fail-closed; process and " +
+        "ceremony gates advise without hard-blocking. strict: all PreToolUse gates fail-closed.\n" +
+        `  Inspect: ${policyColonInvocation("show", " --field=hookEnforcement")}\n`,
+    );
+    return 1;
+  }
+  const result = setHookEnforcement(root, {
+    mode: args.hookEnforcement,
     confirm: args.confirm,
     actor: args.actor,
     note: args.note,

@@ -817,4 +817,21 @@ describe("test_swarm_skill", () => {
     expect(text).toContain("deft pr:watch");
     expect(text).toContain("task deft:pr:watch");
   });
+
+  it("names the Antigravity babysit path in the agy host row (#7547)", () => {
+    const text = readSwarmSkillSurface();
+    expect(text).toContain("babysitting is Approach 3 after a person's yes");
+    expect(text).toContain("merge-path owner on another host");
+    expect(text).toContain("review-monitor:release");
+  });
+
+  it("describes the agy helper path and its delivery in the agy host row (#7610)", () => {
+    const text = readSwarmSkillSurface();
+    expect(text).toContain("`deft agy:admit-story`");
+    expect(text).toContain("first `session:start` claims exactly one admitted story");
+    expect(text).toContain("renames its generated `subagent-...` branch to the story branch");
+    expect(text).toContain("`-M` is denied");
+    expect(text).toContain("opens the PR with `deft-story: N`");
+    expect(text).toContain("Each helper adds a git worktree to the repo's count");
+  });
 });
