@@ -40,10 +40,10 @@ Configured project + bare `install` without `--repair` → exit 2 naming repair 
 - **No** `.deft/core` content copy on the OVPR path.
 
 
-## Host agent hooks (v261118 / v261130)
+## Host agent hooks (v261118 / v261130 / v261202)
 
 ```text
-Host (Grok / Claude / Cursor / Codex / agy)
+Host (Grok / Claude / Cursor / Codex / agy / Pi via thin .pi/extensions/deft-directive.js spawner)
   → node <host-deposit>/deft-hook.mjs --host … --event …
        → entry guards: disable flag → missing pin (project install message; a person runs it, nothing is let through) → else
        → load node_modules/@deftai/directive-runtime/dist/hook-bin.js
@@ -52,6 +52,7 @@ Host (Grok / Claude / Cursor / Codex / agy)
 ```
 
 - The `.mjs` outer is deposited and committed; it must run with Node only (no shell `.sh`).
+- **(v261202, #7753 / #7771)** For Pi (`@earendil-works/pi-coding-agent` >= 1.7.0), Directive commits `.pi/extensions/deft-directive.js` alongside `.pi/deft-hook.mjs` (both recorded in `.deft/GENERATION.json`). The extension resolves the nearest Git checkout top (`v261119` locator rule), spawns `node <checkout-top>/.pi/deft-hook.mjs --host pi --event <E>` without a shell (`shell: false`), fails closed on spawn error/timeout/non-zero/unparseable stdout, deep-freezes `event.input` on allow, holds zero policy, and duplicates zero AC9.12 guards. `directive doctor` remains strictly read-only (AC8.8 / AC9.10; no `doctor --fix` writes; `directive install --repair` for wiring; project PM install for missing pin).
 - Pin product logic stays in `node_modules` (one version). Do not copy full `hook-bin` into `.deft/` or `.agents/`.
 - Git hooks use the deposited `.githooks` helper (Git provides `sh` on Windows); that is a different runner from Grok's no-shell host exec.
 - AC8.6 automatic setup when the pin is present but readiness is stale is unchanged.

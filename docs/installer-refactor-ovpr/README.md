@@ -6,7 +6,7 @@ Durable in-repo home for the #5490 / #5514 installer redesign that replaced the 
 
 | File | Kind | Use |
 | --- | --- | --- |
-| [install-ovpr-requirements.md](./install-ovpr-requirements.md) | **Active (normative)** | Full product requirements / ACs. Includes revisions **v261119** (hook locator from any subfolder or worktree; payload root is the Git checkout top), **v261118** (old projects keep working; one recovery table; `.prettierignore` hook line; named per-checkout ignore lines; `.deft/core` edit list; `deft-hook` blocking response; launcher entry order; old-repo message) and **v261027** (entry guards + host `.mjs` outer). Prefer this when changing install/upgrade/uninstall/repair/doctor/hook-deposit behavior. |
+| [install-ovpr-requirements.md](./install-ovpr-requirements.md) | **Active (normative)** | Full product requirements / ACs. Includes revisions **v261202** (Pi `ovpr-d-002` RC adding `pi` to AC9.1 via thin `.pi/extensions/deft-directive.js` -> `.pi/deft-hook.mjs` while preserving AC8.8/AC9.10 read-only doctor), **v261130** (stable `deft-hook.mjs` + forwarders), **v261119** (hook locator from any subfolder or worktree; payload root is the Git checkout top), **v261118** (old projects keep working; one recovery table; `.prettierignore` hook line; named per-checkout ignore lines; `.deft/core` edit list; `deft-hook` blocking response; launcher entry order; old-repo message) and **v261027** (entry guards + host `.mjs` outer). Prefer this when changing install/upgrade/uninstall/repair/doctor/hook-deposit behavior. |
 | [install-ovpr-architecture.md](./install-ovpr-architecture.md) | **Active (normative)** | Compact architecture map (packages, contract, setup/migrate, self-host, host-hook outer). |
 | [LLM-CONTEXT.md](./LLM-CONTEXT.md) | **Harness primer (not ACs)** | AI-audience OVPR context: ownership boundary (polfer install vs Scott dispatcher), verb matrix, entry guards / `.mjs` outer, Dependabot+AC8.6, anti-rathole. Read before triage/plan/feature work that intersects install. |
 | [install-ovpr-problem-ledger-2026-10-23.md](./install-ovpr-problem-ledger-2026-10-23.md) | **Decision record only** | Sealed 2026-10-23 FINALs for Problems 1–33 and ticket map. **Not requirements.** Points at requirements/architecture as SoT. |
@@ -23,6 +23,10 @@ Durable in-repo home for the #5490 / #5514 installer redesign that replaced the 
 6. **Day-to-day consumer docs:** root `README.md`, `content/UPGRADING.md`, `docs/RELEASING.md`.
 
 On conflict: **requirements win** for installer semantics; architecture explains shape; `LLM-CONTEXT.md`, the problem ledger, and implementation-strategy history never relax an AC.
+
+### v261202 (2026-12-02)
+
+Operator amendment (`ovpr-d-002` RC, #7753 / #7771): adds `pi` (`@earendil-works/pi-coding-agent` >= 1.7.0) to AC9.1 via a committed thin extension spawner `.pi/extensions/deft-directive.js` invoking `node <checkout-top>/.pi/deft-hook.mjs --host pi --event <E>` without a shell (`shell: false`), applying the `v261119` nearest-`.git` checkout-top locator rule to extension cwd selection, failing closed on spawn error, timeout, non-zero exit, missing outer, or unparseable stdout, deep-freezing `event.input` on allow, and holding zero policy and zero duplicated AC9.12 guards. Explicitly preserves AC8.8/AC9.10 read-only `doctor` (no `doctor --fix` writes; `directive install --repair` restores damaged wiring; project PM install restores a missing/mismatched pin).
 
 ### v261130 (2026-11-30)
 
