@@ -28,9 +28,11 @@ import {
 } from "../policy/agent-memory-grant.js";
 import { defaultGitRunner, type GitRunner } from "../session/git.js";
 import {
+  type AgentMemoryLocation,
   hasMarkdownLeafNames,
   matchAgentMemoryFolder,
   OUTSIDE_EVERY_CHECKOUT_AGENT_MEMORY_READY_CODE,
+  verifyNoLinkBelowFolder,
 } from "./agent-memory.js";
 import { resolveHookHostIdentity } from "./classify/host-session-identity.js";
 import { isOutsideProjectRootWrite } from "./outside-project-root.js";
@@ -810,40 +812,51 @@ function excludedPathVerdict(path: string, nameRuleFrom: number, ctx: Context): 
 }
 
 /**
- * Agent-memory target check (#6413). Returns grant details when the target is
- * admitted into the outside-every-checkout class via an active human-origin
- * `agent-memory` grant for `hostFamily` in the main worktree's authz store.
+ * Agent-memory target check (#6413 / #7431). Returns grant details + location
+ * (`memory` or `notes`) when the target is admitted into the
+ * outside-every-checkout class via an active human-origin `agent-memory` grant
+ * for `hostFamily` in the main worktree's authz store.
  */
 function classifyAgentMemoryTarget(
   payloadRoot: string,
   target: string,
   ctx: Context,
   hostFamily: string,
-  getActiveGrant: () => { readonly id: string } | null,
-): { readonly grantId: string; readonly host: AgentMemoryHostFamily } | null {
+  getActiveGrant: (location: AgentMemoryLocation) => { readonly id: string } | null,
+): {
+  readonly grantId: string;
+  readonly host: AgentMemoryHostFamily;
+  readonly location: AgentMemoryLocation;
+} | null {
   if (target.trim().length === 0) return null;
   if (hasDeviceOrSharePrefix(target)) return null;
   if (!isHostAbsolute(target, ctx.platform)) return null;
   if (ctx.platform !== "win32" && target.includes("\\")) return null;
   if (target.split(/[\\/]+/).some((part) => part === ".." || part === ".")) return null;
   const typed = resolve(target);
-  const match = matchAgentMemoryFolder(typed, hostFamily, ctx.homes, {
+  const matchSeams = {
     platform: ctx.platform,
     lstat: ctx.lstat,
     realpath: ctx.realpath,
     pathInside,
-    componentCount: (p) => components(p).length,
+    componentCount: (p: string) => components(p).length,
     doubtfulComponent,
-  });
+  };
+  const match = matchAgentMemoryFolder(typed, hostFamily, ctx.homes, matchSeams);
   if (match === null) return null;
-  const grant = getActiveGrant();
+  const grant = getActiveGrant(match.location);
   if (grant === null) return null;
+  if (match.location === "notes" && !verifyNoLinkBelowFolder(typed, match, matchSeams)) {
+    return null;
+  }
   const physical = buildPhysical(typed, ctx);
   if ("error" in physical) return null;
   if (!strictlyInside(typed, [match.folderTyped], ctx.platform)) return null;
   if (!strictlyInside(physical.path, [match.folderPhysical], ctx.platform)) return null;
   if (physical.leaf?.isDirectory()) return null;
-  if (!hasMarkdownLeafNames(typed, physical.path, ctx.platform)) return null;
+  if (match.location === "memory" && !hasMarkdownLeafNames(typed, physical.path, ctx.platform)) {
+    return null;
+  }
   if (physical.leaf !== null && !physical.leaf.isDirectory() && physical.leaf.nlink > 1) {
     return null;
   }
@@ -853,10 +866,10 @@ function classifyAgentMemoryTarget(
   if (walkVerdict(dirname(typed), ctx) !== null) return null;
   if (walkVerdict(physical.deepestDir, ctx) !== null) return null;
   if (gitVerdict(physical.deepestDir, ctx) !== null) return null;
-  return { grantId: grant.id, host: match.host };
+  return { grantId: grant.id, host: match.host, location: match.location };
 }
 
-/** Combined verdict for a mutation's target set (#6376 / #6413). */
+/** Combined verdict for a mutation's target set (#6376 / #6413 / #7431). */
 export type OutsideEveryCheckoutTargetsVerdict =
   | { readonly inClass: true; readonly kind: "standard" }
   | {
@@ -864,12 +877,13 @@ export type OutsideEveryCheckoutTargetsVerdict =
       readonly kind: "agent-memory";
       readonly grantId: string;
       readonly host: AgentMemoryHostFamily;
+      readonly location: AgentMemoryLocation;
     }
   | { readonly inClass: false };
 
 /**
  * Evaluate a mutation's target set against the outside-every-checkout class
- * (#6376 / #6413). Every target must be in the class (combining rule). Never throws.
+ * (#6376 / #6413 / #7431). Every target must be in the class (combining rule). Never throws.
  */
 export function classifyOutsideEveryCheckoutTargets(
   payloadRoot: string,
@@ -883,26 +897,27 @@ export function classifyOutsideEveryCheckoutTargets(
     if ("error" in ctx) return { inClass: false };
     const agy = seams.agyConversation ?? null;
     const hostFamily = seams.host;
-    let grantLookupDone = false;
-    let cachedGrant: { readonly id: string } | null = null;
-    const getActiveGrant = (): { readonly id: string } | null => {
-      if (!grantLookupDone) {
-        grantLookupDone = true;
-        cachedGrant =
+    const grantCache = new Map<AgentMemoryLocation, { readonly id: string } | null>();
+    const getActiveGrant = (location: AgentMemoryLocation): { readonly id: string } | null => {
+      if (!grantCache.has(location)) {
+        const found =
           hostFamily === undefined
             ? null
             : findActiveAgentMemoryGrant(payloadRoot, hostFamily, {
                 realpath: ctx.realpath,
                 runGit: ctx.runGit,
                 now: seams.now,
+                location,
               });
+        grantCache.set(location, found);
       }
-      return cachedGrant;
+      return grantCache.get(location) ?? null;
     };
 
     let agentMemoryAdmission: {
       readonly grantId: string;
       readonly host: AgentMemoryHostFamily;
+      readonly location: AgentMemoryLocation;
     } | null = null;
 
     for (const target of targets) {
@@ -928,6 +943,7 @@ export function classifyOutsideEveryCheckoutTargets(
         kind: "agent-memory",
         grantId: agentMemoryAdmission.grantId,
         host: agentMemoryAdmission.host,
+        location: agentMemoryAdmission.location,
       };
     }
     return { inClass: true, kind: "standard" };

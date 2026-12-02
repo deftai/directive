@@ -213,6 +213,42 @@ the grant id. Accepted design: [#6413, lean 7207814406](https://github.com/defta
    memory folder's own path and reading every component below it). Class rule 2 (configuration
    area) is the one rule this location replaces. The class combining rule applies: every target of
    the mutation must be in the class. Any failed condition leaves the target judged as today.
+
+### Side-session notes folder admission (#7431)
+
+The same `agent-memory` grant template (`deft authz:grant --template agent-memory --target claude --confirm`)
+also admits a second `claude` host-owned location on **Windows only**. Accepted design:
+[#7431, lean 7209548580](https://github.com/deftai/directive/issues/7431#issuecomment-7209548580).
+
+1. **Consent & grant version marker.** No new template, command, or store is added. The mint
+   description and typed confirmation name both locations (the `memory` folder accepting `.md`
+   files only, and the `notes` folder accepting every file type across every side session of the
+   host). Grants minted with notes support carry the `agent-memory:notes:<host>` surface marker;
+   a grant minted from a release without that marker is never read for `notes`.
+2. **Windows-only notes layout.** `<home>\AppData\Roaming\Claude\side-session-notes\<one component>`,
+   where `<home>` is a home directory as in class rule 1 and `<one component>` is any single path
+   component. `APPDATA` and other environment variables are never read for this layout. The host
+   family comes from the dispatcher's `host` input only. Files elsewhere under
+   `<home>\AppData\Roaming\Claude` (such as `claude_desktop_config.json`) or directly inside
+   `side-session-notes\` without a `<one component>` folder are never admitted.
+3. **No link anywhere.** Every existing path component from `<home>` down through the notes
+   folder, every existing subfolder below it, and the target file itself must be a real directory
+   or (for the target) a regular file — never a symbolic link, junction, or other reparse point.
+4. **Per-call checks & outcome.** Any file name/extension is admitted (e.g. `.md`, `.patch`,
+   `.ps1`). Both typed and physical paths must stay strictly inside that notes folder, an existing
+   target must have one hard link (`nlink <= 1`), and both paths must pass class rules 3, 4, and 5
+   with the `#6413` item-5 `deft`/`directive` prefix-skip (skipping the notes folder's own path
+   components and checking every component below it). Every target of the mutation must be in the
+   class. The allow carries the grant id and `location: "notes"`; all upstream gates (kill switch,
+   host read-only mode, planning-choice store check, protected-store authz, runtime authority,
+   mutation intent ceiling) continue to run.
+5. **Guarantee, measured host behaviour, and limits.** On the measured Claude Desktop host version
+   (marker A1), the host uses `side-session-notes\<session>` strictly as session scratch: it
+   creates, lists, and deletes session folders and reads no file inside them, so no admitted target
+   is host configuration, a credential, or a Directive file. If a future host version begins
+   reading files from `side-session-notes`, removing this layout is a code change. A symlink or
+   junction placed elsewhere that points into a notes folder is outside this guarantee (same limit
+   as `#6413`).
 5. **Guarantee and limits.** For each admitted target, both the named path and the resolved path
    are a `.md` file inside one link-free memory folder of the exact host layout, with one hard link
    on an existing file, and neither path is host configuration (such as `<home>/.claude/settings.json`

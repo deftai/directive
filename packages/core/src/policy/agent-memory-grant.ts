@@ -27,6 +27,15 @@ export const AGENT_MEMORY_TEMPLATE_NAME = "agent-memory" as const;
 export const AGENT_MEMORY_SURFACE_PREFIX = "agent-memory:host:" as const;
 
 /**
+ * Surface prefix marking that an `agent-memory` grant was minted from a release
+ * that covers the host's side-session notes folder (#7431 item 1). Grants minted
+ * without this marker are never read for `notes`.
+ */
+export const AGENT_MEMORY_NOTES_SURFACE_PREFIX = "agent-memory:notes:" as const;
+
+export type AgentMemoryGrantLocation = "memory" | "notes";
+
+/**
  * Closed table of host families supported by the `agent-memory` grant template
  * (#6413 item 3). Adding a host family is a code change.
  */
@@ -52,14 +61,21 @@ export function agentMemoryHostSurface(host: AgentMemoryHostFamily): string {
   return `${AGENT_MEMORY_SURFACE_PREFIX}${host}`;
 }
 
-/** Human-readable scope summary printed on mint and confirmation. */
+/** Canonical grant surface token proving the grant covers side-session notes (#7431). */
+export function agentMemoryNotesSurface(host: AgentMemoryHostFamily): string {
+  return `${AGENT_MEMORY_NOTES_SURFACE_PREFIX}${host}`;
+}
+
+/** Human-readable scope summary printed on mint and confirmation (#6413 / #7431). */
 export function agentMemoryMintDescription(host: AgentMemoryHostFamily): string {
   switch (host) {
     case "claude":
       return (
-        "Admit direct Write/Edit of .md files inside any " +
-        "<home>/.claude/projects/<project>/memory folder (with no symlinks/junctions on the " +
-        "folder path) into the outside-every-checkout class for claude hook calls. " +
+        "Admit direct Write/Edit for claude hook calls into two host-owned locations " +
+        "(with no symlinks/junctions anywhere on the path): " +
+        "(1) memory folder <home>/.claude/projects/<project>/memory (.md files only), and " +
+        "(2) Windows side-session notes folder <home>\\AppData\\Roaming\\Claude\\side-session-notes\\<session> " +
+        "(every file type; covers the notes folder of every side session of the host). " +
         "Covers the main checkout and every linked worktree when minted in the main checkout; " +
         "no expiry, not consumed on write, revocable via deft authz:revoke."
       );
@@ -147,7 +163,7 @@ export function mintAgentMemoryGrant(input: MintAgentMemoryGrantInput): MintAgen
     projectRoot: storeRoot,
     actor: input.actor && input.actor.trim().length > 0 ? input.actor.trim() : "operator",
     operations: ["edit"],
-    surfaces: [agentMemoryHostSurface(host)],
+    surfaces: [agentMemoryHostSurface(host), agentMemoryNotesSurface(host)],
     singleUse: false,
     expiresAt: null,
     issueIds: [],
@@ -162,13 +178,17 @@ export function mintAgentMemoryGrant(input: MintAgentMemoryGrantInput): MintAgen
 
 export interface FindActiveAgentMemoryGrantSeams extends PhysicalMainWorktreeSeams {
   readonly now?: Date;
+  /** Location being admitted (`memory` or `notes`); `notes` requires the notes surface marker (#7431). */
+  readonly location?: AgentMemoryGrantLocation;
 }
 
 /**
  * Look up an active human-origin `agent-memory` grant for `hostFamily` in the
- * payload repository's main worktree authz store (#6413 item 2).
+ * payload repository's main worktree authz store (#6413 item 2 / #7431 item 1).
  * Honours existing active-grant rules (human origin, not revoked, UAT pin
- * honoured, not expired). Any failure or doubt returns null.
+ * honoured, not expired). For `notes`, requires the notes surface marker so a
+ * grant minted from a release without notes support is never read for `notes`.
+ * Any failure or doubt returns null.
  */
 export function findActiveAgentMemoryGrant(
   payloadRoot: string,
@@ -180,13 +200,15 @@ export function findActiveAgentMemoryGrant(
   const mainRoot = resolvePhysicalMainWorktreeRoot(payloadRoot, seams);
   if (mainRoot === null) return null;
   const expectedSurface = agentMemoryHostSurface(host);
+  const needsNotesSurface = seams.location === "notes";
+  const expectedNotesSurface = agentMemoryNotesSurface(host);
   try {
     const active = listActiveHumanGrants(mainRoot, undefined, seams.now ?? new Date());
     for (const grant of active) {
       if (!isHumanOrigin(grant.origin)) continue;
-      if (grant.scope.surfaces.includes(expectedSurface)) {
-        return grant;
-      }
+      if (!grant.scope.surfaces.includes(expectedSurface)) continue;
+      if (needsNotesSurface && !grant.scope.surfaces.includes(expectedNotesSurface)) continue;
+      return grant;
     }
     return null;
   } catch {
