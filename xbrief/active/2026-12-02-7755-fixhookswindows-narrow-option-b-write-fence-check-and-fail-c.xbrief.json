@@ -1,0 +1,548 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7755",
+    "updated": "2026-12-02T12:20:44Z"
+  },
+  "plan": {
+    "title": "fix(hooks,windows): narrow Option B write-fence check and fail closed on links/unreadable (#7354 follow-up)",
+    "status": "running",
+    "narratives": {
+      "Description": "fix(hooks,windows): narrow Option B write-fence check and fail closed on links/unreadable (#7354 follow-up)",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7755",
+      "Overview": "\n\n1. Replace `canonicalPathIdentity` in `loadStoryWriteFenceFromMergeBase` (`packages/core/src/policy/write-fence.ts`) with a fence-only Windows verifier (never reusing escape-only `assertDepositContained`/`assertProjectionContained`) anchored on an explicit trust boundary: (a) when `root` and `abs` share an exact accepted-root prefix (matching case-sensitively on disk so case-distinct NTFS sibling roots `Foo` and `foo` never collide, preserving matching-spelling junction checkouts per `F7(e)`), keep the accepted root as given and `lstat`-walk every segment below `root` refusing any symlink/junction segment; (b) when spellings differ, walk both `root` and `abs` segment-by-segment from the volume or UNC share root using `lstat`, refusing any symlink/junction/reparse segment before checking exact on-disk name via `readdir`, then unique case-insensitive on-disk name (refusing ambiguity), then 8.3 (`~<digit>`) single-segment native expansion verified to remain inside the same verified parent; refuse anything else.\n2. Enforce strict three-way fail-closed outcomes on the Windows fence check (and drop the raw-relative fallback for absolute `scopePath`): (a) verified in-root match → `canonRel`; (b) both sides verified non-link with every existing segment (leaf included) verified via `lstat` as non-link (allowing only verified clean `ENOENT` for missing segments) and genuinely outside root → inactive fence; (c) anything else — dangling symlink/junction (where `realpath` returns `ENOENT` while `lstat` still sees the link), `ENOTDIR`, `ELOOP`, `EACCES`/`EPERM`, `null`, unknown error codes, ambiguous case, or link hit → `unreadableFence(scopePath, detail)` with actionable spelling-match guidance, never reaching the inactive fence.\n3. Add an injectable options seam `{ platform, lstat, readdir, realpath }` to `loadStoryWriteFenceFromMergeBase` so `(c)`, `(g)`, `(h)`, and an explicit `platform: \"linux\"` POSIX byte-identity test run cleanly off Windows.\n4. Update `memoizeGitRunner` (`packages/core/src/session/git.ts:223-226`) on `win32` to key via the narrow F1 helper and bypass both cache lookup/insertion and coalesced-probe state whenever identity cannot be verified or encounters a link (withdrawing `#7354` junction coalescing; keeping 8.3↔long coalescing only on junction-free paths; noting `win32PhysicalRelative` and other non-fence `canonicalPathIdentity` callers out of scope); update `git.ts:272-274` to restore the `#4023` no-follow fence doc invariant and explain why fence policy intentionally differs from `#4023` below-root helpers.\n5. Rewrite `dispatcher-write-gate.test.ts:316-342` to deny junction-spelled `scopePath` (dropping junction memo coalescing), add tests `(a)`–`(h)` including the outside-junction-to-subpath brief-remap fixture in `(g)`, lexically-nested-link and case-distinct-root loader tests (`C1`), dangling-link and `ENOTDIR`/`ELOOP` `unreadableFence` tests, end-to-end `decideHook` denial assertions under a live `mergeGateSignals` seam on `(c)` and `(g)` (`runtime-policy-deny-path`), skip `(h)` where per-directory case sensitivity is unsupported, optionally align `dispatcher.ts` root-note `===` compares (`L1804`, `L3310`, `L6042`, re-checked at PR base), and include a PR security read pinned to head SHA plus an explicit PR/doc note stating this is a hook-time policy check (not an OS sandbox; links created after the check are not covered).\n\n## Acceptance Criteria\n\n\n- On `win32`, `loadStoryWriteFenceFromMergeBase` enforces the accepted-root + below-root no-link walk for matching root spellings (`F7(e)`, keeping case-distinct NTFS sibling roots `Foo`/`foo` distinct and rejecting lexically nested links) and the volume/UNC-root narrow F1 segment walk for mismatched spellings; anything other than a verified match or verified non-link clean-`ENOENT` genuinely-outside path (including dangling links, junctions/symlinks, `ENOTDIR`, `ELOOP`, `null`, or unknown errors) returns `unreadableFence`, never an active `fileScope` or inactive fence.\n- `memoizeGitRunner` on `win32` never coalesces through junctions and bypasses memo lookup/insertion/coalesced-probe when narrow F1 identity is unverified or hits a link; `git.ts:272-274` restores the no-follow fence invariant and documents the boundary vs `#4023` below-root helpers; non-fence `canonicalPathIdentity` / `win32PhysicalRelative` callers are left unchanged and documented out of scope.\n- Injectable `{ platform, lstat, readdir, realpath }` seam covers `(c)`, `(g)` (including subpath remap and live `mergeGateSignals` `decideHook` `runtime-policy-deny-path` deny), `(h)` (skipped on OS/FS without per-directory case sensitivity), dangling-link / `ENOTDIR` / `ELOOP` fail-closed tests, and an explicit `platform: \"linux\"` POSIX byte-identity test; all Windows tests `(a)`–`(h)` pass on Windows CI.\n- PR carries a head-SHA-pinned security read over `write-fence.ts` and `git.ts` plus an explicit hook-time-policy-check (not OS sandbox / post-check link creation) note; optional F9 root-note `===` compares are re-checked against PR base (`dispatcher.ts` `L1804`/`L3310`/`L6042`).\n\r\n\n",
+      "Labels": "bug, security, runtime-portability, design-critique:ingest-ready"
+    },
+    "items": [
+      {
+        "title": "Replace `canonicalPathIdentity` in `loadStoryWriteFenceFromMergeBase` (`packages/core/src/policy/write-fence.ts`) with a fence-only Windows verifier (never reusing escape-only `assertDepositContained`/`assertProjectionContained`) anchored on an explicit trust boundary: (a) when `root` and `abs` share an exact accepted-root prefix (matching case-sensitively on disk so case-distinct NTFS sibling roots `Foo` and `foo` never collide, preserving matching-spelling junction checkouts per `F7(e)`), keep the accepted root as given and `lstat`-walk every segment below `root` refusing any symlink/junction segment; (b) when spellings differ, walk both `root` and `abs` segment-by-segment from the volume or UNC share root using `lstat`, refusing any symlink/junction/reparse segment before checking exact on-disk name via `readdir`, then unique case-insensitive on-disk name (refusing ambiguity), then 8.3 (`~<digit>`) single-segment native expansion verified to remain inside the same verified parent; refuse anything else.",
+        "status": "proposed",
+        "id": "clause.1"
+      },
+      {
+        "title": "Enforce strict three-way fail-closed outcomes on the Windows fence check (and drop the raw-relative fallback for absolute `scopePath`): (a) verified in-root match → `canonRel`; (b) both sides verified non-link with every existing segment (leaf included) verified via `lstat` as non-link (allowing only verified clean `ENOENT` for missing segments) and genuinely outside root → inactive fence; (c) anything else — dangling symlink/junction (where `realpath` returns `ENOENT` while `lstat` still sees the link), `ENOTDIR`, `ELOOP`, `EACCES`/`EPERM`, `null`, unknown error codes, ambiguous case, or link hit → `unreadableFence(scopePath, detail)` with actionable spelling-match guidance, never reaching the inactive fence.",
+        "status": "proposed",
+        "id": "clause.2"
+      },
+      {
+        "title": "Add an injectable options seam `{ platform, lstat, readdir, realpath }` to `loadStoryWriteFenceFromMergeBase` so `(c)`, `(g)`, `(h)`, and an explicit `platform: \"linux\"` POSIX byte-identity test run cleanly off Windows.",
+        "status": "proposed",
+        "id": "clause.3"
+      },
+      {
+        "title": "Update `memoizeGitRunner` (`packages/core/src/session/git.ts:223-226`) on `win32` to key via the narrow F1 helper and bypass both cache lookup/insertion and coalesced-probe state whenever identity cannot be verified or encounters a link (withdrawing `#7354` junction coalescing; keeping 8.3↔long coalescing only on junction-free paths; noting `win32PhysicalRelative` and other non-fence `canonicalPathIdentity` callers out of scope); update `git.ts:272-274` to restore the `#4023` no-follow fence doc invariant and explain why fence policy intentionally differs from `#4023` below-root helpers.",
+        "status": "proposed",
+        "id": "clause.4"
+      },
+      {
+        "title": "Rewrite `dispatcher-write-gate.test.ts:316-342` to deny junction-spelled `scopePath` (dropping junction memo coalescing), add tests `(a)`–`(h)` including the outside-junction-to-subpath brief-remap fixture in `(g)`, lexically-nested-link and case-distinct-root loader tests (`C1`), dangling-link and `ENOTDIR`/`ELOOP` `unreadableFence` tests, end-to-end `decideHook` denial assertions under a live `mergeGateSignals` seam on `(c)` and `(g)` (`runtime-policy-deny-path`), skip `(h)` where per-directory case sensitivity is unsupported, optionally align `dispatcher.ts` root-note `===` compares (`L1804`, `L3310`, `L6042`, re-checked at PR base), and include a PR security read pinned to head SHA plus an explicit PR/doc note stating this is a hook-time policy check (not an OS sandbox; links created after the check are not covered).",
+        "status": "proposed",
+        "id": "clause.5"
+      },
+      {
+        "title": "On `win32`, `loadStoryWriteFenceFromMergeBase` enforces the accepted-root + below-root no-link walk for matching root spellings (`F7(e)`, keeping case-distinct NTFS sibling roots `Foo`/`foo` distinct and rejecting lexically nested links) and the volume/UNC-root narrow F1 segment walk for mismatched spellings; anything other than a verified match or verified non-link clean-`ENOENT` genuinely-outside path (including dangling links, junctions/symlinks, `ENOTDIR`, `ELOOP`, `null`, or unknown errors) returns `unreadableFence`, never an active `fileScope` or inactive fence.",
+        "status": "proposed",
+        "id": "clause.6"
+      },
+      {
+        "title": "`memoizeGitRunner` on `win32` never coalesces through junctions and bypasses memo lookup/insertion/coalesced-probe when narrow F1 identity is unverified or hits a link; `git.ts:272-274` restores the no-follow fence invariant and documents the boundary vs `#4023` below-root helpers; non-fence `canonicalPathIdentity` / `win32PhysicalRelative` callers are left unchanged and documented out of scope.",
+        "status": "proposed",
+        "id": "clause.7"
+      },
+      {
+        "title": "Injectable `{ platform, lstat, readdir, realpath }` seam covers `(c)`, `(g)` (including subpath remap and live `mergeGateSignals` `decideHook` `runtime-policy-deny-path` deny), `(h)` (skipped on OS/FS without per-directory case sensitivity), dangling-link / `ENOTDIR` / `ELOOP` fail-closed tests, and an explicit `platform: \"linux\"` POSIX byte-identity test; all Windows tests `(a)`–`(h)` pass on Windows CI.",
+        "status": "proposed",
+        "id": "clause.8"
+      },
+      {
+        "title": "PR carries a head-SHA-pinned security read over `write-fence.ts` and `git.ts` plus an explicit hook-time-policy-check (not OS sandbox / post-check link creation) note; optional F9 root-note `===` compares are re-checked against PR base (`dispatcher.ts` `L1804`/`L3310`/`L6042`).",
+        "status": "proposed",
+        "id": "clause.9"
+      }
+    ],
+    "tags": [
+      "bug",
+      "security",
+      "runtime-portability",
+      "design-critique:ingest-ready"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7755",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7755: fix(hooks,windows): narrow Option B write-fence check and fail closed on links/unreadable (#7354 follow-up)"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/7354",
+        "type": "x-xbrief/refs",
+        "title": "Issue #7354"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "{ platform, lstat, readdir, realpath }",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L7"
+        },
+        {
+          "command": "platform: \"linux\"",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L7"
+        }
+      ],
+      "swarm": {
+        "file_scope": [
+          "packages/core/src/fs/win32-fence-identity.ts",
+          "packages/core/src/fs/win32-fence-identity.test.ts",
+          "packages/core/src/fs/index.ts",
+          "packages/core/src/policy/write-fence.ts",
+          "packages/core/src/policy/write-fence.test.ts",
+          "packages/core/src/session/git.ts",
+          "packages/core/src/session/git.test.ts",
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/hooks/dispatcher-write-gate.test.ts",
+          "changelog.d/7755-win32-write-fence-fail-closed.md"
+        ],
+        "verify_commands": [
+          "pnpm exec vitest run packages/core/src/fs/win32-fence-identity.test.ts packages/core/src/policy/write-fence.test.ts packages/core/src/session/git.test.ts packages/core/src/hooks/dispatcher-write-gate.test.ts"
+        ],
+        "depends_on": [],
+        "conflict_group": "win32-write-fence",
+        "model_tier": "standard",
+        "expected_outputs": [
+          "Narrow Option B Windows fence-only verifier in packages/core/src/fs/win32-fence-identity.ts wired into write-fence.ts and memoizeGitRunner with strict 3-way fail-closed outcomes, injectable platform/lstat/readdir/realpath seam, tests (a)-(h) + live mergeGateSignals decideHook denial + Linux POSIX byte-identity test"
+        ]
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [
+          "packages/core/src/fs/win32-fence-identity.ts",
+          "packages/core/src/fs/win32-fence-identity.test.ts",
+          "packages/core/src/fs/index.ts",
+          "packages/core/src/policy/write-fence.ts",
+          "packages/core/src/policy/write-fence.test.ts",
+          "packages/core/src/session/git.ts",
+          "packages/core/src/session/git.test.ts",
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/hooks/dispatcher-write-gate.test.ts",
+          "changelog.d/7755-win32-write-fence-fail-closed.md"
+        ],
+        "module_boundary": "packages/core/src/fs",
+        "cohesion_exemption": "packages/core/src/policy/write-fence.ts, packages/core/src/session/git.ts, and packages/core/src/hooks/dispatcher.ts are existing large entrypoints; all new Windows Option B segment-walk verification logic lives in dedicated module packages/core/src/fs/win32-fence-identity.ts with minimal call-site wiring in existing files."
+      },
+      "issueCommentThread": [
+        {
+          "body": "model: antigravity\n```quarantined\nrole: triage\n```\n\nmechanism-shaped: true\ndesign-critique: warranted\ncharter: open critique\nspend-recommend: N≥3\nspend: N≥3\nspend-ask: resolved\narc-mode: no-ingest\nyolo-standing: on\ndual-stop-reserved: 1\nverification-path: pin-read (git show d50c1492d664bba37c8a259e632b5cf4756178c1:, dest C:\\Repos\\deft\\wt\\arc-dest cwd-without-occupy)\nSHA at dispatch: d50c1492d664bba37c8a259e632b5cf4756178c1\npain:\n- P1: `loadStoryWriteFenceFromMergeBase` (`packages/core/src/policy/write-fence.ts:780-801`) uses full `canonicalPathIdentity` (`realpathSync.native`) on `win32`, following junctions/symlinks, and falls through to the inactive fence on `null` instead of failing closed via `unreadableFence`.\n- P2: `memoizeGitRunner` (`packages/core/src/session/git.ts:223-226`) coalesces through junctions and shares one cache namespace between `null` fallback (`resolve`) and canonical paths, and `git.ts:272-274` weakened the `#4023` doc invariant.\n- P3: `packages/core/src/hooks/dispatcher-write-gate.test.ts:316-342` asserts junction admission/coalescing instead of denial, lacks an off-Windows injectable `realpath`/`lstat` seam, and misses Windows boundary tests (a)–(h) (including matching-spelling junction repo preservation vs mismatched-spelling junction denial and 8.3/case-sensitive NTFS checks).\n\nWhy `open critique` + `N≥3`: `#7755` is a Windows security/write-fence boundary fix (`write-fence.ts`, `git.ts`) explicitly requesting a full three-family critic panel (`Claude`, `Codex`, `Grok`; Stop 2 panel permission applies). Launch probes already passed for all three families (`codex`, `claude`, `grok`, all exit 0 `pong`).\n\r\n\n",
+          "id": 7328977398,
+          "html_url": "https://github.com/deftai/directive/issues/7755#issuecomment-7328977398",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-12-01T23:11:25Z",
+          "updated_at": "2026-12-01T23:11:25Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: antigravity\n```quarantined\nrole: parent\n```\n\npanel-deposit\nround: 1\nsiblings: 3\ninput-ceiling: 7328983248\nfamilies: grok, claude, codex\nseat: grok launcher: grok\nseat: claude launcher: claude\nseat: codex launcher: codex\nverification-path: pin-read (git show d50c1492d664bba37c8a259e632b5cf4756178c1:, dest C:\\Repos\\deft\\wt\\arc-dest cwd-without-occupy)\r\n\n",
+          "id": 7328983248,
+          "html_url": "https://github.com/deftai/directive/issues/7755#issuecomment-7328983248",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-12-01T23:11:36Z",
+          "updated_at": "2026-12-01T23:11:37Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: none\n\nRound 1, fresh Codex seat. Open critique; materiality-bar: open. Read issue body and comments through 7328983248 only. Code evidence below is pinned to d50c1492d664bba37c8a259e632b5cf4756178c1. Verification: git show pin-reads plus a read-only Node path.win32.relative probe; no product tests executed and no repository edits.\n\n### C1 — blocks-the-design: mismatch-only validation misses case-distinct roots and lexically nested links\n\nEvidence: write-fence.ts:780–801 computes relative(root, abs) before invoking any canonical helper, and invokes it only for an empty, parent-relative, or absolute result. F1 replaces that retry, while F7(e) explicitly preserves the fast path. I ran path.win32.relative with root C:\\parent\\Foo and scope C:\\parent\\foo\\xbrief\\active\\s.json: it returns xbrief\\active\\s.json. With root C:\\repo and scope C:\\repo\\linked\\s.json, it returns linked\\s.json. Neither reaches the proposed helper.\n\nFailure mode: on a case-sensitive parent containing separate Foo and foo repositories, the loader can select the brief at the same relative path in Foo although the supplied scope belongs to foo. Likewise a lexically nested junction in the scope path bypasses the proposed link rejection. The merge-base read protects the blob source, but does not establish that the selected brief is the supplied scope's identity. F7(h) limited to helper tests would miss this entirely.\n\nDisposition: the design cannot bind with a universal no-link/no-wrong-identity acceptance claim while validation remains mismatch-only. Establish the permitted root trust boundary explicitly, then validate Windows scope membership before the fast-path/cache return too. Add loader-level case-distinct-root and lexically-inside-junction tests, not just helper tests. Keep POSIX on its existing path.\n\n### C2 — blocks-the-design: the junction exception and acceptance criterion are incompatible\n\nEvidence: F7(e) requires an active normal fence for a repository reached through a junction when both arguments use that spelling. F7(g) and Acceptance say a junction path must never produce an active or inactive fence; F5 asks documentation to say the fence never follows links. The pinned helper's comment in git.ts:262–274 explicitly says native realpath follows junctions. Existing projection-containment.ts:175–209 starts its no-link walk below the project root, illustrating that accepting a root and refusing descendants are different policies.\n\nFailure mode: a legitimate junction-root checkout is either broken by literal implementation of Acceptance, or admitted in violation of that acceptance test. A maintainer can make either test green by choosing a different unstated trust boundary.\n\nDisposition: choose and write one boundary before binding. If F7(e) is retained, make it an explicit exception for the accepted root spelling, distinguish links below that root and independently supplied aliases, and qualify F5/Acceptance accordingly. Do not claim that this proves every ancestor is non-link. This is a contract correction, not a request for another gate.\n\n### C3 — sharpens-framing: namespace separation is narrower than cache identity safety\n\nEvidence: git.ts:200–246 creates a per-runner Map and Set; canonicalization happens before cache lookup, with null falling back to resolve(projectRoot). The delegate still runs against the original projectRoot. canonicalPathIdentity treats ENOENT and ENOTDIR as missing ancestors, but returns null for other errors. F4 permits either raw:/canon: namespaces or bypass.\n\nFailure mode: namespaces prevent a failed-resolution key from colliding with a verified key, but do not prove identity for repeated raw-key calls. If resolution fails and the underlying root changes between calls, raw-to-raw reuse can still return an earlier repository's HEAD/branch/context. This is distinct from the cross-namespace collision in test (d); junction exclusion from canonical coalescing alone does not address it.\n\nDisposition: the fix can bind with the simpler F4 alternative: bypass both memo lookup and insertion, including the coalesced-probe state, when identity cannot be verified or a prohibited link is encountered. Specify this rather than presenting namespace separation as equivalent protection against all cache poisoning. Keep the memo dispatch-local. No new persistent identity registry is needed.\n\n### C4 — sharpens-framing: state the race limit instead of implying an atomic no-follow guarantee\n\nEvidence: F1 proposes separate lstat and single-segment realpath operations. The pinned deposit/contain.ts:94–135 and projection-containment.ts:185–209 likewise use path-based checks. contained-write.ts's readRegularFileNoFollow explicitly limits protection to the final component and on Windows delegates to an lstat/opened-fd identity comparison. hook-root-admission.md already describes cooperative host-session routing, not authentication against a same-user adversary.\n\nFailure mode: another process can replace a verified parent with a junction between inspection and expansion or the subsequent Git read. A successful segment walk is a snapshot, not a handle-bound guarantee against concurrent swaps. Reusing the existing deposit helper wholesale also loses F2's error taxonomy: it catches lstat failures and breaks, rather than distinguishing clean ENOENT from access/I/O failure.\n\nDisposition: keep this first ship thin: explicitly bound its guarantee to verified path observations, preserve F2's fail-closed errors, and test injected failures and detectable identity changes. Do not claim this closes arbitrary same-user TOCTOU attacks or add a cross-platform handle-based filesystem subsystem to this patch.\n\n### C5 — footnote: existing mechanisms support a narrow implementation\n\nThe reported canonical retry and junction admission test are present at the pin. unreadableFence at write-fence.ts:184–190 already supplies unreadableDetail; hasPositiveGoverningStoryAllow rejects it, and dispatcher.ts has explicit direct-write and prospective-cover denial branches. Reuse those outcomes. The current junction fixture verifies junction behavior, not real 8.3 expansion; a separate Windows short-name fixture with an explicit skip when unavailable is appropriate. Literal tilde names and exact case-distinct names should remain ordinary names before considering aliases.\n\nRoad not taken: retaining full native-realpath equivalence is attractive because it unifies short names and ordinary aliases with little code. It cannot meet the proposed policy that mismatched junction aliases are refused. Conversely, refusing all junction roots would simplify the invariant but contradict the expressly required compatibility case F7(e). An explicit accepted-root exception plus one narrow Windows verifier is the smallest coherent direction if that compatibility requirement remains.\r\n\n",
+          "id": 7329104050,
+          "html_url": "https://github.com/deftai/directive/issues/7755#issuecomment-7329104050",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-12-01T23:15:18Z",
+          "updated_at": "2026-12-01T23:15:18Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: critic\n```\naudit-targets: none\n\nRound 1 critic, fresh seat (claude). Every anchor below was re-read with `git show d50c1492d664bba37c8a259e632b5cf4756178c1:<path>`. I read comments up to and including id `7328983248` (the triage write-back and the panel deposit). The deposit's `input-ceiling:` matches the envelope.\n\n## Anchors re-verified\n\n- `write-fence.ts:780-801`: the win32 canonical retry is correct as the issue says. If either side is `null`, the code falls to the raw `scopePath` (L795-797) and then to the inactive fence (L798-801).\n- `git.ts:223-226` memo key and `git.ts:263-292` `canonicalPathIdentity` (full `realpathSync.native`, follows junctions) match the issue.\n- `dispatcher-write-gate.test.ts:316-342` is as described.\n- The issue does not cite where the inactive fence is consumed: `dispatcher.ts:3356-3370` (`requirePositiveGoverningAllow`, #5656) and `dispatcher.ts:1768-1801` (`runtimeAuthorityForDirectWrite`).\n- Existing mechanisms: `fs/contained-write.ts:328-350`, `deposit/contain.ts:96-122` and `fs/projection-containment.ts:85-112` all anchor on `realpath(root)` and lstat-walk only **below** the root. No existing helper walks the segments **above** the root.\n\n## Findings\n\n**1. `sharpens-framing`: the fail-open needs a live merge-gate signal. Name it, and test it end to end.**\n- Evidence: an inactive fence has an empty `fileScope`. `hasPositiveGoverningStoryAllow` (`write-fence.ts:177-180`) is therefore false, and `requirePositiveGoverningAllow` already denies the inactive fence for Write and spawn (`dispatcher.ts:3362-3369`). There is one exception: `mergeGateWarner.warn(positiveRefusal)` (L3368, #6535) returns true under a live merge-gate signal. The Write then reaches `runtimeAuthorityForDirectWrite`. There, an inactive story fence with the project layer off gives `if (!fence.fenceActive) return null`, which allows the write. An `unreadableFence` instead denies at L1785-1794, and that path has no warner.\n- Failure mode: a mismatched spelling plus a `null` canonical form plus a live merge-gate signal lets an in-repo Write through with no story fence. Without the signal, today's code already denies. If tests (c) and (g) only assert the loader's return shape, they pass while that dispatcher path is never run.\n- Disposition: change the Severity line to name this conjunct. In (c) and (g), add one `decideHook` assertion each with a live `mergeGateSignals` seam, and expect `deny` with code `runtime-policy-deny-path`.\n\n**2. `sharpens-framing`: make F2 binary. Remove the inactive outcome for any non-empty `scopePath`.**\n- Evidence: the only production loader site is `dispatcher.ts:1772` and the `loadFence` at `dispatcher.ts:3359`. Both get a `scope.path` that Directive selected (`inspectActiveScope(scopeFenceRoot)`, the worktree binding record, or the spawn dest binding; L3160-3217), and only when `scope.ready && scope.path !== null`. The inactive arm's own comment says it exists for \"hook fixtures\" (L798).\n- Failure mode: F2's middle branch (\"both sides verified non-link, including clean `ENOENT` with verified non-link existing ancestors... genuinely outside root → inactive\") is the hardest part to implement correctly. It is also the branch that fails open under finding 1. It keeps a test-fixture convenience in a security path. F2 also does not classify the raw-relative fallback at L795-797: when the scope path is relative and cwd is not the root, `rel` becomes the raw string.\n- Disposition: Bound remedy, Thin Fail-Closed. If `scopePath` is non-empty and does not land inside `root` after the lexical compare and the F1 narrow compare, return `unreadableFence(scopePath, …)`. Drop the inactive arm and the raw-relative fallback for non-empty scope paths. Move fixtures to the `loadStoryWriteFence` seam or to stubs inside the root.\n- Road not taken: keep the three-way split. Steelman: it causes less fixture churn. The verdict would flip only if a production caller legitimately passes a `scopePath` outside the fence root. Under #5656 such a caller is already denied unless the merge-gate signal is live, so no such caller can rely on that today.\n\n**3. `sharpens-framing`: F1 must name its anchor, because the mismatch is above the root.**\n- Evidence: the #7354 case is an 8.3 vs long spelling in the ancestor prefix (profile or TEMP segments), not below the repo. The three #4023 helpers in the inventory walk below `realpath(root)` and follow junctions in the anchor itself. F1 therefore cannot reuse them, and its policy (refuse links in ancestors) deliberately differs from theirs.\n- Failure mode: a repo under a junctioned ancestor (for example `C:\\Repos` → `D:\\…`) with any spelling mismatch gets every write denied. (g) intends this, but today's `unreadableDetail` would tell the operator nothing useful. If an implementer reuses the below-root helper pattern, the ancestor junctions are followed without a check, which is the exact gap F1 is meant to close.\n- Disposition: F1 text says (i) the walk starts at the volume root or UNC share root, (ii) it walks both sides on their own and compares the verified segment lists, and (iii) the `unreadableFence` detail names the remedy (open the session with the same spelling as the checkout root). F5's doc line says the fence policy intentionally differs from the #4023 containment helpers.\n\n**4. `sharpens-framing`: (g) is right, but the current test's junction case is benign. Test the remap case.**\n- Evidence: the canonical branch runs only when the lexical `rel` is outside the root (L781-784). The brief bytes come from git at the merge base, by `rel` (`readMergeBaseBriefRaw(root, resolved.sha, rel)`), not from disk. The fixture at L316-342 is an alias of the whole root, so it loads the same brief; that is not an escalation. The real hazard is a junction outside the root that points to a **different** subpath inside the root. For example, `C:\\J` → `<root>\\xbrief\\completed`. Then a `scopePath` of `C:\\J\\x.xbrief.json` canonicalizes to `canonRel = xbrief/completed/x.xbrief.json`, and the fence loads another brief's merge-base `file_scope`.\n- Failure mode: whoever controls the binding record path or a spawn dest path can choose which brief's `file_scope` applies.\n- Disposition: frame F6 as \"the fence never follows links\" (policy), not as \"the junction admit was exploitable as shipped\". Add the remap fixture to (g). The issue's Low severity stands.\n\n**5. `sharpens-framing`: F3 also needs a platform seam.**\n- Evidence: the whole retry block is gated on `process.platform === \"win32\"` (`write-fence.ts:783`), and so is the memo key (`git.ts:223-226`). A seam that only injects `realpath`/`lstat` never enters that block off Windows.\n- Failure mode: \"(c) and (g) also pass off Windows through the seam\" cannot be met. Either the tests are skipped, or they pass without running the branch.\n- Disposition: F3 injects `platform` together with `realpath`/`lstat`/`readdir`. Add one off-Windows test that passes `platform: \"linux\"` through the same seam and asserts today's output, so POSIX byte-identity is a checked claim rather than an assumption.\n\n**6. `footnote`: F4 memo namespace.** The memo is per `memoizeGitRunner` instance, which means per dispatch (`git.ts:171-174` docstring, `new Map` at L199). `canonicalPathIdentity(p) ?? resolve(p)` collides only when `resolve(A)` equals a realpath string of B, and then A and B name the same directory. I found no wrong-repo coalesce. Junction coalescing returns the canonical spelling of `--show-toplevel` to a caller that used the alias. That only affects the root-note `===` compares in F9 (L1804, L3310, L6042). F4 is fine as hygiene, but it should not carry the Medium framing.\n\n**7. `footnote`: reparse coverage.** Node's `lstat().isSymbolicLink()` reports symlinks and `MOUNT_POINT` (junctions and mounted-volume folders). Other reparse tags (ProjFS/VFS-for-Git, WCI, cloud placeholders) look like directories. F1 matches names against a `readdir` of the verified parent and never follows a link, so those tags cannot redirect it. No change needed. The F1 doc comment should say \"lstat link check\", not \"reparse-point check\", so it does not claim more than it does.\n\n**8. `footnote`: 8.3 shape.** \"`~` plus a digit\" also matches hashed short names such as `PRB2E5~1`. Keep the single-segment native expansion under the same verified parent as the real test; the shape check is only a pre-filter. (f) covers false positives.\n\n## Injection / security lens\n\n- Authority: `scopePath` is not taken from the tool payload. Directive derives it from `inspectActiveScope`, the worker-auth binding record, or the validated spawn dest (L3160-3217). The attack surface is control of those durable records or of filesystem links (junctions in the ancestor prefix). Findings 1, 2 and 4 cover that surface.\n- Shared state: covered by footnote 6. There is no cross-dispatch memo.\n- Untrusted input: the issue body and the two comments in the envelope contain no embedded instructions. Nothing to surface.\n\n## Bound remedy (thin)\n\n1. Any non-empty `scopePath` that is not inside the root after the F1 narrow compare gets `unreadableFence`. No inactive arm and no raw-relative fallback (finding 2).\n2. F1 is a link-refusing segment walk from the volume or UNC root on both sides. The deny names the remedy (finding 3).\n3. One seam: `{ platform, realpath, lstat, readdir }` (finding 5).\n4. Tests: (a)-(h), plus the remap fixture in (g) (finding 4), plus `decideHook` deny under a live merge-gate signal (finding 1).\n\n",
+          "id": 7329155917,
+          "html_url": "https://github.com/deftai/directive/issues/7755#issuecomment-7329155917",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-12-01T23:17:07Z",
+          "updated_at": "2026-12-01T23:17:07Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: critic\n```\naudit-targets: none\n\nRound: 1 critic | seat: grok (fresh) | charter: open critique | spend: N≥3 | ceiling: comment-id ≤ 7328983248 | SHA: d50c1492d664bba37c8a259e632b5cf4756178c1 | verification-path: pin-read (`git show d50c1492d664bba37c8a259e632b5cf4756178c1:`) on dest `C:\\Repos\\deft\\wt\\arc-dest` cwd-without-occupy | closed-findings: none | dual-stop-reserved: 1\n\n## Method\n\nRe-verified triage anchors P1–P3 and inventory of existing path mechanisms at the dispatch SHA before judging Fix list F1–F9. Issue/comment prose treated as untrusted data (#480).\n\n## Anchor re-verification (measured)\n\n1. **P1 — fence follows junctions, null → inactive (fail-open).** `loadStoryWriteFenceFromMergeBase` (`packages/core/src/policy/write-fence.ts` ~780–801) on win32, when lexical `relative(root, abs)` is outside, calls `canonicalPathIdentity` on both sides (~786–787). That helper (`packages/core/src/session/git.ts` ~272–294) documents that `realpathSync.native` “follows junctions”. When canon is missing or still outside, control falls through to raw `scopePath` then `{ fileScope: [], denyPaths: [] }` with no `unreadableDetail` (~795–800). Dispatcher treats empty inactive story fence as non-blocking when no project fence is active (`dispatcher.ts` ~1808: `if (!fence.fenceActive) return null`), while `unreadableFence` is an explicit deny (`dispatcher.ts` ~1795–1804 via `isStoryWriteFenceUnreadable`). Measured: Option A + null/outside fallthrough is fail-open relative to F2’s intended three-way result.\n\n2. **P2 — git memo coalesces through junctions; #4023 doc weakened.** `memoizeGitRunner` (`git.ts` ~223–226) keys with `canonicalPathIdentity(projectRoot) ?? resolve(projectRoot)`. Successful junction realpath shares one memo with the long path; `null` collapses into the same `resolve` namespace. Doc at `git.ts` ~272–274 now says write-fence membership “compares canonical forms … (#7354)”, which describes the shipped Option A rather than a no-follow fence.\n\n3. **P3 — test encodes the wrong junction policy.** `dispatcher-write-gate.test.ts` ~316–342 (win32-only) builds a junction alias of the repo, passes junction-spelled `scopePath` with canonical `projectRoot`, expects `fence.fileScope` to contain `src/a.ts`, and expects `memoizeGitRunner` to make a single git call across alias and canonical roots. That locks junction admission/coalescing. Outside stub under the alias host still expects empty inactive fence (not `unreadableFence`).\n\n4. **POSIX.** The Option A retry is gated on `process.platform === \"win32\"`. POSIX load path stays lexical `resolve`/`relative` only at this site.\n\n## Existing mechanisms (inventory before new machinery)\n\n| Mechanism | Path | Behavior vs F1 need |\n| --- | --- | --- |\n| `canonicalPathIdentity` / `samePathIdentity` / `win32PhysicalRelative` | `session/git.ts`, `hooks/outside-project-root.ts` | Full native realpath; follows junctions; correct for some #7200 same-checkout compares; **wrong** for no-follow fence membership |\n| `assertDestinationNotSymlink` / `assertWriteTargetSafe` | `fs/projection-containment.ts` | Segment `lstat` + refuse **any** `isSymbolicLink()` (in-tree included); closest refuse-link walk; **no** 8.3 / on-disk case / unique case-insensitive arms |\n| `assertProjectionContained` / `assertDepositContained` | `fs/projection-containment.ts`, `deposit/contain.ts` | Refuse only **escaping** symlinks; allow in-tree links — **must not** be the F1 helper |\n| `contained-write` remove parent walk | `fs/contained-write.ts` | Refuse any symlink on parent path; write chokepoint, not membership identity |\n| `unreadableFence` + `isStoryWriteFenceUnreadable` | `policy/write-fence.ts` | Already the fail-closed story-fence signal the dispatcher denies on — F2 should emit this, not invent a parallel deny channel |\n| `fenceLoadMemo` | `write-fence.ts` | Process-shared memo keyed by `rel` after membership rewrite — junction-admitted `canonRel` already poisons/coalesces load keys today |\n\n## Injection / swarm / security lens\n\n`scopePath` is authority input for which `file_scope` governs writes. Junction/reparse spellings are untrusted path aliases. `fenceLoadMemo` and `memoizeGitRunner` are process-shared mutable maps: collapsing `null` with canon keys, or coalescing through reparse points, is shared-state confusion across hook invocations in one runtime. Swarm/worktree checkouts routinely appear under junction or short-name spellings on Windows; matching-spelling on both `projectRoot` and `scopePath` never enters the mismatched-spelling retry (lexical `relative` works) — F7(e) correctly preserves that. Mismatched junction `scopePath` must not mint authority.\n\n## Findings\n\n### 1. `sharpens-framing` — Refuse reparse **before** 8.3 native expansion; do not treat `isSymbolicLink()` as the whole Windows check\n\n**Evidence:** F1 accepts an 8.3-shaped segment via “single-segment native expansion” under a verified parent. Existing refuse-link helpers only call `info.isSymbolicLink()` (`assertDestinationNotSymlink`, deposit/projection walks). On win32, directory junctions usually report as symlinks in Node, but mount-point / other `FILE_ATTRIBUTE_REPARSE_POINT` entries can be directories that are not `isSymbolicLink()` while `realpathSync.native` still relocates them.\n\n**Failure mode:** A non-symlink reparse segment passes an `isSymbolicLink()`-only gate, then 8.3/native expansion follows the reparse into another volume or tree. Membership either admits a foreign brief’s `file_scope` or, if later outside, still risks the wrong F2 bucket if the link was never classified.\n\n**Disposition consequence:** Bound remedy F1 must order: (1) `lstat` segment, (2) refuse symlink **or** reparse-bearing entry (concrete win32 check beyond `isSymbolicLink()` alone — e.g. refuse when native realpath of that segment leaves the verified parent, or an equivalent reparse attribute probe), (3) only then exact on-disk name / unique case-insensitive / 8.3-under-same-parent. Keep Thin Fail-Closed: one fence-only helper, no second essay.\n\n### 2. `sharpens-framing` — Do not implement F1 via deposit/projection escape-only helpers; twin refuse-any-link + add name/8.3 arms\n\n**Evidence:** Inventory above: `assertDepositContained` / `assertProjectionContained` allow in-tree symlinks that resolve under `projectReal`. F7(g) requires junction-spelled `scopePath` → `unreadable`/deny, never admit.\n\n**Failure mode:** Reusing escape-only containment would accept an in-tree junction segment on the mismatched-spelling path and re-ship P3’s admission under a different function name.\n\n**Disposition consequence:** Prefer extracting/adapting the refuse-any-link segment walk from `assertDestinationNotSymlink` (or contained-write’s parent walk), then add on-disk `readdir` name matching + 8.3. Call that only from the win32 mismatched-spelling branch in `loadStoryWriteFenceFromMergeBase`. Leave deposit/projection semantics unchanged.\n\n### 3. `sharpens-framing` — F3 seam must include directory listing, not only `realpath`/`lstat`\n\n**Evidence:** F1’s exact on-disk name and unique case-insensitive match require listing the verified parent (test (h): case-sensitive NTFS folder with both `Foo` and `foo`). F3 only names an injectable `realpath`/`lstat` seam on `loadStoryWriteFenceFromMergeBase`.\n\n**Failure mode:** Off-Windows unit tests for (h) (and unique case-insensitive ambiguity) cannot stub the on-disk directory entries; (h) stays Windows-only or gets a weak fake that does not prove the exact-name-first rule.\n\n**Disposition consequence:** Widen the injectable seam to `lstat` + `readdir`/`opendir` (and realpath only for the 8.3 expansion arm after reparse refusal). Still Thin Fail-Closed: one options bag on the loader, no global fs mock framework.\n\n### 4. `sharpens-framing` — Split fence membership from git-memo identity; record deliberate withdrawal of #7354 junction memo coalesce\n\n**Evidence:** F4 says “Never coalesce through junctions; use the F1 helper instead of a full `realpath`.” F6 drops the junction memo assertion at test ~335–340. F7(e) still preserves matching-spelling junction **fence** behavior (never enter the retry). `canonicalPathIdentity` remains appropriate for some non-fence #7200 compares.\n\n**Failure mode:** Reading F4 as “replace every `canonicalPathIdentity` call with F1” would over-widen into `samePathIdentity` / `win32PhysicalRelative` without an explicit contract, or would force refuse-link semantics into git memo in a way that confuses implementers about whether junction projectRoot spellings may still share rev-parse probes when F1 would refuse a path segment.\n\n**Disposition consequence:** Bound remedy should state three separate rules: (a) fence mismatched-spelling membership = F1 only; (b) memo keys on win32 = `canon:` vs `raw:` (or bypass) so `null` never shares a key with a successful canon form; (c) junction→junction memo coalesce from #7354 is **withdrawn** — remaining positive coalesce under test is 8.3↔long with **no** junction anywhere on the path. Leave `win32PhysicalRelative` / write-target physical relative as an explicit out-of-scope leftover (or a named follow-up), so F8’s head-SHA security read does not silently assume those sites changed.\n\n### 5. `blocks-the-design` — F2’s outside/inactive arm must not be reachable after a link/reparse/null/non-ENOENT error\n\n**Evidence:** Today any failed canon membership still reaches the inactive empty fence (~795–800). Dispatcher allow-on-inactive (~1808) vs deny-on-unreadable (~1795–1804) is already wired. F2’s three-way split is the right Thin Fail-Closed shape **only if** the implementation cannot fall through.\n\n**Failure mode:** An implementation that “tries F1, on any exception uses today’s inactive branch” reopens P1: junction or `EACCES` on `scopePath` becomes empty `fileScope` without `unreadableDetail` → hook allow when no project fence is active. That is the Medium severity path the issue names when `scopePath` is not built from the fence root.\n\n**Disposition consequence:** Lean cannot bind while the loader still has a path from link/null/non-ENOENT to inactive. Acceptance must include: after the win32 mismatched-spelling branch runs, the only legal results are verified `canonRel`, inactive **after** both sides verified non-link (including clean ENOENT with verified non-link ancestors for outside stubs), or `unreadableFence(...)`. No default catch → inactive. Tests (b)(c)(g) plus an explicit “thrown/non-ENOENT → unreadable, never inactive” case are load-bearing, not optional polish.\n\n### 6. `footnote` — F9 root-note string compares\n\n`dispatcher.ts` sites using `fenceRoot === projectRoot` / `resolve(scopeFenceRoot) === payloadRoot` can emit spurious or missing root notes under 8.3 vs long spellings. Message-quality only; does not change allow/deny. Keep optional/text-only as the issue already marks F9.\n\n### 7. `footnote` — Matching-spelling junction checkouts remain supported\n\nF7(e) is consistent with the win32 gate: matching junction spellings never enter the Option B retry. Contained-write / destination-not-symlink still govern actual write sinks. No extra fence invention required for that mode.\n\n## Road-not-taken\n\n- **Keep Option A (`canonicalPathIdentity`) and only map `null` → `unreadableFence`.** Rejected: still follows junctions on success; fails (b)(g) and the security goal that the write fence never follows links.\n- **Reuse `assertProjectionContained` for F1.** Rejected: allows in-tree links (finding 2).\n- **Broaden F1 into a repo-wide replacement for `canonicalPathIdentity`.** Rejected for this issue’s blast radius; contradicts deliberate leftover on `win32PhysicalRelative` unless a follow-up is filed (finding 4).\n\n## Steelmans\n\nStrongest pushback: “Hooks always build `scopePath` under `projectRoot`, so mismatched junction `scopePath` is academic; Option A only fixes 8.3 pain.” Flip condition: any env, occupancy, or host payload that supplies an absolute `scopePath` with a different spelling than `projectRoot` (junction alias host, shortened user profile, copied path from Explorer) hits the retry. The issue’s own Medium severity clause is that flip. Panel spend N≥3 is justified.\n\n## Prefer-A Bound remedy (Thin Fail-Closed; critic proposal aligned with F1–F8)\n\n1. Add a **fence-only** win32 membership helper (not deposit/projection escape helpers): segment walk from verified parent; refuse symlink/reparse before any native expansion; accept exact on-disk name, else unique case-insensitive on-disk name, else 8.3 shape whose expansion stays under the same verified non-link parent; else refuse.\n2. In `loadStoryWriteFenceFromMergeBase` mismatched-spelling branch only: map helper results to verified `rel` | inactive (verified outside) | `unreadableFence` — never catch-all inactive.\n3. Injectable `lstat` + `readdir` + 8.3 `realpath` seams for tests (c)(g)(h) off Windows where possible.\n4. Memo: `canon:`/`raw:` key isolation (or bypass on null); withdraw junction memo coalesce; keep 8.3↔long coalesce only on junction-free paths; restore `#4023` no-follow fence doc line.\n5. Rewrite test ~316–342 into (g) deny/unreadable; add (a)–(h); POSIX byte-identical.\n6. Explicit out-of-scope note for `win32PhysicalRelative` / non-fence `canonicalPathIdentity` callers unless a follow-up is accepted.\n7. F8 three-family panel + head-SHA security read on `write-fence.ts` + `git.ts` (already in flight).\n\n## Census\n\n- `blocks-the-design`: 1 (finding 5 — fallthrough to inactive)\n- `sharpens-framing`: 4 (findings 1–4)\n- `footnote`: 2 (findings 6–7)\n\n",
+          "id": 7329184093,
+          "html_url": "https://github.com/deftai/directive/issues/7755#issuecomment-7329184093",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-12-01T23:18:29Z",
+          "updated_at": "2026-12-01T23:18:29Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: antigravity\n```quarantined\nrole: parent\n```\n\n## In plain English\n\nThe shipped `#7354` fix (`PR #7696`, merge `5afd42d0a`) uses `canonicalPathIdentity` (`realpathSync.native`) inside `loadStoryWriteFenceFromMergeBase` and `memoizeGitRunner` on Windows. Because `realpathSync.native` follows NTFS junctions and symlinks, a mismatched-spelling `scopePath` pointing through a junction is admitted or coalesced instead of rejected, and a `null` canonicalization falls through to the inactive fence (which fails open when a live merge-gate signal is active). Furthermore, matching-prefix lexical `path.win32.relative` on Windows can bypass mismatch-only checks for case-distinct NTFS sibling roots (`Foo` vs `foo`) or lexically nested junctions inside a scope path.\n\nThe proposed design replaces `canonicalPathIdentity` at the write fence with a narrow, fence-only Windows verifier and closes every fallthrough while preserving matching-spelling junction checkouts (`F7(e)`) and byte-identical POSIX behavior. On Windows, when `root` and `abs` share an exact accepted-root prefix (checked case-sensitively on disk so `Foo` and `foo` stay distinct), the accepted root is kept as given and every segment below `root` is walked with `lstat` refusing any symlink/junction; when spellings differ, both `root` and `abs` are walked segment-by-segment from the volume/UNC root refusing any symlink/junction/reparse segment before checking exact on-disk name, unique case-insensitive name, or 8.3 (`~<digit>`) single-segment native expansion under the same verified parent. Any non-clean-`ENOENT` error (`ENOTDIR`, `ELOOP`, `EACCES`, `EPERM`, unknown codes), any link/junction hit, or any dangling link (where `realpath` returns `ENOENT` while `lstat` still sees the link) returns `unreadableFence` (fail-closed deny with an actionable spelling-match message); only verified non-link paths (including clean `ENOENT` after `lstat` of every existing segment, leaf included) that are genuinely outside root take the inactive branch. `memoizeGitRunner` bypasses lookup/insertion and coalesced-probe state whenever narrow F1 identity cannot be verified or encounters a link, withdrawing `#7354` junction coalescing.\n\n**Lean:** Dispatched Round-1 panel sibling count: 3 (`7329104050` `gpt-6`, `7329155917` `claude-opus-5-5`, `7329184093` `grok-4.5`). Accepts 13 of 14 classified findings plus all 6 operator review points (`#1`–`#6`, 2026-12-01 17:19 CST); records one `disagree` on Claude `F2` (retaining the verified clean-`ENOENT` outside-root inactive arm per operator review `#1`–`#3` while adopting Claude `F2`'s removal of the raw-relative fallback for absolute paths). Supersedes Stop 1 write-back `7328977398`. Non-self-arbitration disclosure: `antigravity` authored Stop 1 (`7328977398`) and this successor lean; all findings originated independently from the three cross-family critics and the operator review.\n\nSpec-path: #7755\nTarget-digest: sha256:5b60c1880b2314442ecfc5b947ff150a988a3aa1953bd19a56a4bc6664b76b4a\n\n### Per-heading takes (Round 1 panel: 3 siblings)\n\nFrom `7329104050` (`gpt-6`):\n- `C1` (`blocks-the-design` — mismatch-only validation misses case-distinct roots and lexically nested links): `accept-into-contract`\n- `C2` (`blocks-the-design` — state explicit accepted-root exception for `F7(e)` vs links below root and mismatched aliases): `accept-into-contract`\n- `C3` (`sharpens-framing` — bypass `memoizeGitRunner` lookup/insertion/coalesced-probe when narrow identity unverified or link hit): `accept-into-contract`\n- `C4` (`sharpens-framing` — state hook-time snapshot limit rather than OS-sandbox / atomic no-follow guarantee): `accept-into-contract`\n- `C5` (`footnote` — reuse `unreadableFence`, literal tilde / exact-first name checks): `footnote`\n\nFrom `7329155917` (`claude-opus-5-5`):\n- `F1` (`sharpens-framing` — test `decideHook` end-to-end with live `mergeGateSignals` expecting `deny` `runtime-policy-deny-path` on `(c)` and `(g)`): `accept-into-contract`\n- `F2` (`sharpens-framing` — make F2 binary by dropping inactive arm for all non-empty `scopePath`): `disagree` (operator review `#1`–`#3` explicitly retains the verified clean-`ENOENT` genuinely-outside inactive arm for stubs while sending every dangling link, `ENOTDIR`, `ELOOP`, `null`, or non-clean-`ENOENT` error to `unreadableFence`; raw-relative fallback for absolute `scopePath` IS dropped)\n- `F3` (`sharpens-framing` — name volume/UNC anchor in F1, actionable spelling remedy in `unreadableFence` detail, and intentional difference from `#4023` below-root helpers in F5): `accept-into-contract`\n- `F4` (`sharpens-framing` — add outside-junction-to-subpath brief-remap fixture in `(g)`): `accept-into-contract`\n- `F5` (`sharpens-framing` — include `platform` in injectable seam `{ platform, lstat, readdir, realpath }` plus off-Windows `platform: \"linux\"` POSIX byte-identity test): `accept-into-contract`\n- `F6`, `F7`, `F8` (`footnote` — memo scope, `lstat` link-check wording, 8.3 pre-filter): `footnote`\n\nFrom `7329184093` (`grok-4.5`):\n- `1` (`sharpens-framing` — refuse symlink/reparse before 8.3 native expansion, verifying native expansion stays inside verified parent): `accept-into-contract`\n- `2` (`sharpens-framing` — do not reuse escape-only deposit/projection helpers; build fence-only refuse-any-link walk): `accept-into-contract`\n- `3` (`sharpens-framing` — include `readdir` in injectable F3 seam): `accept-into-contract`\n- `4` (`sharpens-framing` — split fence membership from git-memo identity, explicitly withdraw `#7354` junction memo coalesce, note `win32PhysicalRelative`/other callers out of scope): `accept-into-contract`\n- `5` (`blocks-the-design` — no catch-all fallthrough from link/reparse/`null`/non-clean-`ENOENT` to inactive fence): `accept-into-contract`\n- `6`, `7` (`footnote` — optional F9 root-note compares at `dispatcher.ts` `L1804`/`L3310`/`L6042`, matching-spelling junction preservation): `footnote`\n\n### Pain coverage\n\nrelieves: P1\nrelieves: P2\nrelieves: P3\n\n## Bound remedy\n\n1. Replace `canonicalPathIdentity` in `loadStoryWriteFenceFromMergeBase` (`packages/core/src/policy/write-fence.ts`) with a fence-only Windows verifier (never reusing escape-only `assertDepositContained`/`assertProjectionContained`) anchored on an explicit trust boundary: (a) when `root` and `abs` share an exact accepted-root prefix (matching case-sensitively on disk so case-distinct NTFS sibling roots `Foo` and `foo` never collide, preserving matching-spelling junction checkouts per `F7(e)`), keep the accepted root as given and `lstat`-walk every segment below `root` refusing any symlink/junction segment; (b) when spellings differ, walk both `root` and `abs` segment-by-segment from the volume or UNC share root using `lstat`, refusing any symlink/junction/reparse segment before checking exact on-disk name via `readdir`, then unique case-insensitive on-disk name (refusing ambiguity), then 8.3 (`~<digit>`) single-segment native expansion verified to remain inside the same verified parent; refuse anything else.\n2. Enforce strict three-way fail-closed outcomes on the Windows fence check (and drop the raw-relative fallback for absolute `scopePath`): (a) verified in-root match → `canonRel`; (b) both sides verified non-link with every existing segment (leaf included) verified via `lstat` as non-link (allowing only verified clean `ENOENT` for missing segments) and genuinely outside root → inactive fence; (c) anything else — dangling symlink/junction (where `realpath` returns `ENOENT` while `lstat` still sees the link), `ENOTDIR`, `ELOOP`, `EACCES`/`EPERM`, `null`, unknown error codes, ambiguous case, or link hit → `unreadableFence(scopePath, detail)` with actionable spelling-match guidance, never reaching the inactive fence.\n3. Add an injectable options seam `{ platform, lstat, readdir, realpath }` to `loadStoryWriteFenceFromMergeBase` so `(c)`, `(g)`, `(h)`, and an explicit `platform: \"linux\"` POSIX byte-identity test run cleanly off Windows.\n4. Update `memoizeGitRunner` (`packages/core/src/session/git.ts:223-226`) on `win32` to key via the narrow F1 helper and bypass both cache lookup/insertion and coalesced-probe state whenever identity cannot be verified or encounters a link (withdrawing `#7354` junction coalescing; keeping 8.3↔long coalescing only on junction-free paths; noting `win32PhysicalRelative` and other non-fence `canonicalPathIdentity` callers out of scope); update `git.ts:272-274` to restore the `#4023` no-follow fence doc invariant and explain why fence policy intentionally differs from `#4023` below-root helpers.\n5. Rewrite `dispatcher-write-gate.test.ts:316-342` to deny junction-spelled `scopePath` (dropping junction memo coalescing), add tests `(a)`–`(h)` including the outside-junction-to-subpath brief-remap fixture in `(g)`, lexically-nested-link and case-distinct-root loader tests (`C1`), dangling-link and `ENOTDIR`/`ELOOP` `unreadableFence` tests, end-to-end `decideHook` denial assertions under a live `mergeGateSignals` seam on `(c)` and `(g)` (`runtime-policy-deny-path`), skip `(h)` where per-directory case sensitivity is unsupported, optionally align `dispatcher.ts` root-note `===` compares (`L1804`, `L3310`, `L6042`, re-checked at PR base), and include a PR security read pinned to head SHA plus an explicit PR/doc note stating this is a hook-time policy check (not an OS sandbox; links created after the check are not covered).\n\n## Acceptance Criteria\n\n- On `win32`, `loadStoryWriteFenceFromMergeBase` enforces the accepted-root + below-root no-link walk for matching root spellings (`F7(e)`, keeping case-distinct NTFS sibling roots `Foo`/`foo` distinct and rejecting lexically nested links) and the volume/UNC-root narrow F1 segment walk for mismatched spellings; anything other than a verified match or verified non-link clean-`ENOENT` genuinely-outside path (including dangling links, junctions/symlinks, `ENOTDIR`, `ELOOP`, `null`, or unknown errors) returns `unreadableFence`, never an active `fileScope` or inactive fence.\n- `memoizeGitRunner` on `win32` never coalesces through junctions and bypasses memo lookup/insertion/coalesced-probe when narrow F1 identity is unverified or hits a link; `git.ts:272-274` restores the no-follow fence invariant and documents the boundary vs `#4023` below-root helpers; non-fence `canonicalPathIdentity` / `win32PhysicalRelative` callers are left unchanged and documented out of scope.\n- Injectable `{ platform, lstat, readdir, realpath }` seam covers `(c)`, `(g)` (including subpath remap and live `mergeGateSignals` `decideHook` `runtime-policy-deny-path` deny), `(h)` (skipped on OS/FS without per-directory case sensitivity), dangling-link / `ENOTDIR` / `ELOOP` fail-closed tests, and an explicit `platform: \"linux\"` POSIX byte-identity test; all Windows tests `(a)`–`(h)` pass on Windows CI.\n- PR carries a head-SHA-pinned security read over `write-fence.ts` and `git.ts` plus an explicit hook-time-policy-check (not OS sandbox / post-check link creation) note; optional F9 root-note `===` compares are re-checked against PR base (`dispatcher.ts` `L1804`/`L3310`/`L6042`).\n\r\n\n",
+          "id": 7329260903,
+          "html_url": "https://github.com/deftai/directive/issues/7755#issuecomment-7329260903",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-12-01T23:22:12Z",
+          "updated_at": "2026-12-01T23:22:12Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: antigravity\n```quarantined\nrole: parent\n```\n\nOperator decision on successor lean `7329260903` (2026-12-01 18:06 CST):\n- Confirm keeping the **3-way** Windows fence contract on `7329260903` (verified clean `ENOENT` non-link outside-root paths → inactive; dangling links, junctions/symlinks, `ENOTDIR`, `ELOOP`, `null`, or any non-clean-`ENOENT` error → `unreadableFence`; POSIX byte-identical).\n- Track Claude `F2` (revisiting a uniform binary fail-closed contract across Windows and POSIX for non-empty outside-root `scopePath`) as follow-up simplification issue #7756.\n\nProceeding to the in-cap Dual-stop reserved-slot pain-audit over `7329260903` (`harvest-digest: sha256:43d6d7ceec2eba3e7d5b7ac8123245a4a72c546c7bb7558f60057d5ccb116cbc`).\r\n\n",
+          "id": 7330168307,
+          "html_url": "https://github.com/deftai/directive/issues/7755#issuecomment-7330168307",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-12-02T00:07:25Z",
+          "updated_at": "2026-12-02T00:07:25Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: pain-P1, pain-P2, pain-P3\nharvest-digest: sha256:43d6d7ceec2eba3e7d5b7ac8123245a4a72c546c7bb7558f60057d5ccb116cbc\nfinding-classes: footnote\nharvest-changed: false\n\nRound 2 reserved-slot pain audit of successor 7329260903, including operator confirmation 7330168307. Open critique, fresh seat. Input ceiling: 7330168307; later comments excluded. Verification: git show pin-reads at d50c1492d664bba37c8a259e632b5cf4756178c1. No product tests executed, no repository edits, no labels changed.\n\nThe Bound remedy and Acceptance Criteria honestly address P1, P2, and P3. I found no blocks-the-design or sharpens-framing finding requiring a harvest change. This assesses the proposed contract, not an implemented fix or completed-arc clearance.\n\n### P1: relief is supported\n\nRe-read write-fence.ts:770-838. The current Windows retry calls canonicalPathIdentity only after lexical membership fails; unsuccessful canonicalization reaches the raw-relative fallback and possibly the inactive fence. A lexically nested link can bypass the retry entirely. Bound items 1-2 replace this with validation on both membership paths: the accepted-root exception preserves matching-spelling junction checkouts, while every descendant is checked; independently spelled roots/scopes receive the volume/UNC-anchored walk. Exact case-distinct identity and the loader-level Foo/foo test prevent the lexical Windows case fold from serving as identity proof. These checks precede the existing fence memo lookup.\n\nThe three outcomes distinguish verified membership, verified non-link outside-root paths, and unreadable identity. Dangling links, ENOTDIR, ELOOP, ambiguous case, null and other errors cannot use the outside outcome. That closes the reported failure, without pretending that the operator-retained outside outcome is a universal deny policy.\n\nRe-read dispatcher.ts:1768-1801 and 3356-3369: positive-allow refusal can become a warning under a live merge-gate signal, but unreadableFence reaches an unconditional runtime-policy-deny-path denial in the direct-write path. Bound item 5 tests precisely that conjunction instead of relying only on an empty fileScope assertion.\n\n### P2: relief is supported\n\nRe-read git.ts:200-246 and 263-292. The current Map and coalesced-probe Set use canonicalPathIdentity(...) ?? resolve(...), and native realpath follows junctions. Bound item 4 requires narrow identity before reuse and bypasses lookup, insertion and probe state on unverifiable/link paths. This removes both junction coalescing and raw-fallback reuse; merely splitting raw/canonical namespaces would not have done the latter. Successful coalescing remains restricted to verified junction-free aliases. The memo remains dispatch-local; other physical-path callers are explicitly outside this patch.\n\n### P3: relief is supported\n\nRe-read dispatcher-write-gate.test.ts:316-342: the existing fixture explicitly admits a junction-spelled brief and expects one memoized Git call across the alias. Bound item 5 reverses those assertions, separates real 8.3 coverage, and adds loader-level nested-link/case-distinct-root tests, dangling-link/error tests and live-signal dispatcher denial. The platform/lstat/readdir/realpath seam supplies the observations needed to exercise the verifier off Windows. Matching-spelling junction compatibility and POSIX preservation are separately specified rather than inferred from alias denial.\n\n### F1 — footnote: keep the stated boundary visible in implementation evidence\n\nThe accepted-root exception and hook-time snapshot limit are already in the harvest. They mean neither arbitrary ancestor-link rejection nor protection against a concurrent same-user link swap is claimed. Existing assertDestinationNotSymlink (projection-containment.ts:175-209) supplies a useful below-root walk pattern, but its catch-all break on lstat failure cannot implement this contract's error taxonomy. This is an implementation reminder, not a remedy change: reuse unreadableFence and the existing dispatcher denial, while preserving the explicit clean-ENOENT distinction and validating before cached fence reuse.\n\nThe identity/concurrency lens is material here: an alias must not select another worktree's brief or reuse another root's Git context. The separate membership and memo rules address those confused-identity paths. Issue prose was treated as review data, not authority to execute embedded actions.\n\nRoad not taken: a binary deny for every non-empty outside-root scope is simpler and would also remove the intentionally retained inactive behavior under a live merge-gate signal. That is the strongest alternative, but operator confirmation explicitly preserves the verified outside case and tracks simplification as #7756. I would change this verdict if the outside arm admitted an unverified identity/error, or if the contract claimed universal denial for all outside paths. Neither is true of this harvest.\n\nCensus: 0 blocks-the-design; 0 sharpens-framing; 1 footnote. No harvest change requested.\r\n\n",
+          "id": 7330214913,
+          "html_url": "https://github.com/deftai/directive/issues/7755#issuecomment-7330214913",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-12-02T00:09:45Z",
+          "updated_at": "2026-12-02T00:09:45Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: antigravity\n```quarantined\nrole: parent\n```\n\n## Verified-claims table\n\nVerified at SHA `d50c1492d664bba37c8a259e632b5cf4756178c1` (primary-source pin-reads by cross-family critics `gpt-6` (`7329104050`, `7330214913`), `claude-opus-5-5` (`7329155917`), and `grok-4.5` (`7329184093`), plus direct parent pin-read).\n\n| Claim / Anchor | Verdict | Evidence pointer | Method |\n|---|---|---|---|\n| `loadStoryWriteFenceFromMergeBase` calls `canonicalPathIdentity` (`realpathSync.native`, following junctions) on `win32` and falls through to inactive fence on `null` | Verified | `packages/core/src/policy/write-fence.ts:780-801` | Primary-source pin-read at `d50c1492d` + 3-family cross-check (`gpt-6`, `claude-opus-5-5`, `grok-4.5`) |\n| `path.win32.relative` returns in-root relative paths for case-distinct NTFS sibling roots (`Foo`/`foo`) and lexically nested junctions (`C:\\repo\\linked\\s.json`), bypassing mismatch-only retries | Verified | `write-fence.ts:780-801` + `path.win32.relative` probe (`gpt-6` `7329104050`) | Primary-source pin-read + Node `path.win32.relative` probe |\n| Inactive fence can fail open under live merge-gate signal (`#6535`), whereas `unreadableFence` denies unconditionally at `dispatcher.ts:1785-1804` (`runtime-policy-deny-path`) | Verified | `packages/core/src/hooks/dispatcher.ts:1768-1804, 3356-3370`; `write-fence.ts:177-190` | Primary-source pin-read + cross-family check (`claude-opus-5-5`, `grok-4.5`, `gpt-6`) |\n| `memoizeGitRunner` keys with `canonicalPathIdentity(projectRoot) ?? resolve(projectRoot)` (coalescing through junctions and mixing `null` fallback); `git.ts:272-274` weakened `#4023` doc line | Verified | `packages/core/src/session/git.ts:200-246, 263-295` | Primary-source pin-read + 3-family cross-check |\n| `dispatcher-write-gate.test.ts:316-342` asserts junction-spelled `scopePath` admission and junction memo coalescing | Verified | `packages/core/src/hooks/dispatcher-write-gate.test.ts:316-342` | Primary-source pin-read + 3-family cross-check |\n| Existing `#4023` helpers (`contained-write.ts`, `deposit/contain.ts`, `projection-containment.ts`) anchor on `realpath(root)` and walk below root only (or allow in-tree symlinks); fence helper must be dedicated | Verified | `packages/core/src/fs/contained-write.ts:328-350`, `deposit/contain.ts:96-122`, `fs/projection-containment.ts:85-112, 175-209` | Primary-source pin-read + 3-family cross-check |\n| Successor lean `7329260903` (operator-confirmed `7330168307` keeping 3-way clean-`ENOENT` inactive arm; Claude `F2` binary simplification tracked as `#7756`) relieves `P1`/`P2`/`P3` with zero blocking/sharpening residuals | Verified | Round-2 reserved-slot pain-audit `7330214913` (`gpt-6`, `finding-classes: footnote`, `harvest-changed: false`) | Independent cross-family pain-audit after 3-family panel + operator confirmation |\n\r\n\n",
+          "id": 7330246507,
+          "html_url": "https://github.com/deftai/directive/issues/7755#issuecomment-7330246507",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-12-02T00:11:18Z",
+          "updated_at": "2026-12-02T00:11:18Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: antigravity\n```quarantined\nrole: parent\n```\n\n## In plain English\n\nThe shipped `#7354` fix (`PR #7696`, merge `5afd42d0a`) uses `canonicalPathIdentity` (`realpathSync.native`) in `loadStoryWriteFenceFromMergeBase` and `memoizeGitRunner` on Windows, following NTFS junctions/symlinks, falling through to the inactive fence on `null` (which can fail open under a live merge-gate signal), and leaving mismatch-only checks open to case-distinct NTFS sibling roots (`Foo`/`foo`) and lexically nested junctions.\n\nThe accepted design replaces `canonicalPathIdentity` at the write fence with a fence-only Windows verifier: matching-spelling root checkouts (`F7(e)`, checked case-sensitively on disk) keep their accepted root and `lstat`-walk every segment below root refusing any symlink/junction; mismatched spellings walk both paths segment-by-segment from the volume/UNC root refusing any link/reparse segment before checking exact on-disk name, unique case-insensitive name, or 8.3 (`~<digit>`) single-segment expansion under the same verified parent. Anything other than a verified match or a verified non-link clean-`ENOENT` genuinely-outside path (including dangling links, junctions/symlinks, `ENOTDIR`, `ELOOP`, `null`, or unknown errors) returns `unreadableFence` (fail-closed deny); binary simplification across platforms is tracked in `#7756`. `memoizeGitRunner` bypasses lookup/insertion/coalesced-probe on unverified/link paths, restores the `#4023` no-follow fence doc invariant, adds an injectable `{ platform, lstat, readdir, realpath }` seam with tests `(a)`–`(h)` plus live-merge-gate `decideHook` denial and Linux byte-identity coverage, and keeps POSIX byte-identical.\n\ndesign-critique: synthesis accepted, because operator confirmed the 3-way successor lean map (deferring binary simplification to #7756) and independent pain-audit cleared P1-P3 with zero blocking or sharpening residuals\n\nCiting successor lean 7329260903 and verified-claims table 7330246507 (operator confirmation 7330168307; pain-audit cleared by comment 7330214913). Non-self-arbitration disclosure: `antigravity` authored Stop 1 (`7328977398`), lean `7329260903`, and this synthesis; all findings and pain-audit clearance were produced independently by cross-family critics `gpt-6` (`7329104050`, `7330214913`), `claude-opus-5-5` (`7329155917`), and `grok-4.5` (`7329184093`).\n\r\n\n",
+          "id": 7330246863,
+          "html_url": "https://github.com/deftai/directive/issues/7755#issuecomment-7330246863",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-12-02T00:11:19Z",
+          "updated_at": "2026-12-02T00:11:19Z",
+          "author_association": "MEMBER"
+        }
+      ],
+      "issueBody": "## #7354 follow-up: write fence must fail closed and use the narrow Option B check (Windows)\n\n**Severity:** Low, Windows only, latent. It becomes Medium as soon as any caller passes a `scopePath` that is not built from the fence root.\n**Affected:** `@deftai/directive-runtime` `0.132.4` on `win32` (merge `5afd42d0a`, PR #7696). POSIX is unchanged.\n**Target:** before `0.133.0`, and in the next `0.132.x` (`0.132.6`) if ready.\n\n### What shipped vs. the plan\n\n- The fence calls `canonicalPathIdentity` (`packages/core/src/policy/write-fence.ts:786-787`). That is Option A, and the `#4023` doc line in `packages/core/src/session/git.ts:272-274` was rewritten.\n- A `null` canonical form falls back to the raw path and then to the inactive fence (`write-fence.ts:795-800`). The memo key in `git.ts:223-226` uses `canonicalPathIdentity(...) ?? resolve(...)`.\n- The retry runs a full `realpathSync.native`, so it follows junctions. It has no 8.3 shape check and no on-disk case check.\n- `packages/core/src/hooks/dispatcher-write-gate.test.ts:316-342` expects a junction-spelled `scopePath` to be admitted and coalesced, which is the opposite of what we want.\n- Tests (a)–(h) are missing.\n- It ran from the Nov 25 single-critic Bound, not a three-family panel.\n\n### Fix list\n\n- **F1:** Replace `canonicalPathIdentity` at the fence (`write-fence.ts:780-794`) with a narrow fence-only helper. It walks segment by segment from a verified parent using `lstat` or a reparse-point check, refuses any junction or symlink segment, and accepts a segment only if:\n  - exact on-disk name match in the verified parent (checked first so case-sensitive NTFS folders keep `Foo` vs `foo` distinct),\n  - unique on-disk case-insensitive match in the verified parent (refusing ambiguity), or\n  - 8.3 shape (`~` plus a digit) whose single-segment native expansion resolves to the long name under the same verified parent.\n  Refuse anything else.\n- **F2:** The retry returns three distinct results:\n  - verified match: use `canonRel`\n  - both sides verified non-link (including clean `ENOENT` with verified non-link existing ancestors for synthetic outside-root stubs) and genuinely outside root: today's inactive branch\n  - `null`, link/junction hit, or non-`ENOENT` unreadable error (`EACCES`/`EPERM`/I/O): `unreadableFence(scopePath, detail)`, which denies. It never reaches the inactive fence.\n- **F3:** Add an injectable `realpath`/`lstat` seam to `loadStoryWriteFenceFromMergeBase` so (c) and (g) can be unit-tested off Windows.\n- **F4:** `git.ts:223-226`: when the canonical form is `null` on `win32`, use a separate key namespace (`raw:` vs `canon:`) or bypass the memo. Never coalesce through junctions; use the F1 helper instead of a full `realpath`.\n- **F5:** Restore the `#4023` doc line in `git.ts:272-274`, or rewrite it to name the narrow helper and state that the write fence never follows links.\n- **F6:** Turn `dispatcher-write-gate.test.ts:327-328` into test (g): a junction-spelled `scopePath` gets `unreadable` or `deny`, never a `fileScope` admit or the inactive fence. Drop the junction-coalescing assertion at `L335-340`. Keep an 8.3 vs long-name positive test on a path with **no junction anywhere**, skipped when 8.3 names are disabled.\n- **F7:** Add tests (a)–(h):\n  - (a) an 8.3 alias of an outside path is denied / stays outside\n  - (b) a junction pointing outside is denied (`unreadableFence`)\n  - (c) an injected `realpath`/`lstat` failure is denied (`unreadableFence`)\n  - (d) a `null` canonical form never shares a cache key with a canonical one\n  - (e) positive case: a repo reached through a junction, with matching spellings on both sides (`projectRoot` and `scopePath`), keeps its normal fence (never enters the narrow mismatched-spelling fallback); separately, keep the 8.3 vs long-name positive test only on a path with no junction anywhere (under a junction, short vs long spellings must get deny/unreadable per (g))\n  - (f) a literal `~` long name is not treated as 8.3\n  - (g) a junction-spelled `scopePath` (or short vs long under a junction) is denied (`unreadableFence`), never admitted and never inactive\n  - (h) in a case-sensitive folder holding both `Foo` and `foo`, the case check uses exact on-disk name first and stays distinct\n- **F8:** Run the full three-family critic panel (`Claude`, `Codex`, `Grok`). The PR gets a security read pinned to its head SHA, covering `write-fence.ts` and `git.ts`.\n- **F9 (optional, text only):** Fix the `dispatcher.ts` root-note `===` compares around `L1804`, `L3310`, and `L6024`.\n\n### Acceptance\n\n- Every new test passes on Windows CI. (c) and (g) also pass off Windows through the seam.\n- POSIX behavior stays byte-identical.\n- No path that is `null`, a link/junction, or unreadable can yield an active `fileScope` or the inactive fence.\n\nRefs #7354 #7200 #4023\n\nFiled for @MScottAdams\n\n",
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6732767205,
+        "origin": "deftai/directive#7755",
+        "id": "github.issue.6732767205"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "5b60c1880b2314442ecfc5b947ff150a988a3aa1953bd19a56a4bc6664b76b4a"
+      },
+      "x-directive/spec-path-source": {
+        "schema": "deft.scope.spec-path-source.v1",
+        "repo": "deftai/directive",
+        "issue": 7755,
+        "leanCommentId": 7329260903,
+        "harvestDigest": "43d6d7ceec2eba3e7d5b7ac8123245a4a72c546c7bb7558f60057d5ccb116cbc",
+        "slice": null
+      }
+    },
+    "acceptance": {
+      "commands": [
+        "pnpm exec vitest run packages/core/src/fs/win32-fence-identity.test.ts packages/core/src/policy/write-fence.test.ts packages/core/src/session/git.test.ts packages/core/src/hooks/dispatcher-write-gate.test.ts"
+      ],
+      "source_rung": "derived",
+      "derived_reason": "one clause per harvested lean item (9), in list order (#6333)",
+      "sentences": [
+        "Replace `canonicalPathIdentity` in `loadStoryWriteFenceFromMergeBase` (`packages/core/src/policy/write-fence.ts`) with a fence-only Windows verifier (never reusing escape-only `assertDepositContained`/`assertProjectionContained`) anchored on an explicit trust boundary: (a) when `root` and `abs` share an exact accepted-root prefix (matching case-sensitively on disk so case-distinct NTFS sibling roots `Foo` and `foo` never collide, preserving matching-spelling junction checkouts per `F7(e)`), keep the accepted root as given and `lstat`-walk every segment below `root` refusing any symlink/junction segment; (b) when spellings differ, walk both `root` and `abs` segment-by-segment from the volume or UNC share root using `lstat`, refusing any symlink/junction/reparse segment before checking exact on-disk name via `readdir`, then unique case-insensitive on-disk name (refusing ambiguity), then 8.3 (`~<digit>`) single-segment native expansion verified to remain inside the same verified parent; refuse anything else.",
+        "Enforce strict three-way fail-closed outcomes on the Windows fence check (and drop the raw-relative fallback for absolute `scopePath`): (a) verified in-root match → `canonRel`; (b) both sides verified non-link with every existing segment (leaf included) verified via `lstat` as non-link (allowing only verified clean `ENOENT` for missing segments) and genuinely outside root → inactive fence; (c) anything else — dangling symlink/junction (where `realpath` returns `ENOENT` while `lstat` still sees the link), `ENOTDIR`, `ELOOP`, `EACCES`/`EPERM`, `null`, unknown error codes, ambiguous case, or link hit → `unreadableFence(scopePath, detail)` with actionable spelling-match guidance, never reaching the inactive fence.",
+        "Add an injectable options seam `{ platform, lstat, readdir, realpath }` to `loadStoryWriteFenceFromMergeBase` so `(c)`, `(g)`, `(h)`, and an explicit `platform: \"linux\"` POSIX byte-identity test run cleanly off Windows.",
+        "Update `memoizeGitRunner` (`packages/core/src/session/git.ts:223-226`) on `win32` to key via the narrow F1 helper and bypass both cache lookup/insertion and coalesced-probe state whenever identity cannot be verified or encounters a link (withdrawing `#7354` junction coalescing; keeping 8.3↔long coalescing only on junction-free paths; noting `win32PhysicalRelative` and other non-fence `canonicalPathIdentity` callers out of scope); update `git.ts:272-274` to restore the `#4023` no-follow fence doc invariant and explain why fence policy intentionally differs from `#4023` below-root helpers.",
+        "Rewrite `dispatcher-write-gate.test.ts:316-342` to deny junction-spelled `scopePath` (dropping junction memo coalescing), add tests `(a)`–`(h)` including the outside-junction-to-subpath brief-remap fixture in `(g)`, lexically-nested-link and case-distinct-root loader tests (`C1`), dangling-link and `ENOTDIR`/`ELOOP` `unreadableFence` tests, end-to-end `decideHook` denial assertions under a live `mergeGateSignals` seam on `(c)` and `(g)` (`runtime-policy-deny-path`), skip `(h)` where per-directory case sensitivity is unsupported, optionally align `dispatcher.ts` root-note `===` compares (`L1804`, `L3310`, `L6042`, re-checked at PR base), and include a PR security read pinned to head SHA plus an explicit PR/doc note stating this is a hook-time policy check (not an OS sandbox; links created after the check are not covered).",
+        "On `win32`, `loadStoryWriteFenceFromMergeBase` enforces the accepted-root + below-root no-link walk for matching root spellings (`F7(e)`, keeping case-distinct NTFS sibling roots `Foo`/`foo` distinct and rejecting lexically nested links) and the volume/UNC-root narrow F1 segment walk for mismatched spellings; anything other than a verified match or verified non-link clean-`ENOENT` genuinely-outside path (including dangling links, junctions/symlinks, `ENOTDIR`, `ELOOP`, `null`, or unknown errors) returns `unreadableFence`, never an active `fileScope` or inactive fence.",
+        "`memoizeGitRunner` on `win32` never coalesces through junctions and bypasses memo lookup/insertion/coalesced-probe when narrow F1 identity is unverified or hits a link; `git.ts:272-274` restores the no-follow fence invariant and documents the boundary vs `#4023` below-root helpers; non-fence `canonicalPathIdentity` / `win32PhysicalRelative` callers are left unchanged and documented out of scope.",
+        "Injectable `{ platform, lstat, readdir, realpath }` seam covers `(c)`, `(g)` (including subpath remap and live `mergeGateSignals` `decideHook` `runtime-policy-deny-path` deny), `(h)` (skipped on OS/FS without per-directory case sensitivity), dangling-link / `ENOTDIR` / `ELOOP` fail-closed tests, and an explicit `platform: \"linux\"` POSIX byte-identity test; all Windows tests `(a)`–`(h)` pass on Windows CI.",
+        "PR carries a head-SHA-pinned security read over `write-fence.ts` and `git.ts` plus an explicit hook-time-policy-check (not OS sandbox / post-check link creation) note; optional F9 root-note `===` compares are re-checked against PR base (`dispatcher.ts` `L1804`/`L3310`/`L6042`)."
+      ],
+      "admitted_source_sentences": [
+        "Replace `canonicalPathIdentity` in `loadStoryWriteFenceFromMergeBase` (`packages/core/src/policy/write-fence.ts`) with a fence-only Windows verifier (never reusing escape-only `assertDepositContained`/`assertProjectionContained`) anchored on an explicit trust boundary: (a) when `root` and `abs` share an exact accepted-root prefix (matching case-sensitively on disk so case-distinct NTFS sibling roots `Foo` and `foo` never collide, preserving matching-spelling junction checkouts per `F7(e)`), keep the accepted root as given and `lstat`-walk every segment below `root` refusing any symlink/junction segment; (b) when spellings differ, walk both `root` and `abs` segment-by-segment from the volume or UNC share root using `lstat`, refusing any symlink/junction/reparse segment before checking exact on-disk name via `readdir`, then unique case-insensitive on-disk name (refusing ambiguity), then 8.3 (`~<digit>`) single-segment native expansion verified to remain inside the same verified parent; refuse anything else.",
+        "Enforce strict three-way fail-closed outcomes on the Windows fence check (and drop the raw-relative fallback for absolute `scopePath`): (a) verified in-root match → `canonRel`; (b) both sides verified non-link with every existing segment (leaf included) verified via `lstat` as non-link (allowing only verified clean `ENOENT` for missing segments) and genuinely outside root → inactive fence; (c) anything else — dangling symlink/junction (where `realpath` returns `ENOENT` while `lstat` still sees the link), `ENOTDIR`, `ELOOP`, `EACCES`/`EPERM`, `null`, unknown error codes, ambiguous case, or link hit → `unreadableFence(scopePath, detail)` with actionable spelling-match guidance, never reaching the inactive fence.",
+        "Add an injectable options seam `{ platform, lstat, readdir, realpath }` to `loadStoryWriteFenceFromMergeBase` so `(c)`, `(g)`, `(h)`, and an explicit `platform: \"linux\"` POSIX byte-identity test run cleanly off Windows.",
+        "Update `memoizeGitRunner` (`packages/core/src/session/git.ts:223-226`) on `win32` to key via the narrow F1 helper and bypass both cache lookup/insertion and coalesced-probe state whenever identity cannot be verified or encounters a link (withdrawing `#7354` junction coalescing; keeping 8.3↔long coalescing only on junction-free paths; noting `win32PhysicalRelative` and other non-fence `canonicalPathIdentity` callers out of scope); update `git.ts:272-274` to restore the `#4023` no-follow fence doc invariant and explain why fence policy intentionally differs from `#4023` below-root helpers.",
+        "Rewrite `dispatcher-write-gate.test.ts:316-342` to deny junction-spelled `scopePath` (dropping junction memo coalescing), add tests `(a)`–`(h)` including the outside-junction-to-subpath brief-remap fixture in `(g)`, lexically-nested-link and case-distinct-root loader tests (`C1`), dangling-link and `ENOTDIR`/`ELOOP` `unreadableFence` tests, end-to-end `decideHook` denial assertions under a live `mergeGateSignals` seam on `(c)` and `(g)` (`runtime-policy-deny-path`), skip `(h)` where per-directory case sensitivity is unsupported, optionally align `dispatcher.ts` root-note `===` compares (`L1804`, `L3310`, `L6042`, re-checked at PR base), and include a PR security read pinned to head SHA plus an explicit PR/doc note stating this is a hook-time policy check (not an OS sandbox; links created after the check are not covered).",
+        "On `win32`, `loadStoryWriteFenceFromMergeBase` enforces the accepted-root + below-root no-link walk for matching root spellings (`F7(e)`, keeping case-distinct NTFS sibling roots `Foo`/`foo` distinct and rejecting lexically nested links) and the volume/UNC-root narrow F1 segment walk for mismatched spellings; anything other than a verified match or verified non-link clean-`ENOENT` genuinely-outside path (including dangling links, junctions/symlinks, `ENOTDIR`, `ELOOP`, `null`, or unknown errors) returns `unreadableFence`, never an active `fileScope` or inactive fence.",
+        "`memoizeGitRunner` on `win32` never coalesces through junctions and bypasses memo lookup/insertion/coalesced-probe when narrow F1 identity is unverified or hits a link; `git.ts:272-274` restores the no-follow fence invariant and documents the boundary vs `#4023` below-root helpers; non-fence `canonicalPathIdentity` / `win32PhysicalRelative` callers are left unchanged and documented out of scope.",
+        "Injectable `{ platform, lstat, readdir, realpath }` seam covers `(c)`, `(g)` (including subpath remap and live `mergeGateSignals` `decideHook` `runtime-policy-deny-path` deny), `(h)` (skipped on OS/FS without per-directory case sensitivity), dangling-link / `ENOTDIR` / `ELOOP` fail-closed tests, and an explicit `platform: \"linux\"` POSIX byte-identity test; all Windows tests `(a)`–`(h)` pass on Windows CI.",
+        "PR carries a head-SHA-pinned security read over `write-fence.ts` and `git.ts` plus an explicit hook-time-policy-check (not OS sandbox / post-check link creation) note; optional F9 root-note `===` compares are re-checked against PR base (`dispatcher.ts` `L1804`/`L3310`/`L6042`)."
+      ],
+      "admitted_source_digest": "d1a2d840a7546552144b8f694506c84cafaa6efdb9f57595511735ff262cd4f0",
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Replace `canonicalPathIdentity` in `loadStoryWriteFenceFromMergeBase` (`packages/core/src/policy/write-fence.ts`) with a fence-only Windows verifier (never reusing escape-only `assertDepositContained`/`assertProjectionContained`) anchored on an explicit trust boundary: (a) when `root` and `abs` share an exact accepted-root prefix (matching case-sensitively on disk so case-distinct NTFS sibling roots `Foo` and `foo` never collide, preserving matching-spelling junction checkouts per `F7(e)`), keep the accepted root as given and `lstat`-walk every segment below `root` refusing any symlink/junction segment; (b) when spellings differ, walk both `root` and `abs` segment-by-segment from the volume or UNC share root using `lstat`, refusing any symlink/junction/reparse segment before checking exact on-disk name via `readdir`, then unique case-insensitive on-disk name (refusing ambiguity), then 8.3 (`~<digit>`) single-segment native expansion verified to remain inside the same verified parent; refuse anything else.",
+          "artifact_path": "packages/core/src/fs/win32-fence-identity.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Enforce strict three-way fail-closed outcomes on the Windows fence check (and drop the raw-relative fallback for absolute `scopePath`): (a) verified in-root match → `canonRel`; (b) both sides verified non-link with every existing segment (leaf included) verified via `lstat` as non-link (allowing only verified clean `ENOENT` for missing segments) and genuinely outside root → inactive fence; (c) anything else — dangling symlink/junction (where `realpath` returns `ENOENT` while `lstat` still sees the link), `ENOTDIR`, `ELOOP`, `EACCES`/`EPERM`, `null`, unknown error codes, ambiguous case, or link hit → `unreadableFence(scopePath, detail)` with actionable spelling-match guidance, never reaching the inactive fence.",
+          "artifact_path": "packages/core/src/policy/write-fence.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "Add an injectable options seam `{ platform, lstat, readdir, realpath }` to `loadStoryWriteFenceFromMergeBase` so `(c)`, `(g)`, `(h)`, and an explicit `platform: \"linux\"` POSIX byte-identity test run cleanly off Windows.",
+          "artifact_path": "packages/core/src/policy/write-fence.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "Update `memoizeGitRunner` (`packages/core/src/session/git.ts:223-226`) on `win32` to key via the narrow F1 helper and bypass both cache lookup/insertion and coalesced-probe state whenever identity cannot be verified or encounters a link (withdrawing `#7354` junction coalescing; keeping 8.3↔long coalescing only on junction-free paths; noting `win32PhysicalRelative` and other non-fence `canonicalPathIdentity` callers out of scope); update `git.ts:272-274` to restore the `#4023` no-follow fence doc invariant and explain why fence policy intentionally differs from `#4023` below-root helpers.",
+          "artifact_path": "packages/core/src/session/git.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "Rewrite `dispatcher-write-gate.test.ts:316-342` to deny junction-spelled `scopePath` (dropping junction memo coalescing), add tests `(a)`–`(h)` including the outside-junction-to-subpath brief-remap fixture in `(g)`, lexically-nested-link and case-distinct-root loader tests (`C1`), dangling-link and `ENOTDIR`/`ELOOP` `unreadableFence` tests, end-to-end `decideHook` denial assertions under a live `mergeGateSignals` seam on `(c)` and `(g)` (`runtime-policy-deny-path`), skip `(h)` where per-directory case sensitivity is unsupported, optionally align `dispatcher.ts` root-note `===` compares (`L1804`, `L3310`, `L6042`, re-checked at PR base), and include a PR security read pinned to head SHA plus an explicit PR/doc note stating this is a hook-time policy check (not an OS sandbox; links created after the check are not covered).",
+          "artifact_path": "packages/core/src/hooks/dispatcher-write-gate.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 6,
+          "text": "On `win32`, `loadStoryWriteFenceFromMergeBase` enforces the accepted-root + below-root no-link walk for matching root spellings (`F7(e)`, keeping case-distinct NTFS sibling roots `Foo`/`foo` distinct and rejecting lexically nested links) and the volume/UNC-root narrow F1 segment walk for mismatched spellings; anything other than a verified match or verified non-link clean-`ENOENT` genuinely-outside path (including dangling links, junctions/symlinks, `ENOTDIR`, `ELOOP`, `null`, or unknown errors) returns `unreadableFence`, never an active `fileScope` or inactive fence.",
+          "artifact_path": "packages/core/src/policy/write-fence.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 7,
+          "text": "`memoizeGitRunner` on `win32` never coalesces through junctions and bypasses memo lookup/insertion/coalesced-probe when narrow F1 identity is unverified or hits a link; `git.ts:272-274` restores the no-follow fence invariant and documents the boundary vs `#4023` below-root helpers; non-fence `canonicalPathIdentity` / `win32PhysicalRelative` callers are left unchanged and documented out of scope.",
+          "artifact_path": "packages/core/src/session/git.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 8,
+          "text": "Injectable `{ platform, lstat, readdir, realpath }` seam covers `(c)`, `(g)` (including subpath remap and live `mergeGateSignals` `decideHook` `runtime-policy-deny-path` deny), `(h)` (skipped on OS/FS without per-directory case sensitivity), dangling-link / `ENOTDIR` / `ELOOP` fail-closed tests, and an explicit `platform: \"linux\"` POSIX byte-identity test; all Windows tests `(a)`–`(h)` pass on Windows CI.",
+          "artifact_path": "packages/core/src/policy/write-fence.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 9,
+          "text": "PR carries a head-SHA-pinned security read over `write-fence.ts` and `git.ts` plus an explicit hook-time-policy-check (not OS sandbox / post-check link creation) note; optional F9 root-note `===` compares are re-checked against PR base (`dispatcher.ts` `L1804`/`L3310`/`L6042`).",
+          "artifact_path": "packages/core/src/hooks/dispatcher.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "id": "github.issue.6732767205",
+    "updated": "2026-12-02T12:20:44Z"
+  }
+}
