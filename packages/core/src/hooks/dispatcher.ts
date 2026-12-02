@@ -44,6 +44,10 @@ import {
   detectDeftDirectiveDisable,
   formatDeftDirectiveDisableMessage,
 } from "../policy/deft-directive-disable.js";
+import {
+  type HookEnforcementResolved,
+  resolveHookEnforcement,
+} from "../policy/hook-enforcement.js";
 import { evaluateIntentCeilingFromEnv, type IntentCeilingOp } from "../policy/intent-ceiling.js";
 import {
   detectNoDeftDirective,
@@ -842,6 +846,8 @@ export interface HookPolicySeams {
     message: string;
   };
   readonly loadRuntimeAuthority?: (projectRoot: string) => RuntimeAuthorityPolicy;
+  /** Test seam for #7745 plan.policy.hookEnforcement (`"advisory" | "strict"`). */
+  readonly resolveHookEnforcement?: (projectRoot: string) => HookEnforcementResolved;
   /**
    * Test seam for #516 / #2443 / #4956 story write fence.
    * Defaults to merge-base brief file_scope (not working-tree head).
@@ -2141,6 +2147,93 @@ function killSwitchPlantResolvesToInventoriedAuthzStore(
  * UAT lease + human-origin grant gate (#2944). Returns deny decision or null when allowed.
  * Composes before runtimeAuthority path/scope checks for direct writes and shell/MCP.
  */
+/**
+ * Quote-aware detector for `policy:set-hook-enforcement` / `policy set-hook-enforcement`
+ * in shell commands (#7745). Unquotes single/double quotes and backslash escapes
+ * (including concatenated quote segments like `set"-"hook-enforcement`) so quoted
+ * arguments cannot bypass the `settings` UAT check while keeping `authz/classify.ts`
+ * untouched (#4980).
+ */
+function shellCommandInvokesSetHookEnforcement(command: string, depth = 0): boolean {
+  if (depth > 3) return false;
+  const words: string[] = [];
+  let current = "";
+  let inSingle = false;
+  let inDouble = false;
+  let hasToken = false;
+  for (let i = 0; i < command.length; i += 1) {
+    const ch = command[i] as string;
+    if (inSingle) {
+      if (ch === "'") {
+        inSingle = false;
+      } else {
+        current += ch;
+      }
+      hasToken = true;
+      continue;
+    }
+    if (inDouble) {
+      if (ch === '"') {
+        inDouble = false;
+      } else if (ch === "\\" && i + 1 < command.length) {
+        i += 1;
+        current += command[i] as string;
+      } else {
+        current += ch;
+      }
+      hasToken = true;
+      continue;
+    }
+    if (ch === "'") {
+      inSingle = true;
+      hasToken = true;
+      continue;
+    }
+    if (ch === '"') {
+      inDouble = true;
+      hasToken = true;
+      continue;
+    }
+    if (ch === "\\" && i + 1 < command.length) {
+      i += 1;
+      current += command[i] as string;
+      hasToken = true;
+      continue;
+    }
+    if (/\s|[;&|()<>]/.test(ch)) {
+      if (hasToken) {
+        words.push(current);
+        current = "";
+        hasToken = false;
+      }
+      continue;
+    }
+    current += ch;
+    hasToken = true;
+  }
+  if (hasToken) words.push(current);
+
+  for (let i = 0; i < words.length; i += 1) {
+    const raw = words[i] as string;
+    const w = raw.toLowerCase();
+    if (w === "policy:set-hook-enforcement" || w.endsWith(":policy:set-hook-enforcement")) {
+      return true;
+    }
+    const isPolicyWord =
+      w === "policy" || w.endsWith("/policy") || w.endsWith("\\policy") || w.endsWith("/policy.js");
+    if (isPolicyWord) {
+      const next = words[i + 1]?.toLowerCase();
+      if (next === "set-hook-enforcement") return true;
+    }
+    // Quoted shell scripts such as `bash -c "deft policy:set-hook-enforcement ..."`
+    // arrive as a single word containing whitespace or shell operators — recurse.
+    if (/\s|[;&|()<>]/.test(raw) && shellCommandInvokesSetHookEnforcement(raw, depth + 1)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function authzForMutation(
   input: HookDispatchInput,
   toolName: string,
@@ -2192,6 +2285,18 @@ function authzForMutation(
     shellCommandHasPayloadRootProtectedDestAfterRealpath(projectRoot, shellCommand)
   ) {
     ops = ["unknown", ...ops];
+  }
+  // #7745: `policy:set-hook-enforcement` mutates authority-class policy.
+  // Classify as `"settings"` here so `authz/classify.ts` stays untouched (#4980).
+  // Normalize shell quotes/escapes before matching so quoted spellings like
+  // `deft policy 'set-hook-enforcement'` or `deft policy set"-"hook-enforcement`
+  // receive the exact same approval check as unquoted invocations (Greptile P1).
+  if (
+    shellCommand !== null &&
+    !ops.includes("settings") &&
+    shellCommandInvokesSetHookEnforcement(shellCommand)
+  ) {
+    ops = [...ops, "settings"];
   }
 
   // No classifiable authz ops (unrelated tools) — leave to other gates,
@@ -5004,6 +5109,235 @@ export function decideHook(input: HookDispatchInput, seams: HookPolicySeams = {}
   );
 }
 
+/**
+ * Irreversible safety rails that stay fail-closed (`verdict: "deny"`) even when
+ * `plan.policy.hookEnforcement` is `"advisory"` (#7745). Process and ceremony
+ * gates outside this set downgrade to `verdict: "allow"` with a `Warning:`
+ * advisory in `"advisory"` mode.
+ */
+export const HOOK_ENFORCEMENT_SAFETY_RAIL_CODES: ReadonlySet<HookDecisionCode> = new Set([
+  "git-destructive-deny",
+  "runtime-policy-deny-path",
+  "runtime-policy-deny-scope",
+  "authz-uat-deny",
+  "authz-grant-missing",
+  "authz-grant-origin-reject",
+  "authz-grant-scope-deny",
+  "authz-grant-expired",
+  "authz-grant-revoked",
+  "authz-grant-single-use-spent",
+  "kill-attestation-deny",
+  "foreign-repository-deny",
+  "read-only-deny",
+  "installation-identity-deny",
+  "stdin-empty",
+  "invalid-input",
+]);
+
+/**
+ * Evaluate irreversible safety rails (read-only context, UAT/grants/protected
+ * stores, and project-level runtimeAuthority path/scope denials) before an
+ * earlier process/ceremony refusal (such as `ritual-not-ready` or
+ * `scope-not-ready`) is downgraded to advisory allow (#7745).
+ *
+ * Ensures a missing ritual or active brief never lets a write or shell command
+ * bypass UAT grants, protected stores, or `plan.policy.runtimeAuthority`.
+ */
+function evaluateSafetyRailsBeforeAdvisoryAllow(
+  input: HookDispatchInput,
+  decision: HookDecision,
+  seams: HookPolicySeams,
+  observation: DispatchObservation,
+): HookDecision | null {
+  const environ = input.environ ?? process.env;
+  const toolName = decision.toolName ?? hookToolName(input.payload, input.host);
+  if (toolName === null) return null;
+
+  if (isReadOnlyHookContext(input.payload, environ)) {
+    return deny(
+      input,
+      "read-only-deny",
+      toolName,
+      `Directive denied ${toolName}: read-only context forbids mutations.`,
+      decision.scopePath,
+    );
+  }
+
+  const projectRoot = resolve(input.projectRoot);
+  // #7745 Greptile P1: evaluate direct-write paths against the admitted
+  // linked worktree root (when target admission selected one), while still
+  // loading project policy and authz context from payloadRoot.
+  const effectiveRoot =
+    observation.effectiveRoots.length > 0
+      ? resolve(
+          observation.effectiveRoots[observation.effectiveRoots.length - 1] ?? decision.projectRoot,
+        )
+      : resolve(decision.projectRoot);
+
+  if (isDirectWriteTool(toolName)) {
+    const pendingConsume: string[] = [];
+    const authzDeny = authzForMutationTargets(input, toolName, seams, {
+      isDirectWrite: true,
+      scopePath: decision.scopePath,
+      projectRoot,
+      deferGrantConsume: true,
+      pendingConsumeOut: pendingConsume,
+    });
+    if (authzDeny !== null) return authzDeny;
+
+    let basePolicy: RuntimeAuthorityPolicy;
+    try {
+      basePolicy = (seams.loadRuntimeAuthority ?? loadRuntimeAuthorityFromProject)(projectRoot);
+    } catch {
+      basePolicy = DEFAULT_RUNTIME_AUTHORITY_POLICY;
+    }
+    const projectFence = resolveWriteFence(basePolicy, [], {});
+    if (projectFence.fenceActive) {
+      if (applyPatchBodyUnclassified(input.payload)) {
+        return deny(
+          input,
+          "runtime-policy-deny-path",
+          toolName,
+          APPLY_PATCH_UNCLASSIFIED_BODY_MESSAGE,
+          decision.scopePath,
+        );
+      }
+      const normalized = normalizeMutationTargetPaths(hookMutationTargetPaths(input.payload));
+      if (!normalized.ok) {
+        return deny(
+          input,
+          "runtime-policy-deny-path",
+          toolName,
+          `${UNSUPPORTED_MUTATION_URI_MESSAGE} (${normalized.detail}).`,
+          decision.scopePath,
+        );
+      }
+      if (normalized.paths.length === 0) {
+        return deny(
+          input,
+          "runtime-policy-deny-path",
+          toolName,
+          ACTIVE_FENCE_UNCLASSIFIED_TARGET_MESSAGE,
+          decision.scopePath,
+        );
+      }
+      for (const target of normalized.paths) {
+        const relPath = isOutsideProjectRootWrite(effectiveRoot, target)
+          ? null
+          : toProjectRelativePosix(effectiveRoot, target);
+        const verdict = evaluateRuntimeAuthorityDirectWrite({
+          policy: projectFence.policy,
+          relPathPosix: relPath,
+        });
+        if (!verdict.allowed) {
+          return deny(
+            input,
+            verdict.code ?? "runtime-policy-deny-path",
+            toolName,
+            verdict.reason ?? "Directive denied this direct write under runtimeAuthority policy.",
+            decision.scopePath,
+          );
+        }
+      }
+    }
+    consumePendingSingleUseGrants(projectRoot, pendingConsume);
+    return null;
+  }
+
+  const effectiveName = effectiveHookToolName(toolName, input.payload);
+  const shellProxyUnwrap =
+    isMcpProxyWrapper(toolName) && isShellTool(effectiveName) && !isShellTool(toolName);
+  const shellToolName = shellProxyUnwrap ? effectiveName : toolName;
+  if (isShellTool(shellToolName) || isMcpTool(toolName)) {
+    const shellInput: HookDispatchInput = shellProxyUnwrap
+      ? {
+          ...input,
+          payload: stampHookToolName(
+            effectiveHookArgumentView(toolName, input.payload),
+            effectiveName,
+          ),
+        }
+      : input;
+    // #7745 Greptile P1: compound launcher commands (e.g. `git reset --hard; codex exec ...`)
+    // return `spawn-not-ready` before `decideGitDestructive` runs; re-run the
+    // destructive-git rail here before converting any refusal to advisory allow.
+    if (isShellTool(shellToolName)) {
+      const destructive = decideGitDestructive(shellInput, shellToolName);
+      if (destructive !== null) return destructive;
+    }
+    const pendingConsume: string[] = [];
+    const authzDeny = authzForMutation(shellInput, shellToolName, seams, {
+      isDirectWrite: false,
+      relPath: null,
+      scopePath: decision.scopePath,
+      consumeSingleUse: false,
+      pendingConsume,
+    });
+    if (authzDeny !== null) return authzDeny;
+
+    const policy = loadRuntimeAuthorityPolicySafe(shellInput, seams);
+    if (policy?.enabled) {
+      const ops: RuntimeAuthorityShellOp[] = [];
+      if (isShellTool(shellToolName)) {
+        const command = hookShellCommand(shellInput.payload);
+        if (command !== null) ops.push(...listShellOps(command));
+      } else {
+        const mcpOp = classifyMcpTool(toolName, hookMcpArgsText(shellInput.payload));
+        if (mcpOp !== null) ops.push(mcpOp);
+      }
+      for (const op of ops) {
+        const verdict = evaluateRuntimeAuthorityShellOp({ policy, op });
+        if (!verdict.allowed) {
+          return deny(
+            shellInput,
+            verdict.code ?? "runtime-policy-deny-scope",
+            shellToolName,
+            verdict.reason ??
+              "Directive denied this shell/MCP operation under runtime authority policy.",
+            decision.scopePath,
+          );
+        }
+      }
+    }
+    consumePendingSingleUseGrants(projectRoot, pendingConsume);
+  }
+  return null;
+}
+
+/**
+ * Apply `plan.policy.hookEnforcement` at the `tool.before` exit boundary (#7745).
+ *
+ * - Safety-rail codes in `HOOK_ENFORCEMENT_SAFETY_RAIL_CODES` always stay denied.
+ * - In `"strict"` mode (or when `PROJECT-DEFINITION` is absent/unreadable), all
+ *   denials stay fail-closed.
+ * - In `"advisory"` mode (the consumer default), re-evaluates irreversible safety
+ *   rails that an earlier process gate may have short-circuited; only if every
+ *   safety rail passes does the process/ceremony denial downgrade to `verdict: "allow"`
+ *   with a `Warning:` prefix.
+ */
+function applyHookEnforcementPolicy(
+  decision: HookDecision,
+  input: HookDispatchInput,
+  seams: HookPolicySeams,
+  observation: DispatchObservation,
+): HookDecision {
+  if (decision.verdict !== "deny" || decision.event !== "tool.before") return decision;
+  if (HOOK_ENFORCEMENT_SAFETY_RAIL_CODES.has(decision.code)) return decision;
+  const resolved = (seams.resolveHookEnforcement ?? resolveHookEnforcement)(decision.projectRoot);
+  if (resolved.mode !== "advisory") return decision;
+  const safetyDeny = evaluateSafetyRailsBeforeAdvisoryAllow(input, decision, seams, observation);
+  if (safetyDeny !== null) return safetyDeny;
+  const trimmed = decision.message.trim();
+  const advisoryMessage = /\bWarning:/.test(trimmed)
+    ? trimmed
+    : `Warning: [advisory hookEnforcement, ${decision.code}] ${trimmed}`;
+  return {
+    ...decision,
+    verdict: "allow",
+    message: advisoryMessage,
+  };
+}
+
 function decideHookWithSignals(input: HookDispatchInput, seams: HookPolicySeams): HookDecision {
   if (input.event === "session.end") {
     // #6274: shutdown must not restamp liveness or run policy; the runtime
@@ -5027,7 +5361,12 @@ function decideHookWithSignals(input: HookDispatchInput, seams: HookPolicySeams)
       input.host === "agy" ? normalizeAgyHookPayload(input.payload) : input.payload,
     ),
   };
-  const decision = routeHookDecision(landed, seams, observation);
+  const decision = applyHookEnforcementPolicy(
+    routeHookDecision(landed, seams, observation),
+    landed,
+    seams,
+    observation,
+  );
   // Skipped for the #3039 kill-switch and #2926 opt-out, which short-circuit
   // before any Directive enforcement runs — including this bookkeeping.
   if (decision.code !== "directive-disabled" && decision.code !== "session-start-disabled") {

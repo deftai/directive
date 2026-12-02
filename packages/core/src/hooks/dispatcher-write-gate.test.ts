@@ -218,7 +218,11 @@ describe("write gate on a one-PR mint brief through the real fence loader (#6361
       root,
       "xbrief/PROJECT-DEFINITION.xbrief.json",
       JSON.stringify({
-        plan: { title: "t", status: "running", policy: { onePrScopeProof: "mint" } },
+        plan: {
+          title: "t",
+          status: "running",
+          policy: { onePrScopeProof: "mint", hookEnforcement: "strict" },
+        },
       }),
     );
     git("add", "xbrief");

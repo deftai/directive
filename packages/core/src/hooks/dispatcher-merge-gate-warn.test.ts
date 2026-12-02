@@ -50,7 +50,11 @@ const runningPlacement = {
 };
 
 const GATE = "Merge gate (task check)";
-const LOCAL_POLICY = { mergeGateContext: GATE, deliveryBranch: "master" };
+const LOCAL_POLICY = {
+  mergeGateContext: GATE,
+  deliveryBranch: "master",
+  hookEnforcement: "strict",
+};
 
 type Signal = "live" | "off";
 
@@ -212,7 +216,7 @@ describe("site (a): the gated ritual arm", () => {
 
   it("makes no GitHub call when the worktree copy names no check", () => {
     const root = repo();
-    writeProjectDefinition(root, { deliveryBranch: "master" });
+    writeProjectDefinition(root, { deliveryBranch: "master", hookEnforcement: "strict" });
     const gh = ghFor("live");
     const decision = write(
       root,

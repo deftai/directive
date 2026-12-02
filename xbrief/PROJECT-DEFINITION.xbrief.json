@@ -1147,7 +1147,8 @@
         "mode": "either"
       },
       "requireHumanMerge": false,
-      "onePrScopeProof": "off"
+      "onePrScopeProof": "off",
+      "hookEnforcement": "strict"
     },
     "updated": "2026-07-02T14:32:31Z",
     "x-directive/onboarding": {
