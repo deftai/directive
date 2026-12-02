@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7770",
-    "updated": "2026-12-02T13:06:58Z"
+    "updated": "2026-12-02T15:01:44Z"
   },
   "plan": {
     "title": "feat(harness): Pi host slice s2 — pi-wire codec, payload identity, and real-host observation verdict (#7753)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "feat(harness): Pi host slice s2 — pi-wire codec, payload identity, and real-host observation verdict (#7753)",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7770",
@@ -16,13 +16,27 @@
     "items": [
       {
         "title": "Add the Pi tool disposition table and `pi-wire` codec in `packages/core/src/hooks/`, define Pi's `HOST_IDENTITY_SOURCES` kind as `payload` (the thin extension supplies Pi's session ID on stdin; `PI_SESSION_ID` is print-companion only and never an occupancy identity source), and commit a real-host Pi observation and admission artifact (`pi-observation.ts` / `piDepositAdmitted`, modeled on `agy-observation.ts`) verifying non-weakenable denial, final-executed-argument integrity under Pi extension ordering, and load-failure/timeout/malformed-output fail-closed boundaries with a Pi version floor; if observation fails or is absent, halt `s4` and file a leftover issue for unmet `P1`/`P2` without closing `#7753`.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "46048e9ec32e674ce9ef012211221dc212c3790e",
+          "recorded_at": "2026-12-02T15:01:44Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Pi tool disposition table, `pi-wire` codec (allow/deny/timeout/malformed-output fixtures), `HOST_IDENTITY_SOURCES` kind `payload` (extension-supplied stdin session ID; `PI_SESSION_ID` print-companion only), and a committed real-host Pi observation/admission verdict with a Pi version floor gate any protected-Pi claim; failed or absent observation halts `s4`, leaves Pi documented as CLI-orchestration-only, and files a leftover issue for unmet `P1`/`P2` without closing `#7753`.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "46048e9ec32e674ce9ef012211221dc212c3790e",
+          "recorded_at": "2026-12-02T15:01:44Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -149,9 +163,38 @@
         "expected_outputs": [
           "Slice 2 adds Pi tool disposition table, pi-wire codec, payload-kind session identity, and committed real-host Pi observation/admission verdict modeled on agy-observation.ts."
         ]
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "f371051bb9d923a3d63e158c0e513e2a89baae3d",
+        "prNumber": 7780,
+        "prBase": "master",
+        "mergeCommit": "46048e9ec32e674ce9ef012211221dc212c3790e",
+        "deliveryBranch": "master",
+        "deliveryCommit": "e9e6a896aa232fcc7f1117c54c5b3d33216d317c",
+        "verifiedAt": "2026-12-02T15:01:44Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7775
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-12-02T15:01:44Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-02T15:01:44Z"
       }
     },
     "id": "github.issue.6745354896",
-    "updated": "2026-12-02T13:06:58Z"
+    "updated": "2026-12-02T15:01:44Z"
   }
 }
