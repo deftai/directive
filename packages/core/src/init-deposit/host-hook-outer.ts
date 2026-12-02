@@ -1416,6 +1416,10 @@ if (agyHelper !== null) {
 }
 
 const pin = join(runRoot, PIN_REL);
+// #7420: a prompt is never blocked by the stub; a missing pin allows quietly.
+if (event === "prompt.submit" && !existsSync(pin)) {
+  quietAllow(host, event);
+}
 if (!existsSync(pin)) {
   const warning = killSwitchWarning(runRoot, verdict);
   if (warning.length > 0) process.stderr.write(warning + "\\n");
