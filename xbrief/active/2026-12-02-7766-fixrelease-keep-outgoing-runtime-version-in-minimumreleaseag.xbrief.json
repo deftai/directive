@@ -54,7 +54,8 @@
           "Taskfile.yml",
           "packages/core/src/content-contracts/standards/taskfile_release_pin_pr_fragment.test.ts",
           "changelog.d/7766-release-pin-pr-age-exclude.md"
-        ]
+        ],
+        "cohesion_exemption": "Taskfile.yml is the single root go-task taskfile (1,584 lines); #7766 makes a bounded two-phase minimumReleaseAgeExclude fix inside the existing release:pin-pr task only."
       },
       "intended_placement": {
         "schema": "deft.scope.intended_placement.v1",
