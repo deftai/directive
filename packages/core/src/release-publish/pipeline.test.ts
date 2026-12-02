@@ -2,9 +2,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { armDelegation } from "../authz/delegation/arm.js";
+import { endDelegation, writeEnrolledSecret } from "../authz/delegation/store.js";
+import { generateTotpSecret, totpCodeForStep, totpStepAt } from "../authz/delegation/totp.js";
+import { mintDelegatedOrigin, saveGrant } from "../authz/store.js";
 import type { HumanOriginGrant } from "../authz/types.js";
 import { EXIT_OK, EXIT_VIOLATION } from "../release/constants.js";
-import { emit, publishRepoTagTree, runPublish } from "./pipeline.js";
+import { emit, evaluateReleasePublishGate, publishRepoTagTree, runPublish } from "./pipeline.js";
 import type { PublishConfig } from "./types.js";
 
 const baseConfig: PublishConfig = {
@@ -568,5 +572,112 @@ describe("publishRepoTagTree (#6875)", () => {
       ok: false,
       reason: "gh CLI not found on PATH",
     });
+  });
+});
+
+describe("evaluateReleasePublishGate delegated grants (#7420)", () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
+
+  function armStore(root: string): string {
+    const secretPath = join(root, "secret.json");
+    const secretBase32 = generateTotpSecret();
+    writeEnrolledSecret(
+      secretPath,
+      { secretBase32, enrolledAt: "2026-12-01T00:00:00Z", account: "test" },
+      true,
+    );
+    const now = new Date();
+    const code = totpCodeForStep(secretBase32, totpStepAt(now)) ?? "000000";
+    const armed = armDelegation({
+      projectRoot: root,
+      storeRoot: root,
+      secretPath,
+      promptText: `deft delegate on 1h ${code}`,
+      hostSessionId: "host:test:v1:pub",
+      host: "test",
+      now,
+    });
+    expect(armed.kind).toBe("armed");
+    if (armed.kind !== "armed") throw new Error("expected armed");
+    return armed.record.delegationId;
+  }
+
+  function writeDelegatedPublishGrant(
+    root: string,
+    delegationId: string,
+    id: string,
+    surfaces: readonly string[],
+  ): void {
+    const expiresAt = new Date(Date.now() + 3600_000).toISOString();
+    const grant: HumanOriginGrant = {
+      schemaVersion: 1,
+      id,
+      origin: mintDelegatedOrigin({
+        actor: "operator",
+        delegationId,
+        template: "release-publish",
+      }),
+      scope: {
+        planRef: null,
+        repo: "deftai/directive",
+        branch: null,
+        worktree: null,
+        surfaces: [...surfaces],
+        operations: ["release-publish"],
+        storyIds: [],
+        issueIds: [],
+        cohortId: null,
+      },
+      semantics: {
+        expiresAt,
+        singleUse: true,
+        usedAt: null,
+        revokedAt: null,
+      },
+    };
+    const saved = saveGrant(root, grant);
+    expect(saved.ok).toBe(true);
+  }
+
+  it("admits a delegated release-publish grant while live and denies once delegation ends", () => {
+    const root = mkdtempSync(join(tmpdir(), "deft-pub-del-"));
+    dirs.push(root);
+    const delegationId = armStore(root);
+    writeDelegatedPublishGrant(root, delegationId, "grant-del-pub", ["0.21.0"]);
+
+    const allowed = evaluateReleasePublishGate("0.21.0", root, {
+      env: {},
+      repo: "deftai/directive",
+    });
+    expect(allowed.allowed).toBe(true);
+    expect(allowed.humanApprovalRef).toBe("grant-del-pub");
+
+    const ended = endDelegation(root, "operator-off", { storeRoot: root });
+    expect(ended.ok).toBe(true);
+
+    const denied = evaluateReleasePublishGate("0.21.0", root, {
+      env: {},
+      repo: "deftai/directive",
+    });
+    expect(denied.allowed).toBe(false);
+  });
+
+  it("admits a run-bound delegated release-publish grant from disk while live", () => {
+    const root = mkdtempSync(join(tmpdir(), "deft-pub-run-del-"));
+    dirs.push(root);
+    const delegationId = armStore(root);
+    const tree = "a".repeat(40);
+    writeDelegatedPublishGrant(root, delegationId, "grant-del-run", [`0.21.0@${tree}`]);
+
+    const allowed = evaluateReleasePublishGate("0.21.0", root, {
+      env: {},
+      repo: "deftai/directive",
+      runGrant: { grantId: "grant-del-run", tree },
+    });
+    expect(allowed.allowed).toBe(true);
+    expect(allowed.humanApprovalRef).toBe("grant-del-run");
   });
 });
