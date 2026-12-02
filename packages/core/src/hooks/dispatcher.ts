@@ -2147,6 +2147,86 @@ function killSwitchPlantResolvesToInventoriedAuthzStore(
  * UAT lease + human-origin grant gate (#2944). Returns deny decision or null when allowed.
  * Composes before runtimeAuthority path/scope checks for direct writes and shell/MCP.
  */
+/**
+ * Quote-aware detector for `policy:set-hook-enforcement` / `policy set-hook-enforcement`
+ * in shell commands (#7745). Unquotes single/double quotes and backslash escapes
+ * (including concatenated quote segments like `set"-"hook-enforcement`) so quoted
+ * arguments cannot bypass the `settings` UAT check while keeping `authz/classify.ts`
+ * untouched (#4980).
+ */
+function shellCommandInvokesSetHookEnforcement(command: string): boolean {
+  const words: string[] = [];
+  let current = "";
+  let inSingle = false;
+  let inDouble = false;
+  let hasToken = false;
+  for (let i = 0; i < command.length; i += 1) {
+    const ch = command[i] as string;
+    if (inSingle) {
+      if (ch === "'") {
+        inSingle = false;
+      } else {
+        current += ch;
+      }
+      hasToken = true;
+      continue;
+    }
+    if (inDouble) {
+      if (ch === '"') {
+        inDouble = false;
+      } else if (ch === "\\" && i + 1 < command.length) {
+        i += 1;
+        current += command[i] as string;
+      } else {
+        current += ch;
+      }
+      hasToken = true;
+      continue;
+    }
+    if (ch === "'") {
+      inSingle = true;
+      hasToken = true;
+      continue;
+    }
+    if (ch === '"') {
+      inDouble = true;
+      hasToken = true;
+      continue;
+    }
+    if (ch === "\\" && i + 1 < command.length) {
+      i += 1;
+      current += command[i] as string;
+      hasToken = true;
+      continue;
+    }
+    if (/\s|[;&|()<>]/.test(ch)) {
+      if (hasToken) {
+        words.push(current.toLowerCase());
+        current = "";
+        hasToken = false;
+      }
+      continue;
+    }
+    current += ch;
+    hasToken = true;
+  }
+  if (hasToken) words.push(current.toLowerCase());
+
+  for (let i = 0; i < words.length; i += 1) {
+    const w = words[i] as string;
+    if (w === "policy:set-hook-enforcement" || w.endsWith(":policy:set-hook-enforcement")) {
+      return true;
+    }
+    const isPolicyWord =
+      w === "policy" || w.endsWith("/policy") || w.endsWith("\\policy") || w.endsWith("/policy.js");
+    if (isPolicyWord) {
+      const next = words[i + 1];
+      if (next === "set-hook-enforcement") return true;
+    }
+  }
+  return false;
+}
+
 function authzForMutation(
   input: HookDispatchInput,
   toolName: string,
@@ -2201,10 +2281,13 @@ function authzForMutation(
   }
   // #7745: `policy:set-hook-enforcement` mutates authority-class policy.
   // Classify as `"settings"` here so `authz/classify.ts` stays untouched (#4980).
+  // Normalize shell quotes/escapes before matching so quoted spellings like
+  // `deft policy 'set-hook-enforcement'` or `deft policy set"-"hook-enforcement`
+  // receive the exact same approval check as unquoted invocations (Greptile P1).
   if (
     shellCommand !== null &&
     !ops.includes("settings") &&
-    /\bpolicy[:\s]+set-hook-enforcement\b/i.test(shellCommand)
+    shellCommandInvokesSetHookEnforcement(shellCommand)
   ) {
     ops = [...ops, "settings"];
   }

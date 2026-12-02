@@ -496,6 +496,53 @@ describe("dispatcher plan.policy.hookEnforcement (#7745)", () => {
     expect(d.code).toBe("git-destructive-deny");
   });
 
+  it("denies quoted policy set-hook-enforcement spellings during active UAT in both strict and advisory modes (Greptile P1)", () => {
+    const activeUatSeams: HookPolicySeams = {
+      loadAuthzState: () => ({
+        version: 1,
+        uat: {
+          active: true,
+          campaignId: "uat-7745-quoted",
+          startedAt: "2026-12-01T00:00:00.000Z",
+          startedBy: {
+            kind: "operator-cli",
+            actor: "operator",
+            mintedAt: "2026-12-01T00:00:00.000Z",
+            mintedVia: "cli",
+            eventRef: null,
+          },
+          suspendedAt: null,
+          note: null,
+        },
+        activeGrantIds: [],
+      }),
+      loadAuthzGrants: () => [],
+    };
+    const commands = [
+      "deft policy 'set-hook-enforcement' --set advisory --confirm",
+      'deft "policy:set-hook-enforcement" --set advisory --confirm',
+      'deft policy set"-"hook-enforcement --set advisory --confirm',
+      "task 'policy:set-hook-enforcement' -- --set advisory --confirm",
+    ];
+    for (const mode of ["strict", "advisory"] as const) {
+      const root = createRepo({ hookEnforcement: mode });
+      for (const command of commands) {
+        const d = decideHook(
+          {
+            host: "claude",
+            event: "tool.before",
+            projectRoot: root,
+            payload: { tool_name: "Bash", tool_input: { command } },
+            environ: {},
+          },
+          activeUatSeams,
+        );
+        expect(d.verdict, `${mode}: ${command}`).toBe("deny");
+        expect(d.code, `${mode}: ${command}`).toBe("authz-grant-missing");
+      }
+    }
+  });
+
   it("checks runtimeAuthority.denyPaths against the admitted linked worktree root in advisory mode (Greptile P1)", () => {
     const root = createRepo();
     execFileSync("git", ["-C", root, "config", "user.email", "t@t.local"]);
