@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7480",
-    "updated": "2026-12-02T13:54:52Z"
+    "updated": "2026-12-02T16:26:53Z"
   },
   "plan": {
     "title": "feat(authz): delegated approved-scope stamps carry CI-verifiable evidence so phone widens pass the merge gate",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "feat(authz): delegated approved-scope stamps carry CI-verifiable evidence so phone widens pass the merge gate",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7480",
@@ -16,59 +16,135 @@
     "items": [
       {
         "title": "One fence predicate (`fenceAdmitsApprovalStamp`) decides every stamp admission inside the scope-provenance fence: the merge-base mint lookups and `baseApprovalAuthorizesCurrent` and the disk-only approval check in `packages/core/src/scope-provenance/evaluate.ts`, and the same-PR record check `evaluateMintLevelRecord` in `packages/core/src/policy/one-pr-scope-proof.ts`. It admits a human stamp exactly as `isHumanApprovalStamp` does today, or a delegated stamp when `isDelegatedApprovalStamp` holds, `mintedAt` parses, `mintedAt < expiresAt`, and `expiresAt <= mintedAt + 72h` (a scope-provenance constant pinned equal to the delegation max TTL). No store read, no wall-clock comparison, no signature. Every other check at each site is unchanged. This supersedes #7420 B4 \"stops admitting when the delegation ends\" for the fence only.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "eb51c189dbb38e02df2464e0e74f8d09bae28090",
+          "recorded_at": "2026-12-02T16:11:02Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "A local delegated mint still requires a live delegation, unchanged. An early end (`delegate off`, TTL, session end, UAT start, kill switch, terminal `authz:revoke`) blocks new delegated mints only; CI does not observe it.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.2",
-        "x-directive/requires": "merge"
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "eb51c189dbb38e02df2464e0e74f8d09bae28090",
+          "recorded_at": "2026-12-02T16:11:02Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "The fence refuses a delegated-kind stamp with a named cause: wrong `mintedVia`, missing `delegationId`, blank or agent actor, unparseable `mintedAt` or `expiresAt`, `mintedAt` not before `expiresAt`, or a window over 72h.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "eb51c189dbb38e02df2464e0e74f8d09bae28090",
+          "recorded_at": "2026-12-02T16:11:02Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "`isHumanApprovalStamp` is unchanged, and every reader outside the fence (`policy/write-fence-budget.ts`, `durable-effect-acquisition/ceiling.ts`, `presentation-ceiling`, `presentation-coverage`, `record-stamp.ts`, the runtime mint verbs, `isHumanOrigin`, the general grant check, the #6138 `protected` floor) keeps refusing a delegated stamp. Undelegated stamps behave exactly as today. Release grants stay local. No new trust root, signature or forge read.",
-        "status": "proposed",
-        "id": "clause.4"
+        "status": "completed",
+        "id": "clause.4",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "eb51c189dbb38e02df2464e0e74f8d09bae28090",
+          "recorded_at": "2026-12-02T16:11:02Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Docs and refusal text state the residuals: CI strength equals the undelegated stamp (shape plus the merge path); an agent holding the local store or getting past the protected-path hook can forge every delegated field, including a backdated `mintedAt`, at parity with forging an undelegated stamp; early ends are invisible to CI. The upgrade is a #6945 `approved-scope` signed level (domain-separated payload rebuilt from repository identity, plan and brief path, record path and the normalized file scope, verified against the merge-base trust history) plus a forge-time clock.",
-        "status": "proposed",
-        "id": "clause.5"
+        "status": "completed",
+        "id": "clause.5",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "eb51c189dbb38e02df2464e0e74f8d09bae28090",
+          "recorded_at": "2026-12-02T16:11:02Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "On a checkout with no delegation store, each workflow passes `verify:scope-provenance` with a delegated stamp minted under a live delegation: a plain delegated mint landed on the base and then a product PR; an `--add-path` widen at `onePrScopeProof: off` and then its product PR; an `--add-path` widen at `onePrScopeProof: mint` whose PR carries the record pair.",
-        "status": "proposed",
-        "id": "clause.6"
+        "status": "completed",
+        "id": "clause.6",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "eb51c189dbb38e02df2464e0e74f8d09bae28090",
+          "recorded_at": "2026-12-02T16:11:02Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "A delegated-kind stamp with wrong `mintedVia`, missing `delegationId`, a blank or agent actor, an unparseable time, `mintedAt` not before `expiresAt`, or a window over 72h is refused with its named cause at each fence site.",
-        "status": "proposed",
-        "id": "clause.7"
+        "status": "completed",
+        "id": "clause.7",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "eb51c189dbb38e02df2464e0e74f8d09bae28090",
+          "recorded_at": "2026-12-02T16:11:02Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "A merged delegated stamp keeps admitting after its delegation ends, after its `expiresAt`, and after a re-arm; a CI rerun on the same bytes after expiry gives the same result.",
-        "status": "proposed",
-        "id": "clause.8"
+        "status": "completed",
+        "id": "clause.8",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "eb51c189dbb38e02df2464e0e74f8d09bae28090",
+          "recorded_at": "2026-12-02T16:11:02Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Without a live delegation, `scope:record-approved-scope` from an agent shell still refuses as today.",
-        "status": "proposed",
-        "id": "clause.9"
+        "status": "completed",
+        "id": "clause.9",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "eb51c189dbb38e02df2464e0e74f8d09bae28090",
+          "recorded_at": "2026-12-02T16:11:02Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Undelegated stamps are admitted and refused exactly as before at every fence site; every reader outside the fence still refuses a delegated stamp.",
-        "status": "proposed",
-        "id": "clause.10"
+        "status": "completed",
+        "id": "clause.10",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "eb51c189dbb38e02df2464e0e74f8d09bae28090",
+          "recorded_at": "2026-12-02T16:11:02Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "The docs and refusal text state the parity residual, the invisible early end, and the #6945 plus forge-clock upgrade.",
-        "status": "proposed",
-        "id": "clause.11"
+        "status": "completed",
+        "id": "clause.11",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "eb51c189dbb38e02df2464e0e74f8d09bae28090",
+          "recorded_at": "2026-12-02T16:11:02Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -624,11 +700,44 @@
         "leanCommentId": 7227586225,
         "harvestDigest": "ee78b16b6cd4b2a1704b42b16dca156b8e166be4ff9030cb985a4052f4659bcc",
         "slice": null
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "f5c4877316b91260272f48c362418abcc9746d95",
+        "prNumber": 7787,
+        "prBase": "master",
+        "mergeCommit": "eb51c189dbb38e02df2464e0e74f8d09bae28090",
+        "deliveryBranch": "master",
+        "deliveryCommit": "b90cde4339ced5cce291e2f51a770557de7ca2a5",
+        "verifiedAt": "2026-12-02T16:26:53Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7777,
+          7782
+        ]
+      },
+      "completedAt": "2026-12-02T16:26:53Z",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-02T16:26:53Z"
       }
     },
     "acceptance": {
-      "commands": [],
-      "none_stated": true,
+      "commands": [
+        {
+          "command": "pnpm exec vitest run packages/core/src/scope-provenance/digest.test.ts packages/core/src/scope-provenance/evaluate.test.ts packages/core/src/policy/one-pr-scope-proof.test.ts packages/runtime/src/verify-scope-provenance.test.ts packages/core/src/authz/delegation/delegation-e2e.test.ts packages/core/src/policy/approvers_6945.test.ts",
+          "expectedExitCode": 0
+        }
+      ],
+      "none_stated": false,
       "source_rung": "derived",
       "derived_reason": "one clause per harvested lean item (11), in list order (#6333)",
       "sentences": [
@@ -662,7 +771,7 @@
         {
           "id": 1,
           "text": "One fence predicate (`fenceAdmitsApprovalStamp`) decides every stamp admission inside the scope-provenance fence: the merge-base mint lookups and `baseApprovalAuthorizesCurrent` and the disk-only approval check in `packages/core/src/scope-provenance/evaluate.ts`, and the same-PR record check `evaluateMintLevelRecord` in `packages/core/src/policy/one-pr-scope-proof.ts`. It admits a human stamp exactly as `isHumanApprovalStamp` does today, or a delegated stamp when `isDelegatedApprovalStamp` holds, `mintedAt` parses, `mintedAt < expiresAt`, and `expiresAt <= mintedAt + 72h` (a scope-provenance constant pinned equal to the delegation max TTL). No store read, no wall-clock comparison, no signature. Every other check at each site is unchanged. This supersedes #7420 B4 \"stops admitting when the delegation ends\" for the fence only.",
-          "artifact_path": "packages/core/src/policy/one-pr-scope-proof.ts",
+          "artifact_path": "content/docs/operator-delegation.md",
           "ambiguous": false,
           "provenance": "statement"
         },
@@ -754,6 +863,6 @@
         }
       ]
     },
-    "updated": "2026-12-02T13:54:52Z"
+    "updated": "2026-12-02T16:26:53Z"
   }
 }
