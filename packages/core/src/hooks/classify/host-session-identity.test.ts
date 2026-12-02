@@ -35,7 +35,10 @@ import {
   hostIdentityFallsBackToExplicitOwner,
   inspectExactLifecycleCommand,
   MAX_HOOK_HOST_IDENTITY_UTF8_BYTES,
+  PI_HOST_IDENTITY_SOURCE,
+  PI_PRINT_COMPANION_ENV_VAR,
   resolveHookHostIdentity,
+  resolvePiHookHostIdentity,
   rewriteAgyExactLifecycleCommand,
   rewriteExactLifecycleCommand,
   UNRESOLVED_HOST_OWNER,
@@ -1488,5 +1491,31 @@ describe("agy through decideHook and renderHostDecision (#7346)", () => {
         { systemMessage: { systemMessage: AGY_SESSION_START_NOTICES["session-start-ritual"] } },
       ],
     });
+  });
+});
+
+describe("Pi host identity contract (#7753 / #7770 s2)", () => {
+  it("defines Pi identity source as payload session_id and keeps PI_SESSION_ID print-companion only", () => {
+    expect(PI_HOST_IDENTITY_SOURCE).toEqual({ kind: "payload", field: "session_id" });
+    expect(PI_PRINT_COMPANION_ENV_VAR).toBe("PI_SESSION_ID");
+    // In s2, pi is not yet added to HOST_IDENTITY_PROVIDERS (deferred to s4 deposit activation).
+    expect(HOST_IDENTITY_PROVIDERS).not.toContain("pi");
+  });
+
+  it("resolves host:pi:v1:<base64url> strictly from payload session_id and refuses missing/invalid payloads", () => {
+    const raw = "pi-session-obs-01";
+    const expected = `host:pi:v1:${Buffer.from(raw, "utf8").toString("base64url")}`;
+    expect(resolvePiHookHostIdentity({ session_id: raw })).toEqual({
+      status: "ok",
+      provider: "pi",
+      rawSessionId: raw,
+      sessionId: expected,
+      message: null,
+    });
+    expect(resolvePiHookHostIdentity({}).status).toBe("missing");
+    expect(resolvePiHookHostIdentity({ session_id: " bad " }).status).toBe("invalid");
+    expect(resolvePiHookHostIdentity(null).status).toBe("invalid");
+    // PI_SESSION_ID in env never satisfies Pi hook identity.
+    expect(resolveHookHostIdentity("pi", {}, { PI_SESSION_ID: raw }).status).toBe("unsupported");
   });
 });

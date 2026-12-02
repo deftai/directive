@@ -26,7 +26,11 @@ export {
   inspectExactLifecycleCommand,
   inspectHintedLifecycleSessionId,
   MAX_HOOK_HOST_IDENTITY_UTF8_BYTES,
+  PI_HOST_IDENTITY_SOURCE,
+  PI_PRINT_COMPANION_ENV_VAR,
+  type PiHookHostIdentityResolution,
   resolveHookHostIdentity,
+  resolvePiHookHostIdentity,
   rewriteExactLifecycleCommand,
 } from "./host-session-identity.js";
 export {
@@ -51,6 +55,37 @@ export {
   record,
   toolInputRecord,
 } from "./payload.js";
+export {
+  PI_ADMISSION_VERDICT,
+  PI_MIN_ADMITTED_VERSION,
+  PI_OBSERVED_BUILTIN_TOOLS,
+  PI_OBSERVED_HOST_VERSION,
+  PI_OBSERVED_ON,
+  PI_OBSERVED_PLATFORM,
+  PI_TOOL_CALL_FIXTURES,
+  type PiAdmissionVerdict,
+  type PiDepositWiring,
+  type PiObservedBuiltinTool,
+  type PiPropertyMitigation,
+  type PiPropertyStatus,
+  type PiPropertyVerdict,
+  piDepositAdmitted,
+  piVersionMeetsFloor,
+} from "./pi-observation.js";
+export {
+  deepFreezeValue,
+  evaluatePiSpawnerOutcome,
+  normalizePiHookPayload,
+  PI_TOOL_DISPOSITIONS,
+  type PiParsedHookOutput,
+  type PiRenderableDecision,
+  type PiSpawnerOutcome,
+  type PiToolCallDecision,
+  type PiToolDisposition,
+  parsePiHookOutput,
+  piWriteIntent,
+  renderPiHostDecision,
+} from "./pi-wire.js";
 export {
   applyPatchBodyFieldTexts,
   applyPatchBodyTextFromParsed,
