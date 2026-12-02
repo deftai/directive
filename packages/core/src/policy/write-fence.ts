@@ -796,7 +796,14 @@ export function loadStoryWriteFenceFromMergeBase(
         return { fileScope: [], denyPaths: [] };
       }
       const winRoot = isWin32AbsolutePath(projectRoot) ? projectRoot : root;
-      const joinedAbs = `${winRoot.replace(/[\\/]+$/, "")}\\${rel.replace(/\//g, "\\")}`;
+      let winRootEnd = winRoot.length;
+      while (
+        winRootEnd > 0 &&
+        (winRoot.charCodeAt(winRootEnd - 1) === 47 || winRoot.charCodeAt(winRootEnd - 1) === 92)
+      ) {
+        winRootEnd -= 1;
+      }
+      const joinedAbs = `${winRoot.slice(0, winRootEnd)}\\${rel.replace(/\//g, "\\")}`;
       const membership = resolveWin32FenceMembership(winRoot, joinedAbs, seams);
       if (membership.kind === "unreadable") {
         return unreadableFence(scopePath, membership.detail);

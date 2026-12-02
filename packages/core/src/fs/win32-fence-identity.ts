@@ -140,9 +140,17 @@ export function parseWin32AbsolutePath(rawPath: string): ParsedWin32Path | null 
   return null;
 }
 
+function stripTrailingBackslashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 92) {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
 function normalizeAnchorDirForCompare(dir: string): string {
   const parsed = parseWin32AbsolutePath(dir);
-  if (parsed === null) return win32.normalize(dir).replace(/\\+$/, "");
+  if (parsed === null) return stripTrailingBackslashes(win32.normalize(dir));
   if (parsed.segments.length === 0) return parsed.volumeKey;
   return `${parsed.volumeKey}${parsed.segments.join("\\")}`;
 }
