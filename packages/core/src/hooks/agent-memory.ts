@@ -29,12 +29,15 @@ import {
 export const OUTSIDE_EVERY_CHECKOUT_AGENT_MEMORY_READY_CODE =
   "write-outside-every-checkout-agent-memory-ready" as const;
 
+export type AgentMemoryLocation = "memory" | "notes";
+
 export interface AgentMemoryHomeAnchor {
   readonly forms: readonly string[];
 }
 
 export interface AgentMemoryFolderMatch {
   readonly host: AgentMemoryHostFamily;
+  readonly location: AgentMemoryLocation;
   readonly folderTyped: string;
   readonly folderPhysical: string;
   /** Number of path components in `folderTyped` (for item-5 `deft`/`directive` prefix skip). */
@@ -104,14 +107,67 @@ function verifyRealDirectory(
 }
 
 /**
- * Closed host-layout matcher (#6413 item 3).
+ * Verify that every existing path component below `folderTyped` down to and
+ * including the target file itself is a real directory (for folders) or a
+ * regular file (for the target) — never a symbolic link, junction, or other
+ * reparse point (#7431 item 3).
+ */
+export function verifyNoLinkBelowFolder(
+  typed: string,
+  match: AgentMemoryFolderMatch,
+  seams: AgentMemoryMatchSeams,
+): boolean {
+  const rel = seams.pathInside(typed, match.folderTyped, seams.platform, "exact");
+  if (rel === null || rel.length === 0) return false;
+  let curTyped = match.folderTyped;
+  let curPhysical = match.folderPhysical;
+  for (let i = 0; i < rel.length; i += 1) {
+    const step = rel[i] as string;
+    const nextTyped = joinForPlatform(seams.platform, curTyped, step);
+    const expectedPhysical = joinForPlatform(seams.platform, curPhysical, step);
+    const isLeaf = i === rel.length - 1;
+    let st: Stats;
+    try {
+      st = seams.lstat(nextTyped);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException | null)?.code;
+      if (code === "ENOENT" || code === "ENOTDIR") {
+        // Component does not exist yet: no deeper component can exist either.
+        return true;
+      }
+      return false;
+    }
+    if (st.isSymbolicLink()) return false;
+    if (isLeaf) {
+      if (!st.isFile()) return false;
+    } else {
+      if (!st.isDirectory()) return false;
+    }
+    try {
+      const actualPhysical = seams.realpath(nextTyped);
+      if (!sameExactPath(actualPhysical, expectedPhysical, seams.platform, seams.pathInside)) {
+        return false;
+      }
+      curTyped = nextTyped;
+      curPhysical = actualPhysical;
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Closed host-layout matcher (#6413 item 3 / #7431 item 2).
  *
- * Currently contains one row: `claude`:
- *   `<home>/.claude/projects/<one component>/memory`
+ * `claude` rows:
+ * 1. `memory` (all platforms): `<home>/.claude/projects/<one component>/memory`
+ * 2. `notes` (Windows only): `<home>\AppData\Roaming\Claude\side-session-notes\<one component>`
+ *    (never reads `APPDATA` or other env vars).
  *
- * Every component from `<home>` down to and including `memory` must exist and
+ * Every component from `<home>` down through the matched folder must exist and
  * be a real directory (no symlink, junction, or other reparse point).
- * The target `typed` must lie strictly inside that `memory` folder.
+ * The target `typed` must lie strictly inside that folder.
  */
 export function matchAgentMemoryFolder(
   typed: string,
@@ -126,52 +182,97 @@ export function matchAgentMemoryFolder(
     for (const home of homes) {
       for (const homeForm of home.forms) {
         const rest = seams.pathInside(typed, homeForm, seams.platform, "exact");
-        // Strictly inside `<home>/.claude/projects/<one component>/memory`:
-        // rest[0] === ".claude", rest[1] === "projects", rest[2] === <one component>,
-        // rest[3] === "memory", and at least one component below `memory`.
-        if (rest === null || rest.length < 5) continue;
-        if (rest[0] !== ".claude" || rest[1] !== "projects" || rest[3] !== "memory") continue;
-        const projectComponent = rest[2] ?? "";
+        if (rest === null) continue;
+
+        // Layout 1 (#6413): `<home>/.claude/projects/<one component>/memory`
         if (
-          projectComponent.length === 0 ||
-          projectComponent === "." ||
-          projectComponent === ".." ||
-          seams.doubtfulComponent(projectComponent) !== null
+          rest.length >= 5 &&
+          rest[0] === ".claude" &&
+          rest[1] === "projects" &&
+          rest[3] === "memory"
         ) {
-          continue;
-        }
-        // Verify <home> itself and every component down through `memory` is a
-        // real directory with no symlink, junction, or reparse point.
-        const homePhysical = verifyRealDirectory(homeForm, null, seams);
-        if (homePhysical === null) continue;
-        let curTyped = homeForm;
-        let curPhysical = homePhysical;
-        const layoutSteps = [".claude", "projects", projectComponent, "memory"] as const;
-        let allReal = true;
-        for (const step of layoutSteps) {
-          const nextTyped = joinForPlatform(seams.platform, curTyped, step);
-          const expectedPhysical = joinForPlatform(seams.platform, curPhysical, step);
-          const nextPhysical = verifyRealDirectory(nextTyped, expectedPhysical, seams);
-          if (nextPhysical === null) {
-            allReal = false;
-            break;
+          const projectComponent = rest[2] ?? "";
+          if (
+            projectComponent.length > 0 &&
+            projectComponent !== "." &&
+            projectComponent !== ".." &&
+            seams.doubtfulComponent(projectComponent) === null
+          ) {
+            const matched = walkLayoutSteps(
+              homeForm,
+              [".claude", "projects", projectComponent, "memory"],
+              seams,
+            );
+            if (matched !== null) {
+              return { host, location: "memory", ...matched };
+            }
           }
-          curTyped = nextTyped;
-          curPhysical = nextPhysical;
         }
-        if (!allReal) continue;
-        return {
-          host,
-          folderTyped: curTyped,
-          folderPhysical: curPhysical,
-          folderDepthTyped: seams.componentCount(curTyped),
-          folderDepthPhysical: seams.componentCount(curPhysical),
-        };
+
+        // Layout 2 (#7431, Windows only):
+        // `<home>\AppData\Roaming\Claude\side-session-notes\<one component>`
+        // Never reads APPDATA or any other env var.
+        if (
+          seams.platform === "win32" &&
+          rest.length >= 6 &&
+          (rest[0] ?? "").toLowerCase() === "appdata" &&
+          (rest[1] ?? "").toLowerCase() === "roaming" &&
+          (rest[2] ?? "").toLowerCase() === "claude" &&
+          (rest[3] ?? "").toLowerCase() === "side-session-notes"
+        ) {
+          const sessionComponent = rest[4] ?? "";
+          if (
+            sessionComponent.length > 0 &&
+            sessionComponent !== "." &&
+            sessionComponent !== ".." &&
+            seams.doubtfulComponent(sessionComponent) === null
+          ) {
+            const matched = walkLayoutSteps(
+              homeForm,
+              [
+                rest[0] as string,
+                rest[1] as string,
+                rest[2] as string,
+                rest[3] as string,
+                sessionComponent,
+              ],
+              seams,
+            );
+            if (matched !== null) {
+              return { host, location: "notes", ...matched };
+            }
+          }
+        }
       }
     }
   }
 
   return null;
+}
+
+function walkLayoutSteps(
+  homeForm: string,
+  layoutSteps: readonly string[],
+  seams: AgentMemoryMatchSeams,
+): Omit<AgentMemoryFolderMatch, "host" | "location"> | null {
+  const homePhysical = verifyRealDirectory(homeForm, null, seams);
+  if (homePhysical === null) return null;
+  let curTyped = homeForm;
+  let curPhysical = homePhysical;
+  for (const step of layoutSteps) {
+    const nextTyped = joinForPlatform(seams.platform, curTyped, step);
+    const expectedPhysical = joinForPlatform(seams.platform, curPhysical, step);
+    const nextPhysical = verifyRealDirectory(nextTyped, expectedPhysical, seams);
+    if (nextPhysical === null) return null;
+    curTyped = nextTyped;
+    curPhysical = nextPhysical;
+  }
+  return {
+    folderTyped: curTyped,
+    folderPhysical: curPhysical,
+    folderDepthTyped: seams.componentCount(curTyped),
+    folderDepthPhysical: seams.componentCount(curPhysical),
+  };
 }
 
 /** True iff both the typed file name and the physical file name end in `.md`. */

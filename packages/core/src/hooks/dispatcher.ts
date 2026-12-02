@@ -532,8 +532,10 @@ export interface HookDecision {
   readonly scopePath: string | null;
   /** Complete host tool input replacement for an exact lifecycle command (#3611). */
   readonly updatedInput?: Readonly<Record<string, unknown>>;
-  /** Active human-origin grant id that admitted an agent-memory write (#6413). */
+  /** Active human-origin grant id that admitted an agent-memory write (#6413 / #7431). */
   readonly grantId?: string;
+  /** Admitted host-owned location (`memory` or `notes`) when `grantId` applies (#7431). */
+  readonly location?: "memory" | "notes";
 }
 
 /**
@@ -2742,10 +2744,12 @@ function inspectMutationGates(
         toolName,
         projectRoot,
         grantId: outsideClass.grantId,
+        location: outsideClass.location,
         message:
           `Directive write gate allowed ${toolName}: every target is in the outside-every-checkout ` +
-          `class via active agent-memory grant ${outsideClass.grantId} (host=${outsideClass.host}), ` +
-          "so occupancy and the session ritual were not required (#6413).",
+          `class via active agent-memory grant ${outsideClass.grantId} ` +
+          `(host=${outsideClass.host}, location=${outsideClass.location}), ` +
+          "so occupancy and the session ritual were not required (#6413 / #7431).",
         scopePath: null,
       };
     }

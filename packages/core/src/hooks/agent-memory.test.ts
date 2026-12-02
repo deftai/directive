@@ -427,3 +427,246 @@ describe("agent-memory folder admission (#6413)", () => {
     }
   });
 });
+
+describe("side-session notes folder admission (#7431)", () => {
+  const isWin = process.platform === "win32";
+
+  it("covers Windows side-session-notes layout, all file types, subfolders, linked worktrees, location=notes, and negative cases", () => {
+    const fx = makeFixture();
+    const tmpDir = join(fx.base, "tmp");
+    mkdirSync(tmpDir, { recursive: true });
+    const claudeAppData = join(fx.home, "AppData", "Roaming", "Claude");
+    const notesRoot = join(claudeAppData, "side-session-notes");
+    const sessionNotesDir = join(notesRoot, "session-abc");
+    const subDir = join(sessionNotesDir, "patches");
+    mkdirSync(subDir, { recursive: true });
+    const noteMd = join(sessionNotesDir, "note.md");
+    const patchFile = join(sessionNotesDir, "fix-1.patch");
+    const ps1File = join(sessionNotesDir, "apply.ps1");
+    const nestedFile = join(subDir, "diff.txt");
+    const desktopConfig = join(claudeAppData, "claude_desktop_config.json");
+    const directUnderNotesRoot = join(notesRoot, "note.md");
+
+    const seams = {
+      host: "claude",
+      osHomedir: () => fx.home,
+      osTmpdir: () => tmpDir,
+    };
+
+    // 1. Without grant -> not in class
+    expect(classifyOutsideEveryCheckoutTargets(fx.mainRepo, [noteMd], fx.env, seams).inClass).toBe(
+      false,
+    );
+
+    // Mint agent-memory grant in main checkout
+    const minted = mintAgentMemoryGrant({ projectRoot: fx.mainRepo, target: "claude" });
+    expect(minted.ok).toBe(true);
+    if (!minted.ok) return;
+
+    if (!isWin) {
+      // Non-Windows: notes layout is Windows-only
+      expect(
+        classifyOutsideEveryCheckoutTargets(fx.mainRepo, [noteMd], fx.env, seams).inClass,
+      ).toBe(false);
+      return;
+    }
+
+    // 2. Active grant + live foreign lease on payload root -> allowed with location="notes"
+    applyWorktreeOccupancy(fx.mainRepo, {
+      sessionId: "host:claude:v1:Zm9yZWlnbg",
+      intent: "mutation",
+    });
+    const dWrite = decideHook(
+      {
+        host: "claude",
+        event: "tool.before",
+        projectRoot: fx.mainRepo,
+        environ: fx.env,
+        payload: {
+          tool_name: "Write",
+          session_id: "other-session",
+          cwd: fx.mainRepo,
+          tool_input: { file_path: noteMd, content: "hi" },
+        },
+      },
+      { outsideEveryCheckout: { osHomedir: () => fx.home, osTmpdir: () => tmpDir } },
+    );
+    expect(dWrite.verdict).toBe("allow");
+    expect(dWrite.code).toBe(OUTSIDE_EVERY_CHECKOUT_AGENT_MEMORY_READY_CODE);
+    expect(dWrite.grantId).toBe(minted.grant.id);
+    expect(dWrite.location).toBe("notes");
+
+    // 3. Stale/missing ritual + Edit -> allowed
+    const dEdit = decideHook(
+      {
+        host: "claude",
+        event: "tool.before",
+        projectRoot: fx.mainRepo,
+        environ: fx.env,
+        payload: {
+          tool_name: "Edit",
+          session_id: "other-session",
+          cwd: fx.mainRepo,
+          tool_input: { file_path: noteMd, old_string: "a", new_string: "b" },
+        },
+      },
+      { outsideEveryCheckout: { osHomedir: () => fx.home, osTmpdir: () => tmpDir } },
+    );
+    expect(dEdit.verdict).toBe("allow");
+    expect(dEdit.location).toBe("notes");
+
+    // 4. Any file type (.patch, .ps1) and subfolder -> allowed
+    for (const f of [patchFile, ps1File, nestedFile]) {
+      const v = classifyOutsideEveryCheckoutTargets(fx.mainRepo, [f], fx.env, seams);
+      expect(v, f).toEqual({
+        inClass: true,
+        kind: "agent-memory",
+        grantId: minted.grant.id,
+        host: "claude",
+        location: "notes",
+      });
+    }
+
+    // 5. Linked worktree reads main checkout's grant -> allowed
+    const vLinked = classifyOutsideEveryCheckoutTargets(fx.linkedRepo, [patchFile], fx.env, seams);
+    expect(vLinked).toEqual({
+      inClass: true,
+      kind: "agent-memory",
+      grantId: minted.grant.id,
+      host: "claude",
+      location: "notes",
+    });
+
+    // 6. Negative layouts: claude_desktop_config.json, direct under side-session-notes, other Claude subdir
+    const otherClaudeSub = join(claudeAppData, "other-dir", "session-abc", "note.md");
+    mkdirSync(join(claudeAppData, "other-dir", "session-abc"), { recursive: true });
+    for (const bad of [desktopConfig, directUnderNotesRoot, otherClaudeSub]) {
+      expect(
+        classifyOutsideEveryCheckoutTargets(fx.mainRepo, [bad], fx.env, seams).inClass,
+        bad,
+      ).toBe(false);
+    }
+
+    // 7. Non-claude host -> out of class
+    expect(
+      classifyOutsideEveryCheckoutTargets(fx.mainRepo, [noteMd], fx.env, {
+        ...seams,
+        host: "cursor",
+      }).inClass,
+    ).toBe(false);
+
+    // 8. Non-Windows platform seam -> out of class
+    expect(
+      classifyOutsideEveryCheckoutTargets(fx.mainRepo, [noteMd], fx.env, {
+        ...seams,
+        platform: "linux",
+      }).inClass,
+    ).toBe(false);
+
+    // 9. APPDATA set elsewhere is never read
+    const altAppData = join(fx.base, "alt-appdata");
+    const altNotes = join(altAppData, "Claude", "side-session-notes", "session-abc");
+    mkdirSync(altNotes, { recursive: true });
+    expect(
+      classifyOutsideEveryCheckoutTargets(
+        fx.mainRepo,
+        [join(altNotes, "note.md")],
+        { ...fx.env, APPDATA: altAppData },
+        seams,
+      ).inClass,
+    ).toBe(false);
+
+    // 10. Mixed mutation (one notes target + one checkout target) -> out of class
+    expect(
+      classifyOutsideEveryCheckoutTargets(
+        fx.mainRepo,
+        [noteMd, join(fx.mainRepo, "src", "x.ts")],
+        fx.env,
+        seams,
+      ).inClass,
+    ).toBe(false);
+
+    // 11. Component containing deft/directive below notes folder -> out of class
+    expect(
+      classifyOutsideEveryCheckoutTargets(
+        fx.mainRepo,
+        [join(sessionNotesDir, "deft-notes.md")],
+        fx.env,
+        seams,
+      ).inClass,
+    ).toBe(false);
+    expect(
+      classifyOutsideEveryCheckoutTargets(
+        fx.mainRepo,
+        [join(sessionNotesDir, "directive-plan.txt")],
+        fx.env,
+        seams,
+      ).inClass,
+    ).toBe(false);
+
+    // 12. Subfolder holding .git or .deft -> out of class
+    const gitSub = join(sessionNotesDir, "nested-repo");
+    mkdirSync(join(gitSub, ".git"), { recursive: true });
+    expect(
+      classifyOutsideEveryCheckoutTargets(fx.mainRepo, [join(gitSub, "note.md")], fx.env, seams)
+        .inClass,
+    ).toBe(false);
+    const deftSub = join(sessionNotesDir, "nested-proj");
+    mkdirSync(join(deftSub, ".deft"), { recursive: true });
+    expect(
+      classifyOutsideEveryCheckoutTargets(fx.mainRepo, [join(deftSub, "note.md")], fx.env, seams)
+        .inClass,
+    ).toBe(false);
+
+    // 13. Hard link (nlink > 1) -> out of class
+    const orig = join(sessionNotesDir, "orig.txt");
+    const linked = join(sessionNotesDir, "hardlinked.txt");
+    writeFileSync(orig, "hello");
+    linkSync(orig, linked);
+    expect(classifyOutsideEveryCheckoutTargets(fx.mainRepo, [linked], fx.env, seams).inClass).toBe(
+      false,
+    );
+
+    // 14. Junction / symlink at subfolder or leaf -> out of class
+    const realTargetDir = join(fx.base, "real-outside-dir");
+    mkdirSync(realTargetDir, { recursive: true });
+    const junctionSub = join(sessionNotesDir, "linked-sub");
+    if (trySymlink(realTargetDir, junctionSub, "junction")) {
+      expect(
+        classifyOutsideEveryCheckoutTargets(
+          fx.mainRepo,
+          [join(junctionSub, "note.md")],
+          fx.env,
+          seams,
+        ).inClass,
+      ).toBe(false);
+    }
+    const realTargetFile = join(fx.base, "real-outside.txt");
+    writeFileSync(realTargetFile, "x");
+    const linkedLeaf = join(sessionNotesDir, "linked-leaf.txt");
+    if (trySymlink(realTargetFile, linkedLeaf, "file")) {
+      expect(
+        classifyOutsideEveryCheckoutTargets(fx.mainRepo, [linkedLeaf], fx.env, seams).inClass,
+      ).toBe(false);
+    }
+
+    // 15. Upstream host read-only mode still denies
+    const dRo = decideHook(
+      {
+        host: "claude",
+        event: "tool.before",
+        projectRoot: fx.mainRepo,
+        environ: { ...fx.env, DEFT_HOOK_READ_ONLY: "1" },
+        payload: {
+          tool_name: "Write",
+          session_id: "other-session",
+          cwd: fx.mainRepo,
+          tool_input: { file_path: noteMd, content: "hi" },
+        },
+      },
+      { outsideEveryCheckout: { osHomedir: () => fx.home, osTmpdir: () => tmpDir } },
+    );
+    expect(dRo.verdict).toBe("deny");
+    expect(dRo.code).toBe("read-only-deny");
+  });
+});

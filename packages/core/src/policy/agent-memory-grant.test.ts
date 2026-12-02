@@ -134,4 +134,31 @@ describe("agent-memory grant template (#6413)", () => {
     expect(resolvePhysicalMainWorktreeRoot(nonRepo)).toBeNull();
     expect(findActiveAgentMemoryGrant(nonRepo, "claude")).toBeNull();
   });
+
+  it("gates notes admission on the notes surface marker and names both locations in mint description (#7431)", () => {
+    const { main, linked } = initRepoWithWorktree();
+    const minted = mintAgentMemoryGrant({ projectRoot: main, target: "claude" });
+    expect(minted.ok).toBe(true);
+    if (!minted.ok) return;
+    expect(minted.grant.scope.surfaces).toContain("agent-memory:host:claude");
+    expect(minted.grant.scope.surfaces).toContain("agent-memory:notes:claude");
+    expect(findActiveAgentMemoryGrant(main, "claude", { location: "notes" })?.id).toBe(
+      minted.grant.id,
+    );
+    expect(findActiveAgentMemoryGrant(linked, "claude", { location: "notes" })?.id).toBe(
+      minted.grant.id,
+    );
+
+    // Strip the notes surface marker to simulate a grant minted from a release without #7431.
+    const p = join(main, ".deft", "authz", "grants", `${minted.grant.id}.json`);
+    const legacyGrant = {
+      ...minted.grant,
+      scope: { ...minted.grant.scope, surfaces: ["agent-memory:host:claude"] },
+    };
+    writeFileSync(p, `${JSON.stringify(legacyGrant, null, 2)}\n`);
+    expect(findActiveAgentMemoryGrant(main, "claude", { location: "memory" })?.id).toBe(
+      minted.grant.id,
+    );
+    expect(findActiveAgentMemoryGrant(main, "claude", { location: "notes" })).toBeNull();
+  });
 });
