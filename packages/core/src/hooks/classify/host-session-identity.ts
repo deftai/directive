@@ -51,6 +51,74 @@ export {
   MAX_HOOK_HOST_IDENTITY_UTF8_BYTES,
 };
 
+/**
+ * Pi (`@earendil-works/pi-coding-agent`, #7753 / #7770 s2) identity source:
+ * strictly `payload` (`session_id` supplied on stdin by the thin extension).
+ * `PI_SESSION_ID` is print-companion only and is NEVER read as an occupancy
+ * identity source. Kept separate from `DECLARED_IDENTITY_HOST_PRESENCE` in s2
+ * so hookless Pi minting stays unchanged until `s4-deposit-doctor` activates it.
+ */
+export const PI_HOST_IDENTITY_SOURCE = {
+  kind: "payload",
+  field: "session_id",
+} as const satisfies HookHostIdentitySource;
+
+/** Print-companion env var name only — never read for Pi occupancy identity (#7770). */
+export const PI_PRINT_COMPANION_ENV_VAR = "PI_SESSION_ID" as const;
+
+export type PiHookHostIdentityResolution =
+  | {
+      readonly status: "ok";
+      readonly provider: "pi";
+      readonly rawSessionId: string;
+      readonly sessionId: string;
+      readonly message: null;
+    }
+  | {
+      readonly status: Exclude<HookHostIdentityStatus, "ok">;
+      readonly provider: "pi";
+      readonly rawSessionId: null;
+      readonly sessionId: null;
+      readonly message: string;
+    };
+
+/**
+ * Resolve Pi's hook session identity strictly from payload `session_id`.
+ * Never reads `PI_SESSION_ID` or any other environment variable.
+ */
+export function resolvePiHookHostIdentity(payload: unknown): PiHookHostIdentityResolution {
+  const input = record(payload);
+  if (input === null) {
+    return {
+      status: "invalid",
+      provider: "pi",
+      rawSessionId: null,
+      sessionId: null,
+      message: "pi hook payload is not an object.",
+    };
+  }
+  const session = identityField(input, PI_HOST_IDENTITY_SOURCE.field);
+  if (session.status !== "ok") {
+    return {
+      status: session.status,
+      provider: "pi",
+      rawSessionId: null,
+      sessionId: null,
+      message:
+        `pi hook payload ${session.status === "missing" ? "omits" : "has invalid"} ` +
+        `${PI_HOST_IDENTITY_SOURCE.field} (${PI_PRINT_COMPANION_ENV_VAR} is print-companion only).`,
+    };
+  }
+  const encoded = Buffer.from(session.value, "utf8").toString("base64url");
+  return {
+    status: "ok",
+    provider: "pi",
+    rawSessionId: session.value,
+    sessionId: `host:pi:v1:${encoded}`,
+    message: null,
+  };
+}
+
 export type HookHostIdentityStatus = "ok" | "missing" | "invalid" | "conflict" | "unsupported";
 
 export type HookHostIdentityResolution =
