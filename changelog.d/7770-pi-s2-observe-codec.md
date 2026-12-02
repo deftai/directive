@@ -1,2 +1,2 @@
 section: Added
-- Added Pi (`@earendil-works/pi-coding-agent` >= 1.7.0) tool disposition table, `pi-wire` codec, payload-kind session identity (`PI_SESSION_ID` print-companion only), and committed real-host Pi 1.7.0 observation/admission verdict (`pi-observation.ts` / `piDepositAdmitted`) (#7770 / #7753).
+- Added groundwork for protecting Pi sessions, based on observed Pi 1.7.0 behavior. This prepares tool checks and session identification; protected Pi support will be enabled in a later update (#7770 / #7753).

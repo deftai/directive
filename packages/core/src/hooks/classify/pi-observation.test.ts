@@ -34,6 +34,8 @@ describe("Pi real-host observation record and admission gate (#7753 / #7770 s2)"
     expect(piVersionMeetsFloor("v1.7.1")).toBe(true);
     expect(piVersionMeetsFloor("1.8.0")).toBe(true);
     expect(piVersionMeetsFloor("2.0.0")).toBe(true);
+    expect(piVersionMeetsFloor("1.7.0-beta.1")).toBe(false);
+    expect(piVersionMeetsFloor("1.7.0-rc.1")).toBe(false);
     expect(piVersionMeetsFloor("1.6.9")).toBe(false);
     expect(piVersionMeetsFloor("0.9.9")).toBe(false);
     expect(piVersionMeetsFloor("not-a-version")).toBe(false);
@@ -49,8 +51,9 @@ describe("Pi real-host observation record and admission gate (#7753 / #7770 s2)"
     ).toBe(true);
   });
 
-  it("fails closed when verdict is absent, has a failing property, lacks deep-freeze wiring, or is below version floor", () => {
+  it("fails closed when verdict is absent, wiring is omitted, has a failing property, lacks deep-freeze wiring, or is below version floor", () => {
     expect(piDepositAdmitted(undefined)).toBe(false);
+    expect(piDepositAdmitted(PI_ADMISSION_VERDICT)).toBe(false);
     expect(
       piDepositAdmitted(PI_ADMISSION_VERDICT, {
         extensionFreezesEventInputOnAllow: false,

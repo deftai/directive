@@ -90,6 +90,10 @@ describe("Pi wire codec and tool disposition table (#7753 / #7770 s2)", () => {
     expect(
       evaluatePiSpawnerOutcome({ status: 0, stdout: '{"decision":"allow","block":true}' }).block,
     ).toBe(true);
+    expect(parsePiHookOutput('{"decision":"deny","block":false}').ok).toBe(false);
+    expect(
+      evaluatePiSpawnerOutcome({ status: 0, stdout: '{"decision":"deny","block":false}' }).block,
+    ).toBe(true);
     expect(evaluatePiSpawnerOutcome({ status: 0, stdout: '{"decision":"ask"}' }).block).toBe(true);
     expect(evaluatePiSpawnerOutcome({ status: null, stdout: "", timedOut: true }).block).toBe(true);
     expect(evaluatePiSpawnerOutcome({ status: null, stdout: "", errorCode: "ENOENT" }).block).toBe(

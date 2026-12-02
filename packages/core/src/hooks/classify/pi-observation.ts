@@ -212,18 +212,27 @@ export interface PiDepositWiring {
   readonly hostVersion?: string;
 }
 
-function parseSemverTriplet(version: string): readonly [number, number, number] | null {
+interface ParsedSemver {
+  readonly major: number;
+  readonly minor: number;
+  readonly patch: number;
+  readonly hasPrerelease: boolean;
+}
+
+function parseSemverTriplet(version: string): ParsedSemver | null {
   const trimmed = version.trim().replace(/^v/i, "");
-  const match = /^([0-9]+)\.([0-9]+)\.([0-9]+)(?:[-+].*)?$/.exec(trimmed);
+  const match = /^([0-9]+)\.([0-9]+)\.([0-9]+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(
+    trimmed,
+  );
   if (match === null) return null;
   const major = Number.parseInt(match[1] ?? "", 10);
   const minor = Number.parseInt(match[2] ?? "", 10);
   const patch = Number.parseInt(match[3] ?? "", 10);
   if (Number.isNaN(major) || Number.isNaN(minor) || Number.isNaN(patch)) return null;
-  return [major, minor, patch];
+  return { major, minor, patch, hasPrerelease: match[4] !== undefined };
 }
 
-/** True iff `version` parses as semver and is >= `floor` (default PI_MIN_ADMITTED_VERSION). */
+/** True iff `version` parses as semver and is >= `floor` (prereleases sort below their release). */
 export function piVersionMeetsFloor(
   version: string,
   floor: string = PI_MIN_ADMITTED_VERSION,
@@ -231,9 +240,11 @@ export function piVersionMeetsFloor(
   const actual = parseSemverTriplet(version);
   const min = parseSemverTriplet(floor);
   if (actual === null || min === null) return false;
-  if (actual[0] !== min[0]) return actual[0] > min[0];
-  if (actual[1] !== min[1]) return actual[1] > min[1];
-  return actual[2] >= min[2];
+  if (actual.major !== min.major) return actual.major > min.major;
+  if (actual.minor !== min.minor) return actual.minor > min.minor;
+  if (actual.patch !== min.patch) return actual.patch > min.patch;
+  if (actual.hasPrerelease && !min.hasPrerelease) return false;
+  return true;
 }
 
 /**
@@ -246,8 +257,8 @@ export function piVersionMeetsFloor(
 export function piDepositAdmitted(
   verdict: PiAdmissionVerdict | null | undefined,
   wiring: PiDepositWiring = {
-    extensionFreezesEventInputOnAllow: true,
-    failsClosedOnSpawnErrorOrMalformedStdout: true,
+    extensionFreezesEventInputOnAllow: false,
+    failsClosedOnSpawnErrorOrMalformedStdout: false,
   },
 ): boolean {
   if (verdict === undefined || verdict === null) return false;

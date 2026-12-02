@@ -190,6 +190,12 @@ export function parsePiHookOutput(stdout: string): PiParsedHookOutput {
     return { ok: true, allow: true, reason: null };
   }
   if (obj.decision === "deny") {
+    if (obj.block === false) {
+      return {
+        ok: false,
+        reason: "Directive Pi hook emitted contradictory deny+unblocked decision (fail-closed).",
+      };
+    }
     const reason =
       typeof obj.reason === "string" && obj.reason.trim().length > 0
         ? obj.reason.trim()
