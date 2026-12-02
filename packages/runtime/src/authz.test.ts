@@ -1591,3 +1591,114 @@ describe("authz CLI plan-sequence-approval template (#6205)", () => {
     expect(out.join("")).not.toContain("template=plan-sequence-approval");
   });
 });
+
+describe("authz:grant --template agent-memory (#6413)", () => {
+  it("mints a non-expiring, reusable human-origin grant for claude", () => {
+    const root = tempRoot();
+    const out: string[] = [];
+    const err: string[] = [];
+    vi.spyOn(process.stdout, "write").mockImplementation((c) => {
+      out.push(String(c));
+      return true;
+    });
+    vi.spyOn(process.stderr, "write").mockImplementation((c) => {
+      err.push(String(c));
+      return true;
+    });
+    expect(
+      runAuthz([
+        "grant",
+        "--project-root",
+        root,
+        "--template",
+        "agent-memory",
+        "--target",
+        "claude",
+      ]),
+    ).toBe(0);
+    const text = out.join("");
+    expect(text).toContain("template=agent-memory");
+    expect(text).toContain("host=claude");
+    expect(text).toContain("expires=never");
+    expect(text).toContain("singleUse=false");
+    const id = /id=(\S+)/.exec(text)?.[1] ?? "";
+    const grant = JSON.parse(
+      readFileSync(join(root, ".deft", "authz", "grants", `${id}.json`), "utf8"),
+    ) as HumanOriginGrant;
+    expect(grant.origin.kind).toBe("operator-cli");
+    expect(grant.semantics.expiresAt).toBeNull();
+    expect(grant.semantics.singleUse).toBe(false);
+    expect(grant.scope.surfaces).toContain("agent-memory:host:claude");
+  });
+
+  it("refuses a target that names no row of the host table", () => {
+    const root = tempRoot();
+    const err: string[] = [];
+    vi.spyOn(process.stderr, "write").mockImplementation((c) => {
+      err.push(String(c));
+      return true;
+    });
+    expect(
+      runAuthz([
+        "grant",
+        "--project-root",
+        root,
+        "--template",
+        "agent-memory",
+        "--target",
+        "cursor",
+      ]),
+    ).toBe(2);
+    expect(err.join("")).toContain("unknown --target");
+  });
+
+  it("refuses to mint from an agent or CI shell", () => {
+    const root = tempRoot();
+    const out: string[] = [];
+    vi.spyOn(process.stdout, "write").mockImplementation((c) => {
+      out.push(String(c));
+      return true;
+    });
+    expect(
+      main(
+        [
+          "grant",
+          "--project-root",
+          root,
+          "--template",
+          "agent-memory",
+          "--target",
+          "claude",
+          "--confirm",
+        ],
+        {
+          isTty: () => true,
+          hasControllingTerminal: () => false,
+          readInteractiveConfirm: () => "mint",
+          environ: { CLAUDECODE: "1" },
+        },
+      ),
+    ).toBe(2);
+    expect(
+      main(
+        [
+          "grant",
+          "--project-root",
+          root,
+          "--template",
+          "agent-memory",
+          "--target",
+          "claude",
+          "--confirm",
+        ],
+        {
+          isTty: () => false,
+          hasControllingTerminal: () => false,
+          readInteractiveConfirm: () => "mint",
+          environ: { CI: "true" },
+        },
+      ),
+    ).toBe(2);
+    expect(out.join("")).not.toContain("template=agent-memory");
+  });
+});

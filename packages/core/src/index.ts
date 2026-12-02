@@ -75,6 +75,7 @@ export * as orchestration from "./orchestration/index.js";
 export * as packs from "./packs/index.js";
 export * as parentTurnShape from "./parent-turn-shape/index.js";
 export * as platform from "./platform/index.js";
+export * as agentMemoryGrant from "./policy/agent-memory-grant.js";
 export {
   FIELD_COVERAGE_MODE,
   FIELD_COVERAGE_MODE_CLI_ALIAS,

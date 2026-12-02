@@ -37,7 +37,7 @@
  */
 import { existsSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
-import { onePrUnit, releaseBump } from "@deftai/directive-core";
+import { agentMemoryGrant, onePrUnit, releaseBump } from "@deftai/directive-core";
 import {
   AFK_TEMPLATE_NAMES,
   AUTHZ_OPERATIONS,
@@ -427,6 +427,7 @@ function helpText(): string {
     "  deft authz:grant -- --template release-bump --target <version> --worktree <abs path> --branch <name> [--expires ISO] [--confirm]",
     "  deft authz:grant -- --template delivery-identity-attest \\",
     "      --target <owner>/<repo>#<pr>@<merge_commit_sha> --plan-ref <scopeId> [--confirm]",
+    "  deft authz:grant -- --template agent-memory --target <host family> [--confirm]",
     "  deft authz:grant -- --template acceptance-disposition --plan-ref <scopeId> \\",
     "      --story-ids <itemIds> [--disposition deferred|not_applicable|waived] \\",
     "      [--deferred-to <issue>] --reason <text> [--confirm]",
@@ -917,6 +918,54 @@ export function main(
         if (args.template !== null && isPlanSequenceApprovalTemplateName(args.template)) {
           return grantPlanSequenceApproval(args, gateConfirm);
         }
+        // Agent-memory host-folder admission (#6413): policy module, human-origin only, no expiry.
+        if (args.template !== null && agentMemoryGrant.isAgentMemoryTemplateName(args.template)) {
+          if (args.target === null || args.target.trim().length === 0) {
+            process.stderr.write(
+              `authz:grant --template ${agentMemoryGrant.AGENT_MEMORY_TEMPLATE_NAME} requires --target <host family> ` +
+                `(${agentMemoryGrant.AGENT_MEMORY_HOST_FAMILIES.join(", ")})\n`,
+            );
+            return 2;
+          }
+          const hostFamily = agentMemoryGrant.parseAgentMemoryHostFamily(args.target);
+          if (hostFamily === null) {
+            process.stderr.write(
+              `authz:grant --template ${agentMemoryGrant.AGENT_MEMORY_TEMPLATE_NAME} unknown --target ` +
+                `'${args.target}'; expected one of: ${agentMemoryGrant.AGENT_MEMORY_HOST_FAMILIES.join(", ")}\n`,
+            );
+            return 2;
+          }
+          process.stderr.write(
+            `agent-memory grant (${hostFamily}): ${agentMemoryGrant.agentMemoryMintDescription(hostFamily)}\n`,
+          );
+          const blockedMem = gateConfirm();
+          if (blockedMem !== null) return blockedMem;
+          const mintedMem = agentMemoryGrant.mintAgentMemoryGrant({
+            projectRoot: args.projectRoot,
+            target: hostFamily,
+            actor: args.actor,
+            note: args.note,
+          });
+          if (!mintedMem.ok) {
+            process.stderr.write(`authz:grant: ${mintedMem.reason}\n`);
+            return 2;
+          }
+          const memGrant = mintedMem.grant;
+          process.stdout.write(
+            `✓ human-origin grant minted id=${memGrant.id} origin=${memGrant.origin.kind} ` +
+              `template=${agentMemoryGrant.AGENT_MEMORY_TEMPLATE_NAME}\n`,
+          );
+          process.stdout.write(
+            `  host=${mintedMem.host} surfaces=${memGrant.scope.surfaces.join(", ")} expires=never singleUse=false\n`,
+          );
+          process.stdout.write(
+            `  Scope: ${agentMemoryGrant.agentMemoryMintDescription(mintedMem.host)}\n`,
+          );
+          process.stdout.write(
+            `  Store: ${mintedMem.storeRoot} (.deft/authz/grants — mint in the main checkout so every linked worktree reads it)\n`,
+          );
+          return 0;
+        }
         // Delivery-identity attestation (#6317): policy module, main clone store.
         if (args.template !== null && isDeliveryIdentityAttestTemplateName(args.template)) {
           if (args.target === null || args.target.trim().length === 0) {
@@ -1021,7 +1070,7 @@ export function main(
         if (args.template !== null && args.template.trim().length > 0) {
           if (!isAfkTemplateName(args.template)) {
             process.stderr.write(
-              `authz:grant unknown --template '${args.template}'; expected one of: ${AFK_TEMPLATE_NAMES.join(", ")}, ${SPEC_DRIFT_OVERRIDE_TEMPLATE_NAME}, ${GATE_OVERRIDE_TEMPLATE_NAME}, ${DELIVERY_IDENTITY_ATTEST_TEMPLATE_NAME}, ${ACCEPTANCE_DISPOSITION_TEMPLATE_NAME}, ${PLAN_SEQUENCE_APPROVAL_TEMPLATE_NAME}\n`,
+              `authz:grant unknown --template '${args.template}'; expected one of: ${AFK_TEMPLATE_NAMES.join(", ")}, ${SPEC_DRIFT_OVERRIDE_TEMPLATE_NAME}, ${GATE_OVERRIDE_TEMPLATE_NAME}, ${DELIVERY_IDENTITY_ATTEST_TEMPLATE_NAME}, ${ACCEPTANCE_DISPOSITION_TEMPLATE_NAME}, ${PLAN_SEQUENCE_APPROVAL_TEMPLATE_NAME}, ${agentMemoryGrant.AGENT_MEMORY_TEMPLATE_NAME}\n`,
             );
             return 2;
           }

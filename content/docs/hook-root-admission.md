@@ -175,6 +175,52 @@ The allow carries the decision code `write-outside-every-checkout-ready`. The cl
 ritual, lease, story or worktree registration, and it has no posture condition: a write in the
 class is also allowed under requirements posture.
 
+### Agent-memory folder admission (#6413)
+
+With an active human-origin `agent-memory` grant for the hook call's host family, a direct Write
+or Edit to a `.md` note inside that host's memory folder also joins the outside-every-checkout
+class above and gets the same gates table unchanged (skipping the occupancy lease, gated session
+ritual, active scope and story write fence while keeping the kill switch, host read-only mode,
+planning-choice store check, protected-store authz, runtime authority and mutation intent ceiling
+active). The allow carries the decision code `write-outside-every-checkout-agent-memory-ready` and
+the grant id. Accepted design: [#6413, lean 7207814406](https://github.com/deftai/directive/issues/6413#issuecomment-7207814406).
+
+1. **Consent.** A person runs `deft authz:grant --template agent-memory --target <host family> --confirm`
+   in the **main checkout** under the existing human-presence rules (interactive terminal, typed
+   confirmation phrase, refused in agent/CI shells and under an active UAT campaign). The target
+   must name a row of the closed host table below; any other target is refused. The grant has no
+   expiry, is not consumed by a write, and is ended by `deft authz:revoke`. `USER.md`, project
+   policy, environment variables and files in a checkout are not consent.
+2. **Where the grant is read.** On every hook call, Directive reads active grants of this template
+   from the authz store of the payload repository's **main worktree**, found via physical
+   `git rev-parse --git-common-dir` on the payload root (the same lookup shape as the checkout
+   folder). One grant in the main checkout covers the main checkout and every linked worktree of
+   that repository. A grant placed only in a linked worktree's own store is not read. If the lookup
+   fails or is in doubt, no grant is found and the write is judged as today.
+3. **Closed host table.** Adding a row is a code change. Current row:
+   - `claude`: `<home>/.claude/projects/<one component>/memory`, where `<home>` is a home directory
+     as in class rule 1 and `<one component>` is any single path component. Every component from
+     `<home>` down to and including `memory` must exist and be a real directory (not a symbolic
+     link, not a junction or other reparse point). The host family comes from the dispatcher's
+     `host` input only — never from the payload, tool input, working directory, environment
+     variables or transcript path. Any project's memory folder of that exact layout qualifies.
+4. **Per-call checks.** A Write or Edit target joins the class when an active human-origin grant
+   for the hook call's host family is found in the main checkout's store (human origin, not
+   revoked, UAT pin honoured), the closed host table gives a memory folder for the target, both the
+   typed path and the physical destination stay strictly inside that same folder, both file names
+   end in `.md`, an existing target has one hard link (`nlink <= 1`), and both paths pass class
+   rules 3, 4 and 5 (with the `deft`/`directive` part of rule 4 skipping the components of the
+   memory folder's own path and reading every component below it). Class rule 2 (configuration
+   area) is the one rule this location replaces. The class combining rule applies: every target of
+   the mutation must be in the class. Any failed condition leaves the target judged as today.
+5. **Guarantee and limits.** For each admitted target, both the named path and the resolved path
+   are a `.md` file inside one link-free memory folder of the exact host layout, with one hard link
+   on an existing file, and neither path is host configuration (such as `<home>/.claude/settings.json`
+   or `<home>/.claude/skills/SKILL.md`), a credential or a Directive file. Limits: a note write may
+   reach another project's memory folder of the same host; notes are read by agents and are not made
+   harmless; an incoming link placed elsewhere that points into a memory folder is outside the
+   guarantee; shell and MCP writes are unchanged; hosts without a row in the table receive no relief.
+
 **What this gives up, on purpose.** Before #6376 a session with no valid ritual could not use Write
 or Edit on a file in the OS temp directory or an ordinary home folder; now it can. Shell writes to
 the same files never needed a ritual. Since #6871 the same holds for a plain folder beside the
