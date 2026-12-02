@@ -7,13 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- [release-line] v0.132.5
+- [release-line] v0.132.6
 
 ### Added
 
 ### Changed
 
 ### Fixed
+
+### Removed
+
+## [0.132.6] - 2026-12-02
+
+> Hotfix #7759: enforce read-only-deny before #7734/#7609 agy spawn admission, restoring agy/deny live-probe and verify:session-ritual
+
+### Added
+
+### Changed
+
+- Recorded operator-approved no-arc decision and activated P0 hotfix `#7759` (`agy` `read-only-deny` ordering before `#7734`/`#7609` spawn admission).
+- Completed scope lifecycle for `#7759` (`agy` `read-only-deny` ordering before `#7734`/`#7609` spawn admission; product PR #7762, merge `ad394d1b5`).
+- Recorded operator-approved no-arc design-critique decision for `#7759` (`agy` `read-only-deny` ordering before `#7734`/`#7609` spawn admission).
+
+### Fixed
+
+- Enforced `read-only-deny` (`DEFT_HOOK_READ_ONLY=1` / read-only payload) before `#7609` helper and `#7734` native Antigravity (`agy`) spawn admission in `packages/core/src/hooks/dispatcher.ts`, restoring fail-closed read-only safety and fixing `agent-hooks-live-probe` (`agy/deny`), `directive doctor --full`, and `deft verify:session-ritual -- --tier=gated` in both `"strict"` and consumer `"advisory"` modes (#7759).
 
 ### Removed
 
@@ -8916,7 +8934,8 @@ If you have custom scripts or references to deft files, update these paths:
 
 
 
-[Unreleased]: https://github.com/deftai/directive/compare/v0.132.5...HEAD
+[Unreleased]: https://github.com/deftai/directive/compare/v0.132.6...HEAD
+[0.132.6]: https://github.com/deftai/directive/compare/v0.132.5...v0.132.6
 [0.132.5]: https://github.com/deftai/directive/compare/v0.132.4...v0.132.5
 [0.132.4]: https://github.com/deftai/directive/compare/v0.132.3...v0.132.4
 [0.132.3]: https://github.com/deftai/directive/compare/v0.132.2...v0.132.3

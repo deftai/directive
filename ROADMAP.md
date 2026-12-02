@@ -50,8 +50,9 @@ _Scopes not yet promoted to pending. Orientation only — not a substitute for `
 
 ## Completed
 
-_Showing 25 of 2185 completed scopes (newest first). Full history: lifecycle `completed/` (or `task report` when available)._
+_Showing 25 of 2186 completed scopes (newest first). Full history: lifecycle `completed/` (or `task report` when available)._
 
+- **#7759** -- fix(hooks,agy): enforce read-only-deny before #7734/#7609 native spawn admission -- `[completed]`
 - **#7745** -- feat(hooks,policy): add plan.policy.hookEnforcement (advisory default for consumers, strict opt-in) -- `[completed]`
 - **#7734** -- enhancement(hooks/agy): admit native invoke_subagent multi-agent child spawns without manual window jump-start -- `[completed]`
 - **#7732** -- [framework-gap] deft doctor dangling-node-modules-links fails gated session ritual on local file:../ optionalDependencies in worktrees -- `[completed]`
@@ -76,5 +77,4 @@ _Showing 25 of 2185 completed scopes (newest first). Full history: lifecycle `co
 - **#7411** -- feat(hooks,grok-build): admit native process-only seats from a parent-minted seat record (no host schema change) -- `[completed]`
 - **#7608** -- s3-fences: helper write fences and double-run outcome (#7580) -- `[completed]`
 - **#6235** -- feat(authz,hooks): a human-minted, path-limited maintainer write grant for work no story owns -- `[completed]`
-- **#7629** -- security(deps): runtime ships vulnerable minimatch 10.2.6 via archiver -> readdir-glob 3 (GHSA-g3hv-75wg-m249) -- `[completed]`
 
