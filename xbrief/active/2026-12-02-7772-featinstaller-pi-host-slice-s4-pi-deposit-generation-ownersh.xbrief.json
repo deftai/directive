@@ -1,0 +1,168 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7772",
+    "updated": "2026-12-02T13:07:18Z"
+  },
+  "plan": {
+    "title": "feat(installer): Pi host slice s4 — .pi/ deposit, GENERATION ownership, fences, and read-only doctor row (#7753)",
+    "status": "running",
+    "narratives": {
+      "Description": "feat(installer): Pi host slice s4 — .pi/ deposit, GENERATION ownership, fences, and read-only doctor row (#7753)",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7772",
+      "Overview": "- Only after both the `s2` observation verdict admits Pi and the `s3` OVPR RC docs PR merges, wire `.pi/` extension and `.pi/deft-hook.mjs` outer deposit into `directive install`, `install --repair`, `upgrade`, `uninstall`, and `AC8.6` auto-setup with `.deft/GENERATION.json` ownership, add `.pi/` paths to `MANAGED_HOOK_DEPOSIT_REL_PATHS` and dispatcher self-protection fences, register `pi` in `DECLARED_IDENTITY_HOST_PRESENCE` only when `piDepositAdmitted` is true and the `.pi/` deposit is present (with a regression fixture confirming hookless Pi still mints), and expose a strictly read-only `doctor` registration row reporting trust as `manual-review-required` and interception as `not-directly-verified`.\n- Gated on both committed `s2` admission and merged `s3` RC, `directive install` / `install --repair` / `upgrade` / `uninstall` / `AC8.6` manage `.pi/` extension + `.pi/deft-hook.mjs` in `.deft/GENERATION.json`, fence `.pi/` in `MANAGED_HOOK_DEPOSIT_REL_PATHS` and dispatcher self-protection, add `pi` to `DECLARED_IDENTITY_HOST_PRESENCE` only when `piDepositAdmitted` and the `.pi/` deposit are present (with a hookless-Pi still-mints fixture), and surface a strictly read-only `doctor` row (`trust=manual-review-required`, `interception=not-directly-verified`); `#7753` does not close on `s1`–`s3` alone.\n\n",
+      "Labels": "enhancement, harness, area:installer",
+      "OVPR": "OVPR Drift Watch (AC8.6, AC8.8, AC9.1, AC9.3, AC9.4, AC9.10, AC9.12, ovpr-d-002): Gated on BOTH committed s2 piDepositAdmitted === true AND Scott-approved merged s3 RC PR (#7771). Uses stable .pi/deft-hook.mjs outer + thin .pi/ extension spawner with GENERATION.json LF-normalized SHA-256 ownership, clean uninstall/repair strip, dispatcher MANAGED_HOOK_DEPOSIT_REL_PATHS self-protection, and strictly read-only doctor row (trust=manual-review-required, interception=not-directly-verified). No OVPR decision reversed."
+    },
+    "items": [
+      {
+        "title": "Only after both the `s2` observation verdict admits Pi and the `s3` OVPR RC docs PR merges, wire `.pi/` extension and `.pi/deft-hook.mjs` outer deposit into `directive install`, `install --repair`, `upgrade`, `uninstall`, and `AC8.6` auto-setup with `.deft/GENERATION.json` ownership, add `.pi/` paths to `MANAGED_HOOK_DEPOSIT_REL_PATHS` and dispatcher self-protection fences, register `pi` in `DECLARED_IDENTITY_HOST_PRESENCE` only when `piDepositAdmitted` is true and the `.pi/` deposit is present (with a regression fixture confirming hookless Pi still mints), and expose a strictly read-only `doctor` registration row reporting trust as `manual-review-required` and interception as `not-directly-verified`.",
+        "status": "proposed",
+        "id": "clause.1"
+      },
+      {
+        "title": "Gated on both committed `s2` admission and merged `s3` RC, `directive install` / `install --repair` / `upgrade` / `uninstall` / `AC8.6` manage `.pi/` extension + `.pi/deft-hook.mjs` in `.deft/GENERATION.json`, fence `.pi/` in `MANAGED_HOOK_DEPOSIT_REL_PATHS` and dispatcher self-protection, add `pi` to `DECLARED_IDENTITY_HOST_PRESENCE` only when `piDepositAdmitted` and the `.pi/` deposit are present (with a hookless-Pi still-mints fixture), and surface a strictly read-only `doctor` row (`trust=manual-review-required`, `interception=not-directly-verified`); `#7753` does not close on `s1`–`s3` alone.",
+        "status": "proposed",
+        "id": "clause.2"
+      }
+    ],
+    "tags": [
+      "enhancement",
+      "harness",
+      "area:installer"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7772",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7772: feat(installer): Pi host slice s4 — .pi/ deposit, GENERATION ownership, fences, and read-only doctor row (#7753)"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/7753",
+        "type": "x-xbrief/refs",
+        "title": "Issue #7753"
+      }
+    ],
+    "acceptance": {
+      "commands": [
+        "pnpm exec vitest run packages/core/src/init-deposit/agent-hooks.test.ts packages/core/src/init-deposit/host-hook-outer.test.ts packages/core/src/policy/host-hooks.test.ts packages/core/src/session/host-session-owner.test.ts packages/runtime/src/setup-wiring.test.ts"
+      ],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per harvested lean item (2), in list order (#6333)",
+      "sentences": [
+        "Only after both the `s2` observation verdict admits Pi and the `s3` OVPR RC docs PR merges, wire `.pi/` extension and `.pi/deft-hook.mjs` outer deposit into `directive install`, `install --repair`, `upgrade`, `uninstall`, and `AC8.6` auto-setup with `.deft/GENERATION.json` ownership, add `.pi/` paths to `MANAGED_HOOK_DEPOSIT_REL_PATHS` and dispatcher self-protection fences, register `pi` in `DECLARED_IDENTITY_HOST_PRESENCE` only when `piDepositAdmitted` is true and the `.pi/` deposit is present (with a regression fixture confirming hookless Pi still mints), and expose a strictly read-only `doctor` registration row reporting trust as `manual-review-required` and interception as `not-directly-verified`.",
+        "Gated on both committed `s2` admission and merged `s3` RC, `directive install` / `install --repair` / `upgrade` / `uninstall` / `AC8.6` manage `.pi/` extension + `.pi/deft-hook.mjs` in `.deft/GENERATION.json`, fence `.pi/` in `MANAGED_HOOK_DEPOSIT_REL_PATHS` and dispatcher self-protection, add `pi` to `DECLARED_IDENTITY_HOST_PRESENCE` only when `piDepositAdmitted` and the `.pi/` deposit are present (with a hookless-Pi still-mints fixture), and surface a strictly read-only `doctor` row (`trust=manual-review-required`, `interception=not-directly-verified`); `#7753` does not close on `s1`–`s3` alone."
+      ],
+      "admitted_source_sentences": [
+        "Only after both the `s2` observation verdict admits Pi and the `s3` OVPR RC docs PR merges, wire `.pi/` extension and `.pi/deft-hook.mjs` outer deposit into `directive install`, `install --repair`, `upgrade`, `uninstall`, and `AC8.6` auto-setup with `.deft/GENERATION.json` ownership, add `.pi/` paths to `MANAGED_HOOK_DEPOSIT_REL_PATHS` and dispatcher self-protection fences, register `pi` in `DECLARED_IDENTITY_HOST_PRESENCE` only when `piDepositAdmitted` is true and the `.pi/` deposit is present (with a regression fixture confirming hookless Pi still mints), and expose a strictly read-only `doctor` registration row reporting trust as `manual-review-required` and interception as `not-directly-verified`.",
+        "Gated on both committed `s2` admission and merged `s3` RC, `directive install` / `install --repair` / `upgrade` / `uninstall` / `AC8.6` manage `.pi/` extension + `.pi/deft-hook.mjs` in `.deft/GENERATION.json`, fence `.pi/` in `MANAGED_HOOK_DEPOSIT_REL_PATHS` and dispatcher self-protection, add `pi` to `DECLARED_IDENTITY_HOST_PRESENCE` only when `piDepositAdmitted` and the `.pi/` deposit are present (with a hookless-Pi still-mints fixture), and surface a strictly read-only `doctor` row (`trust=manual-review-required`, `interception=not-directly-verified`); `#7753` does not close on `s1`–`s3` alone."
+      ],
+      "admitted_source_digest": "c61c4b152a7e67f9326ffadba19a15393fe73294d945a3f68abbb6f9548df17b",
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Only after both the `s2` observation verdict admits Pi and the `s3` OVPR RC docs PR merges, wire `.pi/` extension and `.pi/deft-hook.mjs` outer deposit into `directive install`, `install --repair`, `upgrade`, `uninstall`, and `AC8.6` auto-setup with `.deft/GENERATION.json` ownership, add `.pi/` paths to `MANAGED_HOOK_DEPOSIT_REL_PATHS` and dispatcher self-protection fences, register `pi` in `DECLARED_IDENTITY_HOST_PRESENCE` only when `piDepositAdmitted` is true and the `.pi/` deposit is present (with a regression fixture confirming hookless Pi still mints), and expose a strictly read-only `doctor` registration row reporting trust as `manual-review-required` and interception as `not-directly-verified`.",
+          "artifact_path": "packages/core/src/init-deposit/agent-hooks.ts",
+          "ambiguous": false,
+          "provenance": "statement",
+          "commands": [
+            "pnpm exec vitest run packages/core/src/init-deposit/agent-hooks.test.ts packages/core/src/init-deposit/host-hook-outer.test.ts packages/core/src/policy/host-hooks.test.ts packages/core/src/session/host-session-owner.test.ts packages/runtime/src/setup-wiring.test.ts"
+          ]
+        },
+        {
+          "id": 2,
+          "text": "Gated on both committed `s2` admission and merged `s3` RC, `directive install` / `install --repair` / `upgrade` / `uninstall` / `AC8.6` manage `.pi/` extension + `.pi/deft-hook.mjs` in `.deft/GENERATION.json`, fence `.pi/` in `MANAGED_HOOK_DEPOSIT_REL_PATHS` and dispatcher self-protection, add `pi` to `DECLARED_IDENTITY_HOST_PRESENCE` only when `piDepositAdmitted` and the `.pi/` deposit are present (with a hookless-Pi still-mints fixture), and surface a strictly read-only `doctor` row (`trust=manual-review-required`, `interception=not-directly-verified`); `#7753` does not close on `s1`–`s3` alone.",
+          "artifact_path": "packages/core/src/init-deposit/agent-hooks.ts",
+          "ambiguous": false,
+          "provenance": "statement",
+          "commands": [
+            "pnpm exec vitest run packages/core/src/init-deposit/agent-hooks.test.ts packages/core/src/init-deposit/host-hook-outer.test.ts packages/core/src/policy/host-hooks.test.ts packages/core/src/session/host-session-owner.test.ts packages/runtime/src/setup-wiring.test.ts"
+          ]
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [
+          "packages/core/src/init-deposit/agent-hooks.ts",
+          "packages/core/src/init-deposit/agent-hooks.test.ts",
+          "packages/core/src/init-deposit/host-hook-outer.ts",
+          "packages/core/src/init-deposit/host-hook-outer.test.ts",
+          "packages/core/src/policy/host-hooks.ts",
+          "packages/core/src/policy/host-hooks.test.ts",
+          "packages/core/src/session/host-session-owner.ts",
+          "packages/core/src/session/host-session-owner.test.ts",
+          "packages/core/src/session/occupancy-mint-refusal.test.ts",
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/doctor/checks.ts",
+          "packages/core/src/doctor/checks.test.ts",
+          "packages/core/src/verify-env/agent-hooks-live-probe.ts",
+          "packages/core/src/verify-env/agent-hooks-live-probe.test.ts",
+          "packages/runtime/src/setup-wiring.ts",
+          "packages/runtime/src/setup-wiring.test.ts",
+          "packages/runtime/src/hook-host-identity-lifetime.test.ts",
+          "changelog.d/7772-pi-s4-deposit-doctor.md"
+        ],
+        "module_boundary": "packages/core/src/init-deposit and packages/runtime/src",
+        "cohesion_exemption": "Slice 4 wires .pi/ extension + .pi/deft-hook.mjs deposit into install/repair/upgrade/uninstall/AC8.6 auto-setup, GENERATION.json ownership, dispatcher self-protection fences, gated DECLARED_IDENTITY_HOST_PRESENCE, and read-only doctor row; gated on both s2 admission and merged s3 OVPR RC."
+      },
+      "issueBody": "## Parent\n\n#7753\n\ndeft-slice: #7753 s4-deposit-doctor\n\n## Scope\n\nSlice 4 (`s4-deposit-doctor`) of `#7753` (accepted synthesis `7329227984`, Lean 3 `7328946760`):\n- Gated on BOTH committed `s2` positive admission (`piDepositAdmitted === true`) AND merged `s3` OVPR RC docs PR.\n- Wire `.pi/` extension and `.pi/deft-hook.mjs` outer deposit into `directive install`, `install --repair`, `upgrade`, `uninstall`, and `AC8.6` auto-setup with `.deft/GENERATION.json` ownership.\n- Add `.pi/` paths to `MANAGED_HOOK_DEPOSIT_REL_PATHS` and dispatcher self-protection fences.\n- Register `pi` in `DECLARED_IDENTITY_HOST_PRESENCE` ONLY when `piDepositAdmitted` is true and `.pi/` deposit is present (with hookless-Pi still-mints regression fixture).\n- Expose a strictly read-only `doctor` registration row (`trust=manual-review-required`, `interception=not-directly-verified`, `AC8.8`/`AC9.10`).\n\nRefs #7753",
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6745355702,
+        "origin": "deftai/directive#7772",
+        "id": "github.issue.6745355702"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "873c8f096a8ab4a25c7a5eb7b8e2b467b3621b31bcee7adecfa35714c4988d4c"
+      },
+      "x-directive/spec-path-source": {
+        "schema": "deft.scope.spec-path-source.v1",
+        "repo": "deftai/directive",
+        "issue": 7753,
+        "leanCommentId": 7328946760,
+        "harvestDigest": "b03784df6acf3936a81c74b4d93907400fa80b36c53bb95d4d5963e7aef7b165",
+        "slice": "s4-deposit-doctor"
+      },
+      "swarm": {
+        "file_scope": [
+          "packages/core/src/init-deposit/agent-hooks.ts",
+          "packages/core/src/init-deposit/agent-hooks.test.ts",
+          "packages/core/src/init-deposit/host-hook-outer.ts",
+          "packages/core/src/init-deposit/host-hook-outer.test.ts",
+          "packages/core/src/policy/host-hooks.ts",
+          "packages/core/src/policy/host-hooks.test.ts",
+          "packages/core/src/session/host-session-owner.ts",
+          "packages/core/src/session/host-session-owner.test.ts",
+          "packages/core/src/session/occupancy-mint-refusal.test.ts",
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/doctor/checks.ts",
+          "packages/core/src/doctor/checks.test.ts",
+          "packages/core/src/verify-env/agent-hooks-live-probe.ts",
+          "packages/core/src/verify-env/agent-hooks-live-probe.test.ts",
+          "packages/runtime/src/setup-wiring.ts",
+          "packages/runtime/src/setup-wiring.test.ts",
+          "packages/runtime/src/hook-host-identity-lifetime.test.ts",
+          "changelog.d/7772-pi-s4-deposit-doctor.md"
+        ],
+        "verify_commands": [
+          "pnpm exec vitest run packages/core/src/init-deposit/agent-hooks.test.ts packages/core/src/init-deposit/host-hook-outer.test.ts packages/core/src/policy/host-hooks.test.ts packages/core/src/session/host-session-owner.test.ts packages/runtime/src/setup-wiring.test.ts"
+        ],
+        "depends_on": [],
+        "conflict_group": "pi-host-s4-deposit",
+        "model_tier": "standard",
+        "expected_outputs": [
+          "Slice 4 wires .pi/ extension + .pi/deft-hook.mjs deposit into install/repair/upgrade/uninstall/AC8.6 auto-setup, GENERATION.json ownership, dispatcher self-protection fences, gated DECLARED_IDENTITY_HOST_PRESENCE, and read-only doctor row; gated on both s2 admission and merged s3 OVPR RC."
+        ]
+      }
+    },
+    "id": "github.issue.6745355702",
+    "updated": "2026-12-02T13:07:18Z"
+  }
+}

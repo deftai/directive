@@ -1,0 +1,157 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7769",
+    "updated": "2026-12-02T13:06:49Z"
+  },
+  "plan": {
+    "title": "feat(harness): Pi host slice s1 — routing honesty, non-Tier-1 matrix row, and CLI-only docs (#7753)",
+    "status": "running",
+    "narratives": {
+      "Description": "feat(harness): Pi host slice s1 — routing honesty, non-Tier-1 matrix row, and CLI-only docs (#7753)",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7769",
+      "Overview": "- Add a routing-only Pi presence marker in `packages/core/src/swarm/routing.ts` matching Pi when the Pi marker is present and `detectDeclaredIdentityHosts` is either empty (hookless / pre-`s4`) or sole `[\"pi\"]` (admitted / post-`s4`) — preserving competing-host precedence and nested-child exclusions, never inferring `pi` or `grok` from `PI_PROVIDER` / `PI_MODEL` or inherited `PI_*` env vars, and NOT adding `pi` to `HOST_IDENTITY_PROVIDERS` or `DECLARED_IDENTITY_HOST_PRESENCE` in `s1` so `session:start` minting is unchanged — keep `pi` outside `ROUTING_GATED_DISPATCH_PROVIDERS`, publish an explicit non-Tier-1 CLI-orchestration capability matrix row (no invented Tier-1 spawn or Grok-only `spawn-seat:mint`), add an operator guide covering CLI-only vs protected posture, and include a cross-slice regression test proving Pi recognition both before and after deposit activation.\n- `deft verify:routing` recognizes `pi` via a routing-only presence marker when `detectDeclaredIdentityHosts` is empty or sole `[\"pi\"]` (never adding `pi` to `HOST_IDENTITY_PROVIDERS` / `DECLARED_IDENTITY_HOST_PRESENCE` in `s1`, leaving `session:start` minting unchanged, ignoring `PI_PROVIDER=xai` / `PI_MODEL=grok-*` and child env inheritance, and passing a cross-slice regression test both before and after deposit activation), keeps `pi` out of `ROUTING_GATED_DISPATCH_PROVIDERS`, exposes an explicit non-Tier-1 capability matrix row, and ships peer operator docs for CLI-only vs protected sessions.\n\n",
+      "Labels": "enhancement, agent-experience, harness"
+    },
+    "items": [
+      {
+        "title": "Add a routing-only Pi presence marker in `packages/core/src/swarm/routing.ts` matching Pi when the Pi marker is present and `detectDeclaredIdentityHosts` is either empty (hookless / pre-`s4`) or sole `[\"pi\"]` (admitted / post-`s4`) — preserving competing-host precedence and nested-child exclusions, never inferring `pi` or `grok` from `PI_PROVIDER` / `PI_MODEL` or inherited `PI_*` env vars, and NOT adding `pi` to `HOST_IDENTITY_PROVIDERS` or `DECLARED_IDENTITY_HOST_PRESENCE` in `s1` so `session:start` minting is unchanged — keep `pi` outside `ROUTING_GATED_DISPATCH_PROVIDERS`, publish an explicit non-Tier-1 CLI-orchestration capability matrix row (no invented Tier-1 spawn or Grok-only `spawn-seat:mint`), add an operator guide covering CLI-only vs protected posture, and include a cross-slice regression test proving Pi recognition both before and after deposit activation.",
+        "status": "proposed",
+        "id": "clause.1"
+      },
+      {
+        "title": "`deft verify:routing` recognizes `pi` via a routing-only presence marker when `detectDeclaredIdentityHosts` is empty or sole `[\"pi\"]` (never adding `pi` to `HOST_IDENTITY_PROVIDERS` / `DECLARED_IDENTITY_HOST_PRESENCE` in `s1`, leaving `session:start` minting unchanged, ignoring `PI_PROVIDER=xai` / `PI_MODEL=grok-*` and child env inheritance, and passing a cross-slice regression test both before and after deposit activation), keeps `pi` out of `ROUTING_GATED_DISPATCH_PROVIDERS`, exposes an explicit non-Tier-1 capability matrix row, and ships peer operator docs for CLI-only vs protected sessions.",
+        "status": "proposed",
+        "id": "clause.2"
+      }
+    ],
+    "tags": [
+      "enhancement",
+      "agent-experience",
+      "harness"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7769",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7769: feat(harness): Pi host slice s1 — routing honesty, non-Tier-1 matrix row, and CLI-only docs (#7753)"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/7753",
+        "type": "x-xbrief/refs",
+        "title": "Issue #7753"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "deft verify:routing",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L4"
+        }
+      ],
+      "swarm": {
+        "file_scope": [
+          "packages/core/src/swarm/routing.ts",
+          "packages/core/src/swarm/routing.test.ts",
+          "packages/core/src/swarm/routing-honor.ts",
+          "packages/core/src/swarm/routing-honor.test.ts",
+          "content/docs/pi-agent-host.md",
+          "content/docs/host-surface-assumptions.md",
+          "content/commands.md",
+          "docs/RULE-MAP.md",
+          "changelog.d/7769-pi-s1-routing-honesty.md"
+        ],
+        "verify_commands": [
+          "pnpm exec vitest run packages/core/src/swarm/routing.test.ts packages/core/src/swarm/routing-honor.test.ts"
+        ],
+        "depends_on": [],
+        "conflict_group": "pi-host-s1",
+        "model_tier": "standard",
+        "expected_outputs": [
+          "Slice 1 adds routing-only Pi recognition, non-Tier-1 matrix disclosure, operator docs, and before/after deposit regression tests without touching host-identity or installer deposit code."
+        ]
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [
+          "packages/core/src/swarm/routing.ts",
+          "packages/core/src/swarm/routing.test.ts",
+          "packages/core/src/swarm/routing-honor.ts",
+          "packages/core/src/swarm/routing-honor.test.ts",
+          "content/docs/pi-agent-host.md",
+          "content/docs/host-surface-assumptions.md",
+          "content/commands.md",
+          "docs/RULE-MAP.md",
+          "changelog.d/7769-pi-s1-routing-honesty.md"
+        ],
+        "module_boundary": "packages/core/src/swarm and content/docs",
+        "cohesion_exemption": "Slice 1 adds routing-only Pi recognition, non-Tier-1 matrix disclosure, operator docs, and before/after deposit regression tests without touching host-identity or installer deposit code."
+      },
+      "issueBody": "## Parent\n\n#7753\n\ndeft-slice: #7753 s1-routing-honesty\n\n## Scope\n\nSlice 1 (`s1-routing-honesty`) of `#7753` (accepted synthesis `7329227984`, Lean 3 `7328946760`):\n- Add routing-only Pi presence marker in `packages/core/src/swarm/routing.ts` matching Pi when present and `detectDeclaredIdentityHosts` is empty (hookless / pre-`s4`) or sole `[\"pi\"]` (admitted / post-`s4`) — preserving competing-host precedence and nested-child exclusions, never inferring `pi` or `grok` from `PI_PROVIDER`/`PI_MODEL` or inherited `PI_*` env vars, and NOT adding `pi` to `HOST_IDENTITY_PROVIDERS` or `DECLARED_IDENTITY_HOST_PRESENCE` in `s1`.\n- Keep `pi` outside `ROUTING_GATED_DISPATCH_PROVIDERS`, publish an explicit non-Tier-1 CLI-orchestration capability matrix row, add operator docs covering CLI-only vs protected posture, and add a cross-slice regression test proving Pi recognition both before and after deposit activation.\n\nRefs #7753",
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6745354429,
+        "origin": "deftai/directive#7769",
+        "id": "github.issue.6745354429"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "873c8f096a8ab4a25c7a5eb7b8e2b467b3621b31bcee7adecfa35714c4988d4c"
+      },
+      "x-directive/spec-path-source": {
+        "schema": "deft.scope.spec-path-source.v1",
+        "repo": "deftai/directive",
+        "issue": 7753,
+        "leanCommentId": 7328946760,
+        "harvestDigest": "b03784df6acf3936a81c74b4d93907400fa80b36c53bb95d4d5963e7aef7b165",
+        "slice": "s1-routing-honesty"
+      }
+    },
+    "acceptance": {
+      "commands": [
+        "pnpm exec vitest run packages/core/src/swarm/routing.test.ts packages/core/src/swarm/routing-honor.test.ts"
+      ],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per harvested lean item (2), in list order (#6333)",
+      "sentences": [
+        "Add a routing-only Pi presence marker in `packages/core/src/swarm/routing.ts` matching Pi when the Pi marker is present and `detectDeclaredIdentityHosts` is either empty (hookless / pre-`s4`) or sole `[\"pi\"]` (admitted / post-`s4`) — preserving competing-host precedence and nested-child exclusions, never inferring `pi` or `grok` from `PI_PROVIDER` / `PI_MODEL` or inherited `PI_*` env vars, and NOT adding `pi` to `HOST_IDENTITY_PROVIDERS` or `DECLARED_IDENTITY_HOST_PRESENCE` in `s1` so `session:start` minting is unchanged — keep `pi` outside `ROUTING_GATED_DISPATCH_PROVIDERS`, publish an explicit non-Tier-1 CLI-orchestration capability matrix row (no invented Tier-1 spawn or Grok-only `spawn-seat:mint`), add an operator guide covering CLI-only vs protected posture, and include a cross-slice regression test proving Pi recognition both before and after deposit activation.",
+        "`deft verify:routing` recognizes `pi` via a routing-only presence marker when `detectDeclaredIdentityHosts` is empty or sole `[\"pi\"]` (never adding `pi` to `HOST_IDENTITY_PROVIDERS` / `DECLARED_IDENTITY_HOST_PRESENCE` in `s1`, leaving `session:start` minting unchanged, ignoring `PI_PROVIDER=xai` / `PI_MODEL=grok-*` and child env inheritance, and passing a cross-slice regression test both before and after deposit activation), keeps `pi` out of `ROUTING_GATED_DISPATCH_PROVIDERS`, exposes an explicit non-Tier-1 capability matrix row, and ships peer operator docs for CLI-only vs protected sessions."
+      ],
+      "admitted_source_sentences": [
+        "Add a routing-only Pi presence marker in `packages/core/src/swarm/routing.ts` matching Pi when the Pi marker is present and `detectDeclaredIdentityHosts` is either empty (hookless / pre-`s4`) or sole `[\"pi\"]` (admitted / post-`s4`) — preserving competing-host precedence and nested-child exclusions, never inferring `pi` or `grok` from `PI_PROVIDER` / `PI_MODEL` or inherited `PI_*` env vars, and NOT adding `pi` to `HOST_IDENTITY_PROVIDERS` or `DECLARED_IDENTITY_HOST_PRESENCE` in `s1` so `session:start` minting is unchanged — keep `pi` outside `ROUTING_GATED_DISPATCH_PROVIDERS`, publish an explicit non-Tier-1 CLI-orchestration capability matrix row (no invented Tier-1 spawn or Grok-only `spawn-seat:mint`), add an operator guide covering CLI-only vs protected posture, and include a cross-slice regression test proving Pi recognition both before and after deposit activation.",
+        "`deft verify:routing` recognizes `pi` via a routing-only presence marker when `detectDeclaredIdentityHosts` is empty or sole `[\"pi\"]` (never adding `pi` to `HOST_IDENTITY_PROVIDERS` / `DECLARED_IDENTITY_HOST_PRESENCE` in `s1`, leaving `session:start` minting unchanged, ignoring `PI_PROVIDER=xai` / `PI_MODEL=grok-*` and child env inheritance, and passing a cross-slice regression test both before and after deposit activation), keeps `pi` out of `ROUTING_GATED_DISPATCH_PROVIDERS`, exposes an explicit non-Tier-1 capability matrix row, and ships peer operator docs for CLI-only vs protected sessions."
+      ],
+      "admitted_source_digest": "7fabcfd7d1a4097f21df6c4dcfd61f72a5845f79e723bdaeba52022db8da0779",
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Add a routing-only Pi presence marker in `packages/core/src/swarm/routing.ts` matching Pi when the Pi marker is present and `detectDeclaredIdentityHosts` is either empty (hookless / pre-`s4`) or sole `[\"pi\"]` (admitted / post-`s4`) — preserving competing-host precedence and nested-child exclusions, never inferring `pi` or `grok` from `PI_PROVIDER` / `PI_MODEL` or inherited `PI_*` env vars, and NOT adding `pi` to `HOST_IDENTITY_PROVIDERS` or `DECLARED_IDENTITY_HOST_PRESENCE` in `s1` so `session:start` minting is unchanged — keep `pi` outside `ROUTING_GATED_DISPATCH_PROVIDERS`, publish an explicit non-Tier-1 CLI-orchestration capability matrix row (no invented Tier-1 spawn or Grok-only `spawn-seat:mint`), add an operator guide covering CLI-only vs protected posture, and include a cross-slice regression test proving Pi recognition both before and after deposit activation.",
+          "artifact_path": "packages/core/src/swarm/routing.ts",
+          "ambiguous": false,
+          "provenance": "statement",
+          "commands": [
+            "pnpm exec vitest run packages/core/src/swarm/routing.test.ts packages/core/src/swarm/routing-honor.test.ts"
+          ]
+        },
+        {
+          "id": 2,
+          "text": "`deft verify:routing` recognizes `pi` via a routing-only presence marker when `detectDeclaredIdentityHosts` is empty or sole `[\"pi\"]` (never adding `pi` to `HOST_IDENTITY_PROVIDERS` / `DECLARED_IDENTITY_HOST_PRESENCE` in `s1`, leaving `session:start` minting unchanged, ignoring `PI_PROVIDER=xai` / `PI_MODEL=grok-*` and child env inheritance, and passing a cross-slice regression test both before and after deposit activation), keeps `pi` out of `ROUTING_GATED_DISPATCH_PROVIDERS`, exposes an explicit non-Tier-1 capability matrix row, and ships peer operator docs for CLI-only vs protected sessions.",
+          "artifact_path": "packages/core/src/swarm/routing.ts",
+          "ambiguous": false,
+          "provenance": "statement",
+          "commands": [
+            "pnpm exec vitest run packages/core/src/swarm/routing.test.ts packages/core/src/swarm/routing-honor.test.ts"
+          ]
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "id": "github.issue.6745354429",
+    "updated": "2026-12-02T13:06:49Z"
+  }
+}

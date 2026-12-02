@@ -1,0 +1,157 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7770",
+    "updated": "2026-12-02T13:06:58Z"
+  },
+  "plan": {
+    "title": "feat(harness): Pi host slice s2 — pi-wire codec, payload identity, and real-host observation verdict (#7753)",
+    "status": "running",
+    "narratives": {
+      "Description": "feat(harness): Pi host slice s2 — pi-wire codec, payload identity, and real-host observation verdict (#7753)",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7770",
+      "Overview": "- Add the Pi tool disposition table and `pi-wire` codec in `packages/core/src/hooks/`, define Pi's `HOST_IDENTITY_SOURCES` kind as `payload` (the thin extension supplies Pi's session ID on stdin; `PI_SESSION_ID` is print-companion only and never an occupancy identity source), and commit a real-host Pi observation and admission artifact (`pi-observation.ts` / `piDepositAdmitted`, modeled on `agy-observation.ts`) verifying non-weakenable denial, final-executed-argument integrity under Pi extension ordering, and load-failure/timeout/malformed-output fail-closed boundaries with a Pi version floor; if observation fails or is absent, halt `s4` and file a leftover issue for unmet `P1`/`P2` without closing `#7753`.\n- Pi tool disposition table, `pi-wire` codec (allow/deny/timeout/malformed-output fixtures), `HOST_IDENTITY_SOURCES` kind `payload` (extension-supplied stdin session ID; `PI_SESSION_ID` print-companion only), and a committed real-host Pi observation/admission verdict with a Pi version floor gate any protected-Pi claim; failed or absent observation halts `s4`, leaves Pi documented as CLI-orchestration-only, and files a leftover issue for unmet `P1`/`P2` without closing `#7753`.\n\n",
+      "Labels": "enhancement, agent-experience, harness"
+    },
+    "items": [
+      {
+        "title": "Add the Pi tool disposition table and `pi-wire` codec in `packages/core/src/hooks/`, define Pi's `HOST_IDENTITY_SOURCES` kind as `payload` (the thin extension supplies Pi's session ID on stdin; `PI_SESSION_ID` is print-companion only and never an occupancy identity source), and commit a real-host Pi observation and admission artifact (`pi-observation.ts` / `piDepositAdmitted`, modeled on `agy-observation.ts`) verifying non-weakenable denial, final-executed-argument integrity under Pi extension ordering, and load-failure/timeout/malformed-output fail-closed boundaries with a Pi version floor; if observation fails or is absent, halt `s4` and file a leftover issue for unmet `P1`/`P2` without closing `#7753`.",
+        "status": "proposed",
+        "id": "clause.1"
+      },
+      {
+        "title": "Pi tool disposition table, `pi-wire` codec (allow/deny/timeout/malformed-output fixtures), `HOST_IDENTITY_SOURCES` kind `payload` (extension-supplied stdin session ID; `PI_SESSION_ID` print-companion only), and a committed real-host Pi observation/admission verdict with a Pi version floor gate any protected-Pi claim; failed or absent observation halts `s4`, leaves Pi documented as CLI-orchestration-only, and files a leftover issue for unmet `P1`/`P2` without closing `#7753`.",
+        "status": "proposed",
+        "id": "clause.2"
+      }
+    ],
+    "tags": [
+      "enhancement",
+      "agent-experience",
+      "harness"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7770",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7770: feat(harness): Pi host slice s2 — pi-wire codec, payload identity, and real-host observation verdict (#7753)"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/7753",
+        "type": "x-xbrief/refs",
+        "title": "Issue #7753"
+      }
+    ],
+    "acceptance": {
+      "commands": [
+        "pnpm exec vitest run packages/core/src/hooks/classify/pi-observation.test.ts packages/core/src/hooks/classify/pi-wire.test.ts packages/core/src/hooks/classify/host-session-identity.test.ts"
+      ],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per harvested lean item (2), in list order (#6333)",
+      "sentences": [
+        "Add the Pi tool disposition table and `pi-wire` codec in `packages/core/src/hooks/`, define Pi's `HOST_IDENTITY_SOURCES` kind as `payload` (the thin extension supplies Pi's session ID on stdin; `PI_SESSION_ID` is print-companion only and never an occupancy identity source), and commit a real-host Pi observation and admission artifact (`pi-observation.ts` / `piDepositAdmitted`, modeled on `agy-observation.ts`) verifying non-weakenable denial, final-executed-argument integrity under Pi extension ordering, and load-failure/timeout/malformed-output fail-closed boundaries with a Pi version floor; if observation fails or is absent, halt `s4` and file a leftover issue for unmet `P1`/`P2` without closing `#7753`.",
+        "Pi tool disposition table, `pi-wire` codec (allow/deny/timeout/malformed-output fixtures), `HOST_IDENTITY_SOURCES` kind `payload` (extension-supplied stdin session ID; `PI_SESSION_ID` print-companion only), and a committed real-host Pi observation/admission verdict with a Pi version floor gate any protected-Pi claim; failed or absent observation halts `s4`, leaves Pi documented as CLI-orchestration-only, and files a leftover issue for unmet `P1`/`P2` without closing `#7753`."
+      ],
+      "admitted_source_sentences": [
+        "Add the Pi tool disposition table and `pi-wire` codec in `packages/core/src/hooks/`, define Pi's `HOST_IDENTITY_SOURCES` kind as `payload` (the thin extension supplies Pi's session ID on stdin; `PI_SESSION_ID` is print-companion only and never an occupancy identity source), and commit a real-host Pi observation and admission artifact (`pi-observation.ts` / `piDepositAdmitted`, modeled on `agy-observation.ts`) verifying non-weakenable denial, final-executed-argument integrity under Pi extension ordering, and load-failure/timeout/malformed-output fail-closed boundaries with a Pi version floor; if observation fails or is absent, halt `s4` and file a leftover issue for unmet `P1`/`P2` without closing `#7753`.",
+        "Pi tool disposition table, `pi-wire` codec (allow/deny/timeout/malformed-output fixtures), `HOST_IDENTITY_SOURCES` kind `payload` (extension-supplied stdin session ID; `PI_SESSION_ID` print-companion only), and a committed real-host Pi observation/admission verdict with a Pi version floor gate any protected-Pi claim; failed or absent observation halts `s4`, leaves Pi documented as CLI-orchestration-only, and files a leftover issue for unmet `P1`/`P2` without closing `#7753`."
+      ],
+      "admitted_source_digest": "9ae590b3a150b13cd153a9d1a50b904dd184912ce6721b10cf00447951dacfd6",
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Add the Pi tool disposition table and `pi-wire` codec in `packages/core/src/hooks/`, define Pi's `HOST_IDENTITY_SOURCES` kind as `payload` (the thin extension supplies Pi's session ID on stdin; `PI_SESSION_ID` is print-companion only and never an occupancy identity source), and commit a real-host Pi observation and admission artifact (`pi-observation.ts` / `piDepositAdmitted`, modeled on `agy-observation.ts`) verifying non-weakenable denial, final-executed-argument integrity under Pi extension ordering, and load-failure/timeout/malformed-output fail-closed boundaries with a Pi version floor; if observation fails or is absent, halt `s4` and file a leftover issue for unmet `P1`/`P2` without closing `#7753`.",
+          "artifact_path": "packages/core/src/hooks/classify/pi-observation.ts",
+          "ambiguous": false,
+          "provenance": "statement",
+          "commands": [
+            "pnpm exec vitest run packages/core/src/hooks/classify/pi-observation.test.ts packages/core/src/hooks/classify/pi-wire.test.ts packages/core/src/hooks/classify/host-session-identity.test.ts"
+          ]
+        },
+        {
+          "id": 2,
+          "text": "Pi tool disposition table, `pi-wire` codec (allow/deny/timeout/malformed-output fixtures), `HOST_IDENTITY_SOURCES` kind `payload` (extension-supplied stdin session ID; `PI_SESSION_ID` print-companion only), and a committed real-host Pi observation/admission verdict with a Pi version floor gate any protected-Pi claim; failed or absent observation halts `s4`, leaves Pi documented as CLI-orchestration-only, and files a leftover issue for unmet `P1`/`P2` without closing `#7753`.",
+          "artifact_path": "packages/core/src/hooks/classify/pi-observation.ts",
+          "ambiguous": false,
+          "provenance": "statement",
+          "commands": [
+            "pnpm exec vitest run packages/core/src/hooks/classify/pi-observation.test.ts packages/core/src/hooks/classify/pi-wire.test.ts packages/core/src/hooks/classify/host-session-identity.test.ts"
+          ]
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [
+          "packages/core/src/hooks/classify/pi-observation.ts",
+          "packages/core/src/hooks/classify/pi-observation.test.ts",
+          "packages/core/src/hooks/classify/pi-wire.ts",
+          "packages/core/src/hooks/classify/pi-wire.test.ts",
+          "packages/core/src/hooks/classify/host-session-identity.ts",
+          "packages/core/src/hooks/classify/host-session-identity.test.ts",
+          "packages/core/src/hooks/classify/classify.ts",
+          "packages/core/src/hooks/classify/paths.ts",
+          "packages/core/src/hooks/classify/index.ts",
+          "packages/core/src/hooks/tools.ts",
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/hooks/dispatcher.test.ts",
+          "changelog.d/7770-pi-s2-observe-codec.md"
+        ],
+        "module_boundary": "packages/core/src/hooks/classify",
+        "cohesion_exemption": "Slice 2 adds Pi tool disposition table, pi-wire codec, payload-kind session identity, and committed real-host Pi observation/admission verdict modeled on agy-observation.ts."
+      },
+      "issueBody": "## Parent\n\n#7753\n\ndeft-slice: #7753 s2-observe-codec\n\n## Scope\n\nSlice 2 (`s2-observe-codec`) of `#7753` (accepted synthesis `7329227984`, Lean 3 `7328946760`):\n- Add Pi tool disposition table and `pi-wire` codec in `packages/core/src/hooks/` (allow/deny/timeout/malformed-output fixtures).\n- Define Pi `HOST_IDENTITY_SOURCES` kind as `payload` (extension-supplied stdin session ID; `PI_SESSION_ID` print-companion only, never an occupancy identity source).\n- Commit real-host Pi observation and admission artifact (`pi-observation.ts` / `piDepositAdmitted`, modeled on `agy-observation.ts`) with a Pi version floor verifying non-weakenable denial, final-executed-argument integrity under Pi extension ordering, and load-failure/timeout/malformed-output fail-closed boundaries.\n\nRefs #7753",
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6745354896,
+        "origin": "deftai/directive#7770",
+        "id": "github.issue.6745354896"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "873c8f096a8ab4a25c7a5eb7b8e2b467b3621b31bcee7adecfa35714c4988d4c"
+      },
+      "x-directive/spec-path-source": {
+        "schema": "deft.scope.spec-path-source.v1",
+        "repo": "deftai/directive",
+        "issue": 7753,
+        "leanCommentId": 7328946760,
+        "harvestDigest": "b03784df6acf3936a81c74b4d93907400fa80b36c53bb95d4d5963e7aef7b165",
+        "slice": "s2-observe-codec"
+      },
+      "swarm": {
+        "file_scope": [
+          "packages/core/src/hooks/classify/pi-observation.ts",
+          "packages/core/src/hooks/classify/pi-observation.test.ts",
+          "packages/core/src/hooks/classify/pi-wire.ts",
+          "packages/core/src/hooks/classify/pi-wire.test.ts",
+          "packages/core/src/hooks/classify/host-session-identity.ts",
+          "packages/core/src/hooks/classify/host-session-identity.test.ts",
+          "packages/core/src/hooks/classify/classify.ts",
+          "packages/core/src/hooks/classify/paths.ts",
+          "packages/core/src/hooks/classify/index.ts",
+          "packages/core/src/hooks/tools.ts",
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/hooks/dispatcher.test.ts",
+          "changelog.d/7770-pi-s2-observe-codec.md"
+        ],
+        "verify_commands": [
+          "pnpm exec vitest run packages/core/src/hooks/classify/pi-observation.test.ts packages/core/src/hooks/classify/pi-wire.test.ts packages/core/src/hooks/classify/host-session-identity.test.ts"
+        ],
+        "depends_on": [],
+        "conflict_group": "pi-host-s2",
+        "model_tier": "standard",
+        "expected_outputs": [
+          "Slice 2 adds Pi tool disposition table, pi-wire codec, payload-kind session identity, and committed real-host Pi observation/admission verdict modeled on agy-observation.ts."
+        ]
+      }
+    },
+    "id": "github.issue.6745354896",
+    "updated": "2026-12-02T13:06:58Z"
+  }
+}

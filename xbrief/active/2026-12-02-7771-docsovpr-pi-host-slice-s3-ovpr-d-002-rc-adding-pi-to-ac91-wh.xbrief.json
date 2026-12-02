@@ -1,0 +1,142 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7771",
+    "updated": "2026-12-02T13:07:08Z"
+  },
+  "plan": {
+    "title": "docs(ovpr): Pi host slice s3 — ovpr-d-002 RC adding pi to AC9.1 while preserving AC8.8/AC9.10 read-only doctor (#7753)",
+    "status": "running",
+    "narratives": {
+      "Description": "docs(ovpr): Pi host slice s3 — ovpr-d-002 RC adding pi to AC9.1 while preserving AC8.8/AC9.10 read-only doctor (#7753)",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7771",
+      "Overview": "- Open and merge a docs-only OVPR `ovpr-d-002` RC PR approved by the current OVPR-area owner (per `ovpr-d-002`) before installer deposit code that adds `pi` to `AC9.1`, defines the thin `.pi/` extension spawner invoking `node .pi/deft-hook.mjs --host pi --event <E>` including how the `v261119` no-shell locator rule applies to an extension choosing cwd (blocking on spawn error, timeout, non-zero exit, or unparseable stdout; holding zero policy and duplicating zero `AC9.12` guards), and explicitly preserves `AC8.8`/`AC9.10` read-only `doctor` (replacing `doctor --fix` with `directive install --repair` for damaged wiring and project PM install for missing pin); if the RC is refused, halt `s4` and file a leftover issue for unmet `P1`/`P2` without closing `#7753`.\n- A docs-only OVPR `ovpr-d-002` RC PR approved by the current OVPR-area owner lands on `master` adding `pi` to `AC9.1` with the thin extension-spawner → `node .pi/deft-hook.mjs` contract (including `v261119` no-shell locator cwd handling) and preserving `AC8.8`/`AC9.10` read-only `doctor` (no `doctor --fix` writes; `directive install --repair` restores wiring; project PM install restores missing pin); a refused RC halts `s4` and files a leftover issue for unmet `P1`/`P2` without closing `#7753`.\n\n",
+      "Labels": "enhancement, harness, area:installer",
+      "OVPR": "OVPR Drift Watch (ovpr-d-002): Docs-only RC proposal adding pi to AC9.1 as a thin .pi/ extension spawner invoking `node .pi/deft-hook.mjs --host pi --event <E>` (documenting v261119 no-shell locator cwd handling, zero policy in extension, zero duplicated AC9.12 guards) while explicitly preserving AC8.8/AC9.10 read-only doctor (no doctor --fix writes; wiring recovery via `directive install --repair`; missing pin recovery via project PM install). Requires explicit approval from OVPR area owner (Scott) before merge; no OVPR decision silently reversed."
+    },
+    "items": [
+      {
+        "title": "Open and merge a docs-only OVPR `ovpr-d-002` RC PR approved by the current OVPR-area owner (per `ovpr-d-002`) before installer deposit code that adds `pi` to `AC9.1`, defines the thin `.pi/` extension spawner invoking `node .pi/deft-hook.mjs --host pi --event <E>` including how the `v261119` no-shell locator rule applies to an extension choosing cwd (blocking on spawn error, timeout, non-zero exit, or unparseable stdout; holding zero policy and duplicating zero `AC9.12` guards), and explicitly preserves `AC8.8`/`AC9.10` read-only `doctor` (replacing `doctor --fix` with `directive install --repair` for damaged wiring and project PM install for missing pin); if the RC is refused, halt `s4` and file a leftover issue for unmet `P1`/`P2` without closing `#7753`.",
+        "status": "proposed",
+        "id": "clause.1"
+      },
+      {
+        "title": "A docs-only OVPR `ovpr-d-002` RC PR approved by the current OVPR-area owner lands on `master` adding `pi` to `AC9.1` with the thin extension-spawner → `node .pi/deft-hook.mjs` contract (including `v261119` no-shell locator cwd handling) and preserving `AC8.8`/`AC9.10` read-only `doctor` (no `doctor --fix` writes; `directive install --repair` restores wiring; project PM install restores missing pin); a refused RC halts `s4` and files a leftover issue for unmet `P1`/`P2` without closing `#7753`.",
+        "status": "proposed",
+        "id": "clause.2"
+      }
+    ],
+    "tags": [
+      "enhancement",
+      "harness",
+      "area:installer"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7771",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7771: docs(ovpr): Pi host slice s3 — ovpr-d-002 RC adding pi to AC9.1 while preserving AC8.8/AC9.10 read-only doctor (#7753)"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/7753",
+        "type": "x-xbrief/refs",
+        "title": "Issue #7753"
+      }
+    ],
+    "acceptance": {
+      "commands": [
+        "pnpm exec vitest run packages/core/src/content-contracts/standards/ovpr_docs_ac13.test.ts packages/core/src/doctor/doctor-read-only.test.ts"
+      ],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per harvested lean item (2), in list order (#6333)",
+      "sentences": [
+        "Open and merge a docs-only OVPR `ovpr-d-002` RC PR approved by the current OVPR-area owner (per `ovpr-d-002`) before installer deposit code that adds `pi` to `AC9.1`, defines the thin `.pi/` extension spawner invoking `node .pi/deft-hook.mjs --host pi --event <E>` including how the `v261119` no-shell locator rule applies to an extension choosing cwd (blocking on spawn error, timeout, non-zero exit, or unparseable stdout; holding zero policy and duplicating zero `AC9.12` guards), and explicitly preserves `AC8.8`/`AC9.10` read-only `doctor` (replacing `doctor --fix` with `directive install --repair` for damaged wiring and project PM install for missing pin); if the RC is refused, halt `s4` and file a leftover issue for unmet `P1`/`P2` without closing `#7753`.",
+        "A docs-only OVPR `ovpr-d-002` RC PR approved by the current OVPR-area owner lands on `master` adding `pi` to `AC9.1` with the thin extension-spawner → `node .pi/deft-hook.mjs` contract (including `v261119` no-shell locator cwd handling) and preserving `AC8.8`/`AC9.10` read-only `doctor` (no `doctor --fix` writes; `directive install --repair` restores wiring; project PM install restores missing pin); a refused RC halts `s4` and files a leftover issue for unmet `P1`/`P2` without closing `#7753`."
+      ],
+      "admitted_source_sentences": [
+        "Open and merge a docs-only OVPR `ovpr-d-002` RC PR approved by the current OVPR-area owner (per `ovpr-d-002`) before installer deposit code that adds `pi` to `AC9.1`, defines the thin `.pi/` extension spawner invoking `node .pi/deft-hook.mjs --host pi --event <E>` including how the `v261119` no-shell locator rule applies to an extension choosing cwd (blocking on spawn error, timeout, non-zero exit, or unparseable stdout; holding zero policy and duplicating zero `AC9.12` guards), and explicitly preserves `AC8.8`/`AC9.10` read-only `doctor` (replacing `doctor --fix` with `directive install --repair` for damaged wiring and project PM install for missing pin); if the RC is refused, halt `s4` and file a leftover issue for unmet `P1`/`P2` without closing `#7753`.",
+        "A docs-only OVPR `ovpr-d-002` RC PR approved by the current OVPR-area owner lands on `master` adding `pi` to `AC9.1` with the thin extension-spawner → `node .pi/deft-hook.mjs` contract (including `v261119` no-shell locator cwd handling) and preserving `AC8.8`/`AC9.10` read-only `doctor` (no `doctor --fix` writes; `directive install --repair` restores wiring; project PM install restores missing pin); a refused RC halts `s4` and files a leftover issue for unmet `P1`/`P2` without closing `#7753`."
+      ],
+      "admitted_source_digest": "395b11ddbbe81f2f49d9fc3ddcdfac6600c43628234a72c88fdd2df906d49935",
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Open and merge a docs-only OVPR `ovpr-d-002` RC PR approved by the current OVPR-area owner (per `ovpr-d-002`) before installer deposit code that adds `pi` to `AC9.1`, defines the thin `.pi/` extension spawner invoking `node .pi/deft-hook.mjs --host pi --event <E>` including how the `v261119` no-shell locator rule applies to an extension choosing cwd (blocking on spawn error, timeout, non-zero exit, or unparseable stdout; holding zero policy and duplicating zero `AC9.12` guards), and explicitly preserves `AC8.8`/`AC9.10` read-only `doctor` (replacing `doctor --fix` with `directive install --repair` for damaged wiring and project PM install for missing pin); if the RC is refused, halt `s4` and file a leftover issue for unmet `P1`/`P2` without closing `#7753`.",
+          "artifact_path": "docs/installer-refactor-ovpr/install-ovpr-requirements.md",
+          "ambiguous": false,
+          "provenance": "statement",
+          "commands": [
+            "pnpm exec vitest run packages/core/src/content-contracts/standards/ovpr_docs_ac13.test.ts packages/core/src/doctor/doctor-read-only.test.ts"
+          ]
+        },
+        {
+          "id": 2,
+          "text": "A docs-only OVPR `ovpr-d-002` RC PR approved by the current OVPR-area owner lands on `master` adding `pi` to `AC9.1` with the thin extension-spawner → `node .pi/deft-hook.mjs` contract (including `v261119` no-shell locator cwd handling) and preserving `AC8.8`/`AC9.10` read-only `doctor` (no `doctor --fix` writes; `directive install --repair` restores wiring; project PM install restores missing pin); a refused RC halts `s4` and files a leftover issue for unmet `P1`/`P2` without closing `#7753`.",
+          "artifact_path": "docs/installer-refactor-ovpr/install-ovpr-requirements.md",
+          "ambiguous": false,
+          "provenance": "statement",
+          "commands": [
+            "pnpm exec vitest run packages/core/src/content-contracts/standards/ovpr_docs_ac13.test.ts packages/core/src/doctor/doctor-read-only.test.ts"
+          ]
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [
+          "docs/installer-refactor-ovpr/install-ovpr-requirements.md",
+          "docs/installer-refactor-ovpr/install-ovpr-architecture.md",
+          "docs/installer-refactor-ovpr/README.md",
+          "docs/installer-refactor-ovpr/LLM-CONTEXT.md",
+          "changelog.d/7771-pi-s3-ovpr-rc.md"
+        ],
+        "module_boundary": "docs/installer-refactor-ovpr",
+        "cohesion_exemption": "Docs-only OVPR ovpr-d-002 RC PR amending AC9.1 for Pi thin extension spawner -> .pi/deft-hook.mjs while explicitly preserving AC8.8/AC9.10 read-only doctor; must be approved by Scott before merge."
+      },
+      "issueBody": "## Parent\n\n#7753\n\ndeft-slice: #7753 s3-ovpr-rc\n\n## Scope\n\nSlice 3 (`s3-ovpr-rc`) of `#7753` (accepted synthesis `7329227984`, Lean 3 `7328946760`):\n- Docs-only OVPR `ovpr-d-002` RC PR approved by the current OVPR-area owner (Scott) before any installer deposit code lands.\n- Adds `pi` to `AC9.1` defining the thin `.pi/` extension spawner invoking `node .pi/deft-hook.mjs --host pi --event <E>` (including how the `v261119` no-shell locator cwd rule applies, fail-closed on spawn error/timeout/non-zero/unparseable stdout, zero policy and zero duplicated `AC9.12` guards).\n- Explicitly preserves `AC8.8`/`AC9.10` read-only `doctor` (no `doctor --fix` writes; `directive install --repair` restores damaged wiring; project PM install restores missing pin).\n\nRefs #7753",
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6745355274,
+        "origin": "deftai/directive#7771",
+        "id": "github.issue.6745355274"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "873c8f096a8ab4a25c7a5eb7b8e2b467b3621b31bcee7adecfa35714c4988d4c"
+      },
+      "x-directive/spec-path-source": {
+        "schema": "deft.scope.spec-path-source.v1",
+        "repo": "deftai/directive",
+        "issue": 7753,
+        "leanCommentId": 7328946760,
+        "harvestDigest": "b03784df6acf3936a81c74b4d93907400fa80b36c53bb95d4d5963e7aef7b165",
+        "slice": "s3-ovpr-rc"
+      },
+      "swarm": {
+        "file_scope": [
+          "docs/installer-refactor-ovpr/install-ovpr-requirements.md",
+          "docs/installer-refactor-ovpr/install-ovpr-architecture.md",
+          "docs/installer-refactor-ovpr/README.md",
+          "docs/installer-refactor-ovpr/LLM-CONTEXT.md",
+          "changelog.d/7771-pi-s3-ovpr-rc.md"
+        ],
+        "verify_commands": [
+          "pnpm exec vitest run packages/core/src/content-contracts/standards/ovpr_docs_ac13.test.ts packages/core/src/doctor/doctor-read-only.test.ts"
+        ],
+        "depends_on": [],
+        "conflict_group": "pi-host-s3-ovpr-rc",
+        "model_tier": "standard",
+        "expected_outputs": [
+          "Docs-only OVPR ovpr-d-002 RC PR amending AC9.1 for Pi thin extension spawner -> .pi/deft-hook.mjs while explicitly preserving AC8.8/AC9.10 read-only doctor; must be approved by Scott before merge."
+        ]
+      }
+    },
+    "id": "github.issue.6745355274",
+    "updated": "2026-12-02T13:07:08Z"
+  }
+}
