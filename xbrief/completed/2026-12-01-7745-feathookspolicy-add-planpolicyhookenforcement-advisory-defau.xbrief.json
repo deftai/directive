@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7745",
-    "updated": "2026-12-01T21:03:01Z"
+    "updated": "2026-12-02T00:45:25Z"
   },
   "plan": {
     "title": "feat(hooks,policy): add plan.policy.hookEnforcement (advisory default for consumers, strict opt-in)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "feat(hooks,policy): add plan.policy.hookEnforcement (advisory default for consumers, strict opt-in)",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7745",
@@ -16,33 +16,75 @@
     "items": [
       {
         "title": "Add `plan.policy.hookEnforcement` supporting `\"advisory\" | \"strict\"` in `packages/core/src/policy/` (resolver + validation + `policy:show --field=hookEnforcement`), with consumer default `\"advisory\"` when `PROJECT-DEFINITION.xbrief.json` is present and `hookEnforcement` is unset (strict fallback only when explicitly `\"strict\"` or pinned in `deftai/directive`).",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "0a4917833c22ca0025deaca52e0449fcce6d057a",
+          "recorded_at": "2026-12-02T00:45:25Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Pin `\"hookEnforcement\": \"strict\"` explicitly in `xbrief/PROJECT-DEFINITION.xbrief.json` so maintainer dogfooding keeps full fail-closed PreToolUse enforcement.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "0a4917833c22ca0025deaca52e0449fcce6d057a",
+          "recorded_at": "2026-12-02T00:45:25Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "In `packages/core/src/hooks/dispatcher.ts`, apply `hookEnforcement` at the `tool.before` decision boundary:",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "0a4917833c22ca0025deaca52e0449fcce6d057a",
+          "recorded_at": "2026-12-02T00:45:25Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "**Safety rails ALWAYS stay fail-closed** even in `\"advisory\"` mode: tree-wide destructive git (`git-destructive-deny`), protected default-branch / runtime-policy push/merge denials (`runtime-policy-deny-path`, `runtime-policy-deny-scope`), irrevocable authz/grant denials (`authz-grant-*`, `authz-uat-deny`), kill-switch tampering (`kill-attestation-deny`), foreign-repository writes (`foreign-repository-deny`), read-only explore write denials (`read-only-deny`), and malformed/empty stdin (`stdin-empty`, `invalid-input`).",
-        "status": "proposed",
-        "id": "clause.4"
+        "status": "completed",
+        "id": "clause.4",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "0a4917833c22ca0025deaca52e0449fcce6d057a",
+          "recorded_at": "2026-12-02T00:45:25Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "**Process & ceremony gates** (`ritual-*`, `occupancy-*`, `scope-not-ready`, `spawn-not-ready`, `prospective-scope-cover-deny`, `question-hatch-*`, `spend-recommend-required`, `intent-ceiling-deny`, `write-requirements-out-of-class`, `unknown-session-posture`) downgrade in `\"advisory\"` mode to `verdict: \"allow\"` with a clear `Warning:` advisory message delivered via host-visible advisory channels (`agent_message` / `additionalContext` / `agy` allow advisory).",
-        "status": "proposed",
-        "id": "clause.5"
+        "status": "completed",
+        "id": "clause.5",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "0a4917833c22ca0025deaca52e0449fcce6d057a",
+          "recorded_at": "2026-12-02T00:45:25Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Unit tests cover `resolveHookEnforcement`, safety-rail preservation in `\"advisory\"` mode, process-gate advisory downgrade in `\"advisory\"` mode, and full fail-closed behavior in `\"strict\"` mode across hosts (including `agy`, `claude`, `cursor`, `grok`, `codex`).",
-        "status": "proposed",
-        "id": "clause.6"
+        "status": "completed",
+        "id": "clause.6",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "0a4917833c22ca0025deaca52e0449fcce6d057a",
+          "recorded_at": "2026-12-02T00:45:25Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -64,8 +106,7 @@
     ],
     "acceptance": {
       "commands": [
-        "pnpm --filter @deftai/directive-core exec vitest run src/policy/hook-enforcement.test.ts src/policy/resolve.test.ts src/hooks/dispatcher-hook-enforcement.test.ts src/hooks/dispatcher-merge-gate-warn.test.ts src/hooks/dispatcher-write-gate.test.ts",
-        "pnpm --filter @deftai/directive-runtime exec vitest run src/policy.test.ts"
+        "pnpm exec vitest run packages/core/src/policy/hook-enforcement.test.ts packages/core/src/policy/resolve.test.ts packages/core/src/hooks/dispatcher-hook-enforcement.test.ts packages/core/src/hooks/dispatcher-merge-gate-warn.test.ts packages/core/src/hooks/dispatcher-write-gate.test.ts packages/runtime/src/policy.test.ts"
       ],
       "source_rung": "derived",
       "derived_reason": "one clause per sentence-list entry (6), in order (#6333)",
@@ -160,8 +201,7 @@
           "docs/RULE-MAP.md"
         ],
         "verify_commands": [
-          "pnpm --filter @deftai/directive-core exec vitest run src/policy/hook-enforcement.test.ts src/policy/resolve.test.ts src/hooks/dispatcher-hook-enforcement.test.ts src/hooks/dispatcher-merge-gate-warn.test.ts src/hooks/dispatcher-write-gate.test.ts",
-          "pnpm --filter @deftai/directive-runtime exec vitest run src/policy.test.ts"
+          "pnpm exec vitest run packages/core/src/policy/hook-enforcement.test.ts packages/core/src/policy/resolve.test.ts packages/core/src/hooks/dispatcher-hook-enforcement.test.ts packages/core/src/hooks/dispatcher-merge-gate-warn.test.ts packages/core/src/hooks/dispatcher-write-gate.test.ts packages/runtime/src/policy.test.ts"
         ],
         "depends_on": [],
         "conflict_group": "agy-hooks-dispatcher",
@@ -198,9 +238,40 @@
         "github_issue_id": 6730420491,
         "origin": "deftai/directive#7745",
         "id": "github.issue.6730420491"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "01310d4fd1f3776d832bf35b9e97f549ebb111f1",
+        "prNumber": 7751,
+        "prBase": "master",
+        "mergeCommit": "0a4917833c22ca0025deaca52e0449fcce6d057a",
+        "deliveryBranch": "master",
+        "deliveryCommit": "0a4917833c22ca0025deaca52e0449fcce6d057a",
+        "verifiedAt": "2026-12-02T00:45:25Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7747,
+          7749,
+          7754
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-12-02T00:45:25Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-02T00:45:25Z"
       }
     },
     "id": "github.issue.6730420491",
-    "updated": "2026-12-01T21:03:01Z"
+    "updated": "2026-12-02T00:45:25Z"
   }
 }
