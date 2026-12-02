@@ -10,7 +10,8 @@
  * DEFT_RELEASE_E2E.
  */
 import { closedVerbEnvBypassKey } from "../authz/closed-verb.js";
-import { listActiveHumanGrants, loadAuthzState } from "../authz/store.js";
+import { readLiveDelegation } from "../authz/delegation/store.js";
+import { listActiveHumanGrants, listDelegatedGrants, loadAuthzState } from "../authz/store.js";
 import type { ClosedVerbDecision, HumanOriginGrant } from "../authz/types.js";
 import { DEFAULT_OWNER, REHEARSAL_VERSION, REPO_SLUG_PREFIX } from "../release-e2e/constants.js";
 import { evaluateReleasePublishGate } from "../release-publish/pipeline.js";
@@ -89,6 +90,16 @@ export function runBoundGrants(
   return grants.filter((g) => g.id === grantId && g.scope.surfaces.length > 0);
 }
 
+function activeReleaseTagGrants(projectRoot: string): readonly HumanOriginGrant[] {
+  const state = loadAuthzState(projectRoot);
+  const live = readLiveDelegation(projectRoot);
+  const delegated =
+    live === null
+      ? []
+      : listDelegatedGrants(projectRoot).filter((g) => g.origin.delegationId === live.delegationId);
+  return [...listActiveHumanGrants(projectRoot, state), ...delegated];
+}
+
 /**
  * Tag-push gate. With `runGrant` (#6875) only the run's own grant counts, for
  * `<version>@<tree of M>`; without it the target is the version (manual path).
@@ -108,8 +119,7 @@ export function evaluateReleaseTagPushGate(
       repo,
     });
   }
-  const active =
-    seams.closedVerbGrants ?? listActiveHumanGrants(projectRoot, loadAuthzState(projectRoot));
+  const active = seams.closedVerbGrants ?? activeReleaseTagGrants(projectRoot);
   return evaluateReleasePublishGate(runBoundTarget(version, runGrant.tree), projectRoot, {
     grants: runBoundGrants(active, runGrant.grantId),
     env: seams.closedVerbEnv,

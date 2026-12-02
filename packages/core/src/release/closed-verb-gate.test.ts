@@ -3,6 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { evaluateClosedVerb } from "../authz/closed-verb.js";
+import { armDelegation } from "../authz/delegation/arm.js";
+import { endDelegation, writeEnrolledSecret } from "../authz/delegation/store.js";
+import { generateTotpSecret, totpCodeForStep, totpStepAt } from "../authz/delegation/totp.js";
+import { mintDelegatedOrigin, saveGrant } from "../authz/store.js";
 import type { HumanOriginGrant } from "../authz/types.js";
 import { REHEARSAL_VERSION, REPO_SLUG_PREFIX } from "../release-e2e/constants.js";
 import { evaluateReleasePublishGate } from "../release-publish/pipeline.js";
@@ -554,5 +558,69 @@ describe("run-bound tag gate (#6875)", () => {
     expect(spy.mock.calls.map((c) => String(c[0])).join("")).toContain(`--target ${V105}@${T}`);
     const bypass = gateSeams([], { DEFT_ALLOW_RELEASE_PUBLISH: "1" });
     expect(assertTagPushClosedVerb(config, bypass, T)).toBe(EXIT_OK);
+  });
+
+  it("admits a run-bound delegated grant from disk while live and denies after delegation ends (#7420)", () => {
+    const root = mkdtempSync(join(tmpdir(), "deft-tag-gate-del-"));
+    try {
+      const secretPath = join(root, "secret.json");
+      const secretBase32 = generateTotpSecret();
+      writeEnrolledSecret(
+        secretPath,
+        { secretBase32, enrolledAt: "2026-12-01T00:00:00Z", account: "test" },
+        true,
+      );
+      const now = new Date();
+      const code = totpCodeForStep(secretBase32, totpStepAt(now)) ?? "000000";
+      const armed = armDelegation({
+        projectRoot: root,
+        storeRoot: root,
+        secretPath,
+        promptText: `deft delegate on 1h ${code}`,
+        hostSessionId: "host:test:v1:tag",
+        host: "test",
+        now,
+      });
+      expect(armed.kind).toBe("armed");
+      if (armed.kind !== "armed") throw new Error("expected armed");
+      const delegated: HumanOriginGrant = {
+        schemaVersion: 1,
+        id: RUN_GRANT,
+        origin: mintDelegatedOrigin({
+          actor: "operator",
+          delegationId: armed.record.delegationId,
+          template: "release-publish",
+        }),
+        scope: {
+          planRef: null,
+          repo: "deftai/directive",
+          branch: null,
+          worktree: null,
+          surfaces: [`${V105}@${T}`],
+          operations: ["release-publish"],
+          storyIds: [],
+          issueIds: [],
+          cohortId: null,
+        },
+        semantics: {
+          expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+          singleUse: true,
+          usedAt: null,
+          revokedAt: null,
+        },
+      };
+      expect(saveGrant(root, delegated).ok).toBe(true);
+      const seams: ReleaseSeams = { closedVerbEnv: {} };
+      const run = { grantId: RUN_GRANT, tree: T };
+      const allowed = evaluateReleaseTagPushGate(V105, root, seams, "deftai/directive", run);
+      expect(allowed.allowed).toBe(true);
+      expect(allowed.humanApprovalRef).toBe(RUN_GRANT);
+
+      expect(endDelegation(root, "operator-off", { storeRoot: root }).ok).toBe(true);
+      const denied = evaluateReleaseTagPushGate(V105, root, seams, "deftai/directive", run);
+      expect(denied.allowed).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
