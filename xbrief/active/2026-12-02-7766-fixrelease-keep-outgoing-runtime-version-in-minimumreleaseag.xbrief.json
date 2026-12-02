@@ -1,0 +1,151 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7766",
+    "updated": "2026-12-02T15:04:14Z"
+  },
+  "plan": {
+    "title": "fix(release): keep outgoing runtime version in minimumReleaseAgeExclude during release:pin-pr pnpm update",
+    "status": "running",
+    "narratives": {
+      "Description": "fix(release): keep outgoing runtime version in minimumReleaseAgeExclude during release:pin-pr pnpm update",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7766",
+      "Overview": "## Summary\n\nWhen two Directive releases are cut within 24 hours (pnpm `minimumReleaseAge` window), `task release:pin-pr -- <new-version>` fails with `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` on the *previous* pinned version.\n\n## Reproduction\n\n1. Cut and pin `0.132.4` (published `2026-12-01T14:44:00Z`).\n2. Within 24 hours, cut `0.132.6` and run `task release:pin-pr -- 0.132.6`.\n3. `release:pin-pr` replaces `@deftai/directive-runtime@0.132.4` with `@deftai/directive-runtime@0.132.6` in `pnpm-workspace.yaml` `minimumReleaseAgeExclude` **before** running `pnpm update -w @deftai/directive-runtime@0.132.6`.\n4. `pnpm` validates the pre-existing `pnpm-lock.yaml` (which still references `0.132.4`, `<24h` old) against the overwritten `pnpm-workspace.yaml` and fails with:\n   `[ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION] 1 lockfile entries failed verification: @deftai/directive-runtime@0.132.4 was published at ..., within the minimumReleaseAge cutoff`\n\n## Expected Behavior\n\n`release:pin-pr` should keep the outgoing `@deftai/directive-runtime@<old-version>` entry in `minimumReleaseAgeExclude` (alongside `<new-version>`) during `pnpm update -w @deftai/directive-runtime@<new-version>`, and only drop `<old-version>` after `pnpm-lock.yaml` has been updated (before `pnpm install --frozen-lockfile`).",
+      "Labels": "bug"
+    },
+    "items": [
+      {
+        "id": "clause.1",
+        "title": "Keep the outgoing @deftai/directive-runtime@<old> entry in pnpm-workspace.yaml minimumReleaseAgeExclude alongside <new> during pnpm update -w @deftai/directive-runtime@<new>, then remove outgoing @deftai/directive-runtime@* entries before pnpm install --frozen-lockfile in Taskfile.yml release:pin-pr.",
+        "status": "proposed"
+      },
+      {
+        "id": "clause.2",
+        "title": "Add contract test coverage in packages/core/src/content-contracts/standards/taskfile_release_pin_pr_fragment.test.ts verifying two-phase minimumReleaseAgeExclude update (keep outgoing during pnpm update, drop before pnpm install --frozen-lockfile).",
+        "status": "proposed"
+      }
+    ],
+    "tags": [
+      "bug"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7766",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7766: fix(release): keep outgoing runtime version in minimumReleaseAgeExclude during release:pin-pr pnpm update"
+      },
+      {
+        "uri": "xbrief/decisions/2026-12-02-design-critique-not-warranted-for-7766-because-operator-scott-ex.decision.json",
+        "type": "file",
+        "title": "Operator-approved no-arc decision for #7766"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "task release:pin-pr -- 0.132.6",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L10"
+        }
+      ],
+      "swarm": {
+        "file_scope": [
+          "Taskfile.yml",
+          "packages/core/src/content-contracts/standards/taskfile_release_pin_pr_fragment.test.ts",
+          "changelog.d/7766-release-pin-pr-age-exclude.md"
+        ]
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [
+          "Taskfile.yml",
+          "packages/core/src/content-contracts/standards/taskfile_release_pin_pr_fragment.test.ts",
+          "changelog.d/7766-release-pin-pr-age-exclude.md"
+        ],
+        "module_boundary": "Taskfile.yml release:pin-pr and its content-contract test"
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6744383382,
+        "origin": "deftai/directive#7766",
+        "id": "github.issue.6744383382"
+      }
+    },
+    "acceptance": {
+      "commands": [
+        "pnpm exec vitest run packages/core/src/content-contracts/standards/taskfile_release_pin_pr_fragment.test.ts"
+      ],
+      "none_stated": false,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (6), in order (#6333)",
+      "sentences": [
+        "When two Directive releases are cut within 24 hours (pnpm `minimumReleaseAge` window), `task release:pin-pr -- <new-version>` fails with `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` on the *previous* pinned version.",
+        "Cut and pin `0.132.4` (published `2026-12-01T14:44:00Z`).",
+        "Within 24 hours, cut `0.132.6` and run `task release:pin-pr -- 0.132.6`.",
+        "`release:pin-pr` replaces `@deftai/directive-runtime@0.132.4` with `@deftai/directive-runtime@0.132.6` in `pnpm-workspace.yaml` `minimumReleaseAgeExclude` before running `pnpm update -w @deftai/directive-runtime@0.132.6`.",
+        "`pnpm` validates the pre-existing `pnpm-lock.yaml` (which still references `0.132.4`, `<24h` old) against the overwritten `pnpm-workspace.yaml` and fails with: `[ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION] 1 lockfile entries failed verification: @deftai/directive-runtime@0.132.4 was published at ..., within the minimumReleaseAge cutoff`",
+        "`release:pin-pr` should keep the outgoing `@deftai/directive-runtime@<old-version>` entry in `minimumReleaseAgeExclude` (alongside `<new-version>`) during `pnpm update -w @deftai/directive-runtime@<new-version>`, and only drop `<old-version>` after `pnpm-lock.yaml` has been updated (before `pnpm install --frozen-lockfile`)."
+      ],
+      "admitted_source_sentences": [
+        "When two Directive releases are cut within 24 hours (pnpm `minimumReleaseAge` window), `task release:pin-pr -- <new-version>` fails with `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` on the *previous* pinned version.",
+        "Cut and pin `0.132.4` (published `2026-12-01T14:44:00Z`).",
+        "Within 24 hours, cut `0.132.6` and run `task release:pin-pr -- 0.132.6`.",
+        "`release:pin-pr` replaces `@deftai/directive-runtime@0.132.4` with `@deftai/directive-runtime@0.132.6` in `pnpm-workspace.yaml` `minimumReleaseAgeExclude` before running `pnpm update -w @deftai/directive-runtime@0.132.6`.",
+        "`pnpm` validates the pre-existing `pnpm-lock.yaml` (which still references `0.132.4`, `<24h` old) against the overwritten `pnpm-workspace.yaml` and fails with: `[ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION] 1 lockfile entries failed verification: @deftai/directive-runtime@0.132.4 was published at ..., within the minimumReleaseAge cutoff`",
+        "`release:pin-pr` should keep the outgoing `@deftai/directive-runtime@<old-version>` entry in `minimumReleaseAgeExclude` (alongside `<new-version>`) during `pnpm update -w @deftai/directive-runtime@<new-version>`, and only drop `<old-version>` after `pnpm-lock.yaml` has been updated (before `pnpm install --frozen-lockfile`)."
+      ],
+      "admitted_source_digest": "d6d54434daf1176c83a94fbce2c7f85147a75757c27b8a2c0ed754ed073938d4",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "When two Directive releases are cut within 24 hours (pnpm `minimumReleaseAge` window), `task release:pin-pr -- <new-version>` fails with `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` on the *previous* pinned version.",
+          "artifact_path": "Taskfile.yml",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Cut and pin `0.132.4` (published `2026-12-01T14:44:00Z`).",
+          "artifact_path": "Taskfile.yml",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "Within 24 hours, cut `0.132.6` and run `task release:pin-pr -- 0.132.6`.",
+          "artifact_path": "Taskfile.yml",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "`release:pin-pr` replaces `@deftai/directive-runtime@0.132.4` with `@deftai/directive-runtime@0.132.6` in `pnpm-workspace.yaml` `minimumReleaseAgeExclude` before running `pnpm update -w @deftai/directive-runtime@0.132.6`.",
+          "artifact_path": "Taskfile.yml",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "`pnpm` validates the pre-existing `pnpm-lock.yaml` (which still references `0.132.4`, `<24h` old) against the overwritten `pnpm-workspace.yaml` and fails with: `[ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION] 1 lockfile entries failed verification: @deftai/directive-runtime@0.132.4 was published at ..., within the minimumReleaseAge cutoff`",
+          "artifact_path": "Taskfile.yml",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 6,
+          "text": "`release:pin-pr` should keep the outgoing `@deftai/directive-runtime@<old-version>` entry in `minimumReleaseAgeExclude` (alongside `<new-version>`) during `pnpm update -w @deftai/directive-runtime@<new-version>`, and only drop `<old-version>` after `pnpm-lock.yaml` has been updated (before `pnpm install --frozen-lockfile`).",
+          "artifact_path": "Taskfile.yml",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found",
+      "quality_notice": "plan.items is empty after body harvest (checkbox list, Acceptance Criteria heading, or whole-line Requirements: colon-label). Add structured list items on the issue body before promote/activate; bare prose stays under #4374. Example harvestable shape: a `## Acceptance Criteria` heading with a list item such as `- [ ] ship the fix` (fenced command blocks alone are not harvested)."
+    },
+    "id": "github.issue.6744383382",
+    "updated": "2026-12-02T15:04:14Z"
+  }
+}
