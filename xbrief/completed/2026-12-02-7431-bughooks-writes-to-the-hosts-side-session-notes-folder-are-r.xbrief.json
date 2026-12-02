@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7431",
-    "updated": "2026-12-02T16:21:07Z"
+    "updated": "2026-12-02T22:36:52Z"
   },
   "plan": {
     "title": "bug(hooks): writes to the host's side-session notes folder are refused by the launching checkout's occupancy lease",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "bug(hooks): writes to the host's side-session notes folder are refused by the launching checkout's occupancy lease",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7431",
@@ -17,138 +17,327 @@
     "items": [
       {
         "title": "Consent. The #6413 grant template `agent-memory` (`deft authz:grant --template agent-memory --target <host family> --confirm`, human-origin, minted in the main checkout and read from its store as #6413 items 1 and 2) also covers this location. Its mint description and typed confirmation name both locations, say that the memory folder takes `.md` files only and the notes folder takes every file type, and say that the notes folder of every side session of the host is covered. The notes location ships in the same release as the template; a grant minted from a release without it is never read for this location. No new template, command or store.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Layout. The `claude` row of the #6413 host table gains a second layout, on Windows only: a notes folder is a directory `<home>\\AppData\\Roaming\\Claude\\side-session-notes\\<one component>`, where `<home>` is a home directory as in class rule 1 and `<one component>` is any single path component. `APPDATA` and other environment variables are not read for this. The host family is the dispatcher's `host` input, never the payload, the tool input, the working directory or an environment variable.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "No link anywhere. Every existing component from `<home>` down to and including the target itself must be a real directory or, for the target, a regular file: not a symbolic link, not a junction or other reparse point. This covers the layout, every folder below the notes folder and the leaf.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Admission, on every call. A Write or Edit target is in the outside-every-checkout class (#6376 as built) when: an active grant of item 1 is found for the call's host family; item 2 gives a notes folder for the target; item 3 holds; the typed path and the physical destination are both inside that notes folder and not equal to it; and both paths pass class rules 3, 4 and 5, with the #6413 item 5 name exception (the `deft`/`directive` part of rule 4 skips the components of the notes folder's own path and reads every component below it). Any file name is admitted (operator decision, Stop 1). Class rule 2 is the one rule this location replaces.",
-        "status": "proposed",
-        "id": "clause.4"
+        "status": "completed",
+        "id": "clause.4",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Outcome and gates. As #6413 item 6. Any failed condition leaves the target judged exactly as today. A target in the class skips the occupancy lease, the gated session ritual, active scope and the story write fence. The kill switch, a host read-only mode, the planning-choice store check, protected-store authz, runtime authority and the mutation intent ceiling run. Every target of the mutation must be in the class. The allow carries the grant id and the location (`notes`). No deny is added and no existing check is edited.",
-        "status": "proposed",
-        "id": "clause.5"
+        "status": "completed",
+        "id": "clause.5",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Guarantee. For each admitted target, the named path and the resolved path are the same file inside one notes folder of the exact layout, with no link on the whole path and one hard link on an existing file. On the measured host version the host uses that folder only as session scratch: it creates, lists and deletes session folders and reads no file inside them (marker A1). So no admitted target is host configuration, a credential or a Directive file. A file elsewhere under `<home>\\AppData\\Roaming\\Claude`, such as the desktop app's `claude_desktop_config.json`, is never admitted. If a later host version reads files from the notes folder, removing this layout is the remedy (a code change). A link placed elsewhere that points into a notes folder is outside the guarantee, as on #6413.",
-        "status": "proposed",
-        "id": "clause.6"
+        "status": "completed",
+        "id": "clause.6",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "#6138 alignment. Items 2 to 4 are the identification rule for a second `host-owned` location of #6138. Nothing in #6138 changes.",
-        "status": "proposed",
-        "id": "clause.7"
+        "status": "completed",
+        "id": "clause.7",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given no agent-memory grant, when the hook evaluates a Write to a file in a side-session notes folder, then the result is the same as today.",
-        "status": "proposed",
-        "id": "clause.8"
+        "status": "completed",
+        "id": "clause.8",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given an active agent-memory grant for `claude` and a live lease held by another session on the payload root, when the hook evaluates a Write to `<home>\\AppData\\Roaming\\Claude\\side-session-notes\\<S>\\note.md`, then the write is allowed with the location `notes`.",
-        "status": "proposed",
-        "id": "clause.9"
+        "status": "completed",
+        "id": "clause.9",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant and a stale or missing session ritual in the payload root, when the hook evaluates an Edit to a file in a notes folder, then the edit is allowed.",
-        "status": "proposed",
-        "id": "clause.10"
+        "status": "completed",
+        "id": "clause.10",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant, when the hook evaluates a Write to `<notes folder>\\fix-1.patch` or `<notes folder>\\apply.ps1`, then the write is allowed.",
-        "status": "proposed",
-        "id": "clause.11"
+        "status": "completed",
+        "id": "clause.11",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant, when the hook evaluates a Write to a file in a subfolder of a notes folder, then the write is allowed.",
-        "status": "proposed",
-        "id": "clause.12"
+        "status": "completed",
+        "id": "clause.12",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant and a payload root that is a linked worktree whose main checkout holds the grant, when the hook evaluates a Write to a file in a notes folder, then the write is allowed.",
-        "status": "proposed",
-        "id": "clause.13"
+        "status": "completed",
+        "id": "clause.13",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant, when the hook evaluates a Write to `<home>\\AppData\\Roaming\\Claude\\claude_desktop_config.json`, then the result is the same as today.",
-        "status": "proposed",
-        "id": "clause.14"
+        "status": "completed",
+        "id": "clause.14",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant, when the hook evaluates a Write to `<home>\\AppData\\Roaming\\Claude\\side-session-notes\\note.md`, then the target is not in the class.",
-        "status": "proposed",
-        "id": "clause.15"
+        "status": "completed",
+        "id": "clause.15",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant, when the hook evaluates a Write to any other file under `<home>\\AppData\\Roaming\\Claude` outside `side-session-notes\\<S>`, then the result is the same as today.",
-        "status": "proposed",
-        "id": "clause.16"
+        "status": "completed",
+        "id": "clause.16",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given a junction or symbolic link at `side-session-notes`, at `<S>`, at a subfolder of `<S>` or at the target file, when the hook evaluates a Write through it, then the target is not in the class.",
-        "status": "proposed",
-        "id": "clause.17"
+        "status": "completed",
+        "id": "clause.17",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant and an existing file in a notes folder with two hard links, when the hook evaluates a write to it, then the target is not in the class.",
-        "status": "proposed",
-        "id": "clause.18"
+        "status": "completed",
+        "id": "clause.18",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant and a subfolder of a notes folder that holds a `.git` or `.deft` entry, when the hook evaluates a Write to a file under it, then the target is not in the class.",
-        "status": "proposed",
-        "id": "clause.19"
+        "status": "completed",
+        "id": "clause.19",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant and a target whose path below the notes folder has a component that contains `deft` or `directive`, when the hook evaluates the write, then the target is not in the class.",
-        "status": "proposed",
-        "id": "clause.20"
+        "status": "completed",
+        "id": "clause.20",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant and a mutation with one target in a notes folder and one target in the checkout, when the hook evaluates it, then it is judged as today.",
-        "status": "proposed",
-        "id": "clause.21"
+        "status": "completed",
+        "id": "clause.21",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant, when a hook call for a host other than `claude` evaluates a Write to a file in a notes folder, then the result is the same as today.",
-        "status": "proposed",
-        "id": "clause.22"
+        "status": "completed",
+        "id": "clause.22",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant on a platform other than Windows, when the hook evaluates a Write to a path of the same shape under the home directory, then the result is the same as today.",
-        "status": "proposed",
-        "id": "clause.23"
+        "status": "completed",
+        "id": "clause.23",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given `APPDATA` set to another folder and that grant, when the hook evaluates a Write to a file under `<APPDATA>\\Claude\\side-session-notes\\<S>` that is not under `<home>\\AppData\\Roaming`, then the result is the same as today.",
-        "status": "proposed",
-        "id": "clause.24"
+        "status": "completed",
+        "id": "clause.24",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given the kill switch or a host read-only mode, when the hook evaluates a write to a file in a notes folder, then the result is the same as today.",
-        "status": "proposed",
-        "id": "clause.25"
+        "status": "completed",
+        "id": "clause.25",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "The `agent-memory` mint description and typed confirmation name both locations, their file-type rules and that every side session's notes folder is covered.",
-        "status": "proposed",
-        "id": "clause.26"
+        "status": "completed",
+        "id": "clause.26",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "`content/docs/hook-root-admission.md` states the notes layout, the no-link rule, the guarantee, the measured host behaviour it rests on, and its limits.",
-        "status": "proposed",
-        "id": "clause.27"
+        "status": "completed",
+        "id": "clause.27",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "22bc68b3508721f904b71786ff230a8310dd77c7",
+          "recorded_at": "2026-12-02T22:36:52Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -716,9 +905,38 @@
           "content/commands.md",
           "changelog.d/7431-side-session-notes-admission.md"
         ]
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "f8a6e45f804bc708cc2134db364b3944535c1013",
+        "prNumber": 7810,
+        "prBase": "master",
+        "mergeCommit": "22bc68b3508721f904b71786ff230a8310dd77c7",
+        "deliveryBranch": "master",
+        "deliveryCommit": "22bc68b3508721f904b71786ff230a8310dd77c7",
+        "verifiedAt": "2026-12-02T22:36:52Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7789
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-12-02T22:36:52Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-02T22:36:52Z"
       }
     },
     "id": "github.issue.6638794047",
-    "updated": "2026-12-02T16:21:07Z"
+    "updated": "2026-12-02T22:36:52Z"
   }
 }
