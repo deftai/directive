@@ -50,8 +50,11 @@ _Scopes not yet promoted to pending. Orientation only — not a substitute for `
 
 ## Completed
 
-_Showing 25 of 2182 completed scopes (newest first). Full history: lifecycle `completed/` (or `task report` when available)._
+_Showing 25 of 2185 completed scopes (newest first). Full history: lifecycle `completed/` (or `task report` when available)._
 
+- **#7745** -- feat(hooks,policy): add plan.policy.hookEnforcement (advisory default for consumers, strict opt-in) -- `[completed]`
+- **#7734** -- enhancement(hooks/agy): admit native invoke_subagent multi-agent child spawns without manual window jump-start -- `[completed]`
+- **#7732** -- [framework-gap] deft doctor dangling-node-modules-links fails gated session ritual on local file:../ optionalDependencies in worktrees -- `[completed]`
 - **#7698** -- bug(hooks,agy): cached hook entry deadlocks live session (slice s2-agy-entry) -- `[completed]`
 - **#7722** -- bug(doctor): resolveVersion prints Deft CLI vdev - Doctor on OVPR repos without .deft-version -- `[completed]`
 - **#7719** -- enhancement(cli): accept --pr on pr:watch and --help on feedback:file -- `[completed]`
@@ -74,7 +77,4 @@ _Showing 25 of 2182 completed scopes (newest first). Full history: lifecycle `co
 - **#7608** -- s3-fences: helper write fences and double-run outcome (#7580) -- `[completed]`
 - **#6235** -- feat(authz,hooks): a human-minted, path-limited maintainer write grant for work no story owns -- `[completed]`
 - **#7629** -- security(deps): runtime ships vulnerable minimatch 10.2.6 via archiver -> readdir-glob 3 (GHSA-g3hv-75wg-m249) -- `[completed]`
-- **#7615** -- pr:watch: report required workflows that never run in the merge queue, and show remediation text (#7601 follow-up) -- `[completed]`
-- **#7596** -- verify-ac: deft check re-walk of a completed brief should read the identity-joined merge commit (leftover of #7432) -- `[completed]`
-- **#7607** -- s2-outer: parent-root hook judges helper calls, missing hook denies (#7580) -- `[completed]`
 

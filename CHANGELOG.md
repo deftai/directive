@@ -7,13 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- [release-line] v0.132.4
+- [release-line] v0.132.5
 
 ### Added
 
 ### Changed
 
 ### Fixed
+
+### Removed
+
+## [0.132.5] - 2026-12-02
+
+> Unblock Antigravity consumer workflows: advisory hookEnforcement default (#7745), native multi-agent spawn admission (#7734), and doctor dangling optionalDependencies handling (#7732)
+
+### Added
+
+- Add `plan.policy.hookEnforcement` (`"advisory" | "strict"`), defaulting consumer repositories to `"advisory"` (irreversible safety rails stay fail-closed while process/ceremony PreToolUse gates downgrade to `allow` with a `Warning:` advisory) and pinning `"strict"` explicitly in `deftai/directive` (#7745).
+
+### Changed
+
+- Recorded no-arc design-critique decision for `#7732` (`checkDanglingNodeModulesLinks` stays read-only under OVPR `AC8.8`/`AC9.10`).
+- Recorded operator-approved no-arc design-critique decisions for `#7734` (`agy` native multi-agent spawn admission) and `#7745` (`plan.policy.hookEnforcement` advisory default for consumers, strict opt-in).
+- Admit native Antigravity (`agy`) multi-agent spawns (`invoke_subagent`, `swarm`, `run_workflow`) with advisory context instead of fail-closed deny while preserving `#7609` fenced helper admission and `#7608` helper worktree fences (#7734).
+- Completed scope lifecycle for `#7734` after product PR #7750 merged (`7bdbd6c5f`).
+- chore(dogfood): pin Directive to 0.132.4.
+- Completed scope lifecycle for `#7745` (`plan.policy.hookEnforcement` advisory default; product PR #7751, merge `0a4917833`).
+
+### Fixed
+
+- Fixed `deft doctor` `dangling-node-modules-links` false positives on non-Directive `@deftai/*` org packages and declared local `file:` `optionalDependencies` in worktrees and standalone clones while keeping Directive runtime package dangling links fail-closed (#7732).
 
 ### Removed
 
@@ -8893,7 +8916,8 @@ If you have custom scripts or references to deft files, update these paths:
 
 
 
-[Unreleased]: https://github.com/deftai/directive/compare/v0.132.4...HEAD
+[Unreleased]: https://github.com/deftai/directive/compare/v0.132.5...HEAD
+[0.132.5]: https://github.com/deftai/directive/compare/v0.132.4...v0.132.5
 [0.132.4]: https://github.com/deftai/directive/compare/v0.132.3...v0.132.4
 [0.132.3]: https://github.com/deftai/directive/compare/v0.132.2...v0.132.3
 [0.132.2]: https://github.com/deftai/directive/compare/v0.132.1...v0.132.2
