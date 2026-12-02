@@ -188,19 +188,29 @@ other verb and template refuses as before, including `finish-loop`,
 `authz:revoke`. The human merge gate is unchanged.
 
 A delegated grant or stamp has the delegated origin (`operator-delegated`), not
-human origin. Exactly one check accepts each: the scope-provenance fence for a
-stamp, and `evaluateClosedVerb` for a release grant, only for the verb its
-template names. `isHumanOrigin`, `isHumanApprovalStamp` and the general grant
-check refuse it. It expires no later than the delegation and stops admitting
+human origin. Exactly one check accepts each: the scope-provenance fence
+(`fenceAdmitsApprovalStamp`, #7480) for a stamp, and `evaluateClosedVerb` for a
+release grant, only for the verb its template names. `isHumanOrigin`,
+`isHumanApprovalStamp` and the general grant check refuse it. Local delegated
+mints and release grants expire no later than the delegation and stop admitting
 when the delegation ends (`delegate off`, TTL, session end, UAT start, the kill
-switch, a terminal `authz:revoke`).
+switch, a terminal `authz:revoke`). Inside the scope-provenance fence only
+(#7480, superseding #7420 B4 for the fence), `fenceAdmitsApprovalStamp` admits
+committed delegated stamps without reading the local delegation store or wall
+clock (validating shape, `mintedAt < expiresAt`, and `expiresAt <= mintedAt + 72h`,
+with named refusal causes on malformed stamps) so phone widens pass CI and
+reruns remain deterministic after expiry or re-arm.
 
 Strength: parity of forging effort with the terminal mint, and a wider blast
-radius. The secret is readable by the operator's OS user, so an agent shell can
-compute a code, as a same-user process can drive a pseudo-terminal through the
-terminal mint. One arm buys hours, not one mint. The passkey (#6945 / #7046) is
-the upgrade that makes the code unproducible by an agent. Under standing
-delegation the #7279 request digest is not human review. Full contract:
+radius. On CI, delegated scope-stamp strength equals an undelegated stamp
+(shape plus the merge path): an agent holding the local store or bypassing the
+protected-path hook can forge every delegated field including a backdated
+`mintedAt`, and early local ends are invisible to CI. The passkey (#6945 / #7046)
+is the upgrade that makes the code unproducible by an agent, and stronger CI
+proof requires a `#6945` `approved-scope` signed level (domain-separated payload
+rebuilt from repository identity, plan and brief path, record path, and
+normalized file scope, verified against merge-base trust history) plus a
+forge-time clock. Under standing delegation the #7279 request digest is not human review. Full contract:
 [operator-delegation.md](../docs/operator-delegation.md).
 
 ## Gate-override hatch (#5542 / #5674)

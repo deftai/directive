@@ -103,10 +103,10 @@ import {
   approvedScopeIntentRel,
   approvedScopeSafePlanId,
   computeFileScopeDigest,
+  evaluateFenceApprovalStamp,
   extractFileScope,
   extractPlanId,
-  isDelegatedApprovalStamp,
-  isHumanApprovalStamp,
+  fenceAdmitsApprovalStamp,
   listApprovedScopeRecords,
   normalizeFileScope,
   readApprovedScopeRecord,
@@ -748,7 +748,7 @@ export function baseApprovalAuthorizesCurrent(input: {
   const baseRaw = baseRead.text;
   const baseRec = parseApprovedScopeRecordRaw(baseRaw);
   if (baseRec === null) return false;
-  if (!isHumanApprovalStamp(baseRec.humanApproval)) return false;
+  if (!fenceAdmitsApprovalStamp(baseRec.humanApproval)) return false;
   if (baseRec.planId !== input.planId) return false;
   if (normalizeRepoRelPath(baseRec.xbriefRelPath) !== normalizeRepoRelPath(input.xbriefRelPath)) {
     return false;
@@ -764,31 +764,13 @@ export function baseApprovalAuthorizesCurrent(input: {
   ) {
     return false;
   }
-  if (!isHumanApprovalStamp(input.currentApproved.humanApproval)) return false;
+  if (!fenceAdmitsApprovalStamp(input.currentApproved.humanApproval)) return false;
   return true;
 }
 
-/**
- * Stamp admission for the production fence's merge-base mint lookup (#7420 B4).
- * A human stamp admits as before. A delegated stamp admits only while the
- * delegation that minted it is the live one and before the stamp's expiry.
- * This is the ONE reader that accepts a delegated stamp; every other
- * approved-scope reader keeps calling {@link isHumanApprovalStamp}.
- */
-export function fenceAdmitsApprovalStamp(
-  stamp: ApprovedScopeRecord["humanApproval"] | null | undefined,
-  delegation: FenceDelegationView | null,
-  now: Date,
-): boolean {
-  if (isHumanApprovalStamp(stamp)) return true;
-  if (!isDelegatedApprovalStamp(stamp) || stamp === null || stamp === undefined) return false;
-  const exp = Date.parse(stamp.expiresAt ?? "");
-  if (Number.isNaN(exp) || exp <= now.getTime()) return false;
-  if (delegation === null || typeof stamp.delegationId !== "string") return false;
-  return stamp.delegationId.length > 0 && delegation.delegationId === stamp.delegationId;
-}
+export { fenceAdmitsApprovalStamp };
 
-/** The part of a live delegation the fence needs (structural; no authz import). */
+/** Legacy structural type retained for options compat (no longer consulted by the fence, #7480). */
 export interface FenceDelegationView {
   readonly delegationId: string;
 }
@@ -857,11 +839,9 @@ function evaluateWithRunner(
   const root = resolve(projectRoot);
   // `enforce` retained for CLI/API compat; it is a no-op after #4956 / #5002 (#5057).
   void (options.enforce ?? false);
-  // Delegated-stamp admission uses the caller-resolved live delegation (#7420 B4).
-  const fenceNow = options.now ?? new Date();
-  const fenceDelegation: FenceDelegationView | null = options.delegation ?? null;
-  const fenceStampOk = (stamp: ApprovedScopeRecord["humanApproval"] | undefined): boolean =>
-    fenceAdmitsApprovalStamp(stamp, fenceDelegation, fenceNow);
+  // #7480: fence stamp admission is store-free and wall-clock-free (ignores options.delegation/now).
+  void options.delegation;
+  void options.now;
   recoverApprovedScopePairs(root);
   /** Name the phase for timeout lines and announce it (#6378 item 7). */
   const announce = (phase: ScopeProvenancePhase, label: string = phase): void => {
@@ -1341,7 +1321,7 @@ function evaluateWithRunner(
       planId !== null &&
       !approvalInGitChange &&
       existsSync(join(root, approvalRecordRel)) &&
-      isHumanApprovalStamp(approved.humanApproval)
+      fenceAdmitsApprovalStamp(approved.humanApproval)
     ) {
       const currentDigest = computeFileScopeDigest(normalizeFileScope(extractFileScope(payload)));
       if (approved.fileScopeDigest === currentDigest) {
@@ -1383,6 +1363,7 @@ function evaluateWithRunner(
           decisionExists: (decisionRel) =>
             readAtBase(decisionRel).kind === "text" ||
             existsSync(join(root, ...decisionRel.split("/"))),
+          allowDelegatedStamp: true,
         });
         if (verdict.kind === "admit") {
           mintLevelScope = verdict.fileScope;
@@ -1490,8 +1471,9 @@ function evaluateWithRunner(
       if (options.baseApprovedRecords !== undefined) {
         const injected = options.baseApprovedRecords.get(resolvedPlanId);
         if (injected === undefined) return { kind: "missing" };
-        if (!fenceStampOk(injected.humanApproval)) {
-          return { kind: "invalid", detail: `mint for ${resolvedPlanId} lacks human stamp` };
+        const verdict = evaluateFenceApprovalStamp(injected.humanApproval);
+        if (!verdict.admitted) {
+          return { kind: "invalid", detail: `mint for ${resolvedPlanId} ${verdict.cause}` };
         }
         if (injected.planId !== resolvedPlanId) {
           return { kind: "invalid", detail: `mint planId mismatch for ${resolvedPlanId}` };
@@ -1512,8 +1494,9 @@ function evaluateWithRunner(
       if (parsed === null) {
         return { kind: "invalid", detail: `unreadable approved-scope at ${approvalRel}` };
       }
-      if (!fenceStampOk(parsed.humanApproval)) {
-        return { kind: "invalid", detail: `mint at ${approvalRel} lacks human stamp` };
+      const verdict = evaluateFenceApprovalStamp(parsed.humanApproval);
+      if (!verdict.admitted) {
+        return { kind: "invalid", detail: `mint at ${approvalRel} ${verdict.cause}` };
       }
       if (parsed.planId !== resolvedPlanId) {
         return { kind: "invalid", detail: `mint planId mismatch at ${approvalRel}` };
@@ -1529,8 +1512,9 @@ function evaluateWithRunner(
       if (options.baseApprovedRecords !== undefined) {
         const injected = options.baseApprovedRecords.get(key);
         if (injected === undefined) return { kind: "missing" };
-        if (!fenceStampOk(injected.humanApproval)) {
-          return { kind: "invalid", detail: `basename mint for ${key} lacks human stamp` };
+        const verdict = evaluateFenceApprovalStamp(injected.humanApproval);
+        if (!verdict.admitted) {
+          return { kind: "invalid", detail: `basename mint for ${key} ${verdict.cause}` };
         }
         if (!basenameMintPathOk(injected.xbriefRelPath, headPath)) {
           return { kind: "missing" };
@@ -1559,8 +1543,9 @@ function evaluateWithRunner(
       if (parsed === null) {
         return { kind: "invalid", detail: `unreadable approved-scope at ${approvalRel}` };
       }
-      if (!fenceStampOk(parsed.humanApproval)) {
-        return { kind: "invalid", detail: `mint at ${approvalRel} lacks human stamp` };
+      const verdict = evaluateFenceApprovalStamp(parsed.humanApproval);
+      if (!verdict.admitted) {
+        return { kind: "invalid", detail: `mint at ${approvalRel} ${verdict.cause}` };
       }
       // Basename key is the only planId that may authorize this lookup.
       // Check before path-ok so a mismatched planId cannot become a mint

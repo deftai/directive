@@ -309,43 +309,54 @@ describe("approved-scope end to end (#7420 clause 12)", () => {
     });
   }
 
-  it("the fence admits the stamped path while live and stops after disarm", () => {
+  it("the fence admits the stamped path on CI without any local delegation store and keeps admitting after disarm/expiry (#7480)", () => {
     const root = armedRoot();
     const record = delegatedRecord(root);
     expect(isDelegatedApprovalStamp(record.humanApproval)).toBe(true);
-    const live = readLiveDelegation(root, { now: T1, storeRoot: root });
-    expect(fence(root, record, live).exitCode).toBe(0);
+    // Store-free CI admission: no delegation passed.
+    expect(fence(root, record, null).exitCode).toBe(0);
+    // Disarming blocks new local delegated mints, while already-minted stamps keep admitting on CI.
     endDelegation(root, "operator-off", { now: T1, storeRoot: root });
-    const after = readLiveDelegation(root, { now: T1, storeRoot: root });
-    expect(after).toBeNull();
-    const refused = fence(root, record, after);
-    expect(refused.exitCode).toBe(1);
-    expect(refused.findings[0]?.detail).toMatch(/lacks human stamp/);
+    expect(readLiveDelegation(root, { now: T1, storeRoot: root })).toBeNull();
+    expect(fence(root, record, null).exitCode).toBe(0);
+    // Reruns after expiresAt remain deterministic (no wall-clock comparison in the fence).
+    const late = new Date(Date.parse(record.humanApproval?.expiresAt as string) + 1000);
+    expect(fenceAdmitsApprovalStamp(record.humanApproval, null, late)).toBe(true);
   });
 
-  it("an expired delegated stamp does not admit even with a live delegation", () => {
+  it("refuses malformed delegated-kind stamps with named causes at the fence (#7480)", () => {
     const root = armedRoot();
     const record = delegatedRecord(root);
-    const live = readLiveDelegation(root, { now: T1, storeRoot: root });
-    const late = new Date(Date.parse(record.humanApproval?.expiresAt as string) + 1000);
-    expect(fenceAdmitsApprovalStamp(record.humanApproval, live, late)).toBe(false);
+    const stamp = record.humanApproval;
+    if (!stamp) throw new Error("expected delegated stamp");
+    const badOver72h = {
+      ...record,
+      humanApproval: {
+        ...stamp,
+        expiresAt: new Date(Date.parse(stamp.mintedAt) + 73 * 3600000).toISOString(),
+      },
+    };
+    const refused = fence(root, badOver72h, null);
+    expect(refused.exitCode).toBe(1);
+    expect(refused.findings[0]?.detail).toMatch(/exceeds 72h max/);
+    expect(refused.findings[0]?.detail).toMatch(/#6945/);
   });
 
-  it("every other approved-scope reader refuses a delegated stamp", () => {
+  it("every approved-scope reader outside the fence refuses a delegated stamp (#7480)", () => {
     const root = armedRoot();
     const stamp = delegatedRecord(root).humanApproval;
     expect(isHumanApprovalStamp(stamp)).toBe(false);
     expect(isRecordStamp(stamp, "scope:record-observable-scope")).toBe(false);
     expect(isRecordStamp(stamp, "scope:record-intent-constraint")).toBe(false);
-    // The other readers call isHumanApprovalStamp and never the delegated predicate.
+    // Every reader outside the fence calls isHumanApprovalStamp and never the delegated predicate.
     const here = dirname(fileURLToPath(import.meta.url));
     const src = join(here, "..", "..");
     for (const reader of [
       "policy/write-fence-budget.ts",
-      "policy/one-pr-scope-proof.ts",
       "durable-effect-acquisition/ceiling.ts",
       "presentation-ceiling/evaluate.ts",
       "presentation-coverage/artifact.ts",
+      "scope-provenance/record-stamp.ts",
     ]) {
       const text = readFileSync(join(src, ...reader.split("/")), "utf8");
       expect(text, reader).toMatch(/isHumanApprovalStamp\(/);

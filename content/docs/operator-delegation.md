@@ -78,17 +78,35 @@ one check accepts each:
 
 | Result | The one check that accepts it | Every other check |
 | --- | --- | --- |
-| approved-scope stamp | the scope-provenance fence's merge-base mint lookup (`packages/core/src/scope-provenance/evaluate.ts`) | `isHumanApprovalStamp` refuses it: the one-PR proof, the write-fence budget, the durable-effect and presentation ceilings, presentation coverage |
+| approved-scope stamp | the scope-provenance fence (`fenceAdmitsApprovalStamp` across `packages/core/src/scope-provenance/evaluate.ts` and the same-PR `evaluateMintLevelRecord` check in `packages/core/src/policy/one-pr-scope-proof.ts`, #7480) | `isHumanApprovalStamp` refuses it: the write-fence budget, the durable-effect and presentation ceilings, presentation coverage, `record-stamp.ts`, runtime mint verbs |
 | release grant | `evaluateClosedVerb` (`packages/core/src/authz/closed-verb.ts`), for the release verb its template names only | `isHumanOrigin`, the general grant check in `authz/evaluate.ts`, the active-grant list and every other grant reader refuse it |
 
-Each delegated result expires no later than the delegation, and it stops
-admitting the moment the delegation ends. The check reads the live record at
-use; a stamp or grant from an ended or older delegation is refused. The #6138
-`protected` target class is not built yet; when it is, its floor must use
-`isHumanOrigin`, which refuses the delegated origin.
+**Approved-scope fence CI parity (#7480).** Inside the scope-provenance fence,
+`fenceAdmitsApprovalStamp` admits a delegated stamp on committed bytes alone
+(`isDelegatedApprovalStamp`, parseable `mintedAt` and `expiresAt`,
+`mintedAt < expiresAt`, and `expiresAt <= mintedAt + 72h`) with **no local store
+read, no wall-clock comparison, and no signature**. This supersedes #7420 B4
+("stops admitting when the delegation ends") for the scope-provenance fence
+only so phone-widened PRs pass CI and deterministic reruns keep admitting after
+expiry or re-arm.
 
-The delegation store is local to the operator's machine. On CI, or any machine
-without the live record, a delegated stamp does not admit at the fence.
+- **Local mints still require a live delegation.** An early end (`delegate off`,
+  TTL, session end, UAT start, kill switch, terminal `authz:revoke`) blocks new
+  delegated mints and release grants locally, unchanged; CI does not observe
+  early local ends.
+- **CI-parity residual.** CI strength equals an undelegated stamp (shape plus
+  the merge path). An agent holding the local store or getting past the
+  protected-path hook can forge every delegated field, including a backdated
+  `mintedAt`, at parity with forging an undelegated stamp, and early ends are
+  invisible to CI.
+- **Upgrade path.** Stronger CI proof is a `#6945` `approved-scope` signed level
+  (domain-separated payload rebuilt from repository identity, plan and brief
+  path, record path, and normalized file scope, verified against the merge-base
+  trust history) plus a forge-time clock.
+
+Release grants remain local-only and still stop admitting the moment the
+delegation ends. The #6138 `protected` target class is not built yet; when it
+is, its floor must use `isHumanOrigin`, which refuses the delegated origin.
 
 ## What ends a delegation
 

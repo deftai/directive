@@ -28,6 +28,7 @@ import {
 import {
   type ApprovedScopeRecord,
   computeFileScopeDigest,
+  evaluateFenceApprovalStamp,
   extractFileScope,
   extractPlanId,
   isHumanApprovalStamp,
@@ -266,6 +267,12 @@ export interface MintLevelRecordInput {
   readonly changedFiles?: readonly string[];
   readonly extract?: ExtractIntentOptions;
   readonly decisionExists?: (relPath: string) => boolean;
+  /**
+   * Opt in to delegated stamp admission (#7480). Only the scope-provenance fence
+   * (`scope-provenance/evaluate.ts`) passes `true`; all other callers (such as
+   * the local write fence and swarm origin checks) stay human-only by default.
+   */
+  readonly allowDelegatedStamp?: boolean;
 }
 
 function normalizeRel(raw: string): string {
@@ -296,7 +303,18 @@ function evaluateMintLevelRecordUnsafe(input: MintLevelRecordInput): MintLevelRe
   const rel = normalizeRel(input.xbriefRelPath);
   const record = input.record;
   if (record === null) return deny("no same-PR approved-scope record");
-  if (!isHumanApprovalStamp(record.humanApproval)) return deny("record lacks a human stamp");
+  if (input.allowDelegatedStamp === true) {
+    const stampVerdict = evaluateFenceApprovalStamp(record.humanApproval);
+    if (!stampVerdict.admitted) {
+      return deny(
+        stampVerdict.cause === "lacks human stamp"
+          ? "record lacks a human stamp"
+          : stampVerdict.cause,
+      );
+    }
+  } else if (!isHumanApprovalStamp(record.humanApproval)) {
+    return deny("record lacks a human stamp");
+  }
 
   const planId = extractPlanId(input.headPayload);
   if (planId === null) return deny("head brief has no plan.id");

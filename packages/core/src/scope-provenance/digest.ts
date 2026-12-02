@@ -272,7 +272,7 @@ export function isHumanApprovalStamp(
  * (#7420 B4): kind `operator-delegated`, `mintedVia` `delegated-totp`, a
  * delegation id, a parseable expiry and a non-agent actor. Not human approval:
  * {@link isHumanApprovalStamp} refuses it. Only the scope-provenance fence
- * accepts it, and only while its delegation is live and before its expiry.
+ * ({@link fenceAdmitsApprovalStamp}) accepts it (#7480).
  */
 export function isDelegatedApprovalStamp(
   stamp: ApprovedScopeRecord["humanApproval"] | null | undefined,
@@ -290,6 +290,123 @@ export function isDelegatedApprovalStamp(
   if (actor.length === 0) return false;
   if (actor === "agent" || actor.startsWith("agent:") || actor === "self") return false;
   return true;
+}
+
+/**
+ * Max delegated approved-scope stamp window in hours, pinned equal to the #7420
+ * delegation max TTL (#7480).
+ */
+export const DELEGATED_STAMP_MAX_WINDOW_HOURS = 72;
+const DELEGATED_STAMP_MS_PER_HOUR = 3600000;
+
+/**
+ * Explicit CI-parity residual stated on docs and delegated-stamp fence refusals (#7480).
+ */
+export const DELEGATED_STAMP_CI_RESIDUAL_NOTE =
+  "CI-verifiable parity residual (#7480): CI verifies stamp shape plus the merge path " +
+  "(equal to an undelegated stamp; an agent holding the local store or bypassing the " +
+  "protected-path hook can forge delegated fields including backdated mintedAt, and " +
+  "early local ends are invisible to CI). Stronger CI proof requires the #6945 " +
+  "approved-scope signed level plus a forge-time clock.";
+
+export type FenceApprovalStampVerdict =
+  | { readonly admitted: true; readonly kind: "human" | "delegated" }
+  | { readonly admitted: false; readonly cause: string };
+
+/**
+ * Single fence-only stamp admission predicate (#7480).
+ *
+ * Admits a human stamp exactly as {@link isHumanApprovalStamp} does, or a
+ * delegated stamp when {@link isDelegatedApprovalStamp} holds, `mintedAt`
+ * parses, `mintedAt < expiresAt`, and `expiresAt <= mintedAt + 72h`.
+ * Performs no store read, no wall-clock comparison, and no signature check.
+ * Refuses any malformed delegated-kind stamp with a named cause.
+ *
+ * Every reader outside the scope-provenance fence keeps calling
+ * {@link isHumanApprovalStamp} and refuses delegated stamps.
+ */
+export function evaluateFenceApprovalStamp(
+  stamp: ApprovedScopeRecord["humanApproval"] | null | undefined,
+): FenceApprovalStampVerdict {
+  if (isHumanApprovalStamp(stamp)) {
+    return { admitted: true, kind: "human" };
+  }
+  if (stamp === null || stamp === undefined) {
+    return { admitted: false, cause: "lacks human stamp" };
+  }
+  const kind = (stamp.kind ?? "").trim().toLowerCase();
+  if (kind !== DELEGATED_APPROVAL_STAMP_KIND) {
+    return { admitted: false, cause: "lacks human stamp" };
+  }
+  if (stamp.mintedVia !== DELEGATED_APPROVAL_STAMP_MINTED_VIA) {
+    return {
+      admitted: false,
+      cause: `delegated stamp has wrong mintedVia (${String(stamp.mintedVia ?? "")}; expected ${DELEGATED_APPROVAL_STAMP_MINTED_VIA}); ${DELEGATED_STAMP_CI_RESIDUAL_NOTE}`,
+    };
+  }
+  if (typeof stamp.delegationId !== "string" || stamp.delegationId.trim().length === 0) {
+    return {
+      admitted: false,
+      cause: `delegated stamp missing delegationId; ${DELEGATED_STAMP_CI_RESIDUAL_NOTE}`,
+    };
+  }
+  const actor = (stamp.actor ?? "").trim().toLowerCase();
+  if (actor.length === 0 || actor === "agent" || actor.startsWith("agent:") || actor === "self") {
+    return {
+      admitted: false,
+      cause: `delegated stamp has blank or agent actor; ${DELEGATED_STAMP_CI_RESIDUAL_NOTE}`,
+    };
+  }
+  const mintedMs = typeof stamp.mintedAt === "string" ? Date.parse(stamp.mintedAt) : Number.NaN;
+  if (Number.isNaN(mintedMs)) {
+    return {
+      admitted: false,
+      cause: `delegated stamp has unparseable mintedAt; ${DELEGATED_STAMP_CI_RESIDUAL_NOTE}`,
+    };
+  }
+  const expiresMs = typeof stamp.expiresAt === "string" ? Date.parse(stamp.expiresAt) : Number.NaN;
+  if (Number.isNaN(expiresMs)) {
+    return {
+      admitted: false,
+      cause: `delegated stamp has unparseable expiresAt; ${DELEGATED_STAMP_CI_RESIDUAL_NOTE}`,
+    };
+  }
+  if (mintedMs >= expiresMs) {
+    return {
+      admitted: false,
+      cause: `delegated stamp mintedAt is not before expiresAt; ${DELEGATED_STAMP_CI_RESIDUAL_NOTE}`,
+    };
+  }
+  const maxWindowMs = DELEGATED_STAMP_MAX_WINDOW_HOURS * DELEGATED_STAMP_MS_PER_HOUR;
+  if (expiresMs - mintedMs > maxWindowMs) {
+    return {
+      admitted: false,
+      cause: `delegated stamp window exceeds ${String(DELEGATED_STAMP_MAX_WINDOW_HOURS)}h max; ${DELEGATED_STAMP_CI_RESIDUAL_NOTE}`,
+    };
+  }
+  if (!isDelegatedApprovalStamp(stamp)) {
+    return {
+      admitted: false,
+      cause: `delegated stamp failed structural validation; ${DELEGATED_STAMP_CI_RESIDUAL_NOTE}`,
+    };
+  }
+  return { admitted: true, kind: "delegated" };
+}
+
+/**
+ * Boolean wrapper around {@link evaluateFenceApprovalStamp} for scope-provenance
+ * fence admission (#7480). Optional legacy `delegation`/`now` arguments are
+ * ignored: CI-verifiable fence admission performs no store read and no
+ * wall-clock check.
+ */
+export function fenceAdmitsApprovalStamp(
+  stamp: ApprovedScopeRecord["humanApproval"] | null | undefined,
+  _delegation?: unknown,
+  _now?: Date,
+): boolean {
+  void _delegation;
+  void _now;
+  return evaluateFenceApprovalStamp(stamp).admitted;
 }
 
 /** Build the delegated stamp written by `scope:record-approved-scope` under delegation. */
