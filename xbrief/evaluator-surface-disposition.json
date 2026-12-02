@@ -1,10 +1,10 @@
 {
   "schema": "deft.evaluator-surface-disposition.v1",
   "kind": "disclosure",
-  "issue": 7697,
+  "issue": 7766,
   "surfaces": [
-    "packages/core/src/class-checks/evaluate.test.ts",
+    "Taskfile.yml",
     "xbrief/evaluator-surface-disposition.json"
   ],
-  "note": "Disclosure for #7697 (slice s1-stable-name of #7560): updates class-checks/evaluate.test.ts fixture from legacy hashed deft-hook-<sha8>.mjs to stable deft-hook.mjs after writeAgentHookDeposit switches to the stable outer name. No coverage floor, gate threshold, or evaluator semantics change. Disclosure only; not #3164 authorization."
+  "note": "Disclosure for #7766: updates Taskfile.yml release:pin-pr only to retain the outgoing @deftai/directive-runtime version in minimumReleaseAgeExclude during pnpm update and drop it before pnpm install --frozen-lockfile. No coverage floor, gate threshold, or evaluator semantics change. Disclosure only; not #3164 authorization."
 }
