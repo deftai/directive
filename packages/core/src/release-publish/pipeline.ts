@@ -1,7 +1,9 @@
 import { closedVerbEnvBypassKey, type EnvMap, evaluateClosedVerb } from "../authz/closed-verb.js";
+import { readLiveDelegation } from "../authz/delegation/store.js";
 import {
   claimSingleUseGrantForApply,
   listActiveHumanGrants,
+  listDelegatedGrants,
   loadAuthzState,
   loadGrant,
   markGrantUsed,
@@ -42,8 +44,26 @@ function runBoundGrants(grants: readonly HumanOriginGrant[], grantId: string): H
 }
 
 /**
+ * Active human-origin grants plus delegated release grants of the live
+ * delegation (#7420). Delegated grants are never merged into
+ * `listActiveHumanGrants`; filtering to the live delegation prevents an ended
+ * delegation's grant from shadowing a fresh one while `evaluateClosedVerb`
+ * continues to enforce delegation liveness and template match.
+ */
+function activeReleaseGrants(projectRoot: string): readonly HumanOriginGrant[] {
+  const state = loadAuthzState(projectRoot);
+  const live = readLiveDelegation(projectRoot);
+  const delegated =
+    live === null
+      ? []
+      : listDelegatedGrants(projectRoot).filter((g) => g.origin.delegationId === live.delegationId);
+  return [...listActiveHumanGrants(projectRoot, state), ...delegated];
+}
+
+/**
  * Fail-closed gate before draft→public (#1095 Wave 4).
- * Allow only DEFT_ALLOW_RELEASE_PUBLISH=1 or a matching human-origin grant.
+ * Allow only DEFT_ALLOW_RELEASE_PUBLISH=1 or a matching human-origin grant
+ * (or a live delegated release-publish grant, #7420).
  * Loads conventions/verb-classification.json from projectRoot when present.
  * Test seam: pass grants / env via optional overrides on seams when present.
  * With `runGrant` (#6875) the target is `<version>@<tree>` and only the run's
@@ -61,8 +81,7 @@ export function evaluateReleasePublishGate(
 ): ClosedVerbDecision {
   // Production load of classification SoT (conventions/verb-classification.json).
   const classification = loadVerbClassification(projectRoot);
-  const state = loadAuthzState(projectRoot);
-  const active = options.grants ?? listActiveHumanGrants(projectRoot, state);
+  const active = options.grants ?? activeReleaseGrants(projectRoot);
   const runGrant = options.runGrant ?? null;
   const grants = runGrant === null ? active : runBoundGrants(active, runGrant.grantId);
   return evaluateClosedVerb({
@@ -90,8 +109,7 @@ export function evaluateReleasePromoteLatestGate(
   } = {},
 ): ClosedVerbDecision {
   const classification = loadVerbClassification(projectRoot);
-  const state = loadAuthzState(projectRoot);
-  const grants = options.grants ?? listActiveHumanGrants(projectRoot, state);
+  const grants = options.grants ?? activeReleaseGrants(projectRoot);
   return evaluateClosedVerb({
     verb: "release-promote-latest",
     target: version,
