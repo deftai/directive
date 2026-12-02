@@ -1141,6 +1141,10 @@ export function main(
           process.stdout.write(
             `✓ delegation ${ended.record?.delegationId ?? ""} ended (terminal authz:revoke)\n`,
           );
+        } else if (!ended.ok) {
+          process.stderr.write(
+            `authz:revoke: failed to end delegation (${ended.reason}); delegation may still be live\n`,
+          );
         }
         let revokedResult = revokeGrant({
           projectRoot: args.projectRoot,
@@ -1167,6 +1171,9 @@ export function main(
         process.stdout.write(
           `✓ grant revoked id=${revoked.id} at ${revoked.semantics.revokedAt}\n`,
         );
+        if (!ended.ok) {
+          return 1;
+        }
         return 0;
       }
       default:

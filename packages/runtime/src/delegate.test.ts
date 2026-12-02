@@ -338,6 +338,40 @@ describe("never-delegable stops still refuse with a live record (#7420 clause 17
     const st = loadDelegationState(root);
     expect(st.ok && st.state.record?.endedReason).toBe("authz-revoke");
   });
+
+  it("terminal authz:revoke reports failure non-zero when ending delegation fails", () => {
+    const root = newRoot("deleg-revoke-fail-");
+    armIn(root);
+    // Mint a grant so revokeGrant itself succeeds, then corrupt delegation state.json
+    // so endDelegation returns { ok: false }.
+    expect(
+      authzMain(
+        [
+          "grant",
+          "--project-root",
+          root,
+          "--template",
+          "release-cut",
+          "--target",
+          "0.99.0",
+          "--confirm",
+        ],
+        agentShell,
+      ),
+    ).toBe(0);
+    const [grant] = listGrants(root);
+    expect(grant).toBeDefined();
+    writeFileSync(join(root, ".deft", "authz", "delegation", "state.json"), "{bad-json\n");
+    const io = captureIo();
+    const rc = authzMain(["revoke", "--project-root", root, grant?.id ?? "", "--confirm"], {
+      environ: {},
+      isTty: () => true,
+      hasControllingTerminal: () => true,
+      readInteractiveConfirm: () => "mint",
+    });
+    expect(rc).toBe(1);
+    expect(io.err.join("")).toContain("failed to end delegation");
+  });
 });
 
 describe("agent-shell approved-scope under a live delegation (#7420 clause 12)", () => {
