@@ -4,11 +4,14 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ProjectionContainmentError } from "../fs/projection-containment.js";
+import { detectDeclaredIdentityHosts } from "../session/host-session-owner.js";
 import {
   dispatchProviderFromRuntime,
   emptyHostDetectProbes,
   HOST_DETECT_PROBE_NAMES,
+  hasPiRoutingPresence,
   loadRoutingFile,
+  PI_ROUTING_KEY,
   ROUTING_GATED_DISPATCH_PROVIDERS,
   ROUTING_MODE_HARNESS_DEFAULT,
   ROUTING_MODE_PINNED,
@@ -434,5 +437,51 @@ describe("SWARM_WORKER_ROLES", () => {
       "review-monitor",
       "merge-release",
     ]);
+  });
+});
+
+describe("Pi coding agent routing honesty (#7753 / #7769 s1)", () => {
+  it("recognizes pi via routing-only markers (PI_CODING_AGENT / DEFT_AGENT_RUNTIME=pi)", () => {
+    expect(hasPiRoutingPresence({ PI_CODING_AGENT: "1" })).toBe(true);
+    expect(hasPiRoutingPresence({ DEFT_AGENT_RUNTIME: "pi" })).toBe(true);
+    expect(hasPiRoutingPresence({ DEFT_AGENT_RUNTIME: "pi-coding-agent" })).toBe(true);
+    expect(resolveDispatchProvider({ PI_CODING_AGENT: "1" })).toBe(PI_ROUTING_KEY);
+    expect(resolveDispatchProvider({ DEFT_AGENT_RUNTIME: "pi" })).toBe(PI_ROUTING_KEY);
+    expect(dispatchProviderFromRuntime("pi")).toBe(PI_ROUTING_KEY);
+    expect(dispatchProviderFromRuntime("pi-coding-agent")).toBe(PI_ROUTING_KEY);
+    // Substring "pi" in unrelated runtime names (e.g. "api-worker") must not match pi.
+    expect(dispatchProviderFromRuntime("api-worker")).toBe("api-worker");
+  });
+
+  it("never infers pi or grok from PI_PROVIDER, PI_MODEL, PI_SESSION_ID, or arbitrary PI_* vars", () => {
+    const modelOnly = {
+      PI_PROVIDER: "xai",
+      PI_MODEL: "grok-4.5",
+      PI_SESSION_ID: "pi-sess-123",
+      PI_CUSTOM: "1",
+    };
+    expect(hasPiRoutingPresence(modelOnly)).toBe(false);
+    expect(resolveDispatchProvider(modelOnly)).toBe("unknown");
+  });
+
+  it("preserves competing-host precedence and nested-child exclusions", () => {
+    expect(resolveDispatchProvider({ CLAUDECODE: "1", PI_CODING_AGENT: "1" })).toBe("claude");
+    expect(resolveDispatchProvider({ CURSOR_AGENT: "1", PI_CODING_AGENT: "1" })).toBe("cursor");
+    expect(resolveDispatchProvider({ GROK_BUILD: "1", PI_CODING_AGENT: "1" })).toBe("grok");
+    expect(resolveDispatchProvider({ OPENCLAW: "1", PI_CODING_AGENT: "1" })).toBe("openclaw");
+    expect(resolveDispatchProvider({ PI_CODING_AGENT: "1" }, () => ["agy"])).toBe("antigravity");
+    expect(resolveDispatchProvider({ PI_CODING_AGENT: "1" }, () => ["claude", "pi"])).toBe(
+      "unknown",
+    );
+  });
+
+  it("cross-slice regression: recognizes pi both before (empty declared) and after (sole ['pi']) deposit activation", () => {
+    // Pre-s4 (hookless): detectDeclaredIdentityHosts returns [].
+    expect(resolveDispatchProvider({ PI_CODING_AGENT: "1" }, () => [])).toBe("pi");
+    // Post-s4 (admitted): detectDeclaredIdentityHosts returns ["pi"].
+    expect(resolveDispatchProvider({ PI_CODING_AGENT: "1" }, () => ["pi"])).toBe("pi");
+    // In s1, pi is NOT added to DECLARED_IDENTITY_HOST_PRESENCE and NOT in ROUTING_GATED_DISPATCH_PROVIDERS.
+    expect(detectDeclaredIdentityHosts({ PI_CODING_AGENT: "1" })).toEqual([]);
+    expect(ROUTING_GATED_DISPATCH_PROVIDERS.has("pi")).toBe(false);
   });
 });

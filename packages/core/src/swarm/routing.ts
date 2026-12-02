@@ -56,6 +56,26 @@ export const GROK_ROUTING_KEY = "grok";
 export const GROK_BUILD_FILE_KEY = "grok-build";
 
 /**
+ * Routing-only provider key for Pi (`@earendil-works/pi-coding-agent`, #7753 / #7769).
+ * Pi is NOT in `ROUTING_GATED_DISPATCH_PROVIDERS` (non-Tier-1 CLI orchestration).
+ */
+export const PI_ROUTING_KEY = "pi";
+
+/**
+ * Routing-only Pi presence marker (#7753 / #7769).
+ * Matches only explicit Pi host signals (`PI_CODING_AGENT` or `DEFT_AGENT_RUNTIME=pi`).
+ * Never infers Pi or Grok from model/provider env vars (`PI_PROVIDER`, `PI_MODEL`)
+ * or generic `PI_*` variables.
+ */
+export function hasPiRoutingPresence(environ: NodeJS.ProcessEnv = process.env): boolean {
+  if (envTruthy(environ, "PI_CODING_AGENT")) {
+    return true;
+  }
+  const runtime = (environ.DEFT_AGENT_RUNTIME ?? "").trim().toLowerCase();
+  return runtime === "pi" || runtime === "pi-coding-agent";
+}
+
+/**
  * Env / probe names that identify Grok Build. Same set `probeMonitoringTier`
  * already uses, plus `GROK_BUILD` / `DEFT_AGENT_RUNTIME=grok-build`.
  * Named on the host-unrecognized honesty line when empty (#3469).
@@ -303,6 +323,9 @@ export function dispatchProviderFromRuntime(runtimeMode: string): string {
   if (normalized.includes("cursor")) {
     return "cursor";
   }
+  if (normalized === "pi" || normalized === "pi-coding-agent") {
+    return PI_ROUTING_KEY;
+  }
   return normalized;
 }
 
@@ -315,7 +338,10 @@ export function dispatchProviderFromRuntime(runtimeMode: string): string {
  * under `claude` when Claude-unique signals are present (#3134) — never via bare
  * Task (that would misclassify as cursor).
  */
-export function resolveDispatchProvider(environ: NodeJS.ProcessEnv = process.env): string {
+export function resolveDispatchProvider(
+  environ: NodeJS.ProcessEnv = process.env,
+  detectDeclaredHosts: (env: NodeJS.ProcessEnv) => readonly string[] = detectDeclaredIdentityHosts,
+): string {
   if (envTruthy(environ, "CURSOR_COMPOSER") || envTruthy(environ, "CURSOR_AGENT")) {
     return "cursor";
   }
@@ -333,7 +359,7 @@ export function resolveDispatchProvider(environ: NodeJS.ProcessEnv = process.env
   }
   // Antigravity (#7563): only when agy is the sole declared host, after Claude/Cursor.
   // Not in ROUTING_GATED_DISPATCH_PROVIDERS, so the routing conjunct never rewrites input.
-  const declaredHosts = detectDeclaredIdentityHosts(environ);
+  const declaredHosts = detectDeclaredHosts(environ);
   if (declaredHosts.length === 1 && declaredHosts[0] === "agy") {
     return "antigravity";
   }
@@ -364,6 +390,15 @@ export function resolveDispatchProvider(environ: NodeJS.ProcessEnv = process.env
     runtime === "grok-build"
   ) {
     return GROK_ROUTING_KEY;
+  }
+  // Pi (@earendil-works/pi-coding-agent, #7753 / #7769): routing-only presence marker
+  // matching ONLY when declared identity hosts is empty (hookless / pre-s4) or sole
+  // ["pi"] (admitted / post-s4), preserving competing-host precedence and nested-child
+  // exclusions. Never infers from PI_PROVIDER / PI_MODEL; stays outside gated providers.
+  const piAllowedByDeclaredHosts =
+    declaredHosts.length === 0 || (declaredHosts.length === 1 && declaredHosts[0] === "pi");
+  if (piAllowedByDeclaredHosts && hasPiRoutingPresence(environ)) {
+    return PI_ROUTING_KEY;
   }
   if (runtime === "cloud" || runtime === "headless") {
     return "cloud-headless";

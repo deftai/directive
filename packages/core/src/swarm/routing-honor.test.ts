@@ -345,4 +345,17 @@ describe("submitHonoredSpawn P3 interceptor (#3703)", () => {
       expect(out.honor.resolution?.source).toContain("cursor");
     }
   });
+
+  it("treats pi as an ungated non-Tier-1 provider (#7753 / #7769 s1)", () => {
+    const { root, environ } = tempProject({});
+    const honor = evaluateSpawnRoutingHonor({
+      projectRoot: root,
+      environ: { DEFT_ROUTING_PATH: environ.DEFT_ROUTING_PATH, PI_CODING_AGENT: "1" },
+      spawnClass: "implement",
+      surface: "non-intercept",
+    });
+    expect(honor.ok).toBe(true);
+    expect(honor.provider).toBe("pi");
+    expect(honor.code).toBe("routing-honor-ungated-provider");
+  });
 });
