@@ -9,22 +9,40 @@
  * change last-file format used by named-cause.
  */
 
+import { execFile } from "node:child_process";
 import { cpus } from "node:os";
 import {
   formatCoverageReportLine,
   formatFileDurationLine,
+  formatIdleWatchdogBlock,
   formatInFlightLine,
   formatLastFileLine,
   formatProgressLine,
   formatProjectCompleteLine,
   formatTimelineConditionsLine,
+  formatWatchdogArmedLine,
   nextLastFileTick,
   nextProgressTick,
   PROGRESS_FILE_HEARTBEAT_EVERY,
   PROGRESS_FILE_HEARTBEAT_MS,
+  type ProcessTreeResult,
   type ProgressLineSink,
+  parsePsProcessTree,
+  parseWin32ProcessTree,
   writeFlushedLine,
 } from "./progress.js";
+
+/** Idle window before the reporter emits an idle diagnostic block (#7479). */
+export const IDLE_WATCHDOG_WINDOW_MS = 180000;
+
+/** Timeout for the asynchronous descendant process-tree listing (#7479). */
+export const PROCESS_TREE_LISTING_TIMEOUT_MS = 10000;
+
+export interface WatchdogTimerHandle {
+  unref?: () => unknown;
+}
+
+export type ProcessTreeLister = (rootPid: number, timeoutMs: number) => Promise<ProcessTreeResult>;
 
 export interface ProgressReporterClock {
   readonly now?: () => number;
@@ -36,6 +54,55 @@ export interface ProgressReporterClock {
   readonly host?: string;
   readonly cpus?: number;
   readonly cold?: boolean;
+  readonly idleWatchdogMs?: number;
+  readonly processListTimeoutMs?: number;
+  readonly pid?: number;
+  readonly listProcessTree?: ProcessTreeLister;
+  readonly setTimer?: (callback: () => void, ms: number) => WatchdogTimerHandle;
+  readonly clearTimer?: (handle: WatchdogTimerHandle) => void;
+}
+
+function defaultListProcessTree(
+  rootPid: number,
+  timeoutMs: number,
+  now: () => number,
+): Promise<ProcessTreeResult> {
+  return new Promise((resolve) => {
+    const isWin = process.platform === "win32";
+    const file = isWin ? "powershell.exe" : "ps";
+    const args = isWin
+      ? [
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CreationDate,CommandLine,Name | ConvertTo-Json -Compress",
+        ]
+      : ["-eo", "pid=,ppid=,etime=,args="];
+    try {
+      execFile(file, args, { timeout: timeoutMs, windowsHide: true }, (error, stdout) => {
+        if (error !== null) {
+          const rec = error as NodeJS.ErrnoException & { killed?: boolean; signal?: string };
+          const reason =
+            rec.killed === true || rec.code === "ETIMEDOUT"
+              ? `timeout after ${String(timeoutMs)}ms`
+              : typeof rec.code === "string" && rec.code.length > 0
+                ? `${file} ${rec.code}`
+                : error.message || `${file} failed`;
+          resolve({ ok: false, error: reason });
+          return;
+        }
+        const text = typeof stdout === "string" ? stdout : String(stdout);
+        resolve(
+          isWin ? parseWin32ProcessTree(text, rootPid, now()) : parsePsProcessTree(text, rootPid),
+        );
+      });
+    } catch (err) {
+      resolve({
+        ok: false,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  });
 }
 
 function moduleFilePath(mod: unknown): string {
@@ -96,20 +163,97 @@ export class TsCheckLaneProgressReporter {
   private conditionsEmitted = false;
   private readonly projects = new Map<string, ProjectBucket>();
   private readonly inFlight = new Map<string, { startedAt: number; project: string }>();
+  private readonly idleWatchdogMs: number;
+  private readonly processListTimeoutMs: number;
+  private readonly pid: number;
+  private readonly listProcessTree: ProcessTreeLister;
+  private readonly setTimer: (callback: () => void, ms: number) => WatchdogTimerHandle;
+  private readonly clearTimer: (handle: WatchdogTimerHandle) => void;
+  private readonly watchdogActiveByDefault: boolean;
+  private watchdogTimer: WatchdogTimerHandle | null = null;
+  private watchdogGeneration = 0;
+  private runEnded = false;
 
-  constructor(sink?: unknown, clock: ProgressReporterClock = {}) {
+  constructor(sink?: unknown, clock?: ProgressReporterClock) {
+    const opts = clock ?? {};
     this.sink = isLineSink(sink) ? sink : undefined;
-    this.now = clock.now ?? Date.now;
-    this.everyN = clock.everyN ?? PROGRESS_FILE_HEARTBEAT_EVERY;
-    this.heartbeatMs = clock.heartbeatMs ?? PROGRESS_FILE_HEARTBEAT_MS;
-    this.timeline = clock.timeline === true;
+    this.now = opts.now ?? Date.now;
+    this.everyN = opts.everyN ?? PROGRESS_FILE_HEARTBEAT_EVERY;
+    this.heartbeatMs = opts.heartbeatMs ?? PROGRESS_FILE_HEARTBEAT_MS;
+    this.timeline = opts.timeline === true;
     this.coverage =
-      clock.coverage ??
+      opts.coverage ??
       process.argv.some((arg) => arg === "--coverage" || arg.startsWith("--coverage."));
-    this.supervised = clock.supervised ?? process.env.DEFT_TS_LANE_SUPERVISED === "1";
-    this.host = clock.host ?? process.platform;
-    this.cpus = clock.cpus ?? Number(process.env.DEFT_TS_LANE_CPUS || cpus().length);
-    this.cold = clock.cold ?? process.env.DEFT_TS_LANE_COLD === "1";
+    this.supervised = opts.supervised ?? process.env.DEFT_TS_LANE_SUPERVISED === "1";
+    this.host = opts.host ?? process.platform;
+    this.cpus = opts.cpus ?? Number(process.env.DEFT_TS_LANE_CPUS || cpus().length);
+    this.cold = opts.cold ?? process.env.DEFT_TS_LANE_COLD === "1";
+    this.idleWatchdogMs = opts.idleWatchdogMs ?? IDLE_WATCHDOG_WINDOW_MS;
+    this.processListTimeoutMs = opts.processListTimeoutMs ?? PROCESS_TREE_LISTING_TIMEOUT_MS;
+    this.pid = opts.pid ?? process.pid;
+    this.listProcessTree =
+      opts.listProcessTree ??
+      ((rootPid, timeoutMs) => defaultListProcessTree(rootPid, timeoutMs, this.now));
+    this.setTimer = opts.setTimer ?? ((cb, ms) => setTimeout(cb, ms));
+    this.clearTimer =
+      opts.clearTimer ?? ((handle) => clearTimeout(handle as ReturnType<typeof setTimeout>));
+    // Always arm in real Vitest runs (non-sink constructor) and whenever clock options are passed;
+    // keep legacy sink-only band tests (#3470) quiet unless timeline/project specs are present.
+    this.watchdogActiveByDefault = clock !== undefined || this.sink === undefined;
+  }
+
+  private isWatchdogEnabled(): boolean {
+    return (this.watchdogActiveByDefault || this.timeline) && this.idleWatchdogMs > 0;
+  }
+
+  private disarmWatchdog(): void {
+    if (this.watchdogTimer !== null) {
+      const handle = this.watchdogTimer;
+      this.watchdogTimer = null;
+      try {
+        this.clearTimer(handle);
+      } catch {
+        // Watchdog never throws.
+      }
+    }
+  }
+
+  private armWatchdog(): void {
+    this.disarmWatchdog();
+    if (this.runEnded || !this.isWatchdogEnabled()) return;
+    const generation = this.watchdogGeneration;
+    try {
+      const handle = this.setTimer(() => {
+        void this.handleWatchdogFire(generation);
+      }, this.idleWatchdogMs);
+      handle.unref?.();
+      this.watchdogTimer = handle;
+    } catch {
+      // Watchdog never throws.
+    }
+  }
+
+  private async handleWatchdogFire(generation: number): Promise<void> {
+    this.watchdogTimer = null;
+    if (this.runEnded || generation !== this.watchdogGeneration) return;
+    const idleSeconds = Math.max(0, Math.floor((this.now() - this.lastModuleEndAt) / 1000));
+    const inFlight = [...this.inFlight.keys()];
+    let processTree: ProcessTreeResult;
+    try {
+      processTree = await this.listProcessTree(this.pid, this.processListTimeoutMs);
+    } catch (err) {
+      processTree = {
+        ok: false,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+    if (this.runEnded || generation !== this.watchdogGeneration) return;
+    try {
+      this.emit(formatIdleWatchdogBlock({ idleSeconds, inFlight, processTree }));
+    } catch {
+      // Watchdog never throws.
+    }
+    this.armWatchdog();
   }
 
   private emit(line: string): void {
@@ -131,6 +275,9 @@ export class TsCheckLaneProgressReporter {
   }
 
   onTestRunStart(specifications: ReadonlyArray<unknown> = []): void {
+    this.disarmWatchdog();
+    this.watchdogGeneration += 1;
+    this.runEnded = false;
     this.total = specifications.length;
     this.completed = 0;
     this.lastEmittedPercent = 0;
@@ -159,6 +306,10 @@ export class TsCheckLaneProgressReporter {
       }
     }
     this.emitConditions();
+    if (this.isWatchdogEnabled()) {
+      this.emit(formatWatchdogArmedLine(this.idleWatchdogMs));
+      this.armWatchdog();
+    }
   }
 
   onTestModuleStart(mod?: unknown): void {
@@ -190,6 +341,10 @@ export class TsCheckLaneProgressReporter {
     this.inFlight.delete(lastFile);
     const endedAt = this.now();
     this.lastModuleEndAt = endedAt;
+    if (this.isWatchdogEnabled() && !this.runEnded) {
+      this.watchdogGeneration += 1;
+      this.armWatchdog();
+    }
     if (this.timeline && started !== undefined) {
       const elapsed = endedAt - started.startedAt;
       if (elapsed >= PROGRESS_FILE_HEARTBEAT_MS && lastFile.length > 0) {
@@ -244,6 +399,9 @@ export class TsCheckLaneProgressReporter {
   }
 
   onTestRunEnd(): void {
+    this.runEnded = true;
+    this.watchdogGeneration += 1;
+    this.disarmWatchdog();
     if (this.timeline) {
       for (const [project, bucket] of this.projects) {
         if (bucket.endedAt === null && bucket.completed > 0) {

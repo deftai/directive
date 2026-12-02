@@ -262,3 +262,175 @@ export function nameNextCostClass(sample: TimelineCostSample): NamedCostClass {
     reason: "unit-project completion is the remaining critical path",
   };
 }
+
+/** Idle watchdog diagnostic line prefix (#7479). */
+export const IDLE_WATCHDOG_PREFIX = "ts:check-lane idle-watchdog";
+
+export interface ProcessTreeEntry {
+  readonly pid: number;
+  readonly elapsed: string;
+  readonly command: string;
+}
+
+export type ProcessTreeResult =
+  | { readonly ok: true; readonly entries: readonly ProcessTreeEntry[] }
+  | { readonly ok: false; readonly error: string };
+
+export interface IdleWatchdogReport {
+  readonly idleSeconds: number;
+  readonly inFlight: readonly string[];
+  readonly processTree: ProcessTreeResult;
+}
+
+export function formatWatchdogArmedLine(windowMs: number): string {
+  const windowSeconds = Math.round(windowMs / 1000);
+  return `${IDLE_WATCHDOG_PREFIX} armed window=${String(windowSeconds)}s`;
+}
+
+export function formatIdleWatchdogBlock(report: IdleWatchdogReport): string {
+  const listed = report.inFlight.length > 0 ? report.inFlight.join(",") : "(none)";
+  const lines = [`${IDLE_WATCHDOG_PREFIX} idle=${String(report.idleSeconds)}s in-flight=${listed}`];
+  if (!report.processTree.ok) {
+    lines.push(`${IDLE_WATCHDOG_PREFIX} process-tree: failed (${report.processTree.error})`);
+  } else if (report.processTree.entries.length === 0) {
+    lines.push(`${IDLE_WATCHDOG_PREFIX} process-tree: (none)`);
+  } else {
+    for (const entry of report.processTree.entries) {
+      lines.push(
+        `${IDLE_WATCHDOG_PREFIX} process-tree: pid=${String(entry.pid)} elapsed=${entry.elapsed} cmd=${entry.command}`,
+      );
+    }
+  }
+  return lines.join("\n");
+}
+
+function collectSubtreePids(
+  rootPid: number,
+  childrenByParent: ReadonlyMap<number, readonly number[]>,
+  allPids: ReadonlySet<number>,
+): number[] {
+  const visited = new Set<number>();
+  const ordered: number[] = [];
+  const queue: number[] = [rootPid];
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (current === undefined || visited.has(current)) continue;
+    visited.add(current);
+    if (allPids.has(current)) {
+      ordered.push(current);
+    }
+    const children = childrenByParent.get(current);
+    if (children !== undefined) {
+      for (const child of children) {
+        if (!visited.has(child)) queue.push(child);
+      }
+    }
+  }
+  return ordered;
+}
+
+/**
+ * Parse `ps -eo pid=,ppid=,etime=,args=` output into entries rooted at `rootPid` (#7479).
+ */
+export function parsePsProcessTree(stdout: string, rootPid: number): ProcessTreeResult {
+  const rows = new Map<number, ProcessTreeEntry>();
+  const childrenByParent = new Map<number, number[]>();
+  const rawLines = stdout.split(/\r?\n/);
+  let parsedAny = false;
+  let nonEmptyLines = 0;
+  for (const rawLine of rawLines) {
+    const line = rawLine.trim();
+    if (line.length === 0) continue;
+    nonEmptyLines += 1;
+    const match = /^([0-9]+)\s+([0-9]+)\s+(\S+)\s*(.*)$/.exec(line);
+    if (match === null) continue;
+    const pid = Number.parseInt(match[1] ?? "", 10);
+    const ppid = Number.parseInt(match[2] ?? "", 10);
+    const elapsed = (match[3] ?? "").trim();
+    const command = (match[4] ?? "").trim() || "(unknown)";
+    if (!Number.isFinite(pid) || !Number.isFinite(ppid)) continue;
+    parsedAny = true;
+    rows.set(pid, { pid, elapsed, command });
+    const list = childrenByParent.get(ppid);
+    if (list === undefined) {
+      childrenByParent.set(ppid, [pid]);
+    } else {
+      list.push(pid);
+    }
+  }
+  if (nonEmptyLines > 0 && !parsedAny) {
+    return { ok: false, error: "ps output could not be parsed" };
+  }
+  const ordered = collectSubtreePids(rootPid, childrenByParent, new Set(rows.keys()));
+  const entries: ProcessTreeEntry[] = [];
+  for (const pid of ordered) {
+    const entry = rows.get(pid);
+    if (entry !== undefined) entries.push(entry);
+  }
+  return { ok: true, entries };
+}
+
+function parseWin32DateMs(value: unknown): number | null {
+  if (typeof value !== "string" || value.trim().length === 0) return null;
+  const msDateMatch = /^\/Date\((-?[0-9]+)\)\/$/.exec(value.trim());
+  if (msDateMatch !== null) {
+    const ms = Number.parseInt(msDateMatch[1] ?? "", 10);
+    return Number.isFinite(ms) ? ms : null;
+  }
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+/**
+ * Parse PowerShell `Get-CimInstance Win32_Process | ConvertTo-Json` output (#7479).
+ */
+export function parseWin32ProcessTree(
+  stdout: string,
+  rootPid: number,
+  nowMs: number,
+): ProcessTreeResult {
+  const trimmed = stdout.trim();
+  if (trimmed.length === 0) {
+    return { ok: true, entries: [] };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    return { ok: false, error: "win32 process JSON could not be parsed" };
+  }
+  const list = Array.isArray(parsed) ? parsed : [parsed];
+  const rows = new Map<number, ProcessTreeEntry>();
+  const childrenByParent = new Map<number, number[]>();
+  for (const item of list) {
+    if (item === null || typeof item !== "object" || Array.isArray(item)) continue;
+    const rec = item as Record<string, unknown>;
+    const pid = typeof rec.ProcessId === "number" ? rec.ProcessId : Number.NaN;
+    const ppid = typeof rec.ParentProcessId === "number" ? rec.ParentProcessId : Number.NaN;
+    if (!Number.isFinite(pid) || !Number.isFinite(ppid)) continue;
+    const createdMs = parseWin32DateMs(rec.CreationDate);
+    const elapsedSec =
+      createdMs !== null ? Math.max(0, Math.floor((nowMs - createdMs) / 1000)) : null;
+    const elapsed = elapsedSec !== null ? `${String(elapsedSec)}s` : "unknown";
+    const command =
+      typeof rec.CommandLine === "string" && rec.CommandLine.trim().length > 0
+        ? rec.CommandLine.trim()
+        : typeof rec.Name === "string" && rec.Name.trim().length > 0
+          ? rec.Name.trim()
+          : "(unknown)";
+    rows.set(pid, { pid, elapsed, command });
+    const children = childrenByParent.get(ppid);
+    if (children === undefined) {
+      childrenByParent.set(ppid, [pid]);
+    } else {
+      children.push(pid);
+    }
+  }
+  const ordered = collectSubtreePids(rootPid, childrenByParent, new Set(rows.keys()));
+  const entries: ProcessTreeEntry[] = [];
+  for (const pid of ordered) {
+    const entry = rows.get(pid);
+    if (entry !== undefined) entries.push(entry);
+  }
+  return { ok: true, entries };
+}
