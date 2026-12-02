@@ -29,7 +29,7 @@ Those re-litigations burn context, spawn duplicate mega-specs (class: #5956), an
 
 | Rank | Artifact | Role |
 | --- | --- | --- |
-| 1 | [`install-ovpr-requirements.md`](./install-ovpr-requirements.md) (revs **v261119**, **v261118**, **v261027**) | **Normative product SoT** for install/upgrade/uninstall/repair/doctor/hook-deposit/entry guards |
+| 1 | [`install-ovpr-requirements.md`](./install-ovpr-requirements.md) (revs **v261202**, **v261130**, **v261119**, **v261118**, **v261027**) | **Normative product SoT** for install/upgrade/uninstall/repair/doctor/hook-deposit/entry guards |
 | 2 | [`install-ovpr-architecture.md`](./install-ovpr-architecture.md) (same rev tags) | Compact shape (packages, verbs, host-hook outer map) |
 | 3 | [`install-ovpr-human-test-plan.md`](./install-ovpr-human-test-plan.md) | HT cases; does not waive ACs |
 | 4 | [`LLM-CONTEXT.md`](./LLM-CONTEXT.md) (this file) | AI harness primer / ownership boundary / anti-rathole — **not ACs** |
@@ -126,16 +126,17 @@ Do not compose global-install + repair for any doctor red. `npm i -g @deftai/dir
 ### AC9.1 registered host hooks
 
 ```text
-Host (Grok / Claude / Cursor / Codex / agy)
+Host (Grok / Claude / Cursor / Codex / agy / Pi via thin .pi/extensions/deft-directive.js spawner)
   → node <host-deposit>/deft-hook.mjs --host … --event …
        → entry guards (AC9.12)
        → load node_modules/@deftai/directive-runtime/dist/hook-bin.js
             → policy / allow-deny (dispatcher)   ← Scott ownership starts HERE
 ```
 
-Locked form (amended v261130):
+Locked form (amended v261130, v261202):
 
-- Committed per-host Node **`.mjs` outer** at one stable path `<host-deposit>/deft-hook.mjs` (e.g. `.grok/hooks/deft-hook.mjs`, `.agents/deft-hook.mjs`), written atomically (temp file + rename), with its LF-normalized SHA-256 recorded in `.deft/GENERATION.json`; the switching upgrade/repair turns existing legacy `deft-hook-<sha8>.mjs` files into Node-only forwarders to sibling `deft-hook.mjs` (never deleting them on the switching run; unreferenced forwarders are removed on a later run)
+- Committed per-host Node **`.mjs` outer** at one stable path `<host-deposit>/deft-hook.mjs` (e.g. `.grok/hooks/deft-hook.mjs`, `.agents/deft-hook.mjs`, `.pi/deft-hook.mjs`), written atomically (temp file + rename), with its LF-normalized SHA-256 recorded in `.deft/GENERATION.json`; the switching upgrade/repair turns existing legacy `deft-hook-<sha8>.mjs` files into Node-only forwarders to sibling `deft-hook.mjs` (never deleting them on the switching run; unreferenced forwarders are removed on a later run)
+- For Pi (`@earendil-works/pi-coding-agent` >= 1.7.0, v261202, #7753 / #7771): committed thin ESM spawner `.pi/extensions/deft-directive.js` (also recorded in `.deft/GENERATION.json`) applying the `v261119` nearest-`.git` checkout-top locator rule to cwd selection, spawning `node <checkout-top>/.pi/deft-hook.mjs --host pi --event <E>` without a shell (`shell: false`), failing closed on spawn error/timeout/non-zero/missing outer/unparseable stdout, deep-freezing `event.input` on allow, holding zero policy and zero duplicated AC9.12 guards. `doctor` remains strictly read-only (AC8.8/AC9.10; no `doctor --fix` writes; `directive install --repair` for wiring; project PM install for missing pin)
 - Node only — **no** shell `.sh` as registered command
 - **No** bare `deft-hook` on PATH as registered command
 - **No** direct registered `hook-bin.js` as the host command (direct pin registration cannot run guards when pin absent)
