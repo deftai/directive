@@ -926,7 +926,9 @@ tasks:
             console.error("release:pin-pr: cannot locate minimumReleaseAgeExclude");
             process.exit(1);
           }
-          let replaced = false;
+          let hasWant = false;
+          let lastRuntimeIdx = -1;
+          let itemIndent = " ".repeat(keyIndent + 2);
           for (let i = keyIdx + 1; i < lines.length; i++) {
             const line = lines[i];
             const trimmed = line.trim();
@@ -940,14 +942,19 @@ tasks:
               const end = val.indexOf(q, 1);
               val = end > 0 ? val.slice(1, end) : val;
             }
-            if (val.indexOf("@deftai/directive-runtime@") === 0) {
-              lines[i] = m[1] + "- " + quoted;
-              replaced = true;
-              break;
+            if (val === want) {
+              hasWant = true;
+              lastRuntimeIdx = i;
+              itemIndent = m[1];
+            } else if (val.indexOf("@deftai/directive-runtime@") === 0) {
+              // Keep outgoing runtime entry during pnpm update (#7766) so <24h lockfile entries validate.
+              lastRuntimeIdx = i;
+              itemIndent = m[1];
             }
           }
-          if (!replaced) {
-            lines.splice(keyIdx + 1, 0, " ".repeat(keyIndent + 2) + "- " + quoted);
+          if (!hasWant) {
+            const insertAt = lastRuntimeIdx >= 0 ? lastRuntimeIdx + 1 : keyIdx + 1;
+            lines.splice(insertAt, 0, itemIndent + "- " + quoted);
           }
           fs.writeFileSync(wsPath, lines.join(eol));
           fs.mkdirSync("changelog.d", { recursive: true });
@@ -959,6 +966,58 @@ tasks:
           console.log("release:pin-pr: ensured changelog.d/ and wrote " + frag);
         ' "$VERSION" "$ISSUE"
         pnpm update -w "@deftai/directive-runtime@$VERSION"
+        node -e '
+          const fs = require("fs");
+          const version = process.argv[1];
+          const wsPath = "pnpm-workspace.yaml";
+          const eol = fs.readFileSync(wsPath, "utf8").includes("\r\n") ? "\r\n" : "\n";
+          const lines = fs.readFileSync(wsPath, "utf8").split(/\r?\n/);
+          const want = "@deftai/directive-runtime@" + version;
+          const keyRe = /^(\s*)minimumReleaseAgeExclude:\s*(#.*)?$/;
+          const itemRe = /^(\s*)-\s+(.*)$/;
+          let keyIdx = -1;
+          let keyIndent = 0;
+          for (let i = 0; i < lines.length; i++) {
+            const m = keyRe.exec(lines[i]);
+            if (m) { keyIdx = i; keyIndent = m[1].length; break; }
+          }
+          if (keyIdx < 0) {
+            console.error("release:pin-pr: cannot locate minimumReleaseAgeExclude");
+            process.exit(1);
+          }
+          let endIdx = lines.length;
+          for (let i = keyIdx + 1; i < lines.length; i++) {
+            const line = lines[i];
+            const trimmed = line.trim();
+            if (trimmed === "" || trimmed.startsWith("#")) continue;
+            const m = itemRe.exec(line);
+            if (!m || line.length - line.trimStart().length <= keyIndent) { endIdx = i; break; }
+          }
+          let seenWant = false;
+          const pruned = [];
+          for (let i = 0; i < lines.length; i++) {
+            if (i > keyIdx && i < endIdx) {
+              const m = itemRe.exec(lines[i]);
+              if (m) {
+                let val = m[2].trim();
+                if (val.startsWith(String.fromCharCode(34)) || val.startsWith(String.fromCharCode(39))) {
+                  const q = val[0];
+                  const end = val.indexOf(q, 1);
+                  val = end > 0 ? val.slice(1, end) : val;
+                }
+                if (val === want) {
+                  if (seenWant) continue;
+                  seenWant = true;
+                } else if (val.indexOf("@deftai/directive-runtime@") === 0) {
+                  // Drop outgoing runtime entry now that pnpm-lock.yaml is updated (#7766).
+                  continue;
+                }
+              }
+            }
+            pruned.push(lines[i]);
+          }
+          fs.writeFileSync(wsPath, pruned.join(eol));
+        ' "$VERSION"
         pnpm install --frozen-lockfile
         BODY="$(node -e 'const v=process.argv[1]; process.stdout.write("Dogfood pin to "+v+".\n\n## Documentation impact\n\nchange_class: none\nsurfaces: none\nrationale: \"Pin-only dogfood bump; no closed user-doc surface added or removed.\"\n");' "$VERSION")"
         BODY_FILE="$(node -e 'const fs=require("fs"); const os=require("os"); const path=require("path"); const p=path.join(os.tmpdir(),"deft-pin-pr-body-"+process.pid+".md"); fs.writeFileSync(p, process.argv[1]); process.stdout.write(p);' "$BODY")"

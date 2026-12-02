@@ -39,4 +39,23 @@ describe("task release:pin-pr fragment name (#7614)", () => {
   it("passes the number to the node writer", () => {
     expect(pinPrBody()).toContain('\' "$VERSION" "$ISSUE"');
   });
+
+  it("keeps the outgoing runtime version in minimumReleaseAgeExclude during pnpm update and drops it before frozen install (#7766)", () => {
+    const body = pinPrBody();
+    const updateIdx = body.indexOf('pnpm update -w "@deftai/directive-runtime@$VERSION"');
+    const frozenIdx = body.indexOf("pnpm install --frozen-lockfile");
+    expect(updateIdx).toBeGreaterThan(-1);
+    expect(frozenIdx).toBeGreaterThan(updateIdx);
+
+    const beforeUpdate = body.slice(0, updateIdx);
+    const betweenUpdateAndFrozen = body.slice(updateIdx, frozenIdx);
+    // Before pnpm update: inserts the incoming entry without overwriting the outgoing entry.
+    expect(beforeUpdate).toContain("Keep outgoing runtime entry during pnpm update (#7766)");
+    expect(beforeUpdate).not.toContain('lines[i] = m[1] + "- " + quoted');
+    // After pnpm update and before frozen install: prunes outgoing @deftai/directive-runtime@* entries.
+    expect(betweenUpdateAndFrozen).toContain(
+      "Drop outgoing runtime entry now that pnpm-lock.yaml is updated (#7766)",
+    );
+    expect(betweenUpdateAndFrozen).toContain("minimumReleaseAgeExclude");
+  });
 });
