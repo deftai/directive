@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7793",
-    "updated": "2026-12-02T18:54:52Z"
+    "updated": "2026-12-02T22:36:30Z"
   },
   "plan": {
     "title": "fix(hooks): recognize desktop agy helper worktrees, hyphenated roles, and PowerShell Remove-Item in helper fences (#7580)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "fix(hooks): recognize desktop agy helper worktrees, hyphenated roles, and PowerShell Remove-Item in helper fences (#7580)",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7793",
@@ -17,33 +17,75 @@
     "items": [
       {
         "title": "Both `<home>/.gemini/antigravity/worktrees/` (desktop) and `<home>/.gemini/antigravity-cli/worktrees/` (CLI) are recognized by `readAgyHelperShape`, `readAgyHelperRootIdentity`, and `agyHelperOuterSource` (`agyUnderWorktrees`), with symlink/junction resolution and fail-closed behavior preserved.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d60ea384217a1eeca6df617b16d9affa680eda2f",
+          "recorded_at": "2026-12-02T22:36:30Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "`HELPER_LEAF` accepts hyphenated multi-word roles (`subagent-Agy-Helper-Hook-Proof-self-c109d7c5`) while still rejecting path separators, dots, spaces, and non-`self` leaves.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d60ea384217a1eeca6df617b16d9affa680eda2f",
+          "recorded_at": "2026-12-02T22:36:30Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "When `workspacePaths` is `[helperRoot]` (desktop single-workspace form) and `helperRoot` is a linked git worktree under an agy worktrees root, `parentRoot` is derived from its `.git` `commondir` parent (and still rejected fail-closed if missing, under worktrees, or mismatched git common dir); `[helperRoot, parentRoot]` (CLI two-workspace form) continues to work identically.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d60ea384217a1eeca6df617b16d9affa680eda2f",
+          "recorded_at": "2026-12-02T22:36:30Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "`agy-helper-fences.ts` treats full PowerShell file cmdlets (`remove-item`, `copy-item`, `move-item`, `new-item`, `rename-item`, `clear-content`, `erase`) as `FILE_VERBS` (with `copy-item` / `move-item` / `rename-item` handled with destination/source semantics), denying `Remove-Item` against parent or helper `.agents/hooks.json` and `.agents/deft-hook.mjs`.",
-        "status": "proposed",
-        "id": "clause.4"
+        "status": "completed",
+        "id": "clause.4",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d60ea384217a1eeca6df617b16d9affa680eda2f",
+          "recorded_at": "2026-12-02T22:36:30Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Unit tests cover desktop `.gemini/antigravity/worktrees/`, hyphenated roles, single-entry `workspacePaths` parent derivation, outer `agyHelperOuterSource` integrity check, and PowerShell `Remove-Item` denial on both parent and own hook files.",
-        "status": "proposed",
-        "id": "clause.5"
+        "status": "completed",
+        "id": "clause.5",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d60ea384217a1eeca6df617b16d9affa680eda2f",
+          "recorded_at": "2026-12-02T22:36:30Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "OVPR Drift Watch (`AC9.1`, `AC9.12`): `agyHelperOuterSource` updates preserve all outer entry guards and `.deft/GENERATION.json` SHA-256 verification; no OVPR decision reversed.",
-        "status": "proposed",
-        "id": "clause.6"
+        "status": "completed",
+        "id": "clause.6",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "d60ea384217a1eeca6df617b16d9affa680eda2f",
+          "recorded_at": "2026-12-02T22:36:30Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -175,9 +217,39 @@
         "expected_outputs": [
           "Desktop agy worktrees root, hyphenated roles, single-entry workspacePaths derivation, and PowerShell Remove-Item helper fences."
         ]
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "e04a363ec32694fd2e6543bc766c1f4a25907f2f",
+        "prNumber": 7809,
+        "prBase": "master",
+        "mergeCommit": "d60ea384217a1eeca6df617b16d9affa680eda2f",
+        "deliveryBranch": "master",
+        "deliveryCommit": "22bc68b3508721f904b71786ff230a8310dd77c7",
+        "verifiedAt": "2026-12-02T22:36:30Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7794,
+          7797
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-12-02T22:36:30Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-02T22:36:30Z"
       }
     },
     "id": "github.issue.6750257861",
-    "updated": "2026-12-02T18:54:52Z"
+    "updated": "2026-12-02T22:36:30Z"
   }
 }
