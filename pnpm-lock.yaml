@@ -21,8 +21,8 @@ importers:
         specifier: 2.5.0
         version: 2.5.0
       '@deftai/directive-runtime':
-        specifier: 0.132.4
-        version: 0.132.4
+        specifier: 0.132.6
+        version: 0.132.6
       '@types/node':
         specifier: ^24
         version: 24.13.2
@@ -164,8 +164,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@deftai/directive-runtime@0.132.4':
-    resolution: {integrity: sha512-01w/SeIPp9yV0A7kayAtco73WfbATMZDmA+jbmQOLeLLiZUUeVWkm6h2H1UsCWqB4disTyaiLTl7Eooufq2+PQ==}
+  '@deftai/directive-runtime@0.132.6':
+    resolution: {integrity: sha512-jATSxsmqCeahwO8dnax55+q6wnTFQAF+TyQ26vEcuMqWtMdzkrnj19INRRrHnKRUVhC3uPjFC7ZRZVwV/fliKA==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -1012,7 +1012,7 @@ snapshots:
   '@biomejs/cli-win32-x64@2.5.0':
     optional: true
 
-  '@deftai/directive-runtime@0.132.4':
+  '@deftai/directive-runtime@0.132.6':
     dependencies:
       minimatch: 11.0.9
       parse5: 7.3.0
