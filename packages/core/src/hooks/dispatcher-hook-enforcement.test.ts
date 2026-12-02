@@ -523,6 +523,8 @@ describe("dispatcher plan.policy.hookEnforcement (#7745)", () => {
       'deft "policy:set-hook-enforcement" --set advisory --confirm',
       'deft policy set"-"hook-enforcement --set advisory --confirm',
       "task 'policy:set-hook-enforcement' -- --set advisory --confirm",
+      'bash -c "deft policy:set-hook-enforcement --set advisory --confirm"',
+      "sh -c \"deft policy 'set-hook-enforcement' --set advisory --confirm\"",
     ];
     for (const mode of ["strict", "advisory"] as const) {
       const root = createRepo({ hookEnforcement: mode });

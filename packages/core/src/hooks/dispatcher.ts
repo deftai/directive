@@ -2154,7 +2154,8 @@ function killSwitchPlantResolvesToInventoriedAuthzStore(
  * arguments cannot bypass the `settings` UAT check while keeping `authz/classify.ts`
  * untouched (#4980).
  */
-function shellCommandInvokesSetHookEnforcement(command: string): boolean {
+function shellCommandInvokesSetHookEnforcement(command: string, depth = 0): boolean {
+  if (depth > 3) return false;
   const words: string[] = [];
   let current = "";
   let inSingle = false;
@@ -2201,7 +2202,7 @@ function shellCommandInvokesSetHookEnforcement(command: string): boolean {
     }
     if (/\s|[;&|()<>]/.test(ch)) {
       if (hasToken) {
-        words.push(current.toLowerCase());
+        words.push(current);
         current = "";
         hasToken = false;
       }
@@ -2210,18 +2211,24 @@ function shellCommandInvokesSetHookEnforcement(command: string): boolean {
     current += ch;
     hasToken = true;
   }
-  if (hasToken) words.push(current.toLowerCase());
+  if (hasToken) words.push(current);
 
   for (let i = 0; i < words.length; i += 1) {
-    const w = words[i] as string;
+    const raw = words[i] as string;
+    const w = raw.toLowerCase();
     if (w === "policy:set-hook-enforcement" || w.endsWith(":policy:set-hook-enforcement")) {
       return true;
     }
     const isPolicyWord =
       w === "policy" || w.endsWith("/policy") || w.endsWith("\\policy") || w.endsWith("/policy.js");
     if (isPolicyWord) {
-      const next = words[i + 1];
+      const next = words[i + 1]?.toLowerCase();
       if (next === "set-hook-enforcement") return true;
+    }
+    // Quoted shell scripts such as `bash -c "deft policy:set-hook-enforcement ..."`
+    // arrive as a single word containing whitespace or shell operators — recurse.
+    if (/\s|[;&|()<>]/.test(raw) && shellCommandInvokesSetHookEnforcement(raw, depth + 1)) {
+      return true;
     }
   }
   return false;
