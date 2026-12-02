@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7771",
-    "updated": "2026-12-02T13:07:08Z"
+    "updated": "2026-12-02T16:23:50Z"
   },
   "plan": {
     "title": "docs(ovpr): Pi host slice s3 — ovpr-d-002 RC adding pi to AC9.1 while preserving AC8.8/AC9.10 read-only doctor (#7753)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "docs(ovpr): Pi host slice s3 — ovpr-d-002 RC adding pi to AC9.1 while preserving AC8.8/AC9.10 read-only doctor (#7753)",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7771",
@@ -17,13 +17,27 @@
     "items": [
       {
         "title": "Open and merge a docs-only OVPR `ovpr-d-002` RC PR approved by the current OVPR-area owner (per `ovpr-d-002`) before installer deposit code that adds `pi` to `AC9.1`, defines the thin `.pi/` extension spawner invoking `node .pi/deft-hook.mjs --host pi --event <E>` including how the `v261119` no-shell locator rule applies to an extension choosing cwd (blocking on spawn error, timeout, non-zero exit, or unparseable stdout; holding zero policy and duplicating zero `AC9.12` guards), and explicitly preserves `AC8.8`/`AC9.10` read-only `doctor` (replacing `doctor --fix` with `directive install --repair` for damaged wiring and project PM install for missing pin); if the RC is refused, halt `s4` and file a leftover issue for unmet `P1`/`P2` without closing `#7753`.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "b90cde4339ced5cce291e2f51a770557de7ca2a5",
+          "recorded_at": "2026-12-02T16:23:50Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "A docs-only OVPR `ovpr-d-002` RC PR approved by the current OVPR-area owner lands on `master` adding `pi` to `AC9.1` with the thin extension-spawner → `node .pi/deft-hook.mjs` contract (including `v261119` no-shell locator cwd handling) and preserving `AC8.8`/`AC9.10` read-only `doctor` (no `doctor --fix` writes; `directive install --repair` restores wiring; project PM install restores missing pin); a refused RC halts `s4` and files a leftover issue for unmet `P1`/`P2` without closing `#7753`.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "b90cde4339ced5cce291e2f51a770557de7ca2a5",
+          "recorded_at": "2026-12-02T16:23:50Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -134,9 +148,38 @@
         "expected_outputs": [
           "Docs-only OVPR ovpr-d-002 RC PR amending AC9.1 for Pi thin extension spawner -> .pi/deft-hook.mjs while explicitly preserving AC8.8/AC9.10 read-only doctor; must be approved by Scott before merge."
         ]
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "02058c8c3f6b750c736e94676a750a704226e939",
+        "prNumber": 7778,
+        "prBase": "master",
+        "mergeCommit": "b90cde4339ced5cce291e2f51a770557de7ca2a5",
+        "deliveryBranch": "master",
+        "deliveryCommit": "b90cde4339ced5cce291e2f51a770557de7ca2a5",
+        "verifiedAt": "2026-12-02T16:23:50Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7775
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-12-02T16:23:50Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-02T16:23:50Z"
       }
     },
     "id": "github.issue.6745355274",
-    "updated": "2026-12-02T13:07:08Z"
+    "updated": "2026-12-02T16:23:50Z"
   }
 }
