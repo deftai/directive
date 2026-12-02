@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7769",
-    "updated": "2026-12-02T13:06:49Z"
+    "updated": "2026-12-02T14:42:32Z"
   },
   "plan": {
     "title": "feat(harness): Pi host slice s1 — routing honesty, non-Tier-1 matrix row, and CLI-only docs (#7753)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "feat(harness): Pi host slice s1 — routing honesty, non-Tier-1 matrix row, and CLI-only docs (#7753)",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7769",
@@ -16,13 +16,27 @@
     "items": [
       {
         "title": "Add a routing-only Pi presence marker in `packages/core/src/swarm/routing.ts` matching Pi when the Pi marker is present and `detectDeclaredIdentityHosts` is either empty (hookless / pre-`s4`) or sole `[\"pi\"]` (admitted / post-`s4`) — preserving competing-host precedence and nested-child exclusions, never inferring `pi` or `grok` from `PI_PROVIDER` / `PI_MODEL` or inherited `PI_*` env vars, and NOT adding `pi` to `HOST_IDENTITY_PROVIDERS` or `DECLARED_IDENTITY_HOST_PRESENCE` in `s1` so `session:start` minting is unchanged — keep `pi` outside `ROUTING_GATED_DISPATCH_PROVIDERS`, publish an explicit non-Tier-1 CLI-orchestration capability matrix row (no invented Tier-1 spawn or Grok-only `spawn-seat:mint`), add an operator guide covering CLI-only vs protected posture, and include a cross-slice regression test proving Pi recognition both before and after deposit activation.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "a90013167a0a4824288aa63b48b55258952ca642",
+          "recorded_at": "2026-12-02T14:42:32Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "`deft verify:routing` recognizes `pi` via a routing-only presence marker when `detectDeclaredIdentityHosts` is empty or sole `[\"pi\"]` (never adding `pi` to `HOST_IDENTITY_PROVIDERS` / `DECLARED_IDENTITY_HOST_PRESENCE` in `s1`, leaving `session:start` minting unchanged, ignoring `PI_PROVIDER=xai` / `PI_MODEL=grok-*` and child env inheritance, and passing a cross-slice regression test both before and after deposit activation), keeps `pi` out of `ROUTING_GATED_DISPATCH_PROVIDERS`, exposes an explicit non-Tier-1 capability matrix row, and ships peer operator docs for CLI-only vs protected sessions.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "a90013167a0a4824288aa63b48b55258952ca642",
+          "recorded_at": "2026-12-02T14:42:32Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -109,6 +123,35 @@
         "leanCommentId": 7328946760,
         "harvestDigest": "b03784df6acf3936a81c74b4d93907400fa80b36c53bb95d4d5963e7aef7b165",
         "slice": "s1-routing-honesty"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "411120fd0e2a6839ebc6a6567e645913c701dba9",
+        "prNumber": 7779,
+        "prBase": "master",
+        "mergeCommit": "a90013167a0a4824288aa63b48b55258952ca642",
+        "deliveryBranch": "master",
+        "deliveryCommit": "47eef98bd945c6061758a6f08762f895cfc9f4b6",
+        "verifiedAt": "2026-12-02T14:42:32Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7775
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-12-02T14:42:32Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-02T14:42:32Z"
       }
     },
     "acceptance": {
@@ -152,6 +195,6 @@
       "ambiguity_attestation": "none_found"
     },
     "id": "github.issue.6745354429",
-    "updated": "2026-12-02T13:06:49Z"
+    "updated": "2026-12-02T14:42:32Z"
   }
 }
