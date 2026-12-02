@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7766",
-    "updated": "2026-12-02T15:04:14Z"
+    "updated": "2026-12-02T17:07:48Z"
   },
   "plan": {
     "title": "fix(release): keep outgoing runtime version in minimumReleaseAgeExclude during release:pin-pr pnpm update",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "fix(release): keep outgoing runtime version in minimumReleaseAgeExclude during release:pin-pr pnpm update",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7766",
@@ -17,12 +17,74 @@
       {
         "id": "clause.1",
         "title": "Keep the outgoing @deftai/directive-runtime@<old> entry in pnpm-workspace.yaml minimumReleaseAgeExclude alongside <new> during pnpm update -w @deftai/directive-runtime@<new>, then remove outgoing @deftai/directive-runtime@* entries before pnpm install --frozen-lockfile in Taskfile.yml release:pin-pr.",
-        "status": "proposed"
+        "status": "completed",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "9ca05a0fa9d126504f862d424e3481504191c182",
+          "recorded_at": "2026-12-02T17:07:48Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "id": "clause.2",
         "title": "Add contract test coverage in packages/core/src/content-contracts/standards/taskfile_release_pin_pr_fragment.test.ts verifying two-phase minimumReleaseAgeExclude update (keep outgoing during pnpm update, drop before pnpm install --frozen-lockfile).",
-        "status": "proposed"
+        "status": "completed",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "9ca05a0fa9d126504f862d424e3481504191c182",
+          "recorded_at": "2026-12-02T17:07:48Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "id": "clause.3",
+        "title": "clause.3",
+        "status": "completed",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "9ca05a0fa9d126504f862d424e3481504191c182",
+          "recorded_at": "2026-12-02T17:07:48Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "id": "clause.4",
+        "title": "clause.4",
+        "status": "completed",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "9ca05a0fa9d126504f862d424e3481504191c182",
+          "recorded_at": "2026-12-02T17:07:48Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "id": "clause.5",
+        "title": "clause.5",
+        "status": "completed",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "9ca05a0fa9d126504f862d424e3481504191c182",
+          "recorded_at": "2026-12-02T17:07:48Z",
+          "recorded_by": "scope:complete"
+        }
+      },
+      {
+        "id": "clause.6",
+        "title": "clause.6",
+        "status": "completed",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "9ca05a0fa9d126504f862d424e3481504191c182",
+          "recorded_at": "2026-12-02T17:07:48Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -72,6 +134,34 @@
         "github_issue_id": 6744383382,
         "origin": "deftai/directive#7766",
         "id": "github.issue.6744383382"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "6e43c3881afd933a12bd4870fec2beb7bc71c78c",
+        "prNumber": 7788,
+        "prBase": "master",
+        "mergeCommit": "9ca05a0fa9d126504f862d424e3481504191c182",
+        "deliveryBranch": "master",
+        "deliveryCommit": "edf28f66d9c69fa9fff2a58a9da406df94caa5ab",
+        "verifiedAt": "2026-12-02T17:07:48Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7781,
+          7785
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-12-02T17:07:48Z",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-02T17:07:48Z"
       }
     },
     "acceptance": {
@@ -147,6 +237,6 @@
       "quality_notice": "plan.items is empty after body harvest (checkbox list, Acceptance Criteria heading, or whole-line Requirements: colon-label). Add structured list items on the issue body before promote/activate; bare prose stays under #4374. Example harvestable shape: a `## Acceptance Criteria` heading with a list item such as `- [ ] ship the fix` (fenced command blocks alone are not harvested)."
     },
     "id": "github.issue.6744383382",
-    "updated": "2026-12-02T15:04:14Z"
+    "updated": "2026-12-02T17:07:48Z"
   }
 }
