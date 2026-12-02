@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7759",
-    "updated": "2026-12-02T02:13:11Z"
+    "updated": "2026-12-02T03:25:52Z"
   },
   "plan": {
     "title": "fix(hooks,agy): enforce read-only-deny before #7734/#7609 native spawn admission",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "fix(hooks,agy): enforce read-only-deny before #7734/#7609 native spawn admission",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7759",
@@ -16,23 +16,51 @@
     "items": [
       {
         "title": "In `packages/core/src/hooks/dispatcher.ts`, inside the `input.host === \"agy\" && input.event === \"tool.before\"` branch right after `isAgyResearchSubagent` and before `isAgyHelperSpawnPair` and `isAgyUnsupportedSpawnTool`, check `isReadOnlyHookContext(input.payload, input.environ ?? process.env)` and fail closed with `deny(input, \"read-only-deny\", agyTool, ...)` using `spawnReadOnlyRecoveryFor(input.host, agyTool)`.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ad394d1b559f43b23b64e1cebe0781c9fa0612a6",
+          "recorded_at": "2026-12-02T03:25:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Keep `isAgyResearchSubagent` (`TypeName: \"research\"`, read-only child) allowed under `DEFT_HOOK_READ_ONLY=1`, and keep normal (non-read-only) `#7734` native spawn admission and `#7609` helper spawn admission unchanged.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ad394d1b559f43b23b64e1cebe0781c9fa0612a6",
+          "recorded_at": "2026-12-02T03:25:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Ensure `read-only-deny` on `agy` remains fail-closed (`{\"decision\":\"deny\",\"reason\":\"...\"}`) in both `\"strict\"` and consumer `\"advisory\"` `plan.policy.hookEnforcement` modes.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ad394d1b559f43b23b64e1cebe0781c9fa0612a6",
+          "recorded_at": "2026-12-02T03:25:52Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Add regression tests in `packages/core/src/hooks/classify/host-session-identity.test.ts` and `packages/core/src/hooks/dispatcher-hook-enforcement.test.ts` covering the exact `agent-hooks-live-probe` `agy/deny` payload (`DEFT_HOOK_READ_ONLY=1`), `self`+`share`, `swarm`, `run_workflow`, and `research` remaining allowed.",
-        "status": "proposed",
-        "id": "clause.4"
+        "status": "completed",
+        "id": "clause.4",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ad394d1b559f43b23b64e1cebe0781c9fa0612a6",
+          "recorded_at": "2026-12-02T03:25:52Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -116,6 +144,36 @@
         "github_issue_id": 6735215975,
         "origin": "deftai/directive#7759",
         "id": "github.issue.6735215975"
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "5a0e76869b0eb305e4da762dfff3bfa90ccc36f5",
+        "prNumber": 7762,
+        "prBase": "master",
+        "mergeCommit": "ad394d1b559f43b23b64e1cebe0781c9fa0612a6",
+        "deliveryBranch": "master",
+        "deliveryCommit": "ad394d1b559f43b23b64e1cebe0781c9fa0612a6",
+        "verifiedAt": "2026-12-02T03:25:52Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7760,
+          7761
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-12-02T03:25:52Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-02T03:25:52Z"
       }
     },
     "acceptance": {
@@ -171,6 +229,6 @@
       "ambiguity_attestation": "none_found"
     },
     "id": "github.issue.6735215975",
-    "updated": "2026-12-02T02:13:11Z"
+    "updated": "2026-12-02T03:25:52Z"
   }
 }
