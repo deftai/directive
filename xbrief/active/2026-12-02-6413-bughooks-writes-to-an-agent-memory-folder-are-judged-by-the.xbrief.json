@@ -1444,7 +1444,8 @@
           "content/commands.md",
           "changelog.d/6413-agent-memory-grant.md"
         ]
-      }
+      },
+      "productPullRequest": 7811
     },
     "id": "github.issue.6426035343",
     "updated": "2026-12-02T16:20:55Z"
