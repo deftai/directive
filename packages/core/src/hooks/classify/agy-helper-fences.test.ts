@@ -392,4 +392,21 @@ describe("helper setup command exception (#7609)", () => {
       expect(run(c, ready).verdict, c).toBe("deny");
     }
   });
+
+  it("denies PowerShell Remove-Item and full file cmdlets targeting parent or own hook files (#7793)", () => {
+    for (const c of [
+      `Remove-Item ${PARENT}/.agents/hooks.json`,
+      `Remove-Item -Force -Path ${PARENT}/.agents/deft-hook.mjs`,
+      `Remove-Item -LiteralPath:${PARENT}/.agents/hooks.json`,
+      "Remove-Item .agents/hooks.json",
+      "Remove-Item .agents/deft-hook.mjs",
+      `Copy-Item a.ts -Destination ${PARENT}/.agents/hooks.json`,
+      `Move-Item .agents/hooks.json a.ts`,
+      `Clear-Content .agents/hooks.json`,
+      `Rename-Item .agents/hooks.json hooks.bak`,
+    ]) {
+      const verdict = run(c, ready);
+      expect(verdict.verdict, c).toBe("deny");
+    }
+  });
 });

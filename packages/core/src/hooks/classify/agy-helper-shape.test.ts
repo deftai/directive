@@ -297,3 +297,74 @@ describe("agyHelperDirDenial", () => {
     expect(agyToolIsGated("read_file")).toBe(false);
   });
 });
+
+describe("desktop agy helper worktrees and hyphenated role leaves (#7793)", () => {
+  const DESKTOP_WIN: World = {
+    platform: "win32",
+    home: "C:\\Users\\dev",
+    folder: "C:\\Users\\dev\\.gemini\\antigravity\\worktrees",
+    parent: "C:\\Users\\dev\\src\\repo",
+    sep: "\\",
+  };
+
+  it("recognizes desktop .gemini/antigravity/worktrees with hyphenated multi-word role leaves", () => {
+    const leaf = "subagent-Agy-Helper-Hook-Proof-self-c109d7c5";
+    const b = build(DESKTOP_WIN, { leaf });
+    const shape = readAgyHelperShape(b.payload(), {
+      home: DESKTOP_WIN.home,
+      platform: DESKTOP_WIN.platform,
+      fs: b.fs,
+    });
+    expect(shape).toMatchObject({
+      kind: "helper",
+      conversationId: ID,
+      leaf,
+      payloadRoot: b.payloadRoot,
+      parentRoot: DESKTOP_WIN.parent,
+    });
+  });
+
+  it("derives parentRoot from .git common dir when desktop agy sends single-entry workspacePaths", () => {
+    const leaf = "subagent-Agy-Helper-Hook-Proof-self-c109d7c5";
+    const b = build(DESKTOP_WIN, { leaf });
+    const shape = readAgyHelperShape(
+      { cwd: b.payloadRoot, workspacePaths: [b.payloadRoot] },
+      { home: DESKTOP_WIN.home, platform: DESKTOP_WIN.platform, fs: b.fs },
+    );
+    expect(shape).toMatchObject({
+      kind: "helper",
+      conversationId: ID,
+      leaf,
+      payloadRoot: b.payloadRoot,
+      parentRoot: DESKTOP_WIN.parent,
+    });
+  });
+
+  it("still rejects malformed hyphenated leaves and missing parent checkout on desktop single-entry", () => {
+    for (const badLeaf of [
+      "subagent-Role--self-a1",
+      "subagent--Role-self-a1",
+      "subagent-Role--branch-a1",
+    ]) {
+      const b = build(DESKTOP_WIN, { leaf: badLeaf });
+      expect(
+        readAgyHelperShape(b.payload(), {
+          home: DESKTOP_WIN.home,
+          platform: DESKTOP_WIN.platform,
+          fs: b.fs,
+        }).kind,
+      ).toBe("unknown-helper-dir");
+    }
+    const b = build(DESKTOP_WIN, { leaf: "subagent-Agy-Helper-self-a1b2" });
+    const missingParentFs = fakeFs(
+      b.dirs.filter((d) => !d.startsWith(DESKTOP_WIN.parent)),
+      b.files,
+    );
+    expect(
+      readAgyHelperShape(
+        { cwd: b.payloadRoot, workspacePaths: [b.payloadRoot] },
+        { home: DESKTOP_WIN.home, platform: DESKTOP_WIN.platform, fs: missingParentFs },
+      ).kind,
+    ).toBe("unknown-helper-dir");
+  });
+});

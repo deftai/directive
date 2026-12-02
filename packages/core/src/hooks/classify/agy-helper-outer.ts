@@ -33,7 +33,8 @@
  */
 export function agyHelperOuterSource(agyLocatorSha256: string): string {
   return (
-    `const AGY_WORKTREES_SEGMENTS = [".gemini", "antigravity-cli", "worktrees"];
+    `const AGY_WORKTREES_SEGMENTS_LIST = [[".gemini", "antigravity-cli", "worktrees"], [".gemini", "antigravity", "worktrees"]];
+const AGY_DESKTOP_WORKTREES_SEGMENTS = [".gemini", "antigravity", "worktrees"];
 const AGY_LOCATOR_SHA256 = ${JSON.stringify(agyLocatorSha256)};
 const AGY_OUTER_COMMAND_RE = /^node (?:\\.\\/)?(?:\\.agents\\/)?(deft-hook(?:-[a-f0-9]{8})?\\.mjs)(?: --[A-Za-z0-9_.:=-]+(?: [A-Za-z0-9_.:=][A-Za-z0-9_.:=-]*)?)*$/;
 const AGY_LOCATOR_REST_RE = /^(?:\\.\\/)?(?:\\.agents\\/)?(deft-hook(?:-[a-f0-9]{8})?\\.mjs)(?: --[A-Za-z0-9_.:=-]+(?: [A-Za-z0-9_.:=][A-Za-z0-9_.:=-]*)?)*$/;
@@ -67,17 +68,41 @@ function agyCanon(p) {
   }
 }
 
-/** True when p is the agy worktrees folder or lies below it (links resolved). */
-function agyUnderWorktrees(p) {
+/** True when p is an agy worktrees folder (CLI or desktop) or lies below it (links resolved). */
+function agyUnderWorktreesSegments(p, segments) {
   if (typeof p !== "string" || p.length === 0 || p.includes("\0") || !isAbsolute(p)) return false;
   let folder;
   try {
-    folder = agyCanon(join(homedir(), ...AGY_WORKTREES_SEGMENTS));
+    folder = agyCanon(join(homedir(), ...segments));
   } catch {
     return false;
   }
   const rel = relative(agyKey(folder), agyKey(agyCanon(p)));
   return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+}
+
+function agyUnderWorktrees(p) {
+  return AGY_WORKTREES_SEGMENTS_LIST.some((segments) => agyUnderWorktreesSegments(p, segments));
+}
+
+function agyDeriveParentRootFromGit(helperRoot) {
+  try {
+    const dotGit = join(helperRoot, ".git");
+    if (!lstatSync(dotGit).isFile()) return null;
+    const text = readFileSync(dotGit, "utf8");
+    const m = /^gitdir:\s*(.+?)\s*$/m.exec(text);
+    if (!m || !m[1]) return null;
+    const gitdir = isAbsolute(m[1]) ? m[1] : resolve(helperRoot, m[1]);
+    if (!agyIsDir(gitdir)) return null;
+    const cd = readFileSync(join(gitdir, "commondir"), "utf8").trim();
+    if (!cd) return null;
+    const common = agyCanon(isAbsolute(cd) ? cd : resolve(gitdir, cd));
+    if (!agyIsDir(common)) return null;
+    const parent = agyCanon(dirname(common));
+    return agyIsDir(parent) && agyKey(parent) !== agyKey(common) ? parent : null;
+  } catch {
+    return null;
+  }
 }
 
 function agyIsDir(p) {
@@ -103,12 +128,26 @@ function agyHelperContext(payload, ownRoot) {
       why +
       "). It is not judged as an ordinary session, and no runtime or state copied into the helper is used. Do the work in the parent session.",
   });
-  if (wp === null || wp.length !== 2 || !wp.every((s) => typeof s === "string" && isAbsolute(s))) {
+  if (
+    wp === null ||
+    (wp.length !== 2 && wp.length !== 1) ||
+    !wp.every((s) => typeof s === "string" && isAbsolute(s))
+  ) {
     return unknown("workspacePaths is not exactly [helper root, parent root]");
   }
   const helperRoot = wp[0];
-  const parentRoot = wp[1];
   if (!agyUnderWorktrees(helperRoot)) return unknown("the first workspace is not under the worktrees folder");
+  let parentRoot;
+  if (wp.length === 2) {
+    parentRoot = wp[1];
+  } else if (agyUnderWorktreesSegments(helperRoot, AGY_DESKTOP_WORKTREES_SEGMENTS)) {
+    parentRoot = agyDeriveParentRootFromGit(helperRoot);
+    if (parentRoot === null) {
+      return unknown("desktop helper parent root could not be derived from .git common dir");
+    }
+  } else {
+    return unknown("workspacePaths is not exactly [helper root, parent root]");
+  }
   if (agyUnderWorktrees(parentRoot)) return unknown("the parent root lies under the worktrees folder");
   if (agyKey(agyCanon(helperRoot)) === agyKey(agyCanon(parentRoot))) return unknown("parent root equals helper root");
   if (!agyIsDir(parentRoot)) return unknown("the parent root is missing");

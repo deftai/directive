@@ -317,4 +317,58 @@ describe("agy outer source (#7607)", () => {
     expect(source).toContain("node_modules");
     expect(source).not.toMatch(/spawnSync\("(?:sh|bash)"/);
   });
+
+  it("recognizes desktop .gemini/antigravity/worktrees helpers with single-entry workspacePaths (#7793)", () => {
+    const base = mkdtempSync(join(tmpdir(), "deft-agy-desktop-outer-"));
+    bases.push(base);
+    const home = join(base, "home");
+    const parent = join(base, "parent");
+    const helper = join(
+      home,
+      ".gemini",
+      "antigravity",
+      "worktrees",
+      "e4e2afb6-13ec-4a8c-a237-df210e4f0c50",
+      "subagent-Agy-Helper-Hook-Proof-self-c109d7c5",
+    );
+    const parentGit = join(parent, ".git");
+    const gitdir = join(parentGit, "worktrees", "subagent-Agy-Helper-Hook-Proof-self-c109d7c5");
+    mkdirSync(join(parent, ".agents"), { recursive: true });
+    mkdirSync(join(helper, ".agents"), { recursive: true });
+    mkdirSync(gitdir, { recursive: true });
+    writeFileSync(join(helper, ".git"), `gitdir: ${gitdir}\n`);
+    writeFileSync(join(gitdir, "commondir"), "../..\n");
+    const outer = hostHookOuterSource();
+    const hooks = `${JSON.stringify(hooksJson(), null, 2)}\n`;
+    writeFileSync(join(parent, ".agents", "hooks.json"), hooks);
+    writeFileSync(join(helper, ".agents", "hooks.json"), hooks);
+    writeFileSync(join(parent, ".agents", OUTER_NAME), outer);
+    writeFileSync(join(helper, ".agents", OUTER_NAME), outer);
+    writeFileSync(join(parent, "package.json"), "{}\n");
+    writeFileSync(join(helper, "package.json"), "{}\n");
+    writeGeneration(parent);
+    writeRuntime(parent, runtimeBody("parent"));
+    writeRuntime(helper, runtimeBody("helper"));
+    const r = spawnSync(
+      process.execPath,
+      [join(helper, ".agents", OUTER_NAME), "--host", "agy", "--event", "tool.before"],
+      {
+        cwd: helper,
+        input: JSON.stringify({
+          cwd: helper,
+          workspacePaths: [helper],
+          conversationId: "c7457be8-fc47-4ef3-a15e-dc6e70753f15",
+          toolCall: { id: "c1", name: "run_command", args: { CommandLine: "echo hi" } },
+        }),
+        encoding: "utf8",
+        env: { ...process.env, HOME: home, USERPROFILE: home },
+      },
+    );
+    expect(r.status).toBe(0);
+    const d = JSON.parse(r.stdout.trim()) as Record<string, unknown>;
+    expect(d.decision).toBe("allow");
+    expect(d.ranFrom).toBe("parent");
+    expect(Object.hasOwn(d, "overwrite")).toBe(false);
+    expect(existsSync(join(helper, "ran-helper.txt"))).toBe(false);
+  });
 });
