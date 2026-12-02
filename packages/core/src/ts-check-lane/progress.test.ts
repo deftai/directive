@@ -4,14 +4,18 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PROGRESS_BAND_PERCENT as EXPORTED_BAND } from "./index.js";
 import {
+  formatIdleWatchdogBlock,
   formatLastFileLine,
   formatProgressLine,
+  formatWatchdogArmedLine,
   nextLastFileTick,
   nextProgressTick,
   PROGRESS_BAND_PERCENT,
   PROGRESS_FILE_HEARTBEAT_EVERY,
   PROGRESS_FILE_HEARTBEAT_MS,
   PROGRESS_REPORTER_RELATIVE_PATH,
+  parsePsProcessTree,
+  parseWin32ProcessTree,
   resolveTestLaneCommand,
   writeFlushedLine,
 } from "./progress.js";
@@ -167,5 +171,90 @@ describe("nextLastFileTick", () => {
   it("keeps exported heartbeat defaults", () => {
     expect(PROGRESS_FILE_HEARTBEAT_EVERY).toBe(10);
     expect(PROGRESS_FILE_HEARTBEAT_MS).toBe(30_000);
+  });
+});
+
+describe("idle watchdog formatters and process tree parsers (#7479)", () => {
+  it("formats armed and idle blocks", () => {
+    expect(formatWatchdogArmedLine(180000)).toBe("ts:check-lane idle-watchdog armed window=180s");
+    expect(
+      formatIdleWatchdogBlock({
+        idleSeconds: 185,
+        inFlight: ["a.test.ts", "b.test.ts"],
+        processTree: {
+          ok: true,
+          entries: [{ pid: 100, elapsed: "03:05", command: "node vitest" }],
+        },
+      }),
+    ).toBe(
+      "ts:check-lane idle-watchdog idle=185s in-flight=a.test.ts,b.test.ts\n" +
+        "ts:check-lane idle-watchdog process-tree: pid=100 elapsed=03:05 cmd=node vitest",
+    );
+    expect(
+      formatIdleWatchdogBlock({
+        idleSeconds: 180,
+        inFlight: [],
+        processTree: { ok: false, error: "ps missing" },
+      }),
+    ).toBe(
+      "ts:check-lane idle-watchdog idle=180s in-flight=(none)\n" +
+        "ts:check-lane idle-watchdog process-tree: failed (ps missing)",
+    );
+  });
+
+  it("parses POSIX ps output into the subtree under rootPid", () => {
+    const stdout = [
+      "   1    0 10:00 /sbin/init",
+      " 100    1 03:05 node vitest run",
+      " 101  100 03:00 node worker-1",
+      " 102  101 00:45 node bin.js --version",
+      " 200    1 05:00 unrelated-daemon",
+    ].join("\n");
+    expect(parsePsProcessTree(stdout, 100)).toEqual({
+      ok: true,
+      entries: [
+        { pid: 100, elapsed: "03:05", command: "node vitest run" },
+        { pid: 101, elapsed: "03:00", command: "node worker-1" },
+        { pid: 102, elapsed: "00:45", command: "node bin.js --version" },
+      ],
+    });
+    expect(parsePsProcessTree("not-a-ps-line", 100)).toEqual({
+      ok: false,
+      error: "ps output could not be parsed",
+    });
+  });
+
+  it("parses Win32 CIM JSON output into the subtree under rootPid", () => {
+    const nowMs = Date.parse("2026-12-02T14:10:00Z");
+    const stdout = JSON.stringify([
+      {
+        ProcessId: 500,
+        ParentProcessId: 10,
+        CreationDate: "/Date(1796220500000)/",
+        CommandLine: "node vitest",
+      },
+      {
+        ProcessId: 501,
+        ParentProcessId: 500,
+        CreationDate: "2026-12-02T14:09:30Z",
+        CommandLine: "node worker",
+      },
+      {
+        ProcessId: 999,
+        ParentProcessId: 10,
+        CreationDate: "2026-12-02T14:00:00Z",
+        CommandLine: "unrelated",
+      },
+    ]);
+    const parsed = parseWin32ProcessTree(stdout, 500, nowMs);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.entries.map((e) => e.pid)).toEqual([500, 501]);
+      expect(parsed.entries[1]?.elapsed).toBe("30s");
+    }
+    expect(parseWin32ProcessTree("{bad-json", 500, nowMs)).toEqual({
+      ok: false,
+      error: "win32 process JSON could not be parsed",
+    });
   });
 });
