@@ -15,6 +15,8 @@
  *    every component below it). Class rule 2 (configuration area) is the one
  *    rule this location replaces.
  *
+ * #6138 alignment: items 1 to 5 are the identification rule for the
+ * "host agent memory directory" entry of the `host-owned` class in #6138.
  * Bound lean: #6413 comment 7207814406 (synthesis 7207885368).
  */
 
