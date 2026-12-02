@@ -582,7 +582,7 @@ describe("phase lines and per-call git limit (#6378)", () => {
     expect(r.stdout).toMatch(/clean/);
   });
 
-  it("resolves the live delegation for the fence from the project root (#7420 B4)", {
+  it("performs no local delegation store read for CI parity (#7480)", {
     timeout: 120_000,
   }, () => {
     const root = fixture();
@@ -598,7 +598,7 @@ describe("phase lines and per-call git limit (#6378)", () => {
       }),
     );
     expect(r.code).toBe(0);
-    expect(seen).toHaveLength(1);
+    expect(seen).toHaveLength(0);
   });
 
   it("writes no phase line with --quiet", { timeout: 120_000 }, () => {

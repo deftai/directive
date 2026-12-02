@@ -210,6 +210,37 @@ describe("evaluateMintLevelRecord (#6273)", () => {
       kind: "reject",
     });
   });
+
+  it("admits a valid <=72h delegated stamp and refuses malformed delegated stamps with named causes (#7480)", () => {
+    const base = input();
+    const delegated = {
+      ...base.record,
+      humanApproval: {
+        kind: "operator-delegated",
+        actor: "scott",
+        mintedAt: "2026-12-01T00:00:00Z",
+        mintedVia: "delegated-totp",
+        delegationId: "del-one-pr",
+        expiresAt: "2026-12-02T00:00:00Z",
+      },
+    };
+    const admitted = evaluateMintLevelRecord({ ...base, record: delegated });
+    expect(admitted.kind).toBe("admit");
+
+    const over72h = {
+      ...delegated,
+      humanApproval: {
+        ...delegated.humanApproval,
+        expiresAt: "2026-12-05T00:00:00Z",
+      },
+    };
+    const rejected = evaluateMintLevelRecord({ ...base, record: over72h });
+    expect(rejected.kind).toBe("reject");
+    if (rejected.kind === "reject") {
+      expect(rejected.reason).toMatch(/exceeds 72h max/);
+      expect(rejected.reason).toMatch(/#6945/);
+    }
+  });
 });
 
 describe("formatMintLevelAdmitBlock (#6273 / #6354)", () => {

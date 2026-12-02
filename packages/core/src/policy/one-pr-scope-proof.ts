@@ -28,9 +28,9 @@ import {
 import {
   type ApprovedScopeRecord,
   computeFileScopeDigest,
+  evaluateFenceApprovalStamp,
   extractFileScope,
   extractPlanId,
-  isHumanApprovalStamp,
   normalizeFileScope,
 } from "../scope-provenance/digest.js";
 import {
@@ -296,7 +296,14 @@ function evaluateMintLevelRecordUnsafe(input: MintLevelRecordInput): MintLevelRe
   const rel = normalizeRel(input.xbriefRelPath);
   const record = input.record;
   if (record === null) return deny("no same-PR approved-scope record");
-  if (!isHumanApprovalStamp(record.humanApproval)) return deny("record lacks a human stamp");
+  const stampVerdict = evaluateFenceApprovalStamp(record.humanApproval);
+  if (!stampVerdict.admitted) {
+    return deny(
+      stampVerdict.cause === "lacks human stamp"
+        ? "record lacks a human stamp"
+        : stampVerdict.cause,
+    );
+  }
 
   const planId = extractPlanId(input.headPayload);
   if (planId === null) return deny("head brief has no plan.id");

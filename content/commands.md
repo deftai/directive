@@ -430,9 +430,9 @@ deft delegate off                       # end it now
 ```
 
 - **Allows:** `scope:record-approved-scope`; `authz:grant --template release-cut|release-publish|release-rollback|release-promote-latest`. Everything else refuses, `finish-loop` included.
-- **Accepted by:** the scope-provenance fence (stamp) and `evaluateClosedVerb` (own release verb only), while the delegation is live.
-- **Ends on:** `delegate off`, TTL, session end, UAT start, the kill switch, a terminal `authz:revoke`.
-- **Strength:** parity of forging effort with the terminal mint; wider blast radius. Full contract: `content/docs/operator-delegation.md`.
+- **Accepted by:** the scope-provenance fence (`fenceAdmitsApprovalStamp`, CI-verifiable on committed stamp shape + `<= 72h` window with no store read or wall-clock check, #7480) and `evaluateClosedVerb` (own release verb only, local live delegation required).
+- **Ends on:** `delegate off`, TTL, session end, UAT start, the kill switch, a terminal `authz:revoke` (blocks new local delegated mints and release grants; early ends are invisible to CI for already-minted scope stamps).
+- **Strength:** parity of forging effort with the terminal mint (and CI parity with undelegated stamps; stronger CI proof requires `#6945` `approved-scope` signed level + forge-time clock); wider blast radius. Full contract: `content/docs/operator-delegation.md`.
 
 ### Agent-host direct-write hooks (#2438, #2596)
 

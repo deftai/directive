@@ -1,0 +1,2 @@
+section: Changed
+- Made delegated approved-scope stamps pass the scope-provenance fence on CI without reading the local delegation store or wall clock (validating delegated fields and the 72-hour max window with named refusal causes across merge-base, disk-only, and one-PR mint checks), while keeping all non-fence readers closed and documenting the CI-parity residual and `#6945` signed-level upgrade path (#7480).
