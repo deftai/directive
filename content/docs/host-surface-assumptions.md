@@ -138,6 +138,7 @@ Named hook home for managed-path deny: **Tier-1 host hooks** (`packages/core/src
 | Skill pin tiers (process pins, not full #830) | [skill-pin-policy.md](./skill-pin-policy.md) |
 | Host lifecycle duty list | [host-lifecycle-duties.md](../contracts/host-lifecycle-duties.md) |
 | OpenClaw / session-first family | [openclaw-agent-host.md](./openclaw-agent-host.md) |
+| Pi coding agent (non-Tier-1 CLI orchestration / protected deposit) | [pi-agent-host.md](./pi-agent-host.md) (#7753) |
 | Parent epic | [#3179](https://github.com/deftai/directive/issues/3179) |
 | Implementation pointer | `packages/core/src/platform/host-content-surface.ts` |
 
