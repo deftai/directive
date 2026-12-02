@@ -210,8 +210,8 @@ is the upgrade that makes the code unproducible by an agent, and stronger CI
 proof requires a `#6945` `approved-scope` signed level (domain-separated payload
 rebuilt from repository identity, plan and brief path, record path, and
 normalized file scope, verified against merge-base trust history) plus a
-forge-time clock. Under standing delegation the #7279 request digest is not
-human review. Full contract: [operator-delegation.md](../docs/operator-delegation.md).
+forge-time clock. Under standing delegation the #7279 request digest is not human review. Full contract:
+[operator-delegation.md](../docs/operator-delegation.md).
 
 ## Gate-override hatch (#5542 / #5674)
 
