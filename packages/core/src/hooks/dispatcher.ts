@@ -258,7 +258,8 @@ import {
 } from "./merge-gate-signal.js";
 import {
   agyConversationSeam,
-  allTargetsOutsideEveryCheckout,
+  classifyOutsideEveryCheckoutTargets,
+  OUTSIDE_EVERY_CHECKOUT_AGENT_MEMORY_READY_CODE,
   OUTSIDE_EVERY_CHECKOUT_READY_CODE,
   type OutsideEveryCheckoutSeams,
   targetsKeepOriginalSpelling,
@@ -441,6 +442,7 @@ export type HookDecisionCode =
   | "write-assist-scratch-ready"
   /** Direct write whose every target is outside every checkout (#6376). */
   | "write-outside-every-checkout-ready"
+  | "write-outside-every-checkout-agent-memory-ready"
   /** Tracked docs/specs after occupancy under requirements posture (#4444). */
   | "write-requirements-ready"
   | "write-requirements-out-of-class"
@@ -530,6 +532,8 @@ export interface HookDecision {
   readonly scopePath: string | null;
   /** Complete host tool input replacement for an exact lifecycle command (#3611). */
   readonly updatedInput?: Readonly<Record<string, unknown>>;
+  /** Active human-origin grant id that admitted an agent-memory write (#6413). */
+  readonly grantId?: string;
 }
 
 /**
@@ -2700,18 +2704,20 @@ function inspectMutationGates(
   // path; the #1193 intent ceiling that the mutation path evaluates after the
   // ritual runs here too, so its result is unchanged. No lease refresh, no
   // product-mutation marker. Any doubt falls through to the gates below.
-  if (
+  const outsideClass =
     options.outsideEveryCheckoutEligible === true &&
     !isSpawnTool(toolName) &&
     // The harvest trims and decodes targets; a target whose original spelling
     // differs is judged as today, never under its trimmed name (#6376).
-    targetsKeepOriginalSpelling(input.payload, mutationTargets) &&
-    allTargetsOutsideEveryCheckout(payloadRoot, mutationTargets, environ, {
-      runGit: dispatchGit,
-      agyConversation: agyConversationSeam(input.host, input.payload, environ),
-      ...seams.outsideEveryCheckout,
-    })
-  ) {
+    targetsKeepOriginalSpelling(input.payload, mutationTargets)
+      ? classifyOutsideEveryCheckoutTargets(payloadRoot, mutationTargets, environ, {
+          runGit: dispatchGit,
+          agyConversation: agyConversationSeam(input.host, input.payload, environ),
+          host: input.host,
+          ...seams.outsideEveryCheckout,
+        })
+      : ({ inClass: false } as const);
+  if (outsideClass.inClass) {
     const authzDeny = authzForMutationTargets(input, toolName, seams, {
       isDirectWrite: true,
       scopePath: null,
@@ -2726,6 +2732,22 @@ function inspectMutationGates(
     const intent = evaluateIntentCeilingFromEnv("implement", environ);
     if (!intent.allowed) {
       return deny(input, "intent-ceiling-deny", toolName, intent.reason);
+    }
+    if (outsideClass.kind === "agent-memory") {
+      return {
+        verdict: "allow",
+        code: OUTSIDE_EVERY_CHECKOUT_AGENT_MEMORY_READY_CODE,
+        event: input.event,
+        host: input.host,
+        toolName,
+        projectRoot,
+        grantId: outsideClass.grantId,
+        message:
+          `Directive write gate allowed ${toolName}: every target is in the outside-every-checkout ` +
+          `class via active agent-memory grant ${outsideClass.grantId} (host=${outsideClass.host}), ` +
+          "so occupancy and the session ritual were not required (#6413).",
+        scopePath: null,
+      };
     }
     return {
       verdict: "allow",

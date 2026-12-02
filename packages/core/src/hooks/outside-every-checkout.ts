@@ -22,12 +22,22 @@ import { lstatSync, realpathSync, type Stats, statSync } from "node:fs";
 import { homedir as osHomedir, tmpdir as osTmpdir } from "node:os";
 import { basename, delimiter, dirname, join, parse, posix, resolve, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  type AgentMemoryHostFamily,
+  findActiveAgentMemoryGrant,
+} from "../policy/agent-memory-grant.js";
 import { defaultGitRunner, type GitRunner } from "../session/git.js";
+import {
+  hasMarkdownLeafNames,
+  matchAgentMemoryFolder,
+  OUTSIDE_EVERY_CHECKOUT_AGENT_MEMORY_READY_CODE,
+} from "./agent-memory.js";
 import { resolveHookHostIdentity } from "./classify/host-session-identity.js";
 import { isOutsideProjectRootWrite } from "./outside-project-root.js";
 
 /** Decision code of an allowed write in the class. */
 export const OUTSIDE_EVERY_CHECKOUT_READY_CODE = "write-outside-every-checkout-ready" as const;
+export { OUTSIDE_EVERY_CHECKOUT_AGENT_MEMORY_READY_CODE };
 
 /** Environment variables named by the lean, beside every `DEFT_*` / `DIRECTIVE_*` name. */
 export const OUTSIDE_EVERY_CHECKOUT_EXCLUDED_ENV = [
@@ -74,6 +84,13 @@ export interface OutsideEveryCheckoutSeams {
    * and the payload `artifactDirectoryPath`. Null or absent keeps the carve-out off.
    */
   readonly agyConversation?: AgyConversationSeam | null;
+  /**
+   * Host family of the hook call (`input.host`, #6413 item 3). Never read from
+   * payload, tool input, cwd, or environment variables.
+   */
+  readonly host?: string;
+  /** Clock seam for active-grant evaluation (#6413). */
+  readonly now?: Date;
 }
 
 export interface AgyConversationSeam {
@@ -761,6 +778,164 @@ export function classifyOutsideEveryCheckoutTarget(
   }
 }
 
+/** Name and environment exclusions shared by standard and agent-memory locations (#6376 / #6413). */
+function excludedPathVerdict(path: string, nameRuleFrom: number, ctx: Context): string | null {
+  const { platform } = ctx;
+  for (const [index, part] of components(path).entries()) {
+    const doubt = doubtfulComponent(part);
+    if (doubt !== null) return doubt;
+    const lower = part.toLowerCase();
+    if (index >= nameRuleFrom && (lower.includes("deft") || lower.includes("directive"))) {
+      return "a path component contains deft or directive";
+    }
+    if (lower === ".git") return "a path component is named .git";
+  }
+  for (const anchor of ctx.excludedEnv) {
+    if (containDepth(path, anchor, platform, false, "exclusion") >= 0) {
+      return "inside a path named by a Directive or tool environment variable";
+    }
+  }
+  for (const anchor of ctx.pathDirs) {
+    if (containDepth(path, anchor, platform, false, "exclusion") >= 0) {
+      return "inside a directory listed in PATH";
+    }
+  }
+  if (
+    ctx.runtimeDir !== null &&
+    containDepth(path, ctx.runtimeDir, platform, false, "exclusion") >= 0
+  ) {
+    return "inside the running Directive runtime package";
+  }
+  return null;
+}
+
+/**
+ * Agent-memory target check (#6413). Returns grant details when the target is
+ * admitted into the outside-every-checkout class via an active human-origin
+ * `agent-memory` grant for `hostFamily` in the main worktree's authz store.
+ */
+function classifyAgentMemoryTarget(
+  payloadRoot: string,
+  target: string,
+  ctx: Context,
+  hostFamily: string,
+  getActiveGrant: () => { readonly id: string } | null,
+): { readonly grantId: string; readonly host: AgentMemoryHostFamily } | null {
+  if (target.trim().length === 0) return null;
+  if (hasDeviceOrSharePrefix(target)) return null;
+  if (!isHostAbsolute(target, ctx.platform)) return null;
+  if (ctx.platform !== "win32" && target.includes("\\")) return null;
+  if (target.split(/[\\/]+/).some((part) => part === ".." || part === ".")) return null;
+  const typed = resolve(target);
+  const match = matchAgentMemoryFolder(typed, hostFamily, ctx.homes, {
+    platform: ctx.platform,
+    lstat: ctx.lstat,
+    realpath: ctx.realpath,
+    pathInside,
+    componentCount: (p) => components(p).length,
+    doubtfulComponent,
+  });
+  if (match === null) return null;
+  const grant = getActiveGrant();
+  if (grant === null) return null;
+  const physical = buildPhysical(typed, ctx);
+  if ("error" in physical) return null;
+  if (!strictlyInside(typed, [match.folderTyped], ctx.platform)) return null;
+  if (!strictlyInside(physical.path, [match.folderPhysical], ctx.platform)) return null;
+  if (physical.leaf?.isDirectory()) return null;
+  if (!hasMarkdownLeafNames(typed, physical.path, ctx.platform)) return null;
+  if (physical.leaf !== null && !physical.leaf.isDirectory() && physical.leaf.nlink > 1) {
+    return null;
+  }
+  if (!isOutsideProjectRootWrite(payloadRoot, target)) return null;
+  if (excludedPathVerdict(typed, match.folderDepthTyped, ctx) !== null) return null;
+  if (excludedPathVerdict(physical.path, match.folderDepthPhysical, ctx) !== null) return null;
+  if (walkVerdict(dirname(typed), ctx) !== null) return null;
+  if (walkVerdict(physical.deepestDir, ctx) !== null) return null;
+  if (gitVerdict(physical.deepestDir, ctx) !== null) return null;
+  return { grantId: grant.id, host: match.host };
+}
+
+/** Combined verdict for a mutation's target set (#6376 / #6413). */
+export type OutsideEveryCheckoutTargetsVerdict =
+  | { readonly inClass: true; readonly kind: "standard" }
+  | {
+      readonly inClass: true;
+      readonly kind: "agent-memory";
+      readonly grantId: string;
+      readonly host: AgentMemoryHostFamily;
+    }
+  | { readonly inClass: false };
+
+/**
+ * Evaluate a mutation's target set against the outside-every-checkout class
+ * (#6376 / #6413). Every target must be in the class (combining rule). Never throws.
+ */
+export function classifyOutsideEveryCheckoutTargets(
+  payloadRoot: string,
+  targets: readonly string[],
+  environ: NodeJS.ProcessEnv,
+  seams: OutsideEveryCheckoutSeams = {},
+): OutsideEveryCheckoutTargetsVerdict {
+  if (targets.length === 0) return { inClass: false };
+  try {
+    const ctx = buildContext(payloadRoot, environ, seams);
+    if ("error" in ctx) return { inClass: false };
+    const agy = seams.agyConversation ?? null;
+    const hostFamily = seams.host;
+    let grantLookupDone = false;
+    let cachedGrant: { readonly id: string } | null = null;
+    const getActiveGrant = (): { readonly id: string } | null => {
+      if (!grantLookupDone) {
+        grantLookupDone = true;
+        cachedGrant =
+          hostFamily === undefined
+            ? null
+            : findActiveAgentMemoryGrant(payloadRoot, hostFamily, {
+                realpath: ctx.realpath,
+                runGit: ctx.runGit,
+                now: seams.now,
+              });
+      }
+      return cachedGrant;
+    };
+
+    let agentMemoryAdmission: {
+      readonly grantId: string;
+      readonly host: AgentMemoryHostFamily;
+    } | null = null;
+
+    for (const target of targets) {
+      if (
+        classifyWithContext(payloadRoot, target, ctx).inClass ||
+        (agy !== null && isAgyConversationFolderTarget(payloadRoot, target, ctx, agy))
+      ) {
+        continue;
+      }
+      if (hostFamily !== undefined) {
+        const mem = classifyAgentMemoryTarget(payloadRoot, target, ctx, hostFamily, getActiveGrant);
+        if (mem !== null) {
+          agentMemoryAdmission = mem;
+          continue;
+        }
+      }
+      return { inClass: false };
+    }
+
+    if (agentMemoryAdmission !== null) {
+      return {
+        inClass: true,
+        kind: "agent-memory",
+        grantId: agentMemoryAdmission.grantId,
+        host: agentMemoryAdmission.host,
+      };
+    }
+    return { inClass: true, kind: "standard" };
+  } catch {
+    return { inClass: false };
+  }
+}
+
 /** True only when the set is non-empty and every target is in the class. Never throws. */
 export function allTargetsOutsideEveryCheckout(
   payloadRoot: string,
@@ -768,19 +943,7 @@ export function allTargetsOutsideEveryCheckout(
   environ: NodeJS.ProcessEnv,
   seams: OutsideEveryCheckoutSeams = {},
 ): boolean {
-  if (targets.length === 0) return false;
-  try {
-    const ctx = buildContext(payloadRoot, environ, seams);
-    if ("error" in ctx) return false;
-    const agy = seams.agyConversation ?? null;
-    return targets.every(
-      (target) =>
-        classifyWithContext(payloadRoot, target, ctx).inClass ||
-        (agy !== null && isAgyConversationFolderTarget(payloadRoot, target, ctx, agy)),
-    );
-  } catch {
-    return false;
-  }
+  return classifyOutsideEveryCheckoutTargets(payloadRoot, targets, environ, seams).inClass;
 }
 
 /** ApplyPatch headers that name a mutation target (same ops the harvest reads). */
