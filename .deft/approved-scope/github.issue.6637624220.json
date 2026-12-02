@@ -2,10 +2,11 @@
   "schemaVersion": 1,
   "xbriefRelPath": "xbrief/active/2026-11-27-7420-featauthz-totp-armed-operator-delegation-so-the-orchestrator.xbrief.json",
   "planId": "github.issue.6637624220",
-  "approvedAt": "2026-11-27T17:33:57Z",
+  "approvedAt": "2026-12-02T12:39:09Z",
   "fileScope": [
     ".deft/intent-constraint/github.issue.6637624220.json",
     "changelog.d/7420-intent-record.md",
+    "changelog.d/7420-release-publish.md",
     "changelog.d/7420-remint-record.md",
     "changelog.d/7420-totp-delegation.md",
     "content/commands.md",
@@ -59,6 +60,11 @@
     "packages/core/src/policy/write-fence-budget.test.ts",
     "packages/core/src/presentation-ceiling/evaluate.test.ts",
     "packages/core/src/presentation-coverage/artifact.test.ts",
+    "packages/core/src/release-publish/pipeline.test.ts",
+    "packages/core/src/release-publish/pipeline.ts",
+    "packages/core/src/release-publish/promote-latest.test.ts",
+    "packages/core/src/release/closed-verb-gate.test.ts",
+    "packages/core/src/release/closed-verb-gate.ts",
     "packages/core/src/release/run.test.ts",
     "packages/core/src/release/run.ts",
     "packages/core/src/scope-provenance/digest-branches.test.ts",
@@ -94,17 +100,18 @@
     "packages/runtime/src/scope-record-approved-scope.ts",
     "packages/runtime/src/setup-wiring.test.ts",
     "packages/runtime/src/setup-wiring.ts",
+    "packages/runtime/src/verify-scope-provenance.test.ts",
     "packages/runtime/src/verify-scope-provenance.ts",
     "xbrief/evaluator-surface-disposition.json"
   ],
-  "fileScopeDigest": "b7c95ccd7a5b59a2b20d1dc7591b11cd55dedec5d91b3775e1514296f391a089",
+  "fileScopeDigest": "2289878e7a8669129f74c96031c45273c16987a050348d3efc611a21a727604f",
   "humanApproval": {
     "kind": "operator",
     "actor": "scott",
-    "mintedAt": "2026-11-27T17:33:52Z",
+    "mintedAt": "2026-12-02T12:39:07Z",
     "mintedVia": "scope:record-approved-scope"
   },
-  "intentDigest": "08e7898ce7c5ac21399cdc7f18fd7ec33103533f7072f4383c618d2b33c4f334",
+  "intentDigest": "fa7698c6495316ac1d430c5080e606154b1c70460849cd9665b06325f19bc898",
   "digestAlgo": "intent-extract-v1",
-  "authHashV1": "sha256:379cdbfc53e09f6a141616ebe16679e1b694cbc55e091a7f20e1b174f38e0b67"
+  "authHashV1": "sha256:ac0feb165f47f94d494be56b0b75328cb4dd9fa504260632769f546deea0625a"
 }
