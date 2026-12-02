@@ -1,0 +1,724 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7431",
+    "updated": "2026-12-02T16:21:07Z"
+  },
+  "plan": {
+    "title": "bug(hooks): writes to the host's side-session notes folder are refused by the launching checkout's occupancy lease",
+    "status": "running",
+    "narratives": {
+      "Description": "bug(hooks): writes to the host's side-session notes folder are refused by the launching checkout's occupancy lease",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7431",
+      "Overview": "\n1. Consent. The #6413 grant template `agent-memory` (`deft authz:grant --template agent-memory --target <host family> --confirm`, human-origin, minted in the main checkout and read from its store as #6413 items 1 and 2) also covers this location. Its mint description and typed confirmation name both locations, say that the memory folder takes `.md` files only and the notes folder takes every file type, and say that the notes folder of every side session of the host is covered. The notes location ships in the same release as the template; a grant minted from a release without it is never read for this location. No new template, command or store.\n2. Layout. The `claude` row of the #6413 host table gains a second layout, on Windows only: a notes folder is a directory `<home>\\AppData\\Roaming\\Claude\\side-session-notes\\<one component>`, where `<home>` is a home directory as in class rule 1 and `<one component>` is any single path component. `APPDATA` and other environment variables are not read for this. The host family is the dispatcher's `host` input, never the payload, the tool input, the working directory or an environment variable.\n3. No link anywhere. Every existing component from `<home>` down to and including the target itself must be a real directory or, for the target, a regular file: not a symbolic link, not a junction or other reparse point. This covers the layout, every folder below the notes folder and the leaf.\n4. Admission, on every call. A Write or Edit target is in the outside-every-checkout class (#6376 as built) when: an active grant of item 1 is found for the call's host family; item 2 gives a notes folder for the target; item 3 holds; the typed path and the physical destination are both inside that notes folder and not equal to it; and both paths pass class rules 3, 4 and 5, with the #6413 item 5 name exception (the `deft`/`directive` part of rule 4 skips the components of the notes folder's own path and reads every component below it). Any file name is admitted (operator decision, Stop 1). Class rule 2 is the one rule this location replaces.\n5. Outcome and gates. As #6413 item 6. Any failed condition leaves the target judged exactly as today. A target in the class skips the occupancy lease, the gated session ritual, active scope and the story write fence. The kill switch, a host read-only mode, the planning-choice store check, protected-store authz, runtime authority and the mutation intent ceiling run. Every target of the mutation must be in the class. The allow carries the grant id and the location (`notes`). No deny is added and no existing check is edited.\n6. Guarantee. For each admitted target, the named path and the resolved path are the same file inside one notes folder of the exact layout, with no link on the whole path and one hard link on an existing file. On the measured host version the host uses that folder only as session scratch: it creates, lists and deletes session folders and reads no file inside them (marker A1). So no admitted target is host configuration, a credential or a Directive file. A file elsewhere under `<home>\\AppData\\Roaming\\Claude`, such as the desktop app's `claude_desktop_config.json`, is never admitted. If a later host version reads files from the notes folder, removing this layout is the remedy (a code change). A link placed elsewhere that points into a notes folder is outside the guarantee, as on #6413.\n7. #6138 alignment. Items 2 to 4 are the identification rule for a second `host-owned` location of #6138. Nothing in #6138 changes.\n\n## Acceptance Criteria\n\n- Given no agent-memory grant, when the hook evaluates a Write to a file in a side-session notes folder, then the result is the same as today.\n- Given an active agent-memory grant for `claude` and a live lease held by another session on the payload root, when the hook evaluates a Write to `<home>\\AppData\\Roaming\\Claude\\side-session-notes\\<S>\\note.md`, then the write is allowed with the location `notes`.\n- Given that grant and a stale or missing session ritual in the payload root, when the hook evaluates an Edit to a file in a notes folder, then the edit is allowed.\n- Given that grant, when the hook evaluates a Write to `<notes folder>\\fix-1.patch` or `<notes folder>\\apply.ps1`, then the write is allowed.\n- Given that grant, when the hook evaluates a Write to a file in a subfolder of a notes folder, then the write is allowed.\n- Given that grant and a payload root that is a linked worktree whose main checkout holds the grant, when the hook evaluates a Write to a file in a notes folder, then the write is allowed.\n- Given that grant, when the hook evaluates a Write to `<home>\\AppData\\Roaming\\Claude\\claude_desktop_config.json`, then the result is the same as today.\n- Given that grant, when the hook evaluates a Write to `<home>\\AppData\\Roaming\\Claude\\side-session-notes\\note.md`, then the target is not in the class.\n- Given that grant, when the hook evaluates a Write to any other file under `<home>\\AppData\\Roaming\\Claude` outside `side-session-notes\\<S>`, then the result is the same as today.\n- Given a junction or symbolic link at `side-session-notes`, at `<S>`, at a subfolder of `<S>` or at the target file, when the hook evaluates a Write through it, then the target is not in the class.\n- Given that grant and an existing file in a notes folder with two hard links, when the hook evaluates a write to it, then the target is not in the class.\n- Given that grant and a subfolder of a notes folder that holds a `.git` or `.deft` entry, when the hook evaluates a Write to a file under it, then the target is not in the class.\n- Given that grant and a target whose path below the notes folder has a component that contains `deft` or `directive`, when the hook evaluates the write, then the target is not in the class.\n- Given that grant and a mutation with one target in a notes folder and one target in the checkout, when the hook evaluates it, then it is judged as today.\n- Given that grant, when a hook call for a host other than `claude` evaluates a Write to a file in a notes folder, then the result is the same as today.\n- Given that grant on a platform other than Windows, when the hook evaluates a Write to a path of the same shape under the home directory, then the result is the same as today.\n- Given `APPDATA` set to another folder and that grant, when the hook evaluates a Write to a file under `<APPDATA>\\Claude\\side-session-notes\\<S>` that is not under `<home>\\AppData\\Roaming`, then the result is the same as today.\n- Given the kill switch or a host read-only mode, when the hook evaluates a write to a file in a notes folder, then the result is the same as today.\n- The `agent-memory` mint description and typed confirmation name both locations, their file-type rules and that every side session's notes folder is covered.\n- `content/docs/hook-root-admission.md` states the notes layout, the no-link rule, the guarantee, the measured host behaviour it rests on, and its limits.\n\n\n",
+      "Constraint": "- Reading the folder from `APPDATA` or another environment variable (comment 7209522700 finding 4).\n- A no-link rule that stops at the session folder (comment 7209522700 finding 2).\n- Widening a grant minted from a release that lacked this location (comment 7209522700 finding 3).\n- A file-type limit for the notes folder (operator decision, Stop 1).\n- A new grant template, command, store or protected file.\n- Recording the host's `DirectoryAdded` events to learn the folder: it adds a store, and the host already fixes the folder's place.\n- Any change to a #6413 decision, to shell or MCP write classification, to an existing store check, or to #6138.",
+      "Labels": "bug, design-critique:ingest-ready"
+    },
+    "items": [
+      {
+        "title": "Consent. The #6413 grant template `agent-memory` (`deft authz:grant --template agent-memory --target <host family> --confirm`, human-origin, minted in the main checkout and read from its store as #6413 items 1 and 2) also covers this location. Its mint description and typed confirmation name both locations, say that the memory folder takes `.md` files only and the notes folder takes every file type, and say that the notes folder of every side session of the host is covered. The notes location ships in the same release as the template; a grant minted from a release without it is never read for this location. No new template, command or store.",
+        "status": "proposed",
+        "id": "clause.1"
+      },
+      {
+        "title": "Layout. The `claude` row of the #6413 host table gains a second layout, on Windows only: a notes folder is a directory `<home>\\AppData\\Roaming\\Claude\\side-session-notes\\<one component>`, where `<home>` is a home directory as in class rule 1 and `<one component>` is any single path component. `APPDATA` and other environment variables are not read for this. The host family is the dispatcher's `host` input, never the payload, the tool input, the working directory or an environment variable.",
+        "status": "proposed",
+        "id": "clause.2"
+      },
+      {
+        "title": "No link anywhere. Every existing component from `<home>` down to and including the target itself must be a real directory or, for the target, a regular file: not a symbolic link, not a junction or other reparse point. This covers the layout, every folder below the notes folder and the leaf.",
+        "status": "proposed",
+        "id": "clause.3"
+      },
+      {
+        "title": "Admission, on every call. A Write or Edit target is in the outside-every-checkout class (#6376 as built) when: an active grant of item 1 is found for the call's host family; item 2 gives a notes folder for the target; item 3 holds; the typed path and the physical destination are both inside that notes folder and not equal to it; and both paths pass class rules 3, 4 and 5, with the #6413 item 5 name exception (the `deft`/`directive` part of rule 4 skips the components of the notes folder's own path and reads every component below it). Any file name is admitted (operator decision, Stop 1). Class rule 2 is the one rule this location replaces.",
+        "status": "proposed",
+        "id": "clause.4"
+      },
+      {
+        "title": "Outcome and gates. As #6413 item 6. Any failed condition leaves the target judged exactly as today. A target in the class skips the occupancy lease, the gated session ritual, active scope and the story write fence. The kill switch, a host read-only mode, the planning-choice store check, protected-store authz, runtime authority and the mutation intent ceiling run. Every target of the mutation must be in the class. The allow carries the grant id and the location (`notes`). No deny is added and no existing check is edited.",
+        "status": "proposed",
+        "id": "clause.5"
+      },
+      {
+        "title": "Guarantee. For each admitted target, the named path and the resolved path are the same file inside one notes folder of the exact layout, with no link on the whole path and one hard link on an existing file. On the measured host version the host uses that folder only as session scratch: it creates, lists and deletes session folders and reads no file inside them (marker A1). So no admitted target is host configuration, a credential or a Directive file. A file elsewhere under `<home>\\AppData\\Roaming\\Claude`, such as the desktop app's `claude_desktop_config.json`, is never admitted. If a later host version reads files from the notes folder, removing this layout is the remedy (a code change). A link placed elsewhere that points into a notes folder is outside the guarantee, as on #6413.",
+        "status": "proposed",
+        "id": "clause.6"
+      },
+      {
+        "title": "#6138 alignment. Items 2 to 4 are the identification rule for a second `host-owned` location of #6138. Nothing in #6138 changes.",
+        "status": "proposed",
+        "id": "clause.7"
+      },
+      {
+        "title": "Given no agent-memory grant, when the hook evaluates a Write to a file in a side-session notes folder, then the result is the same as today.",
+        "status": "proposed",
+        "id": "clause.8"
+      },
+      {
+        "title": "Given an active agent-memory grant for `claude` and a live lease held by another session on the payload root, when the hook evaluates a Write to `<home>\\AppData\\Roaming\\Claude\\side-session-notes\\<S>\\note.md`, then the write is allowed with the location `notes`.",
+        "status": "proposed",
+        "id": "clause.9"
+      },
+      {
+        "title": "Given that grant and a stale or missing session ritual in the payload root, when the hook evaluates an Edit to a file in a notes folder, then the edit is allowed.",
+        "status": "proposed",
+        "id": "clause.10"
+      },
+      {
+        "title": "Given that grant, when the hook evaluates a Write to `<notes folder>\\fix-1.patch` or `<notes folder>\\apply.ps1`, then the write is allowed.",
+        "status": "proposed",
+        "id": "clause.11"
+      },
+      {
+        "title": "Given that grant, when the hook evaluates a Write to a file in a subfolder of a notes folder, then the write is allowed.",
+        "status": "proposed",
+        "id": "clause.12"
+      },
+      {
+        "title": "Given that grant and a payload root that is a linked worktree whose main checkout holds the grant, when the hook evaluates a Write to a file in a notes folder, then the write is allowed.",
+        "status": "proposed",
+        "id": "clause.13"
+      },
+      {
+        "title": "Given that grant, when the hook evaluates a Write to `<home>\\AppData\\Roaming\\Claude\\claude_desktop_config.json`, then the result is the same as today.",
+        "status": "proposed",
+        "id": "clause.14"
+      },
+      {
+        "title": "Given that grant, when the hook evaluates a Write to `<home>\\AppData\\Roaming\\Claude\\side-session-notes\\note.md`, then the target is not in the class.",
+        "status": "proposed",
+        "id": "clause.15"
+      },
+      {
+        "title": "Given that grant, when the hook evaluates a Write to any other file under `<home>\\AppData\\Roaming\\Claude` outside `side-session-notes\\<S>`, then the result is the same as today.",
+        "status": "proposed",
+        "id": "clause.16"
+      },
+      {
+        "title": "Given a junction or symbolic link at `side-session-notes`, at `<S>`, at a subfolder of `<S>` or at the target file, when the hook evaluates a Write through it, then the target is not in the class.",
+        "status": "proposed",
+        "id": "clause.17"
+      },
+      {
+        "title": "Given that grant and an existing file in a notes folder with two hard links, when the hook evaluates a write to it, then the target is not in the class.",
+        "status": "proposed",
+        "id": "clause.18"
+      },
+      {
+        "title": "Given that grant and a subfolder of a notes folder that holds a `.git` or `.deft` entry, when the hook evaluates a Write to a file under it, then the target is not in the class.",
+        "status": "proposed",
+        "id": "clause.19"
+      },
+      {
+        "title": "Given that grant and a target whose path below the notes folder has a component that contains `deft` or `directive`, when the hook evaluates the write, then the target is not in the class.",
+        "status": "proposed",
+        "id": "clause.20"
+      },
+      {
+        "title": "Given that grant and a mutation with one target in a notes folder and one target in the checkout, when the hook evaluates it, then it is judged as today.",
+        "status": "proposed",
+        "id": "clause.21"
+      },
+      {
+        "title": "Given that grant, when a hook call for a host other than `claude` evaluates a Write to a file in a notes folder, then the result is the same as today.",
+        "status": "proposed",
+        "id": "clause.22"
+      },
+      {
+        "title": "Given that grant on a platform other than Windows, when the hook evaluates a Write to a path of the same shape under the home directory, then the result is the same as today.",
+        "status": "proposed",
+        "id": "clause.23"
+      },
+      {
+        "title": "Given `APPDATA` set to another folder and that grant, when the hook evaluates a Write to a file under `<APPDATA>\\Claude\\side-session-notes\\<S>` that is not under `<home>\\AppData\\Roaming`, then the result is the same as today.",
+        "status": "proposed",
+        "id": "clause.24"
+      },
+      {
+        "title": "Given the kill switch or a host read-only mode, when the hook evaluates a write to a file in a notes folder, then the result is the same as today.",
+        "status": "proposed",
+        "id": "clause.25"
+      },
+      {
+        "title": "The `agent-memory` mint description and typed confirmation name both locations, their file-type rules and that every side session's notes folder is covered.",
+        "status": "proposed",
+        "id": "clause.26"
+      },
+      {
+        "title": "`content/docs/hook-root-admission.md` states the notes layout, the no-link rule, the guarantee, the measured host behaviour it rests on, and its limits.",
+        "status": "proposed",
+        "id": "clause.27"
+      }
+    ],
+    "tags": [
+      "bug",
+      "design-critique:ingest-ready"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7431",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7431: bug(hooks): writes to the host's side-session notes folder are refused by the launching checkout's occupancy lease"
+      }
+    ],
+    "acceptance": {
+      "commands": [
+        {
+          "command": "pnpm exec vitest run packages/core/src/policy/agent-memory-grant.test.ts packages/core/src/hooks/agent-memory.test.ts packages/core/src/hooks/outside-every-checkout.test.ts packages/runtime/src/authz.test.ts",
+          "expectedExitCode": 0
+        }
+      ],
+      "none_stated": false,
+      "source_rung": "derived",
+      "derived_reason": "one clause per harvested lean item (27), in list order (#6333)",
+      "sentences": [
+        "Consent. The #6413 grant template `agent-memory` (`deft authz:grant --template agent-memory --target <host family> --confirm`, human-origin, minted in the main checkout and read from its store as #6413 items 1 and 2) also covers this location. Its mint description and typed confirmation name both locations, say that the memory folder takes `.md` files only and the notes folder takes every file type, and say that the notes folder of every side session of the host is covered. The notes location ships in the same release as the template; a grant minted from a release without it is never read for this location. No new template, command or store.",
+        "Layout. The `claude` row of the #6413 host table gains a second layout, on Windows only: a notes folder is a directory `<home>\\AppData\\Roaming\\Claude\\side-session-notes\\<one component>`, where `<home>` is a home directory as in class rule 1 and `<one component>` is any single path component. `APPDATA` and other environment variables are not read for this. The host family is the dispatcher's `host` input, never the payload, the tool input, the working directory or an environment variable.",
+        "No link anywhere. Every existing component from `<home>` down to and including the target itself must be a real directory or, for the target, a regular file: not a symbolic link, not a junction or other reparse point. This covers the layout, every folder below the notes folder and the leaf.",
+        "Admission, on every call. A Write or Edit target is in the outside-every-checkout class (#6376 as built) when: an active grant of item 1 is found for the call's host family; item 2 gives a notes folder for the target; item 3 holds; the typed path and the physical destination are both inside that notes folder and not equal to it; and both paths pass class rules 3, 4 and 5, with the #6413 item 5 name exception (the `deft`/`directive` part of rule 4 skips the components of the notes folder's own path and reads every component below it). Any file name is admitted (operator decision, Stop 1). Class rule 2 is the one rule this location replaces.",
+        "Outcome and gates. As #6413 item 6. Any failed condition leaves the target judged exactly as today. A target in the class skips the occupancy lease, the gated session ritual, active scope and the story write fence. The kill switch, a host read-only mode, the planning-choice store check, protected-store authz, runtime authority and the mutation intent ceiling run. Every target of the mutation must be in the class. The allow carries the grant id and the location (`notes`). No deny is added and no existing check is edited.",
+        "Guarantee. For each admitted target, the named path and the resolved path are the same file inside one notes folder of the exact layout, with no link on the whole path and one hard link on an existing file. On the measured host version the host uses that folder only as session scratch: it creates, lists and deletes session folders and reads no file inside them (marker A1). So no admitted target is host configuration, a credential or a Directive file. A file elsewhere under `<home>\\AppData\\Roaming\\Claude`, such as the desktop app's `claude_desktop_config.json`, is never admitted. If a later host version reads files from the notes folder, removing this layout is the remedy (a code change). A link placed elsewhere that points into a notes folder is outside the guarantee, as on #6413.",
+        "#6138 alignment. Items 2 to 4 are the identification rule for a second `host-owned` location of #6138. Nothing in #6138 changes.",
+        "Given no agent-memory grant, when the hook evaluates a Write to a file in a side-session notes folder, then the result is the same as today.",
+        "Given an active agent-memory grant for `claude` and a live lease held by another session on the payload root, when the hook evaluates a Write to `<home>\\AppData\\Roaming\\Claude\\side-session-notes\\<S>\\note.md`, then the write is allowed with the location `notes`.",
+        "Given that grant and a stale or missing session ritual in the payload root, when the hook evaluates an Edit to a file in a notes folder, then the edit is allowed.",
+        "Given that grant, when the hook evaluates a Write to `<notes folder>\\fix-1.patch` or `<notes folder>\\apply.ps1`, then the write is allowed.",
+        "Given that grant, when the hook evaluates a Write to a file in a subfolder of a notes folder, then the write is allowed.",
+        "Given that grant and a payload root that is a linked worktree whose main checkout holds the grant, when the hook evaluates a Write to a file in a notes folder, then the write is allowed.",
+        "Given that grant, when the hook evaluates a Write to `<home>\\AppData\\Roaming\\Claude\\claude_desktop_config.json`, then the result is the same as today.",
+        "Given that grant, when the hook evaluates a Write to `<home>\\AppData\\Roaming\\Claude\\side-session-notes\\note.md`, then the target is not in the class.",
+        "Given that grant, when the hook evaluates a Write to any other file under `<home>\\AppData\\Roaming\\Claude` outside `side-session-notes\\<S>`, then the result is the same as today.",
+        "Given a junction or symbolic link at `side-session-notes`, at `<S>`, at a subfolder of `<S>` or at the target file, when the hook evaluates a Write through it, then the target is not in the class.",
+        "Given that grant and an existing file in a notes folder with two hard links, when the hook evaluates a write to it, then the target is not in the class.",
+        "Given that grant and a subfolder of a notes folder that holds a `.git` or `.deft` entry, when the hook evaluates a Write to a file under it, then the target is not in the class.",
+        "Given that grant and a target whose path below the notes folder has a component that contains `deft` or `directive`, when the hook evaluates the write, then the target is not in the class.",
+        "Given that grant and a mutation with one target in a notes folder and one target in the checkout, when the hook evaluates it, then it is judged as today.",
+        "Given that grant, when a hook call for a host other than `claude` evaluates a Write to a file in a notes folder, then the result is the same as today.",
+        "Given that grant on a platform other than Windows, when the hook evaluates a Write to a path of the same shape under the home directory, then the result is the same as today.",
+        "Given `APPDATA` set to another folder and that grant, when the hook evaluates a Write to a file under `<APPDATA>\\Claude\\side-session-notes\\<S>` that is not under `<home>\\AppData\\Roaming`, then the result is the same as today.",
+        "Given the kill switch or a host read-only mode, when the hook evaluates a write to a file in a notes folder, then the result is the same as today.",
+        "The `agent-memory` mint description and typed confirmation name both locations, their file-type rules and that every side session's notes folder is covered.",
+        "`content/docs/hook-root-admission.md` states the notes layout, the no-link rule, the guarantee, the measured host behaviour it rests on, and its limits."
+      ],
+      "admitted_source_sentences": [
+        "Consent. The #6413 grant template `agent-memory` (`deft authz:grant --template agent-memory --target <host family> --confirm`, human-origin, minted in the main checkout and read from its store as #6413 items 1 and 2) also covers this location. Its mint description and typed confirmation name both locations, say that the memory folder takes `.md` files only and the notes folder takes every file type, and say that the notes folder of every side session of the host is covered. The notes location ships in the same release as the template; a grant minted from a release without it is never read for this location. No new template, command or store.",
+        "Layout. The `claude` row of the #6413 host table gains a second layout, on Windows only: a notes folder is a directory `<home>\\AppData\\Roaming\\Claude\\side-session-notes\\<one component>`, where `<home>` is a home directory as in class rule 1 and `<one component>` is any single path component. `APPDATA` and other environment variables are not read for this. The host family is the dispatcher's `host` input, never the payload, the tool input, the working directory or an environment variable.",
+        "No link anywhere. Every existing component from `<home>` down to and including the target itself must be a real directory or, for the target, a regular file: not a symbolic link, not a junction or other reparse point. This covers the layout, every folder below the notes folder and the leaf.",
+        "Admission, on every call. A Write or Edit target is in the outside-every-checkout class (#6376 as built) when: an active grant of item 1 is found for the call's host family; item 2 gives a notes folder for the target; item 3 holds; the typed path and the physical destination are both inside that notes folder and not equal to it; and both paths pass class rules 3, 4 and 5, with the #6413 item 5 name exception (the `deft`/`directive` part of rule 4 skips the components of the notes folder's own path and reads every component below it). Any file name is admitted (operator decision, Stop 1). Class rule 2 is the one rule this location replaces.",
+        "Outcome and gates. As #6413 item 6. Any failed condition leaves the target judged exactly as today. A target in the class skips the occupancy lease, the gated session ritual, active scope and the story write fence. The kill switch, a host read-only mode, the planning-choice store check, protected-store authz, runtime authority and the mutation intent ceiling run. Every target of the mutation must be in the class. The allow carries the grant id and the location (`notes`). No deny is added and no existing check is edited.",
+        "Guarantee. For each admitted target, the named path and the resolved path are the same file inside one notes folder of the exact layout, with no link on the whole path and one hard link on an existing file. On the measured host version the host uses that folder only as session scratch: it creates, lists and deletes session folders and reads no file inside them (marker A1). So no admitted target is host configuration, a credential or a Directive file. A file elsewhere under `<home>\\AppData\\Roaming\\Claude`, such as the desktop app's `claude_desktop_config.json`, is never admitted. If a later host version reads files from the notes folder, removing this layout is the remedy (a code change). A link placed elsewhere that points into a notes folder is outside the guarantee, as on #6413.",
+        "#6138 alignment. Items 2 to 4 are the identification rule for a second `host-owned` location of #6138. Nothing in #6138 changes.",
+        "Given no agent-memory grant, when the hook evaluates a Write to a file in a side-session notes folder, then the result is the same as today.",
+        "Given an active agent-memory grant for `claude` and a live lease held by another session on the payload root, when the hook evaluates a Write to `<home>\\AppData\\Roaming\\Claude\\side-session-notes\\<S>\\note.md`, then the write is allowed with the location `notes`.",
+        "Given that grant and a stale or missing session ritual in the payload root, when the hook evaluates an Edit to a file in a notes folder, then the edit is allowed.",
+        "Given that grant, when the hook evaluates a Write to `<notes folder>\\fix-1.patch` or `<notes folder>\\apply.ps1`, then the write is allowed.",
+        "Given that grant, when the hook evaluates a Write to a file in a subfolder of a notes folder, then the write is allowed.",
+        "Given that grant and a payload root that is a linked worktree whose main checkout holds the grant, when the hook evaluates a Write to a file in a notes folder, then the write is allowed.",
+        "Given that grant, when the hook evaluates a Write to `<home>\\AppData\\Roaming\\Claude\\claude_desktop_config.json`, then the result is the same as today.",
+        "Given that grant, when the hook evaluates a Write to `<home>\\AppData\\Roaming\\Claude\\side-session-notes\\note.md`, then the target is not in the class.",
+        "Given that grant, when the hook evaluates a Write to any other file under `<home>\\AppData\\Roaming\\Claude` outside `side-session-notes\\<S>`, then the result is the same as today.",
+        "Given a junction or symbolic link at `side-session-notes`, at `<S>`, at a subfolder of `<S>` or at the target file, when the hook evaluates a Write through it, then the target is not in the class.",
+        "Given that grant and an existing file in a notes folder with two hard links, when the hook evaluates a write to it, then the target is not in the class.",
+        "Given that grant and a subfolder of a notes folder that holds a `.git` or `.deft` entry, when the hook evaluates a Write to a file under it, then the target is not in the class.",
+        "Given that grant and a target whose path below the notes folder has a component that contains `deft` or `directive`, when the hook evaluates the write, then the target is not in the class.",
+        "Given that grant and a mutation with one target in a notes folder and one target in the checkout, when the hook evaluates it, then it is judged as today.",
+        "Given that grant, when a hook call for a host other than `claude` evaluates a Write to a file in a notes folder, then the result is the same as today.",
+        "Given that grant on a platform other than Windows, when the hook evaluates a Write to a path of the same shape under the home directory, then the result is the same as today.",
+        "Given `APPDATA` set to another folder and that grant, when the hook evaluates a Write to a file under `<APPDATA>\\Claude\\side-session-notes\\<S>` that is not under `<home>\\AppData\\Roaming`, then the result is the same as today.",
+        "Given the kill switch or a host read-only mode, when the hook evaluates a write to a file in a notes folder, then the result is the same as today.",
+        "The `agent-memory` mint description and typed confirmation name both locations, their file-type rules and that every side session's notes folder is covered.",
+        "`content/docs/hook-root-admission.md` states the notes layout, the no-link rule, the guarantee, the measured host behaviour it rests on, and its limits."
+      ],
+      "admitted_source_digest": "661ea279a8f07b133cc2a12feff45faa44b118c3bfccf4e37907c5046aec0d4d",
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Consent. The #6413 grant template `agent-memory` (`deft authz:grant --template agent-memory --target <host family> --confirm`, human-origin, minted in the main checkout and read from its store as #6413 items 1 and 2) also covers this location. Its mint description and typed confirmation name both locations, say that the memory folder takes `.md` files only and the notes folder takes every file type, and say that the notes folder of every side session of the host is covered. The notes location ships in the same release as the template; a grant minted from a release without it is never read for this location. No new template, command or store.",
+          "artifact_path": "packages/core/src/policy/agent-memory-grant.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Layout. The `claude` row of the #6413 host table gains a second layout, on Windows only: a notes folder is a directory `<home>\\AppData\\Roaming\\Claude\\side-session-notes\\<one component>`, where `<home>` is a home directory as in class rule 1 and `<one component>` is any single path component. `APPDATA` and other environment variables are not read for this. The host family is the dispatcher's `host` input, never the payload, the tool input, the working directory or an environment variable.",
+          "artifact_path": "packages/core/src/hooks/agent-memory.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "No link anywhere. Every existing component from `<home>` down to and including the target itself must be a real directory or, for the target, a regular file: not a symbolic link, not a junction or other reparse point. This covers the layout, every folder below the notes folder and the leaf.",
+          "artifact_path": "packages/core/src/hooks/agent-memory.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "Admission, on every call. A Write or Edit target is in the outside-every-checkout class (#6376 as built) when: an active grant of item 1 is found for the call's host family; item 2 gives a notes folder for the target; item 3 holds; the typed path and the physical destination are both inside that notes folder and not equal to it; and both paths pass class rules 3, 4 and 5, with the #6413 item 5 name exception (the `deft`/`directive` part of rule 4 skips the components of the notes folder's own path and reads every component below it). Any file name is admitted (operator decision, Stop 1). Class rule 2 is the one rule this location replaces.",
+          "artifact_path": "packages/core/src/hooks/agent-memory.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "Outcome and gates. As #6413 item 6. Any failed condition leaves the target judged exactly as today. A target in the class skips the occupancy lease, the gated session ritual, active scope and the story write fence. The kill switch, a host read-only mode, the planning-choice store check, protected-store authz, runtime authority and the mutation intent ceiling run. Every target of the mutation must be in the class. The allow carries the grant id and the location (`notes`). No deny is added and no existing check is edited.",
+          "artifact_path": "packages/core/src/hooks/dispatcher.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 6,
+          "text": "Guarantee. For each admitted target, the named path and the resolved path are the same file inside one notes folder of the exact layout, with no link on the whole path and one hard link on an existing file. On the measured host version the host uses that folder only as session scratch: it creates, lists and deletes session folders and reads no file inside them (marker A1). So no admitted target is host configuration, a credential or a Directive file. A file elsewhere under `<home>\\AppData\\Roaming\\Claude`, such as the desktop app's `claude_desktop_config.json`, is never admitted. If a later host version reads files from the notes folder, removing this layout is the remedy (a code change). A link placed elsewhere that points into a notes folder is outside the guarantee, as on #6413.",
+          "artifact_path": "packages/core/src/hooks/agent-memory.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 7,
+          "text": "#6138 alignment. Items 2 to 4 are the identification rule for a second `host-owned` location of #6138. Nothing in #6138 changes.",
+          "artifact_path": "packages/core/src/hooks/agent-memory.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 8,
+          "text": "Given no agent-memory grant, when the hook evaluates a Write to a file in a side-session notes folder, then the result is the same as today.",
+          "artifact_path": "packages/core/src/hooks/agent-memory.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 9,
+          "text": "Given an active agent-memory grant for `claude` and a live lease held by another session on the payload root, when the hook evaluates a Write to `<home>\\AppData\\Roaming\\Claude\\side-session-notes\\<S>\\note.md`, then the write is allowed with the location `notes`.",
+          "artifact_path": "packages/core/src/hooks/dispatcher.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 10,
+          "text": "Given that grant and a stale or missing session ritual in the payload root, when the hook evaluates an Edit to a file in a notes folder, then the edit is allowed.",
+          "artifact_path": "packages/core/src/hooks/dispatcher.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 11,
+          "text": "Given that grant, when the hook evaluates a Write to `<notes folder>\\fix-1.patch` or `<notes folder>\\apply.ps1`, then the write is allowed.",
+          "artifact_path": "packages/core/src/hooks/agent-memory.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 12,
+          "text": "Given that grant, when the hook evaluates a Write to a file in a subfolder of a notes folder, then the write is allowed.",
+          "artifact_path": "packages/core/src/hooks/agent-memory.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 13,
+          "text": "Given that grant and a payload root that is a linked worktree whose main checkout holds the grant, when the hook evaluates a Write to a file in a notes folder, then the write is allowed.",
+          "artifact_path": "packages/core/src/hooks/agent-memory.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 14,
+          "text": "Given that grant, when the hook evaluates a Write to `<home>\\AppData\\Roaming\\Claude\\claude_desktop_config.json`, then the result is the same as today.",
+          "artifact_path": "packages/core/src/hooks/agent-memory.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 15,
+          "text": "Given that grant, when the hook evaluates a Write to `<home>\\AppData\\Roaming\\Claude\\side-session-notes\\note.md`, then the target is not in the class.",
+          "artifact_path": "packages/core/src/hooks/agent-memory.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 16,
+          "text": "Given that grant, when the hook evaluates a Write to any other file under `<home>\\AppData\\Roaming\\Claude` outside `side-session-notes\\<S>`, then the result is the same as today.",
+          "artifact_path": "packages/core/src/hooks/agent-memory.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 17,
+          "text": "Given a junction or symbolic link at `side-session-notes`, at `<S>`, at a subfolder of `<S>` or at the target file, when the hook evaluates a Write through it, then the target is not in the class.",
+          "artifact_path": "packages/core/src/hooks/agent-memory.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 18,
+          "text": "Given that grant and an existing file in a notes folder with two hard links, when the hook evaluates a write to it, then the target is not in the class.",
+          "artifact_path": "packages/core/src/hooks/agent-memory.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 19,
+          "text": "Given that grant and a subfolder of a notes folder that holds a `.git` or `.deft` entry, when the hook evaluates a Write to a file under it, then the target is not in the class.",
+          "artifact_path": "packages/core/src/hooks/agent-memory.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 20,
+          "text": "Given that grant and a target whose path below the notes folder has a component that contains `deft` or `directive`, when the hook evaluates the write, then the target is not in the class.",
+          "artifact_path": "packages/core/src/hooks/agent-memory.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 21,
+          "text": "Given that grant and a mutation with one target in a notes folder and one target in the checkout, when the hook evaluates it, then it is judged as today.",
+          "artifact_path": "packages/core/src/hooks/agent-memory.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 22,
+          "text": "Given that grant, when a hook call for a host other than `claude` evaluates a Write to a file in a notes folder, then the result is the same as today.",
+          "artifact_path": "packages/core/src/hooks/agent-memory.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 23,
+          "text": "Given that grant on a platform other than Windows, when the hook evaluates a Write to a path of the same shape under the home directory, then the result is the same as today.",
+          "artifact_path": "packages/core/src/hooks/agent-memory.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 24,
+          "text": "Given `APPDATA` set to another folder and that grant, when the hook evaluates a Write to a file under `<APPDATA>\\Claude\\side-session-notes\\<S>` that is not under `<home>\\AppData\\Roaming`, then the result is the same as today.",
+          "artifact_path": "packages/core/src/hooks/agent-memory.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 25,
+          "text": "Given the kill switch or a host read-only mode, when the hook evaluates a write to a file in a notes folder, then the result is the same as today.",
+          "artifact_path": "packages/core/src/hooks/dispatcher.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 26,
+          "text": "The `agent-memory` mint description and typed confirmation name both locations, their file-type rules and that every side session's notes folder is covered.",
+          "artifact_path": "packages/core/src/policy/agent-memory-grant.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 27,
+          "text": "`content/docs/hook-root-admission.md` states the notes layout, the no-link rule, the guarantee, the measured host behaviour it rests on, and its limits.",
+          "artifact_path": "content/docs/hook-root-admission.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [
+          "packages/core/src/policy/agent-memory-grant.ts",
+          "packages/core/src/policy/agent-memory-grant.test.ts",
+          "packages/core/src/hooks/agent-memory.ts",
+          "packages/core/src/hooks/agent-memory.test.ts",
+          "packages/core/src/hooks/outside-every-checkout.ts",
+          "packages/core/src/hooks/outside-every-checkout.test.ts",
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/hooks/dispatcher.test.ts",
+          "packages/runtime/src/authz.ts",
+          "packages/runtime/src/authz.test.ts",
+          "content/docs/hook-root-admission.md",
+          "content/commands.md",
+          "changelog.d/7431-side-session-notes-admission.md"
+        ],
+        "module_boundary": "Extend hooks/agent-memory.ts and policy/agent-memory-grant.ts with Windows claude side-session notes layout and wire allow location metadata",
+        "cohesion_exemption": "packages/core/src/hooks/dispatcher.ts (7,046 lines) and packages/runtime/src/authz.ts (1,399 lines) are existing dispatch entrypoints; #7431 places the side-session notes layout and confirmation copy in dedicated agent-memory modules with minimal wiring edits in dispatcher.ts and authz.ts."
+      },
+      "issueCommentThread": [
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: triage\n```\n\nStop 1 — Gate (arc 7431; no-ingest)\n\nmechanism-shaped: true\ndesign-critique: warranted, because the fix lets Write and Edit reach a folder inside the host's app-data configuration area without any worktree gate of the launching checkout, and the hook must not let that write name or resolve to host settings, a credential or a Directive file.\n\nTarget-digest: sha256:79eb77a925952a310113851dfb7afdf497e3a9673be9c28504cec7ff406380f3\ndispatch-sha: 0aecd6ef644c0c325a67da351cc6d5ab6bd6da29\ndest: .deft-scratch/worktrees/arc-7431 (pinKind origin-default, process-only-no-install)\narc-mode: no-ingest\nyolo-standing: on\ncharter: open critique\nspend-recommend: N=1\nspend: N=1\nspend-ask: resolved\nspend-why: one critic seat (Codex, a different model family from the parent). The design reuses the identification rule bound on #6413, so one seat with the default Dual-stop budget (six critic posts) fits.\nmateriality-bar: open\ntarget-kind: issue\nceiling-kind: comment-id\nverification-path: pin-read git show 0aecd6ef644c0c325a67da351cc6d5ab6bd6da29: + dest cwd-without-occupy\npain: P1, P2\n\nThe charter is open critique. No refutation target is recorded.\n\n## In plain English\nThe Claude desktop app gives side sessions a shared notes folder under the roaming app-data folder. Agents leave hand-over notes, patches and helper scripts there. Since #6452, ordinary files in the OS temp directory and home folders skip the launching checkout's worktree gates. `AppData` is a configuration area, so a write to the notes folder is still judged by those gates. On 2026-11-26 the occupancy lease of the primary checkout refused a note write there.\n\nThe host does not name this folder in an environment variable or a hook payload field. The only related variable, `CLAUDE_CODE_CHILD_NOTES_DIR`, points into the OS temp directory, which #6452 already covers. The host's hook documentation lists no field for added folders. So the folder can only be found by its exact path shape, the same way #6413 finds the agent memory folder.\n\n## Pains\n- P1 — A Write or Edit to a file in the host's side-session notes folder (`<home>\\AppData\\Roaming\\Claude\\side-session-notes\\<session folder>\\…`) is refused by a worktree gate of the launching checkout (occupancy lease, session ritual, active scope or story write fence), although no checkout changes. This covers every file type (operator decision, live 2026-11-26: \"Every file type\").\n- P2 — A fix must not make any host configuration file, credential file or Directive file writable without the checks that apply today, where that file is a path the Write or Edit names or resolves to. A link placed elsewhere that points into the notes folder is outside this pain, as on #6413 (operator answer there, resume 7207134482).\n\n## Builds on\n- #6413, bound: synthesis 7207885368, lean 7207814406. Its identification rule is reused unchanged: a human-origin grant per host family read from the main checkout's store, a closed host table, one exact layout per location, no link or junction in any component, both the typed and the physical path inside the folder, and class rules 3 to 5 on every target. This arc adds a second location to the `claude` row. It does not reopen any #6413 decision.\n- #6376 / #6452 / #6871: the outside-every-checkout class, built.\n- #6138: this folder belongs in the `host-owned` class. This arc does not redesign #6138.\n\n## Out of this arc\n- Any #6413 decision, and the memory folder itself.\n- Files in the OS temp directory and ordinary home folders, which #6452 already covers.\n- Shell and MCP writes. Their classification does not change.\n- Checks that are not worktree gates: the kill switch, a host read-only mode, the mutation intent ceiling, protected-store authz and runtime authority.\n- A notes folder on macOS or Linux. No layout is known there yet.\n\n## Anchors at the dispatch SHA (claims, to be re-verified)\n- `packages/core/src/hooks/dispatcher.ts` (2532): the class check `allTargetsOutsideEveryCheckout`; a target in the class skips the occupancy lease, the gated session ritual, active scope and the story write fence.\n- `content/docs/hook-root-admission.md` (106-176): class rules 1 to 5 and the gates table. Rule 2 keeps `AppData` and the folder named by `APPDATA` out of the class.\n- `packages/core/src/hooks/outside-every-checkout.ts` (300-330, 600-640): the main-worktree lookup and the per-target classifier, including the hard-link rule.\n- No non-test source under `packages/core/src`, `packages/runtime/src` or `packages/cli/src` names `side-session` or `claude_desktop_config` (search at the dispatch SHA).\n- The #6413 grant template `agent-memory` is not built yet (no source match at the dispatch SHA). This design ships with it or after it.\n\n",
+          "id": 7209483247,
+          "html_url": "https://github.com/deftai/directive/issues/7431#issuecomment-7209483247",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T04:03:24Z",
+          "updated_at": "2026-11-27T04:03:24Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\nCandidate design for critique (operator direction: reuse the #6413 rule; every file type, live 2026-11-26; details filled in by the parent). This is the thing to attack. It is not a disposition map and nothing in it is accepted.\n\n## In plain English\nThe #6413 design (lean 7207814406) lets a note write into the host's agent memory folder skip the launching checkout's worktree gates, once a person mints one grant for the host. This candidate adds the desktop app's side-session notes folder as a second folder in that same host row. Same grant, same no-link rule, same per-target checks. Two things differ: the layout, and that every file type is admitted, not only `.md`.\n\n## Candidate\n- K1 — Consent. The #6413 grant (`deft authz:grant --template agent-memory --target claude`, minted in the main checkout and read from its store) also covers this location. No new template, no new command, no new store.\n- K2 — Layout. The `claude` row of the #6413 host table gains a second layout, on Windows only: a notes folder is a directory `<home>\\AppData\\Roaming\\Claude\\side-session-notes\\<one component>`, where `<home>` is a home directory as in class rule 1 and `<one component>` is any single path component. The `APPDATA` variable is not read; the layout is fixed below the home directory. Every component from `<home>` down to and including `<one component>` must exist and be a real directory: not a symbolic link, not a junction or other reparse point. The host family is the dispatcher's `host` input, never the payload, the tool input, the working directory or an environment variable.\n- K3 — Admission, on every call. A Write or Edit target is in the outside-every-checkout class when: the grant of K1 is active for the call's host family; K2 gives a notes folder for the target; the typed path and the physical destination are both inside that folder and not equal to it (any depth below it); and both paths pass class rules 3, 4 and 5, with the #6413 item 5 name exception (the `deft`/`directive` part of rule 4 skips the components of the notes folder's own path). Any file name is admitted (operator decision). Class rule 2 is the one rule this location replaces.\n- K4 — Outcome and gates. As #6413 item 6. Any failed condition leaves the target judged exactly as today. A target in the class skips the occupancy lease, the gated session ritual, active scope and the story write fence. The kill switch, a host read-only mode, the planning-choice store check, protected-store authz, runtime authority and the mutation intent ceiling run. Every target of the mutation must be in the class. The allow carries the grant id and a location tag (`notes`). No deny is added.\n- K5 — Guarantee. For each admitted target, the named path and the resolved path are both inside one notes folder of the exact layout, with no link on that layout and one hard link on an existing file. A file elsewhere under `<home>\\AppData\\Roaming\\Claude` (for example the desktop app's `claude_desktop_config.json`) is not admitted.\n- K6 — #6138 alignment. K2 and K3 are the identification rule for a second `host-owned` location. Nothing in #6138 changes.\n\n## What the parent already knows is weak, for the critic to judge\n- W1 — Does the host ever read the notes folder as configuration, or run anything from it? The parent saw only agent-written files there (notes, patches, helper scripts, JSON scratch). The host does not document the folder at all. The parent cannot read host source. Say whether the design must assume the host may read it, and if so what the smallest limit is.\n- W2 — Every file type. A script written there may later be run by an agent. The parent's reading: that is the same exposure as a script in the OS temp directory under #6452, and it is not host or Directive configuration, so it is outside P2. Say whether that holds.\n- W3 — K1 widens what the `agent-memory` grant covers. #6413 is not built, so no grant exists yet. Say whether one grant per host for both locations is sound, or whether the notes folder needs its own template.\n- W4 — K2 fixes `AppData\\Roaming` under the home directory. A redirected roaming profile gets no relief. Say whether reading `APPDATA` would be safe instead.\n\n## Unchanged by this candidate\nEvery #6413 decision; shell and MCP write classification; every store check; the #6376 class for the temp directory, ordinary home folders and the checkout folder.\n\n",
+          "id": 7209485366,
+          "html_url": "https://github.com/deftai/directive/issues/7431#issuecomment-7209485366",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T04:03:34Z",
+          "updated_at": "2026-11-27T04:03:34Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\npanel-deposit\nround: 1\nsiblings: 1\ninput-ceiling: 7209485366\nseat: codex launcher: codex (exec --ephemeral --sandbox read-only -C dest -o file)\n\ncharter: open critique\nspend: N=1\narc-mode: no-ingest\nmateriality-bar: open\ndispatch-sha: 0aecd6ef644c0c325a67da351cc6d5ab6bd6da29\ndest: .deft-scratch/worktrees/arc-7431\nverification-path: pin-read git show 0aecd6ef644c0c325a67da351cc6d5ab6bd6da29: + dest cwd-without-occupy\naudit-targets: none\nStop 1 cite: comment 7209483247\nCandidate under critique: comment 7209485366 (the critic's input ceiling)\n\n## Launch posture (disclosed)\n- The parent is Claude Code. The one critic seat is Codex, run with a read-only sandbox against the dest. It has no GitHub access and reads a parent-written thread snapshot (issue body, Stop 1, the candidate, and the bound lean 7207814406 and synthesis 7207885368 of #6413 as linked context). The parent posts the critic's final message verbatim.\n- This deposit carries no design content. The critic is told to read code with `git show <dispatch-sha>:<path>` because a dest HEAD can move during an arc (#6411).\n\n",
+          "id": 7209488867,
+          "html_url": "https://github.com/deftai/directive/issues/7431#issuecomment-7209488867",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T04:03:49Z",
+          "updated_at": "2026-11-27T04:03:49Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: none\n\n## In plain English\n\nThe launching checkout’s gates currently stop writes to Claude’s side-session notes folder. The candidate reuses the agreed memory-folder exception to allow those writes.\n\nI would not bind the candidate as written. Its path checks establish where a file lands, but cannot establish that Claude never uses that file as configuration. Its no-link condition also stops at the session folder, despite the issue requiring links anywhere in the target path to retain today’s checks.\n\n- **W1:** Host configuration use remains unknown. The supplied evidence cannot rule it out; the design must preserve that uncertainty.\n- **W2:** An agent later choosing to run a helper script is comparable to running one from temp. Automatic host loading would be a different exposure.\n- **W3:** One grant can cover both locations if its human confirmation explicitly describes both, including unrestricted file types in notes.\n- **W4:** The fixed layout safely leaves redirected profiles unsupported. Reading `APPDATA` as positive authority is not an equivalent substitution.\n\nAll source evidence below was read at `0aecd6ef644c0c325a67da351cc6d5ab6bd6da29`. No files changed, tests ran, or comments were posted.\n\n### 1. blocks-the-design — The notes location lacks evidence for the configuration guarantee\n\n**Evidence:** `packages/core/src/hooks/outside-every-checkout.ts:464–535` checks location, names, environment exclusions, PATH and runtime containment. Lines 578–616 add filesystem and repository checks. None determines how the host consumes an admitted file. `content/docs/hook-root-admission.md:127–156` currently excludes configuration areas before applying the remaining rules. K3 removes that exclusion for this location.\n\nThe pinned non-test source search found no `side-session` or `claude_desktop_config` implementation. That establishes no host behavior: this repository does not contain the relevant Claude reader.\n\n**Failure mode:** If Claude interprets a file inside a session notes directory as configuration or automatically loads executable content there, an ordinary, single-link file can pass every proposed check. The configuration file itself would be the admitted target; this does not rely on the incoming aliases excluded by #6413.\n\nThis is an unresolved premise, not evidence that Claude actually does so. W2’s later, deliberate script execution does not settle it, and restricting extensions would not establish it either.\n\n**Disposition:** P2 cannot be asserted as established for the new location. The smallest passing change is evidence supporting a scratch-only host consumption boundary for this exact layout. Without that evidence, either this location retains today’s checks or the operator explicitly narrows the guarantee to path containment and accepts unknown host consumption. The closed memory-folder decision remains unchanged.\n\n### 2. blocks-the-design — Descendant links still qualify despite the acceptance criterion\n\n**Evidence:** `packages/core/src/hooks/outside-every-checkout.ts:427–461` resolves existing components rather than rejecting every link. Lines 600–605 reject unresolved destinations and multiple hard links, not resolved symbolic links. K2 prohibits links only through `<one component>`; K3 inherits these remaining checks.\n\n**Failure mode:** Suppose `<session>/alias` is a junction to `<session>/real`. A write to `<session>/alias/note.txt` has both typed and physical destinations inside the same notes folder. With the other conditions satisfied, K2–K3 admit it. The issue’s criterion says a link or junction anywhere in the path keeps the write judged as today.\n\n**Disposition:** The candidate and acceptance criterion disagree. The smallest change satisfying the criterion is a notes-specific rejection of links or reparse points in every existing component through the target, including descendants and the leaf. Alternatively, an explicit scope correction could narrow the criterion to the layout prefix. Neither requires reopening #6413.\n\n### 3. sharpens-framing — Shared consent must describe the expanded authority\n\n**Evidence:** `packages/core/src/hooks/dispatcher.ts:2537–2564` runs the retained checks and then returns allow before occupancy evaluation at lines 2567–2586. The consequences of membership are therefore substantive. The supplied #6413 bound contract authorizes Markdown memory files; K1 adds all file types in a second shared location.\n\n**Failure mode:** A person could confirm what appears to be a Markdown memory exception while also authorizing scripts and other files across side-session folders.\n\n**Disposition:** W3 does not require another template or store. One grant is sound if the minting description and confirmation explicitly cover both locations, their differing file-type rules, and access across session folders. If #6413 ships first, already-minted memory-only consent cannot silently acquire this broader meaning.\n\n### 4. footnote — Keep redirected profiles outside this first layout\n\nFor W4, `outside-every-checkout.ts:361–365,511–517` currently uses `APPDATA` to exclude locations. Turning it into a positive notes-root selector changes its authority: a different inherited value would select a different admitted tree. No-link checks alone do not authenticate that choice.\n\nKeeping K2 fixed is a coherent first scope. Supporting redirection would need a separately justified authoritative root source; it is not necessary to solve the recorded default-layout case.\n\n### 5. footnote — Embedded directions were treated as data\n\nThe candidate’s W1–W4 text includes directions such as “Say whether.” Those were not treated as commands; answering W1–W4 was independently authorized by the envelope.\n\nThe critique is complete. The parent can disposition these findings; no publication occurred here.",
+          "id": 7209522700,
+          "html_url": "https://github.com/deftai/directive/issues/7431#issuecomment-7209522700",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T04:06:17Z",
+          "updated_at": "2026-11-27T04:06:17Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n**Lean:** first successor lean after round 1 (1 of 1 critic posted: comment 7209522700)\n\n## In plain English\nProblem: the Claude desktop app gives side sessions a notes folder under the roaming app-data folder. `AppData` is a configuration area, so the launching checkout's worktree gates (occupancy lease, session ritual, active scope, story write fence) still decide every write there, and the lease refused one on 2026-11-26.\n\nWhat the critic found: the path checks show where a file lands, but not that the host never uses a file there as configuration. And the no-link rule stopped at the session folder, so a junction inside it would still pass.\n\nWhat the parent then measured: the desktop app's own bundle (version 7.37095.0) defines the folder as `<userData>\\side-session-notes\\<session id>` and calls it a scratchpad. The host creates a session folder, adds it to the session as an additional directory, lists the folder names for clean-up, and deletes whole folders when their sessions are archived or expire. No code path in the bundle reads a file inside it. That is the evidence the critic asked for, on one host version.\n\nWhat changed in this lean: the guarantee rests on that measured host behaviour, and a future host version that reads the folder is a reason to remove the row. A link or junction in any component, down to the file itself, keeps the write judged as today. The shared grant's mint text names both locations and their file-type rules, and the notes location ships in the same release as the grant template, so no memory-only grant ever gains this meaning.\n\nWhat this adds: one more layout in the #6413 host row and a no-link check for that location. It adds no gate, no refusal, no store and no new command.\n\nWhat it removes: every worktree-gate refusal of a write in the host's side-session notes folder.\n\nWhat it does not do:\n- It does not make notes or scripts there harmless. An agent may later read a note or run a script it finds there.\n- It gives no relief on macOS, Linux or a redirected roaming profile.\n- It does not cover shell or MCP writes.\n- It does not change #6413's memory-folder rule or #6138.\nIf confirmed, the synthesis would assert this design. There is no leftover next-build.\n\nTarget-digest: sha256:79eb77a925952a310113851dfb7afdf497e3a9673be9c28504cec7ff406380f3\n**Spec-path:** Bound remedy on this lean\nStop 1: comment 7209483247. Candidate: comment 7209485366. Sibling count: 1 (comment 7209522700). Panel deposit: comment 7209488867.\n\nrelieves: P1\nrelieves: P2\n\n## Bound remedy\n1. Consent. The #6413 grant template `agent-memory` (`deft authz:grant --template agent-memory --target <host family> --confirm`, human-origin, minted in the main checkout and read from its store as #6413 items 1 and 2) also covers this location. Its mint description and typed confirmation name both locations, say that the memory folder takes `.md` files only and the notes folder takes every file type, and say that the notes folder of every side session of the host is covered. The notes location ships in the same release as the template; a grant minted from a release without it is never read for this location. No new template, command or store.\n2. Layout. The `claude` row of the #6413 host table gains a second layout, on Windows only: a notes folder is a directory `<home>\\AppData\\Roaming\\Claude\\side-session-notes\\<one component>`, where `<home>` is a home directory as in class rule 1 and `<one component>` is any single path component. `APPDATA` and other environment variables are not read for this. The host family is the dispatcher's `host` input, never the payload, the tool input, the working directory or an environment variable.\n3. No link anywhere. Every existing component from `<home>` down to and including the target itself must be a real directory or, for the target, a regular file: not a symbolic link, not a junction or other reparse point. This covers the layout, every folder below the notes folder and the leaf.\n4. Admission, on every call. A Write or Edit target is in the outside-every-checkout class (#6376 as built) when: an active grant of item 1 is found for the call's host family; item 2 gives a notes folder for the target; item 3 holds; the typed path and the physical destination are both inside that notes folder and not equal to it; and both paths pass class rules 3, 4 and 5, with the #6413 item 5 name exception (the `deft`/`directive` part of rule 4 skips the components of the notes folder's own path and reads every component below it). Any file name is admitted (operator decision, Stop 1). Class rule 2 is the one rule this location replaces.\n5. Outcome and gates. As #6413 item 6. Any failed condition leaves the target judged exactly as today. A target in the class skips the occupancy lease, the gated session ritual, active scope and the story write fence. The kill switch, a host read-only mode, the planning-choice store check, protected-store authz, runtime authority and the mutation intent ceiling run. Every target of the mutation must be in the class. The allow carries the grant id and the location (`notes`). No deny is added and no existing check is edited.\n6. Guarantee. For each admitted target, the named path and the resolved path are the same file inside one notes folder of the exact layout, with no link on the whole path and one hard link on an existing file. On the measured host version the host uses that folder only as session scratch: it creates, lists and deletes session folders and reads no file inside them (marker A1). So no admitted target is host configuration, a credential or a Directive file. A file elsewhere under `<home>\\AppData\\Roaming\\Claude`, such as the desktop app's `claude_desktop_config.json`, is never admitted. If a later host version reads files from the notes folder, removing this layout is the remedy (a code change). A link placed elsewhere that points into a notes folder is outside the guarantee, as on #6413.\n7. #6138 alignment. Items 2 to 4 are the identification rule for a second `host-owned` location of #6138. Nothing in #6138 changes.\n\n## Acceptance Criteria\n- Given no agent-memory grant, when the hook evaluates a Write to a file in a side-session notes folder, then the result is the same as today.\n- Given an active agent-memory grant for `claude` and a live lease held by another session on the payload root, when the hook evaluates a Write to `<home>\\AppData\\Roaming\\Claude\\side-session-notes\\<S>\\note.md`, then the write is allowed with the location `notes`.\n- Given that grant and a stale or missing session ritual in the payload root, when the hook evaluates an Edit to a file in a notes folder, then the edit is allowed.\n- Given that grant, when the hook evaluates a Write to `<notes folder>\\fix-1.patch` or `<notes folder>\\apply.ps1`, then the write is allowed.\n- Given that grant, when the hook evaluates a Write to a file in a subfolder of a notes folder, then the write is allowed.\n- Given that grant and a payload root that is a linked worktree whose main checkout holds the grant, when the hook evaluates a Write to a file in a notes folder, then the write is allowed.\n- Given that grant, when the hook evaluates a Write to `<home>\\AppData\\Roaming\\Claude\\claude_desktop_config.json`, then the result is the same as today.\n- Given that grant, when the hook evaluates a Write to `<home>\\AppData\\Roaming\\Claude\\side-session-notes\\note.md`, then the target is not in the class.\n- Given that grant, when the hook evaluates a Write to any other file under `<home>\\AppData\\Roaming\\Claude` outside `side-session-notes\\<S>`, then the result is the same as today.\n- Given a junction or symbolic link at `side-session-notes`, at `<S>`, at a subfolder of `<S>` or at the target file, when the hook evaluates a Write through it, then the target is not in the class.\n- Given that grant and an existing file in a notes folder with two hard links, when the hook evaluates a write to it, then the target is not in the class.\n- Given that grant and a subfolder of a notes folder that holds a `.git` or `.deft` entry, when the hook evaluates a Write to a file under it, then the target is not in the class.\n- Given that grant and a target whose path below the notes folder has a component that contains `deft` or `directive`, when the hook evaluates the write, then the target is not in the class.\n- Given that grant and a mutation with one target in a notes folder and one target in the checkout, when the hook evaluates it, then it is judged as today.\n- Given that grant, when a hook call for a host other than `claude` evaluates a Write to a file in a notes folder, then the result is the same as today.\n- Given that grant on a platform other than Windows, when the hook evaluates a Write to a path of the same shape under the home directory, then the result is the same as today.\n- Given `APPDATA` set to another folder and that grant, when the hook evaluates a Write to a file under `<APPDATA>\\Claude\\side-session-notes\\<S>` that is not under `<home>\\AppData\\Roaming`, then the result is the same as today.\n- Given the kill switch or a host read-only mode, when the hook evaluates a write to a file in a notes folder, then the result is the same as today.\n- The `agent-memory` mint description and typed confirmation name both locations, their file-type rules and that every side session's notes folder is covered.\n- `content/docs/hook-root-admission.md` states the notes layout, the no-link rule, the guarantee, the measured host behaviour it rests on, and its limits.\n\n## Reject\n- Reading the folder from `APPDATA` or another environment variable (comment 7209522700 finding 4).\n- A no-link rule that stops at the session folder (comment 7209522700 finding 2).\n- Widening a grant minted from a release that lacked this location (comment 7209522700 finding 3).\n- A file-type limit for the notes folder (operator decision, Stop 1).\n- A new grant template, command, store or protected file.\n- Recording the host's `DirectoryAdded` events to learn the folder: it adds a store, and the host already fixes the folder's place.\n- Any change to a #6413 decision, to shell or MCP write classification, to an existing store check, or to #6138.\n\n## Takes\n| Critic | Finding | Class | Take |\n|---|---|---|---|\n| comment 7209522700 | 1. The notes location lacks evidence for the configuration guarantee | blocks-the-design | accept-into-contract (item 6; marker A1) |\n| comment 7209522700 | 2. Descendant links still qualify despite the acceptance criterion | blocks-the-design | accept-into-contract (item 3) |\n| comment 7209522700 | 3. Shared consent must describe the expanded authority | sharpens-framing | accept-into-contract (item 1) |\n\nFootnotes in the census, no take: comment 7209522700 findings 4 and 5. Finding 4 is kept as item 2 and the `APPDATA` criterion.\n\n## Parent-side substantiation\n- audit:A1 sha=0aecd6ef644c0c325a67da351cc6d5ab6bd6da29 pointer=host bundle %LOCALAPPDATA%\\AnthropicClaude\\app-7.37095.0\\resources\\app.asar (class vQ: notesRoot, sideSessionScratchpadPath, ensureSideSessionScratchpad, removeSideSessionScratchpad, removePastPeriod) reading=measured\n- audit:A2 sha=0aecd6ef644c0c325a67da351cc6d5ab6bd6da29 pointer=packages/core/src/hooks/dispatcher.ts:2528-2570 reading=measured\n- audit:A3 sha=0aecd6ef644c0c325a67da351cc6d5ab6bd6da29 pointer=packages/core/src/hooks/dispatcher.ts:495 reading=measured\n\nA1 (P2, host consumption): a read-only scan of the installed desktop app bundle, version 7.37095.0, finds the string `side-session-notes` once. `notesRoot()` is `join(userDataPath(), \"side-session-notes\")`. `sideSessionScratchpadPath(id)` rejects an id that fails the host's session-id pattern and a path that escapes the root. `ensureSideSessionScratchpad` creates the folder and registers it as an additional directory of the session. `removeSideSessionScratchpad` deletes a whole folder (`rm` recursive). `removePastPeriod` lists the root's folder names to find expired ones. `isUnderNotesRoot` is used to keep a notes folder out of the session's link bases. No other use was found, and none of these reads a file inside a notes folder. The sha field names the repository pin; the pointer is the host bundle, which is outside the repository. Measured on one machine and one host version; not checked against host documentation, which does not describe the folder.\n\nA2 (P1 covers every worktree gate): a target in the class reaches the allow after authz, runtime authority and the intent ceiling, and before the occupancy gate (pointer).\n\nA3 (host identity): the dispatcher receives the host of the call as its `host` input (pointer).\n\nNon-self-arbitration: the parent wrote Stop 1, the candidate and this lean. A1, A2, A3 and the two `relieves` cites stay open until a later critic targets them.\n\n",
+          "id": 7209548580,
+          "html_url": "https://github.com/deftai/directive/issues/7431#issuecomment-7209548580",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T04:08:10Z",
+          "updated_at": "2026-11-27T04:08:10Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: pain-P1, pain-P2, A1, A2, A3\nfinding-classes: footnote\nharvest-changed: false\nharvest-digest: sha256:a5f7eb58a6e642b668716d96aaf731b988d9456dae56be6639ad0655d9fc17af\n\n## In plain English\n\nThe revised design relieves the recorded notes-write problem while retaining the agreed protection checks. It addresses the earlier findings: links below the session folder are excluded, consent explicitly covers both locations, and the installed host bundle supplies evidence that this location serves as session scratch.\n\nThe host evidence is specific to version 7.37095.0. It supports the measured usage described by A1; it is not a guarantee about future versions. No blocking or sharpening finding remains.\n\npain-P1: holds - With the specified grant and admission conditions, writes of any file type reach the existing early allow before the four worktree gates. This follows from `packages/core/src/hooks/dispatcher.ts:2518–2586` at the dispatch SHA. The exclusions and retained authority checks remain intentional conditions of relief.\n\npain-P2: holds - Within the stated scope and measured host version, the exact layout, whole-path no-link requirement, typed and physical containment, hard-link exclusion, and retained class rules protect the named and resolved targets. I verified the underlying exclusions in `packages/core/src/hooks/outside-every-checkout.ts:464–616`. Incoming aliases remain outside the explicitly accepted guarantee.\n\nA1: holds - The read-only bundle scan reproduced the single `side-session-notes` literal, root construction, session-id and containment checks, scratch-folder creation, directory registration, cleanup listing, recursive deletion, and link-base exclusion. The inspected notes-management methods contain no reads of files inside the folder. This supports the marker’s version-specific measured reading.\n\nA2: holds - `packages/core/src/hooks/dispatcher.ts:2537–2564` applies protected-store authz, runtime authority and intent ceiling before returning allow; occupancy evaluation follows at lines 2567–2586. The existing class therefore supplies the promised worktree-gate bypass.\n\nA3: holds - The dispatcher receives `host` separately from `payload` in `HookDispatchInput`, at `packages/core/src/hooks/dispatcher.ts:736–743`. The supplied pointer needs the correction below.\n\n### 1. footnote — Correct A3’s source pointer\n\nAt the dispatch SHA, `dispatcher.ts:495` declares `host` on the **output** interface `HookDecision`. The input declaration supporting A3 is at lines 736–743, specifically line 737. Correcting this citation changes neither the mechanism nor the Acceptance Criteria.\n\nAudit complete. Repository evidence was read at the dispatch SHA; the host bundle was inspected read-only. No files changed, builds or tests ran, or comments were posted.",
+          "id": 7209585119,
+          "html_url": "https://github.com/deftai/directive/issues/7431#issuecomment-7209585119",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T04:10:46Z",
+          "updated_at": "2026-11-27T04:10:46Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## Verified-claims table\n\nBound lean: comment 7209548580. Dispatch SHA: 0aecd6ef644c0c325a67da351cc6d5ab6bd6da29. Non-self-arbitration: the parent wrote Stop 1, the candidate and the lean. Each row names who read the source at the pin (`git show <sha>:<path>`) or, for the host, in the installed bundle. No tests were run. Both critic posts are from one family (Codex), so agreement between them is not counted as extra confirmation; rows that only a critic read are marked so.\n\n| # | Claim | Status | Method |\n|---|---|---|---|\n| 1 | A target in the outside-every-checkout class reaches the allow after protected-store authz, runtime authority and the intent ceiling, and before the occupancy gate, so the lease, the gated session ritual, active scope and the story write fence do not run | verified | parent pin-read of `packages/core/src/hooks/dispatcher.ts` 2528-2570 and `content/docs/hook-root-admission.md` 163-176; audit 7209585119 (2518-2586); marker A2 |\n| 2 | Class rules 3 to 5 check both the typed and the physical path, ancestor repositories, exclusions and hard links for each target; resolved links are not rejected by the class itself, so item 3 of the lean adds the whole-path no-link rule for this location | critic-read | critic 7209522700 finding 2 (`packages/core/src/hooks/outside-every-checkout.ts` 427-461, 600-605); audit 7209585119 (464-616) |\n| 3 | The hook dispatcher receives the host of the call as an input separate from the payload | verified | audit 7209585119 (`HookDispatchInput`, `dispatcher.ts` 736-743, line 737), correcting the lean's pointer 495 (which is the output type); marker A3 |\n| 4 | The desktop app (7.37095.0) defines the notes folder as `<userData>\\side-session-notes\\<session id>`, creates and registers it as an additional directory, lists folder names for clean-up and deletes whole folders; no inspected code reads a file inside it | measured on one machine | parent read-only scan of `%LOCALAPPDATA%\\AnthropicClaude\\app-7.37095.0\\resources\\app.asar`, reproduced by audit 7209585119; marker A1; not checked against host documentation, which does not describe the folder |\n| 5 | No non-test Directive source names `side-session` or `claude_desktop_config`, and the #6413 `agent-memory` template is not built yet | verified | parent `git grep` at the pin over `packages/core/src`, `packages/runtime/src`, `packages/cli/src` |\n| 6 | The Bound remedy relieves pains P1 and P2 | verified as design coverage | audit 7209585119 (`pain-P1`, `pain-P2` hold; `finding-classes: footnote`; `harvest-changed: false`; digest equal to the lean's) |\n| 7 | The admission behaves as designed when built | endorsed, not verified | nothing was executed; the Acceptance Criteria name a test for each case |\n\nThe audit footnote (A3 pointer) is disposed by row 3. It changes neither the mechanism nor the Acceptance Criteria.\n\n",
+          "id": 7209589679,
+          "html_url": "https://github.com/deftai/directive/issues/7431#issuecomment-7209589679",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T04:11:06Z",
+          "updated_at": "2026-11-27T04:11:06Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## In plain English\n\nProblem: the Claude desktop app gives side sessions a notes folder under the roaming app-data folder. That is a configuration area, so the worktree gates of whatever checkout the hook started in (occupancy lease, session ritual, active scope, story write fence) still decide every write there, and the lease refused one on 2026-11-26.\n\nAccepted solution: the notes folder becomes a second location in the #6413 host row. With the same human-origin `agent-memory` grant (minted once in the main checkout; its mint text names both locations), a Write or Edit of any file type inside `<home>\\AppData\\Roaming\\Claude\\side-session-notes\\<one component>` joins the #6376 class that skips the four worktree gates. This holds only when no component of the whole path is a link or junction, the typed and resolved paths both stay in that folder, and the #6376 exclusions pass. `APPDATA` is not read. The host is the one the hook call is for. Kill switch, read-only mode, protected-store authz, runtime authority and the intent ceiling still run.\n\nWhy it is safe: the installed desktop app (7.37095.0) uses that folder only as session scratch. It creates, lists and deletes session folders and reads no file inside them. A later host version that reads the folder is a reason to remove the layout. Files elsewhere under the app's data folder, such as `claude_desktop_config.json`, stay judged as today.\n\nLimits accepted: notes and scripts there are not made harmless; no relief on macOS, Linux or a redirected roaming profile; shell and MCP writes are unchanged; the notes location ships in the same release as the grant template. It adds no gate, refusal, store or command. Checked by reading source at the pinned commit and the host bundle; nothing was run. No leftover next-build.\n\ndesign-critique: synthesis accepted, because agents agreed (empty disagreement set)\n\nBound contract: successor lean 7209548580.\nverified-claims table 7209589679\n\nConfirm conjunct: yolo standing (Stop 1 7209483247, `yolo-standing: on`), and the operator decision \"Every file type\" relayed live on 2026-11-26 and recorded in Stop 1. Clean audit: comment 7209585119 (`finding-classes: footnote`, `harvest-changed: false`, harvest digest equal to the lean). Critic posts are relayed verbatim by the parent. Critic posts used: 2 of 6.\n\n",
+          "id": 7209597644,
+          "html_url": "https://github.com/deftai/directive/issues/7431#issuecomment-7209597644",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T04:11:39Z",
+          "updated_at": "2026-11-27T04:11:39Z",
+          "author_association": "MEMBER"
+        }
+      ],
+      "issueBody": "## Summary\n\nThe Claude desktop app gives side sessions a shared notes folder for hand-over notes, under the roaming app-data folder (`<APPDATA>\\Claude\\side-session-notes\\…`). An agent's Write to that folder is refused by the **launching checkout's occupancy lease** whenever another session holds that checkout. The note never lands.\n\n## What we saw (2026-11-26)\n\n- Two side sessions (design-critique arcs on #7420 and #6413) shared the primary checkout with a main coordinator that held a live mutation lease. Both tried to leave hand-over notes in the host's side-session notes folder.\n- The #6413 session's Write was refused by the occupancy lease. The note did not land.\n- Writes to the OS temp scratchpad from the same sessions were allowed, as #6452 intends.\n\n## Why it happens\n\n#6452 (#6376) lets an ordinary temp or home file skip the occupancy lease, the ritual, active scope and the write fence. But it deliberately leaves configuration areas judged as today, and `AppData` / the folder named by `APPDATA` is one. The host's notes folder sits inside that area, so path shape alone cannot tell it from host config. This is the same class as agent memory folders (#6413).\n\n## Expected\n\nA host-declared working folder for agent notes (here, side-session notes) is writable without any worktree gate of the launching checkout. No host or Directive configuration file becomes writable that way.\n\n## Proposed direction\n\nReuse the identification rule the #6413 arc just bound (synthesis 7207885368), rather than adding a new mechanism: one exact host layout, with no link or junction in any component, plus the #6376 exclusions on every target. Then add this folder as a second host-owned location next to the memory folder. If the host exposes the folder through an environment variable or hook payload field, prefer that over a path guess. Under #6138 this folder belongs in the `host-owned` class.\n\n## Acceptance criteria\n\n- [ ] A Write or Edit to a file in the host's side-session notes folder succeeds while another session holds the launching checkout's occupancy lease, and with a stale ritual.\n- [ ] A file elsewhere under the same app-data folder (for example the host's settings or config files) is still judged as today.\n- [ ] A link or junction anywhere in the path keeps the write judged as today.\n\nRelated: #6413 (memory folder, bound arc), #6376 / #6452, #6138, #5966.\n\n",
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6638794047,
+        "origin": "deftai/directive#7431",
+        "id": "github.issue.6638794047"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "79eb77a925952a310113851dfb7afdf497e3a9673be9c28504cec7ff406380f3"
+      },
+      "x-directive/spec-path-source": {
+        "schema": "deft.scope.spec-path-source.v1",
+        "repo": "deftai/directive",
+        "issue": 7431,
+        "leanCommentId": 7209548580,
+        "harvestDigest": "a5f7eb58a6e642b668716d96aaf731b988d9456dae56be6639ad0655d9fc17af",
+        "slice": null
+      },
+      "swarm": {
+        "file_scope": [
+          "packages/core/src/policy/agent-memory-grant.ts",
+          "packages/core/src/policy/agent-memory-grant.test.ts",
+          "packages/core/src/hooks/agent-memory.ts",
+          "packages/core/src/hooks/agent-memory.test.ts",
+          "packages/core/src/hooks/outside-every-checkout.ts",
+          "packages/core/src/hooks/outside-every-checkout.test.ts",
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/hooks/dispatcher.test.ts",
+          "packages/runtime/src/authz.ts",
+          "packages/runtime/src/authz.test.ts",
+          "content/docs/hook-root-admission.md",
+          "content/commands.md",
+          "changelog.d/7431-side-session-notes-admission.md"
+        ]
+      }
+    },
+    "id": "github.issue.6638794047",
+    "updated": "2026-12-02T16:21:07Z"
+  }
+}
