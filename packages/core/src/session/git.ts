@@ -1,6 +1,11 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import {
+  isWin32AbsolutePath,
+  verifyWin32NoLinkIdentity,
+  type Win32FenceIdentitySeams,
+} from "../fs/win32-fence-identity.js";
 import { resolveCaptureFailureStderr, SUBPROCESS_MAX_BUFFER } from "../subprocess/max-buffer.js";
 
 export interface GitRunResult {
@@ -195,10 +200,14 @@ function isCoalescedGitArgs(args: readonly string[]): boolean {
  * The probe is lazy on purpose: it only fires for a read it can actually
  * answer, so a caller that never asks for context never pays for it.
  */
-export function memoizeGitRunner(runGit: GitRunner = defaultGitRunner): GitRunner {
+export function memoizeGitRunner(
+  runGit: GitRunner = defaultGitRunner,
+  seams?: Win32FenceIdentitySeams,
+): GitRunner {
   const cache = new Map<string, GitRunResult>();
   const probed = new Set<string>();
   const keyFor = (root: string, args: readonly string[]) => JSON.stringify([root, args]);
+  const platform = seams?.platform ?? process.platform;
 
   const probeContext = (projectRoot: string, root: string): void => {
     probed.add(root);
@@ -218,12 +227,20 @@ export function memoizeGitRunner(runGit: GitRunner = defaultGitRunner): GitRunne
   };
 
   return (projectRoot, args) => {
-    // Key on win32 canonical path identity so 8.3 short and long spellings of
-    // the same checkout share one memo and rev-parse probe (#7354).
-    const root =
-      process.platform === "win32"
-        ? (canonicalPathIdentity(projectRoot) ?? resolve(projectRoot))
-        : resolve(projectRoot);
+    let root: string;
+    if (platform === "win32") {
+      // Narrow no-link identity (#7755): coalesce 8.3 <-> long spellings only on
+      // junction-free paths. Withdraws #7354 junction coalescing; any link hit or
+      // unverified identity bypasses cache lookup, insertion, and coalesced probe.
+      const target = isWin32AbsolutePath(projectRoot) ? projectRoot : resolve(projectRoot);
+      const verified = verifyWin32NoLinkIdentity(target, seams);
+      if (verified.kind !== "ok") {
+        return runGit(projectRoot, args);
+      }
+      root = verified.canonical;
+    } else {
+      root = resolve(projectRoot);
+    }
     const key = keyFor(root, args);
     const cached = cache.get(key);
     if (cached !== undefined) return cached;
@@ -270,8 +287,14 @@ export type NativeRealpath = (path: string) => string;
  * never folded, so two case-distinct folders stay distinct.
  *
  * Sites call this on win32 only; POSIX paths keep the compare they use today.
- * Write-target containment refuses symlink/junction/.. escapes independently (#4023);
- * write-fence scope-path membership compares canonical forms of both sides on win32 (#7354).
+ * Do NOT use this for write-fence membership or containment: write-target
+ * containment refuses symlink/junction/.. escapes independently (#4023), and
+ * write-fence scope-path membership uses `resolveWin32FenceMembership` in
+ * `fs/win32-fence-identity.ts` (#7755), which intentionally differs from `#4023`
+ * below-root containment helpers by refusing ANY link/junction segment on
+ * mismatched spellings (plus below-root links on matching spellings) instead of
+ * only escapes. Non-fence callers (`win32PhysicalRelative`, worktree identity
+ * comparisons) remain intentionally outside the `#7755` fence policy.
  */
 export function canonicalPathIdentity(
   path: string,

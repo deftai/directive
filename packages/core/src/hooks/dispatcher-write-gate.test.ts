@@ -318,7 +318,7 @@ describe("write gate on a one-PR mint brief through the real fence loader (#6361
   });
 
   it.skipIf(process.platform !== "win32")(
-    "admits write-fence and coalesces memoizeGitRunner across Windows junction/8.3 aliases without loosening escapes (#7354)",
+    "denies junction-spelled scopePath, withdraws junction memo coalescing, preserves matching-spelling junction checkouts, and allows genuinely outside non-link stubs (#7755)",
     () => {
       const root = mintRepo();
       const canonicalRoot = realpathSync.native(root);
@@ -326,22 +326,114 @@ describe("write gate on a one-PR mint brief through the real fence loader (#6361
       const aliasRoot = join(aliasHost, "repo-junction");
       symlinkSync(canonicalRoot, aliasRoot, "junction");
 
-      // Scope path arrives via junction alias while projectRoot is canonical (same class as 8.3 vs long).
+      // (c) Mismatched junction-spelled scopePath fails closed with unreadableDetail (never admits or falls through to inactive).
       const aliasScopePath = join(aliasRoot, ...BRIEF_REL.split("/"));
-      const fence = loadStoryWriteFenceFromMergeBase(canonicalRoot, aliasScopePath);
-      expect(fence.fileScope).toContain("src/a.ts");
+      const aliasFence = loadStoryWriteFenceFromMergeBase(canonicalRoot, aliasScopePath);
+      expect(aliasFence.fileScope).toEqual([]);
+      expect(aliasFence.unreadableDetail).toMatch(/symlink or junction/i);
 
-      // True outside-root scopePath still refuses with empty fence.
+      // (c) End-to-end decideHook under live mergeGateSignals seam denies with runtime-policy-deny-path.
+      const signals = new Map([
+        [
+          canonicalRoot,
+          {
+            evaluate: () => ({
+              live: true,
+              check: "Merge gate (task check)",
+              branch: "master",
+            }),
+          },
+        ],
+      ]);
+      const junctionDecision = decideHook(
+        {
+          host: "cursor",
+          event: "tool.before",
+          projectRoot: canonicalRoot,
+          payload: {
+            toolName: "Write",
+            file_path: join(canonicalRoot, "src", "a.ts"),
+          },
+        },
+        {
+          inspectScope: () => ({
+            ready: true,
+            path: aliasScopePath,
+            message: "OK",
+          }),
+          ritualRunGit: fakeGit(canonicalRoot),
+          detectWorkSelection: () => ({ inPlay: true, kind: "active-story" }),
+          ritualRunner: () => ({ code: 0, stdout: "hooks ready", stderr: "" }),
+          mergeGateSignals: signals,
+        },
+      );
+      expect(junctionDecision).toMatchObject({
+        verdict: "deny",
+        code: "runtime-policy-deny-path",
+      });
+
+      // (g) Outside junction pointing to a subpath inside root (brief remap) also fails closed in loader and decideHook.
+      const subpathJunction = join(aliasHost, "subpath-junction");
+      symlinkSync(join(canonicalRoot, "xbrief"), subpathJunction, "junction");
+      const remappedScopePath = join(subpathJunction, "active", "story.xbrief.json");
+      const remapFence = loadStoryWriteFenceFromMergeBase(canonicalRoot, remappedScopePath);
+      expect(remapFence.fileScope).toEqual([]);
+      expect(remapFence.unreadableDetail).toMatch(/symlink or junction/i);
+
+      const remapDecision = decideHook(
+        {
+          host: "cursor",
+          event: "tool.before",
+          projectRoot: canonicalRoot,
+          payload: {
+            toolName: "Write",
+            file_path: join(canonicalRoot, "src", "a.ts"),
+          },
+        },
+        {
+          inspectScope: () => ({
+            ready: true,
+            path: remappedScopePath,
+            message: "OK",
+          }),
+          ritualRunGit: fakeGit(canonicalRoot),
+          detectWorkSelection: () => ({ inPlay: true, kind: "active-story" }),
+          ritualRunner: () => ({ code: 0, stdout: "hooks ready", stderr: "" }),
+          mergeGateSignals: signals,
+        },
+      );
+      expect(remapDecision).toMatchObject({
+        verdict: "deny",
+        code: "runtime-policy-deny-path",
+      });
+
+      // (e) Matching-spelling junction checkout preserves root while verifying segments below root.
+      const matchingJunctionFence = loadStoryWriteFenceFromMergeBase(aliasRoot, aliasScopePath);
+      expect(matchingJunctionFence.unreadableDetail).toBeUndefined();
+      expect(matchingJunctionFence.fileScope).toContain("src/a.ts");
+
+      // (f) Lexically nested junction below root fails closed even with matching root spelling.
+      const nestedLinkDir = join(canonicalRoot, "xbrief-link");
+      symlinkSync(join(canonicalRoot, "xbrief"), nestedLinkDir, "junction");
+      const nestedLinkScope = join(nestedLinkDir, "active", "story.xbrief.json");
+      const nestedFence = loadStoryWriteFenceFromMergeBase(canonicalRoot, nestedLinkScope);
+      expect(nestedFence.fileScope).toEqual([]);
+      expect(nestedFence.unreadableDetail).toMatch(/nested symlink or junction/i);
+
+      // (d) True outside-root non-link scopePath (clean ENOENT) takes the inactive fence (no unreadableDetail).
       const outsideScopePath = join(aliasHost, "outside.xbrief.json");
       const escapedFence = loadStoryWriteFenceFromMergeBase(canonicalRoot, outsideScopePath);
       expect(escapedFence.fileScope).toEqual([]);
+      expect(escapedFence.unreadableDetail).toBeUndefined();
 
-      // memoizeGitRunner shares one rev-parse across canonical and alias spellings.
+      // memoizeGitRunner withdraws #7354 junction coalescing: junction root bypasses cache & coalesced probe.
       const gitCalls: string[][] = [];
       const memoized = memoizeGitRunner(fakeGit(canonicalRoot, HEAD, gitCalls));
       expect(memoized(aliasRoot, ["rev-parse", "HEAD"]).stdout).toBe(HEAD);
+      expect(memoized(aliasRoot, ["rev-parse", "HEAD"]).stdout).toBe(HEAD);
       expect(memoized(canonicalRoot, ["rev-parse", "HEAD"]).stdout).toBe(HEAD);
-      expect(gitCalls).toHaveLength(1);
+      // Junction calls bypassed cache (2 calls), canonical root cached once (1 call) => 3 calls total.
+      expect(gitCalls).toHaveLength(3);
     },
   );
 });

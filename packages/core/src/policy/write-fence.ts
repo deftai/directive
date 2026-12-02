@@ -13,13 +13,19 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
+import {
+  isAbsoluteFencePath,
+  isWin32AbsolutePath,
+  resolveWin32FenceMembership,
+  type Win32FenceIdentitySeams,
+} from "../fs/win32-fence-identity.js";
 import { fenceUntrustedAcceptanceText } from "../scope/acceptance-evidence.js";
 import {
   approvedScopeIntentPath,
   extractPlanId,
   readApprovedScopeRecord,
 } from "../scope-provenance/digest.js";
-import { canonicalPathIdentity, defaultGitRunner, type GitRunner } from "../session/git.js";
+import { defaultGitRunner, type GitRunner } from "../session/git.js";
 import { SUBPROCESS_MAX_BUFFER } from "../subprocess/max-buffer.js";
 import { resolveDeliveryBranch } from "./delivery-branch.js";
 import { evaluateMintLevelRecord, evaluateOnePrScopeProofGate } from "./one-pr-scope-proof.js";
@@ -756,48 +762,75 @@ function loadOnePrMintFence(
 }
 
 /**
- * The one runtime story write fence loader (#4956 / #6361). Every fence reader
- * (hook positive allow, eligible partition, dispatcher defaults) calls this.
+ * The one runtime story write fence loader (#4956 / #6361 / #7755). Every fence
+ * reader (hook positive allow, eligible partition, dispatcher defaults) calls this.
  *
  * Brief on the resolved merge-base commit → its `file_scope`; the working-tree
  * head copy is ignored. Brief absent from the merge base → the working-tree
  * brief's `file_scope` only when the merge-base one-PR level is `mint` and the
  * same-PR mint record matches that exact brief (#6361); otherwise today's empty
- * story fence. Non-git cwd or scope path outside the project → inactive story
- * fence. Unresolvable base inside a git worktree / present-but-unreadable / git
- * failures → unreadableDetail (fail closed).
+ * story fence. Non-git cwd or verified non-link scope path outside the project
+ * → inactive story fence. On Windows (`#7755`), membership uses the narrow
+ * fence-only no-link verifier (`resolveWin32FenceMembership`): matching-spelling
+ * junction checkouts preserve `root` while refusing nested links below `root`,
+ * mismatched spellings walk from the volume/UNC root without following links,
+ * and any link hit, dangling link, ambiguous case, or non-`ENOENT` error fails
+ * closed via `unreadableDetail` (hook-time policy check only; not an OS sandbox).
  */
 export function loadStoryWriteFenceFromMergeBase(
   projectRoot: string,
   scopePath: string | null | undefined,
+  seams?: Win32FenceIdentitySeams,
 ): StoryWriteFenceView {
   if (scopePath === null || scopePath === undefined || scopePath.trim().length === 0) {
     return { fileScope: [], denyPaths: [] };
   }
+  const platform = seams?.platform ?? process.platform;
   const root = resolve(projectRoot);
-  const abs = resolve(scopePath);
-  let rel = relative(root, abs).replace(/\\/g, "/");
-  if (
-    (rel.length === 0 || rel.startsWith("..") || isAbsolute(rel)) &&
-    process.platform === "win32"
-  ) {
-    // Compare canonical forms on win32 so 8.3 short vs long spelling of the same
-    // checkout stays inside the fence without loosening .. / escape refuses (#7354).
-    const canonRoot = canonicalPathIdentity(root);
-    const canonAbs = canonicalPathIdentity(abs);
-    if (canonRoot !== null && canonAbs !== null) {
-      const canonRel = relative(canonRoot, canonAbs).replace(/\\/g, "/");
-      if (canonRel.length > 0 && !canonRel.startsWith("..") && !isAbsolute(canonRel)) {
-        rel = canonRel;
+  let rel: string;
+
+  if (platform === "win32") {
+    if (!isAbsoluteFencePath(scopePath)) {
+      rel = scopePath.replace(/\\/g, "/").replace(/^\.\//, "");
+      if (rel.length === 0 || rel.startsWith("..") || isAbsoluteFencePath(rel)) {
+        return { fileScope: [], denyPaths: [] };
       }
+      const winRoot = isWin32AbsolutePath(projectRoot) ? projectRoot : root;
+      const joinedAbs = `${winRoot.replace(/[\\/]+$/, "")}\\${rel.replace(/\//g, "\\")}`;
+      const membership = resolveWin32FenceMembership(winRoot, joinedAbs, seams);
+      if (membership.kind === "unreadable") {
+        return unreadableFence(scopePath, membership.detail);
+      }
+      if (membership.kind === "outside") {
+        return { fileScope: [], denyPaths: [] };
+      }
+      rel = membership.rel;
+    } else {
+      // Absolute scopePath on win32: strict three-way fail-closed check (never falls back to raw relative).
+      const winRoot = isWin32AbsolutePath(projectRoot) ? projectRoot : root;
+      const winScope = isWin32AbsolutePath(scopePath) ? scopePath : resolve(scopePath);
+      const membership = resolveWin32FenceMembership(winRoot, winScope, seams);
+      if (membership.kind === "unreadable") {
+        return unreadableFence(scopePath, membership.detail);
+      }
+      if (membership.kind === "outside") {
+        return { fileScope: [], denyPaths: [] };
+      }
+      rel = membership.rel;
     }
-  }
-  if (rel.length === 0 || rel.startsWith("..") || isAbsolute(rel)) {
-    rel = scopePath.replace(/\\/g, "/").replace(/^\.\//, "");
-  }
-  // Outside-root / stub scope paths (hook fixtures) → inactive story fence.
-  if (rel.length === 0 || rel.startsWith("..") || isAbsolute(rel)) {
-    return { fileScope: [], denyPaths: [] };
+  } else {
+    const abs = resolve(scopePath);
+    rel = relative(root, abs).replace(/\\/g, "/");
+    if (
+      !isAbsoluteFencePath(scopePath) &&
+      (rel.length === 0 || rel.startsWith("..") || isAbsolute(rel))
+    ) {
+      rel = scopePath.replace(/\\/g, "/").replace(/^\.\//, "");
+    }
+    // Outside-root / stub scope paths (hook fixtures) → inactive story fence.
+    if (rel.length === 0 || rel.startsWith("..") || isAbsolute(rel)) {
+      return { fileScope: [], denyPaths: [] };
+    }
   }
 
   const resolved = resolveMergeBaseCommitForFence(root);
