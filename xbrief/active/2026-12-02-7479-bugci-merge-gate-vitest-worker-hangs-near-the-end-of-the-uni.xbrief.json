@@ -1,0 +1,680 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7479",
+    "updated": "2026-12-02T13:54:38Z"
+  },
+  "plan": {
+    "title": "bug(ci): merge gate vitest worker hangs near the end of the unit run until the 20-minute step timeout",
+    "status": "running",
+    "narratives": {
+      "Description": "bug(ci): merge gate vitest worker hangs near the end of the unit run until the 20-minute step timeout",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7479",
+      "Overview": "\n1. Child time limit. Both `execFileSync` calls in `packages/runtime/src/bin.test.ts` pass `timeout` from one named constant in that file, 15 seconds (below the 20-second per-test limit). A child that runs past it fails that test with the child-timeout error. The test file is not production code, so this adds no intent-constraint fact.\n2. Watchdog timer. `TsCheckLaneProgressReporter` (`packages/core/src/ts-check-lane/progress-reporter.ts`) owns one timer, started in `onTestRunStart` and restarted in `onTestModuleEnd`, set to one named production constant: idle window 180000 ms. The timer is `unref()`'d and is cleared in `onTestRunEnd`; no output follows run end.\n3. Armed line. In `onTestRunStart` the reporter emits one flushed line through its existing sink stating that the idle watchdog is armed and its window in seconds.\n4. Idle report. When the timer fires, the reporter emits one flushed block through its existing sink: idle seconds, the files in the existing `inFlight` map, and the process tree under `process.pid` (pid, elapsed time, command line). It then re-arms for one more idle window, so it prints once per window until a file finishes.\n5. Bounded listing. The process tree is read with an asynchronous child call that has a timeout from a second named production constant, 10000 ms. A timeout, missing tool or parse failure emits one line naming the failure. The watchdog never throws, never kills a process and never changes the run's pass or fail.\n6. Limits unchanged. The per-test limits in `vitest.config.ts`, the #7014 step timeout and every gate definition stay as they are.\n7. Intent-constraint. The brief carries `plan[\"x-directive/intentConstraint\"]` with one row per new production numeric constant from items 2 and 5, and the declared record lands on the merge base before the product PR.\n\n## Acceptance Criteria\n\n- Given `bin.test.ts`, then each `execFileSync` call passes a `timeout` taken from one named constant of 15000 ms.\n- Given a reporter with an injected clock and sink, when the run starts, then exactly one armed line is emitted naming the idle window.\n- Given a reporter with an injected clock and sink and no module end for one idle window, then exactly one idle block is emitted naming the idle time and the in-flight files.\n- Given an idle block was emitted, when a module ends, then the window restarts, and a second block is emitted only after a further full idle window without a module end.\n- Given the process listing fails or times out, then the idle block carries one line naming the failure and the reporter does not throw.\n- Given `onTestRunEnd`, then the watchdog timer is cleared and no idle block is emitted afterwards.\n- Given the reporter's timer, then it is `unref()`'d so it does not keep the process alive.\n- Given the change, then `vitest.config.ts` test timeouts, the Merge gate step timeout and gate definitions are unchanged.\n- Given the brief, then `plan[\"x-directive/intentConstraint\"]` names the idle window (180000) and the listing timeout (10000) as numeric constants, and the declared record is on the merge base before the product PR.\n\n\n",
+      "Constraint": "- Running the idle check inside `onTestModuleEnd` alone (comment 7226286098, F2: it never runs when files stop finishing).\n- A timer in the lane parent, which waits in `spawnSync` (comment 7226286098, F2).\n- An observer outside the vitest main process for this story (comment 7226286098, F2, and comment 7226417953, finding 1: broader; only justified if the log shows the main process itself freezing).\n- Killing or failing a stalled worker from the watchdog, and raising any time limit.",
+      "Labels": "bug, design-critique:ingest-ready"
+    },
+    "items": [
+      {
+        "title": "Child time limit. Both `execFileSync` calls in `packages/runtime/src/bin.test.ts` pass `timeout` from one named constant in that file, 15 seconds (below the 20-second per-test limit). A child that runs past it fails that test with the child-timeout error. The test file is not production code, so this adds no intent-constraint fact.",
+        "status": "proposed",
+        "id": "clause.1"
+      },
+      {
+        "title": "Watchdog timer. `TsCheckLaneProgressReporter` (`packages/core/src/ts-check-lane/progress-reporter.ts`) owns one timer, started in `onTestRunStart` and restarted in `onTestModuleEnd`, set to one named production constant: idle window 180000 ms. The timer is `unref()`'d and is cleared in `onTestRunEnd`; no output follows run end.",
+        "status": "proposed",
+        "id": "clause.2"
+      },
+      {
+        "title": "Armed line. In `onTestRunStart` the reporter emits one flushed line through its existing sink stating that the idle watchdog is armed and its window in seconds.",
+        "status": "proposed",
+        "id": "clause.3"
+      },
+      {
+        "title": "Idle report. When the timer fires, the reporter emits one flushed block through its existing sink: idle seconds, the files in the existing `inFlight` map, and the process tree under `process.pid` (pid, elapsed time, command line). It then re-arms for one more idle window, so it prints once per window until a file finishes.",
+        "status": "proposed",
+        "id": "clause.4"
+      },
+      {
+        "title": "Bounded listing. The process tree is read with an asynchronous child call that has a timeout from a second named production constant, 10000 ms. A timeout, missing tool or parse failure emits one line naming the failure. The watchdog never throws, never kills a process and never changes the run's pass or fail.",
+        "status": "proposed",
+        "id": "clause.5"
+      },
+      {
+        "title": "Limits unchanged. The per-test limits in `vitest.config.ts`, the #7014 step timeout and every gate definition stay as they are.",
+        "status": "proposed",
+        "id": "clause.6"
+      },
+      {
+        "title": "Intent-constraint. The brief carries `plan[\"x-directive/intentConstraint\"]` with one row per new production numeric constant from items 2 and 5, and the declared record lands on the merge base before the product PR.",
+        "status": "proposed",
+        "id": "clause.7"
+      },
+      {
+        "title": "Given `bin.test.ts`, then each `execFileSync` call passes a `timeout` taken from one named constant of 15000 ms.",
+        "status": "proposed",
+        "id": "clause.8"
+      },
+      {
+        "title": "Given a reporter with an injected clock and sink, when the run starts, then exactly one armed line is emitted naming the idle window.",
+        "status": "proposed",
+        "id": "clause.9"
+      },
+      {
+        "title": "Given a reporter with an injected clock and sink and no module end for one idle window, then exactly one idle block is emitted naming the idle time and the in-flight files.",
+        "status": "proposed",
+        "id": "clause.10"
+      },
+      {
+        "title": "Given an idle block was emitted, when a module ends, then the window restarts, and a second block is emitted only after a further full idle window without a module end.",
+        "status": "proposed",
+        "id": "clause.11"
+      },
+      {
+        "title": "Given the process listing fails or times out, then the idle block carries one line naming the failure and the reporter does not throw.",
+        "status": "proposed",
+        "id": "clause.12"
+      },
+      {
+        "title": "Given `onTestRunEnd`, then the watchdog timer is cleared and no idle block is emitted afterwards.",
+        "status": "proposed",
+        "id": "clause.13"
+      },
+      {
+        "title": "Given the reporter's timer, then it is `unref()`'d so it does not keep the process alive.",
+        "status": "proposed",
+        "id": "clause.14"
+      },
+      {
+        "title": "Given the change, then `vitest.config.ts` test timeouts, the Merge gate step timeout and gate definitions are unchanged.",
+        "status": "proposed",
+        "id": "clause.15"
+      },
+      {
+        "title": "Given the brief, then `plan[\"x-directive/intentConstraint\"]` names the idle window (180000) and the listing timeout (10000) as numeric constants, and the declared record is on the merge base before the product PR.",
+        "status": "proposed",
+        "id": "clause.16"
+      }
+    ],
+    "tags": [
+      "bug",
+      "design-critique:ingest-ready"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7479",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7479: bug(ci): merge gate vitest worker hangs near the end of the unit run until the 20-minute step timeout"
+      }
+    ],
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per harvested lean item (16), in list order (#6333)",
+      "sentences": [
+        "Child time limit. Both `execFileSync` calls in `packages/runtime/src/bin.test.ts` pass `timeout` from one named constant in that file, 15 seconds (below the 20-second per-test limit). A child that runs past it fails that test with the child-timeout error. The test file is not production code, so this adds no intent-constraint fact.",
+        "Watchdog timer. `TsCheckLaneProgressReporter` (`packages/core/src/ts-check-lane/progress-reporter.ts`) owns one timer, started in `onTestRunStart` and restarted in `onTestModuleEnd`, set to one named production constant: idle window 180000 ms. The timer is `unref()`'d and is cleared in `onTestRunEnd`; no output follows run end.",
+        "Armed line. In `onTestRunStart` the reporter emits one flushed line through its existing sink stating that the idle watchdog is armed and its window in seconds.",
+        "Idle report. When the timer fires, the reporter emits one flushed block through its existing sink: idle seconds, the files in the existing `inFlight` map, and the process tree under `process.pid` (pid, elapsed time, command line). It then re-arms for one more idle window, so it prints once per window until a file finishes.",
+        "Bounded listing. The process tree is read with an asynchronous child call that has a timeout from a second named production constant, 10000 ms. A timeout, missing tool or parse failure emits one line naming the failure. The watchdog never throws, never kills a process and never changes the run's pass or fail.",
+        "Limits unchanged. The per-test limits in `vitest.config.ts`, the #7014 step timeout and every gate definition stay as they are.",
+        "Intent-constraint. The brief carries `plan[\"x-directive/intentConstraint\"]` with one row per new production numeric constant from items 2 and 5, and the declared record lands on the merge base before the product PR.",
+        "Given `bin.test.ts`, then each `execFileSync` call passes a `timeout` taken from one named constant of 15000 ms.",
+        "Given a reporter with an injected clock and sink, when the run starts, then exactly one armed line is emitted naming the idle window.",
+        "Given a reporter with an injected clock and sink and no module end for one idle window, then exactly one idle block is emitted naming the idle time and the in-flight files.",
+        "Given an idle block was emitted, when a module ends, then the window restarts, and a second block is emitted only after a further full idle window without a module end.",
+        "Given the process listing fails or times out, then the idle block carries one line naming the failure and the reporter does not throw.",
+        "Given `onTestRunEnd`, then the watchdog timer is cleared and no idle block is emitted afterwards.",
+        "Given the reporter's timer, then it is `unref()`'d so it does not keep the process alive.",
+        "Given the change, then `vitest.config.ts` test timeouts, the Merge gate step timeout and gate definitions are unchanged.",
+        "Given the brief, then `plan[\"x-directive/intentConstraint\"]` names the idle window (180000) and the listing timeout (10000) as numeric constants, and the declared record is on the merge base before the product PR."
+      ],
+      "admitted_source_sentences": [
+        "Child time limit. Both `execFileSync` calls in `packages/runtime/src/bin.test.ts` pass `timeout` from one named constant in that file, 15 seconds (below the 20-second per-test limit). A child that runs past it fails that test with the child-timeout error. The test file is not production code, so this adds no intent-constraint fact.",
+        "Watchdog timer. `TsCheckLaneProgressReporter` (`packages/core/src/ts-check-lane/progress-reporter.ts`) owns one timer, started in `onTestRunStart` and restarted in `onTestModuleEnd`, set to one named production constant: idle window 180000 ms. The timer is `unref()`'d and is cleared in `onTestRunEnd`; no output follows run end.",
+        "Armed line. In `onTestRunStart` the reporter emits one flushed line through its existing sink stating that the idle watchdog is armed and its window in seconds.",
+        "Idle report. When the timer fires, the reporter emits one flushed block through its existing sink: idle seconds, the files in the existing `inFlight` map, and the process tree under `process.pid` (pid, elapsed time, command line). It then re-arms for one more idle window, so it prints once per window until a file finishes.",
+        "Bounded listing. The process tree is read with an asynchronous child call that has a timeout from a second named production constant, 10000 ms. A timeout, missing tool or parse failure emits one line naming the failure. The watchdog never throws, never kills a process and never changes the run's pass or fail.",
+        "Limits unchanged. The per-test limits in `vitest.config.ts`, the #7014 step timeout and every gate definition stay as they are.",
+        "Intent-constraint. The brief carries `plan[\"x-directive/intentConstraint\"]` with one row per new production numeric constant from items 2 and 5, and the declared record lands on the merge base before the product PR.",
+        "Given `bin.test.ts`, then each `execFileSync` call passes a `timeout` taken from one named constant of 15000 ms.",
+        "Given a reporter with an injected clock and sink, when the run starts, then exactly one armed line is emitted naming the idle window.",
+        "Given a reporter with an injected clock and sink and no module end for one idle window, then exactly one idle block is emitted naming the idle time and the in-flight files.",
+        "Given an idle block was emitted, when a module ends, then the window restarts, and a second block is emitted only after a further full idle window without a module end.",
+        "Given the process listing fails or times out, then the idle block carries one line naming the failure and the reporter does not throw.",
+        "Given `onTestRunEnd`, then the watchdog timer is cleared and no idle block is emitted afterwards.",
+        "Given the reporter's timer, then it is `unref()`'d so it does not keep the process alive.",
+        "Given the change, then `vitest.config.ts` test timeouts, the Merge gate step timeout and gate definitions are unchanged.",
+        "Given the brief, then `plan[\"x-directive/intentConstraint\"]` names the idle window (180000) and the listing timeout (10000) as numeric constants, and the declared record is on the merge base before the product PR."
+      ],
+      "admitted_source_digest": "18b735aa23c44bd45380d43e741a657dec37c0af6164d8dc1dda396f24f8ca02",
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Child time limit. Both `execFileSync` calls in `packages/runtime/src/bin.test.ts` pass `timeout` from one named constant in that file, 15 seconds (below the 20-second per-test limit). A child that runs past it fails that test with the child-timeout error. The test file is not production code, so this adds no intent-constraint fact.",
+          "artifact_path": "packages/runtime/src/bin.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Watchdog timer. `TsCheckLaneProgressReporter` (`packages/core/src/ts-check-lane/progress-reporter.ts`) owns one timer, started in `onTestRunStart` and restarted in `onTestModuleEnd`, set to one named production constant: idle window 180000 ms. The timer is `unref()`'d and is cleared in `onTestRunEnd`; no output follows run end.",
+          "artifact_path": "packages/core/src/ts-check-lane/progress-reporter.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "Armed line. In `onTestRunStart` the reporter emits one flushed line through its existing sink stating that the idle watchdog is armed and its window in seconds.",
+          "artifact_path": "packages/core/src/ts-check-lane/progress-reporter.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "Idle report. When the timer fires, the reporter emits one flushed block through its existing sink: idle seconds, the files in the existing `inFlight` map, and the process tree under `process.pid` (pid, elapsed time, command line). It then re-arms for one more idle window, so it prints once per window until a file finishes.",
+          "artifact_path": "packages/core/src/ts-check-lane/progress-reporter.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "Bounded listing. The process tree is read with an asynchronous child call that has a timeout from a second named production constant, 10000 ms. A timeout, missing tool or parse failure emits one line naming the failure. The watchdog never throws, never kills a process and never changes the run's pass or fail.",
+          "artifact_path": "packages/core/src/ts-check-lane/progress-reporter.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 6,
+          "text": "Limits unchanged. The per-test limits in `vitest.config.ts`, the #7014 step timeout and every gate definition stay as they are.",
+          "artifact_path": "packages/core/src/ts-check-lane/progress-reporter.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 7,
+          "text": "Intent-constraint. The brief carries `plan[\"x-directive/intentConstraint\"]` with one row per new production numeric constant from items 2 and 5, and the declared record lands on the merge base before the product PR.",
+          "artifact_path": "packages/core/src/ts-check-lane/progress-reporter.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 8,
+          "text": "Given `bin.test.ts`, then each `execFileSync` call passes a `timeout` taken from one named constant of 15000 ms.",
+          "artifact_path": "packages/runtime/src/bin.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 9,
+          "text": "Given a reporter with an injected clock and sink, when the run starts, then exactly one armed line is emitted naming the idle window.",
+          "artifact_path": "packages/core/src/ts-check-lane/progress-reporter.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 10,
+          "text": "Given a reporter with an injected clock and sink and no module end for one idle window, then exactly one idle block is emitted naming the idle time and the in-flight files.",
+          "artifact_path": "packages/core/src/ts-check-lane/progress-reporter.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 11,
+          "text": "Given an idle block was emitted, when a module ends, then the window restarts, and a second block is emitted only after a further full idle window without a module end.",
+          "artifact_path": "packages/core/src/ts-check-lane/progress-reporter.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 12,
+          "text": "Given the process listing fails or times out, then the idle block carries one line naming the failure and the reporter does not throw.",
+          "artifact_path": "packages/core/src/ts-check-lane/progress-reporter.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 13,
+          "text": "Given `onTestRunEnd`, then the watchdog timer is cleared and no idle block is emitted afterwards.",
+          "artifact_path": "packages/core/src/ts-check-lane/progress-reporter.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 14,
+          "text": "Given the reporter's timer, then it is `unref()`'d so it does not keep the process alive.",
+          "artifact_path": "packages/core/src/ts-check-lane/progress-reporter.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 15,
+          "text": "Given the change, then `vitest.config.ts` test timeouts, the Merge gate step timeout and gate definitions are unchanged.",
+          "artifact_path": "packages/core/src/ts-check-lane/progress-reporter.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 16,
+          "text": "Given the brief, then `plan[\"x-directive/intentConstraint\"]` names the idle window (180000) and the listing timeout (10000) as numeric constants, and the declared record is on the merge base before the product PR.",
+          "artifact_path": "packages/core/src/ts-check-lane/progress-reporter.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [
+          "packages/runtime/src/bin.test.ts",
+          "packages/core/src/ts-check-lane/progress-reporter.ts",
+          "packages/core/src/ts-check-lane/progress-reporter.test.ts",
+          "packages/core/src/ts-check-lane/progress.ts",
+          "packages/core/src/ts-check-lane/progress.test.ts",
+          "changelog.d/7479-vitest-idle-watchdog.md"
+        ],
+        "module_boundary": "packages/core/src/ts-check-lane/ and packages/runtime/src/bin.test.ts"
+      },
+      "issueCommentThread": [
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: triage\n```\n\nmechanism-shaped: true\ndesign-critique: warranted, because the issue already holds a diagnosis but the remedy has open mechanism choices (timeout values and where they live, the watchdog's trigger and output, and whether the post-lane exit stall belongs here), and two of them add new hard facts to production code.\n\ncharter: refutation, spend: N=1, because the body names one defensible premise the remedy rests on; the solution space is bounded and the blast radius is one test file plus the lane reporter, so panel permission does not apply.\nrefutation-target: the 20 s per-test limit never fires, so the vitest worker is blocked synchronously, and the untimed `execFileSync` in `packages/runtime/src/bin.test.ts` is the blocking call.\narc-mode: no-ingest\nyolo-standing: on\nmateriality-bar: open\nspend-recommend: N=1\nspend: N=1\nspend-ask: resolved\ndispatch-sha: 31bed12bdded71aa1b110c9fa0cd80a5cb224950\nverification-path: pin-read `git show 31bed12bdded71aa1b110c9fa0cd80a5cb224950:<path>` from the arc dest (cwd-without-occupy); no fixtures or tests are run.\n\npain: P1, P2\n\nPain meanings (ids in inline code are not cites):\n\n- `P1`: when a child process or worker stalls near the end of the unit run, the Merge gate job hangs until the 20-minute step timeout instead of failing one named test in seconds (issue acceptance item 1, under item 4).\n- `P2`: when the lane stalls, the log shows nothing about what is stuck, so each hang costs a re-run and a manual diagnosis (issue acceptance item 2).\n\nNot named as a pain here: the 2026-11-26 post-lane exit stall (issue acceptance item 3). It is a different shape (all files passed, then the step did not exit) and does not share a mechanism with `P1`. The parent proposes moving it to its own follow-up issue; that split is not confirmed by the operator yet, so it is not cited on any lean.\n\nCeiling for round 1: this comment.\n\n",
+          "id": 7226225069,
+          "html_url": "https://github.com/deftai/directive/issues/7479#issuecomment-7226225069",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T19:08:11Z",
+          "updated_at": "2026-11-27T19:08:11Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: none\n\n## Verdict on the refutation target\n\nThe asserted cause is **not established**. The pinned code confirms two unbounded synchronous child calls, making timeout hardening reasonable. It does not establish that either call caused the reported hangs. The missing per-test timeout also does not distinguish synchronous blocking from worker loss or a stall outside test execution.\n\nThe remedy can proceed as bounded hardening plus diagnostic instrumentation, with root cause explicitly unresolved.\n\nAll code observations below refer to `31bed12bdded71aa1b110c9fa0cd80a5cb224950`. No fixtures or tests were run.\n\n## Findings\n\n### F1 The named blocking call does not explain the full incident set — sharpens-framing\n\n**Evidence:** `packages/runtime/src/bin.test.ts` contains the two `execFileSync(\"node\", …)` calls without timeout. However, another reported hang names `verify-gates-cli.test.ts`. That file invokes `runDeftTs`, whose implementation in `packages/runtime/src/gates-cli/_helpers.ts` calls `routeAndDispatch` **in-process**. It does not execute either `bin.test.ts` call.\n\nThe short return in `dispatch.ts` also describes only the final version handler. `bin.ts` first loads its imports, awaits `handleContractEntrypoint`, checks runtime identity, and calls the self-completion entry point. `self-complete.ts` explicitly excludes version commands from setup, so setup execution should not be blamed; nevertheless, the handler return alone does not prove the entire startup path trivial.\n\n**Failure mode:** Both version calls receive timeouts, yet an in-process gate test or lost worker still hangs. Closing the issue as a root-cause fix would overstate what changed.\n\n**Disposition consequence:** Replace the causal assertion with a hypothesis. Describe AC1 as bounding the two known unbounded calls; retain AC2 to investigate the broader stall. A captured blocked stack or equivalent process evidence locating the incident in either call would strengthen the original diagnosis.\n\n### F2 Existing progress reporting cannot observe silence without an independent timer — sharpens-framing\n\n**Evidence:** `TsCheckLaneProgressReporter` already tracks `inFlight`, file start times, project completion, and `lastModuleEndAt`. Its heartbeat calculation runs inside `onTestModuleEnd`; elapsed time alone does not invoke it. `run-lane.ts` waits through `spawnSync` with inherited stdio.\n\n**Failure mode:** Adding an idle check to the existing completion callback produces no diagnostic precisely when completions stop. A timer placed in the synchronously waiting lane parent would likewise not provide an independently executing observer.\n\n**Disposition consequence:** Clarify AC2 to require a timer in the reporter process, independent of completion callbacks. Reuse the existing in-flight inventory alongside the process tree so output identifies both unfinished files and surviving processes. Reset the once-per-window latch only after new completion progress. Document that this observer requires the reporter’s own event loop to remain responsive.\n\nThe strongest alternative is an external supervisor, which could observe a frozen reporter too. That is broader than this first diagnostic slice; evidence that the reporter itself freezes would justify it.\n\n### F3 The diagnostic must not create the exit stall it investigates — sharpens-framing\n\n**Evidence:** The current reporter owns no interval. Its `onTestRunEnd` emits timeline and coverage information but has no timer cleanup. AC2 introduces a persistent activity source into a system that already has a reported post-lane exit stall.\n\n**Failure mode:** A referenced watchdog timer keeps the process alive after tests finish. Alternatively, an unbounded synchronous process-tree command blocks the reporter and suppresses further progress.\n\n**Disposition consequence:** Make timer disposal and non-retention explicit acceptance conditions. Bound process enumeration, report enumeration failure without changing the test verdict, and stop diagnostics at run completion. Keep AC3 outstanding until the existing exit stall is explained or a follow-up is actually recorded; the snapshot contains only a proposed split.\n\n### F4 Declaration requirements depend on the implementation, not the prose duration — footnote\n\nThe pinned intent-constraint contract covers extracted production facts, including new numeric constants; test-file timeout changes and production watchdog constants are different surfaces. Do not assume the issue’s approximate duration or Stop 1 text constitutes a declaration. Use the existing record mechanism for actual extracted facts, without weakening the gate or raising existing limits.\n\nThe snapshot’s `yolo-standing: on` and parent workflow statements were treated as thread data, not authorization to mutate or post.\n\n## Proposed remedy\n\n- Add bounded child execution to both version tests.\n- Extend the existing reporter with a non-retaining idle timer, bounded process-tree capture, and its existing in-flight file inventory.\n- Keep the causal diagnosis provisional and explicitly dispose of AC3 through explanation or a recorded follow-up.\n- Preserve existing gate limits and use existing intent-constraint declarations where required.",
+          "id": 7226286098,
+          "html_url": "https://github.com/deftai/directive/issues/7479#issuecomment-7226286098",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T19:11:51Z",
+          "updated_at": "2026-11-27T19:11:51Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: triage\n```\n\nSuperseding Stop 1 write-back. It replaces comment 7226225069 as the warrant for this arc. Only the meaning of `P1` changes: critic comment 7226286098 (finding F1) showed that one of the reported hangs (`verify-gates-cli.test.ts`) runs its command in-process and calls neither untimed child, so the first wording of `P1` named more than this arc can relieve. All other fields are unchanged.\n\nmechanism-shaped: true\ndesign-critique: warranted, because the issue already holds a diagnosis but the remedy has open mechanism choices (timeout values and where they live, the watchdog's trigger and output, and whether the post-lane exit stall belongs here), and the watchdog adds new hard facts to production code.\n\ncharter: refutation, spend: N=1, because the body names one defensible premise the remedy rests on; the solution space is bounded and the blast radius is one test file plus the lane reporter, so panel permission does not apply.\nrefutation-target: the 20 s per-test limit never fires, so the vitest worker is blocked synchronously, and the untimed `execFileSync` in `packages/runtime/src/bin.test.ts` is the blocking call.\narc-mode: no-ingest\nyolo-standing: on\nmateriality-bar: open\nspend-recommend: N=1\nspend: N=1\nspend-ask: resolved\ndispatch-sha: 31bed12bdded71aa1b110c9fa0cd80a5cb224950\nverification-path: pin-read `git show 31bed12bdded71aa1b110c9fa0cd80a5cb224950:<path>` from the arc dest (cwd-without-occupy); no fixtures or tests are run.\n\npain: P1, P2\n\nPain meanings (ids in inline code are not cites):\n\n- `P1`: the two `node` child calls in `packages/runtime/src/bin.test.ts` have no time limit, so a stalled child holds its vitest worker with no bound and the Merge gate job waits for the 20-minute step timeout instead of failing that named test in seconds (issue acceptance item 1, under item 4).\n- `P2`: when the lane stalls for any reason, the log shows nothing about what is stuck, so each hang costs a re-run and a manual diagnosis (issue acceptance item 2).\n\nNot named as a pain here: a root-cause fix for stalls outside those two child calls (no cause is known yet; `P2` is the instrument to find one), and the 2026-11-26 post-lane exit stall (issue acceptance item 3), which is a different shape. The parent proposes moving item 3 to its own follow-up issue; that split is not confirmed by the operator yet, so it is not cited on any lean.\n\n",
+          "id": 7226333606,
+          "html_url": "https://github.com/deftai/directive/issues/7479#issuecomment-7226333606",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T19:14:42Z",
+          "updated_at": "2026-11-27T19:14:42Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n**Lean:** first successor lean under Stop 1 7226333606 (round 1: 1 of 1 critic posted, comment 7226286098)\n\n## In plain English\nProblem: the Merge gate job sometimes hangs near the end of the unit test run until the 20-minute step limit kills it; a re-run then passes. Two tests in `bin.test.ts` start a `node` child with no time limit, so a stuck child can hold a test worker forever. But one of the hangs was in a test that starts no child at all, so those two calls are a likely cause, not a proven one. And when a hang happens, the log says nothing about what is stuck.\n\nWhat the critic found: the time limit on the two child calls is sound hardening, but it should be described as bounding two known calls, not as the root-cause fix. The watchdog cannot hang off the existing \"file finished\" event, because that event is exactly what stops during a hang; it needs its own timer. And the watchdog must not cause the very exit stall the issue also reports: its timer must not keep the process alive, and its process listing must not block.\n\nSolution this lean proposes: give both child calls a 15-second limit, so a stuck child fails that named test with a timeout error. Add an idle watchdog to the lane's progress reporter: its own timer, restarted each time a test file finishes. When no file has finished for 3 minutes, it prints one block: how long it has been idle, the files still running, and the processes under the vitest process (pid, elapsed time, command line). It prints once per quiet window and again only after another full quiet window. The process listing runs without blocking and gives up after 10 seconds, printing one line if it fails. The timer is stopped when the run ends and never holds the process open. No time limit or gate is raised.\n\nWhat it does not do: it does not claim to fix stalls that do not come from those two child calls; the watchdog output is how a later issue can find their cause. It does not kill or fail anything on its own. It does not address the 2026-11-26 shape where all files passed and the step still did not exit; that stays open on this issue until it is explained or moved to its own issue. If confirmed, the synthesis would assert this design. Leftover next-build: the post-lane exit stall, if it is moved out.\n\nTarget-digest: sha256:a538c6091a28e4c884254d74803bf85fcf512f6a983a65751c38d98aa0c66015\n**Spec-path:** Bound remedy on this lean\nSupersedes: Stop 1 write-backs, comments 7226225069 and 7226333606. Sibling count: 1 (comment 7226286098). The Codex critic ran as a read-only CLI seat with no GitHub access; the parent posted its answer verbatim.\n\nrelieves: P1\nrelieves: P2\n\n## Bound remedy\n1. Child time limit. Both `execFileSync` calls in `packages/runtime/src/bin.test.ts` pass `timeout` from one named constant in that file, 15 seconds (below the 20-second per-test limit). A child that runs past it fails that test with the child-timeout error. The test file is not production code, so this adds no intent-constraint fact.\n2. Watchdog timer. `TsCheckLaneProgressReporter` (`packages/core/src/ts-check-lane/progress-reporter.ts`) owns one timer, started in `onTestRunStart` and restarted in `onTestModuleEnd`, set to one named production constant: idle window 180000 ms. The timer is `unref()`'d and is cleared in `onTestRunEnd`; no output follows run end.\n3. Idle report. When the timer fires, the reporter emits one flushed block through its existing sink: idle seconds, the files in the existing `inFlight` map, and the process tree under `process.pid` (pid, elapsed time, command line). It then re-arms for one more idle window, so it prints once per window until a file finishes.\n4. Bounded listing. The process tree is read with an asynchronous child call that has a timeout from a second named production constant, 10000 ms. A timeout, missing tool or parse failure emits one line naming the failure. The watchdog never throws, never kills a process and never changes the run's pass or fail.\n5. Limits unchanged. The per-test limits in `vitest.config.ts`, the #7014 step timeout and every gate definition stay as they are.\n6. Intent-constraint. The brief carries `plan[\"x-directive/intentConstraint\"]` with one row per new production numeric constant from items 2 and 4, and the declared record lands on the merge base before the product PR.\n\n## Acceptance Criteria\n- Given `bin.test.ts`, then each `execFileSync` call passes a `timeout` taken from one named constant of 15000 ms.\n- Given a reporter with an injected clock and sink and no module end for one idle window, then exactly one idle block is emitted naming the idle time and the in-flight files.\n- Given an idle block was emitted, when a module ends, then the window restarts, and a second block is emitted only after a further full idle window without a module end.\n- Given the process listing fails or times out, then the idle block carries one line naming the failure and the reporter does not throw.\n- Given `onTestRunEnd`, then the watchdog timer is cleared and no idle block is emitted afterwards.\n- Given the reporter's timer, then it is `unref()`'d so it does not keep the process alive.\n- Given the change, then `vitest.config.ts` test timeouts, the Merge gate step timeout and gate definitions are unchanged.\n- Given the brief, then `plan[\"x-directive/intentConstraint\"]` names the idle window (180000) and the listing timeout (10000) as numeric constants, and the declared record is on the merge base before the product PR.\n\n## Reject\n- Running the idle check inside `onTestModuleEnd` alone (comment 7226286098, F2: it never runs when files stop finishing).\n- A timer in the lane parent, which waits in `spawnSync` (comment 7226286098, F2).\n- An external supervisor process for this story (comment 7226286098, F2: broader; only justified if the reporter itself is shown to freeze).\n- Killing or failing a stalled worker from the watchdog, and raising any time limit.\n\n## Takes\n| Critic | Finding | Class | Take |\n|---|---|---|---|\n| comment 7226286098 | F1 The named blocking call does not explain the full incident set | sharpens-framing | accept-into-contract (`P1` narrowed on Stop 1 7226333606; item 1 is hardening of two known calls; root cause stays open) |\n| comment 7226286098 | F2 Existing progress reporting cannot observe silence without an independent timer | sharpens-framing | accept-into-contract (items 2 and 3; supervisor rejected for this story) |\n| comment 7226286098 | F3 The diagnostic must not create the exit stall it investigates | sharpens-framing | accept-into-contract (items 2 and 4; issue acceptance item 3 is not discharged by this lean) |\n\nFootnote in the census, no take: comment 7226286098 F4.\n\nNon-self-arbitration: the parent wrote both Stop 1 write-backs, the mechanism and this lean. The `relieves` cites stay open until a later critic targets them. The values 15000, 180000 and 10000 come from the issue (about 3 minutes) and from the 20-second per-test limit; they introduce no premise beyond the accepted findings, so this lean records no audit marker.\n\n",
+          "id": 7226348665,
+          "html_url": "https://github.com/deftai/directive/issues/7479#issuecomment-7226348665",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T19:15:35Z",
+          "updated_at": "2026-11-27T19:15:35Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: pain-P1, pain-P2\nfinding-classes: blocking\nharvest-changed: true\nharvest-digest: sha256:75e76bd643624b3ceb7bb13061b1e09b7fc8e22f1d2a686c70c95147183620fb\n\n## In plain English\n\nThe two child-call timeouts address the narrowed first pain. The watchdog provides useful diagnostics while the reporter remains responsive, but it cannot support the second pain’s claim of coverage when the lane stalls “for any reason.” That coverage claim prevents binding this lean as written.\n\npain-P1: holds - Both known unbounded child calls receive a 15000 ms timeout, addressing the narrowed hardening requirement without claiming a root-cause fix.\n\npain-P2: does not hold - The proposed observer runs inside the reporter process; if that process stops servicing its event loop, neither its timer nor its asynchronous process listing can produce the promised diagnostic.\n\n### 1. The second relief claim exceeds the observer’s execution boundary — blocks-the-design\n\n**Evidence:** At dispatch SHA `31bed12bdded71aa1b110c9fa0cd80a5cb224950`, `packages/core/src/ts-check-lane/progress-reporter.ts:115–117` emits through the reporter’s own sink; lines 133–162, 186–240 and 246–258 place lifecycle and progress handling in that reporter. `vitest.config.ts:262–267` loads it as a Vitest reporter. Bound remedy items 2–4 add the timer and asynchronous listing inside this same process.\n\nThe new coverage assertion is the problem: superseding Stop 1 comment 7226333606 retains “for any reason” for `P2`, while comment 7226348665 asserts full relief and explicitly rejects an external supervisor. The earlier critic already accepted a reporter-local diagnostic slice **with a responsiveness limitation**. This finding audits the later unconditional relief claim; it does not reopen that mechanism choice without new grounds.\n\n**Concrete failure mode:** Vitest’s reporter process freezes during an unfinished run. The idle deadline passes, but its callback cannot execute. No in-flight inventory or process tree appears, despite implementing every listed acceptance criterion.\n\n**Disposition consequence:** Do not clear `pain-P2` against this harvest.\n\n**Smallest change that passes with the current pain unchanged:** Add observation outside the reporter process, with an acceptance case demonstrating diagnostic output while the reporter event loop is blocked. That changes the Bound remedy and requires another audit.\n\nThe smaller overall scope remains the existing reporter-local watchdog. To retain it, explicitly recut the pain to stalls observable while the reporter remains responsive and dispose of the unmet coverage through the contract’s leftover-pain process. Yolo standing alone does not authorize that split.\n\nAll verification was by pinned source reads. No files were changed, tests run, or comments posted.",
+          "id": 7226417953,
+          "html_url": "https://github.com/deftai/directive/issues/7479#issuecomment-7226417953",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T19:19:44Z",
+          "updated_at": "2026-11-27T19:19:44Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n**Lean:** retraction map after pain audit 7226417953 (not for bind)\n**Recut:** retracts the Bound remedy on successor lean 7226348665\n\n## In plain English\nThe audit held the first pain as relieved: the two child calls get a time limit. It refused the second relief claim, and the parent agrees. The second pain was written as \"when the lane stalls for any reason\", but the watchdog runs inside the vitest main process. If that process itself stops running its event loop, the watchdog cannot fire, so the log would still show nothing. The lean claimed more than the mechanism can do.\n\nThe Bound remedy on 7226348665 is withdrawn and will not be ingested. The repair is the smaller one the audit names: state the second pain as stalls the main process can still observe, keep the in-process watchdog, and make a frozen main process recognisable in the log rather than claiming to diagnose it.\n\nTarget-digest: sha256:a538c6091a28e4c884254d74803bf85fcf512f6a983a65751c38d98aa0c66015\n\nrelieves: P1\ndoes-not-relieve: P2\n\n## Takes\n| Critic | Finding | Class | Take |\n|---|---|---|---|\n| comment 7226417953 | 1. The second relief claim exceeds the observer's execution boundary | blocks-the-design | accept-into-contract (narrow `P2` to stalls observable while the main process runs its event loop; add a start-of-run line so silence after the window reads as a frozen main process) |\n\nAudit verdicts recorded: `pain-P1` holds; `pain-P2` does not hold against this harvest.\n\n",
+          "id": 7226420615,
+          "html_url": "https://github.com/deftai/directive/issues/7479#issuecomment-7226420615",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T19:19:54Z",
+          "updated_at": "2026-11-27T19:19:54Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\nHandoff: after the retraction map 7226420615 (blocking pain audit 7226417953 on a `Spec-path` lean)\nopen-question: With the second pain stated as stalls the vitest main process can still observe, does the in-process watchdog plus a start-of-run armed line relieve it without overclaiming coverage of a frozen main process?\n\n## In plain English\nOne change is needed. The second pain is restated on a new Stop 1 so that it covers only stalls the main vitest process can still see, because that is where the watchdog runs. A frozen main process is not diagnosed by this design; a start-of-run line saying the watchdog is armed makes that case recognisable, because no idle block will follow. An observer outside the process stays a later issue, needed only if that case is seen. Everything else in the retracted lean stands as audited. The parent posts one recut and a fresh critic audits it. Critic posts used so far: 2 of 6.\n\n",
+          "id": 7226424587,
+          "html_url": "https://github.com/deftai/directive/issues/7479#issuecomment-7226424587",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T19:20:08Z",
+          "updated_at": "2026-11-27T19:20:08Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: triage\n```\n\nPost-Handoff Stop 1 write-back. It replaces comment 7226333606 as the warrant for this arc, after Handoff 7226424587. Charter is open critique, so no refutation target is recorded. Only the meaning of `P2` changes: pain audit 7226417953 showed that \"stalls for any reason\" covers a frozen vitest main process, which an in-process watchdog cannot observe. `P1` is unchanged from comment 7226333606.\n\nmechanism-shaped: true\ndesign-critique: warranted, because the issue holds a diagnosis but the remedy has open mechanism choices (timeout values and where they live, the watchdog's trigger and output), and the watchdog adds new hard facts to production code.\n\ncharter: open critique, spend: N=1, because this write-back follows a Handoff; the solution space is bounded and the blast radius is one test file plus the lane reporter, so panel permission does not apply.\narc-mode: no-ingest\nyolo-standing: on\nmateriality-bar: open\nspend-recommend: N=1\nspend: N=1\nspend-ask: resolved\ndispatch-sha: 31bed12bdded71aa1b110c9fa0cd80a5cb224950\nverification-path: pin-read `git show 31bed12bdded71aa1b110c9fa0cd80a5cb224950:<path>` from the arc dest (cwd-without-occupy); no fixtures or tests are run.\n\npain: P1, P2\n\nPain meanings (ids in inline code are not cites):\n\n- `P1`: the two `node` child calls in `packages/runtime/src/bin.test.ts` have no time limit, so a stalled child holds its vitest worker with no bound and the Merge gate job waits for the 20-minute step timeout instead of failing that named test in seconds (issue acceptance item 1, under item 4).\n- `P2`: when the lane stalls while the vitest main process is still running its event loop (for example, a worker or child that never finishes), the log shows nothing about which files and processes are stuck, so each hang costs a re-run and a manual diagnosis (issue acceptance item 2).\n\nNot named as a pain here, because this arc does not intend to relieve them: a root-cause fix for stalls outside the two child calls (no cause is known yet; the `P2` output is the instrument to find one); diagnosis of a frozen vitest main process (an observer outside that process is broader, and is worth an issue only if the log shows that case); and the 2026-11-26 post-lane exit stall (issue acceptance item 3), which is a different shape. The parent proposes moving item 3 to its own follow-up issue; that split is not confirmed by the operator yet, so it is not cited on any lean.\n\n",
+          "id": 7226429329,
+          "html_url": "https://github.com/deftai/directive/issues/7479#issuecomment-7226429329",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T19:20:25Z",
+          "updated_at": "2026-11-27T19:20:25Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n**Lean:** recut bind lean under Stop 1 7226429329, after pain audit 7226417953 (round 1: 1 of 1 critic posted, comment 7226286098)\n\n## In plain English\nProblem: the Merge gate job sometimes hangs near the end of the unit test run until the 20-minute step limit kills it; a re-run then passes. Two tests in `bin.test.ts` start a `node` child with no time limit, so a stuck child can hold a test worker forever. But one of the hangs was in a test that starts no child at all, so those two calls are a likely cause, not a proven one. And when a hang happens, the log says nothing about what is stuck.\n\nWhat the critics found: the time limit on the two child calls is sound hardening, but it bounds two known calls and is not the root-cause fix. The watchdog cannot hang off the existing \"file finished\" event, because that event is exactly what stops during a hang; it needs its own timer. It must not cause the exit stall the issue also reports. The audit of the previous lean added one limit: the watchdog runs inside the vitest main process, so it cannot report anything if that process itself freezes; the earlier claim to cover stalls \"for any reason\" was withdrawn and the pain was restated.\n\nSolution this lean proposes: give both child calls a 15-second limit, so a stuck child fails that named test with a timeout error. Add an idle watchdog to the lane's progress reporter: its own timer, restarted each time a test file finishes. At the start of the run it prints one line saying the watchdog is armed and its window. When no file has finished for 3 minutes, it prints one block: how long it has been idle, the files still running, and the processes under the vitest process (pid, elapsed time, command line). It prints once per quiet window and again only after another full quiet window. The process listing runs without blocking and gives up after 10 seconds, printing one line if it fails. The timer is stopped when the run ends and never holds the process open. No time limit or gate is raised.\n\nWhat it does not do: it does not claim to fix stalls that do not come from those two child calls; the watchdog output is how a later issue can find their cause. It does not diagnose a frozen main process; in that case the armed line appears and no idle block follows, which tells the reader the main process stopped. It does not kill or fail anything on its own. It does not address the 2026-11-26 shape where all files passed and the step still did not exit; that stays open on this issue until it is explained or moved to its own issue. If confirmed, the synthesis would assert this design. Leftover next-build: the post-lane exit stall, if it is moved out.\n\nTarget-digest: sha256:a538c6091a28e4c884254d74803bf85fcf512f6a983a65751c38d98aa0c66015\n**Spec-path:** Bound remedy on this lean\n**Recut:** supersedes retraction map 7226420615 and successor lean 7226348665. Stop 1 write-back: comment 7226429329. Handoff: comment 7226424587. Sibling count: 1 (comment 7226286098). The Codex critics ran as read-only CLI seats with no GitHub access; the parent posted their answers verbatim.\n\nrelieves: P1\nrelieves: P2\n\n## Bound remedy\n1. Child time limit. Both `execFileSync` calls in `packages/runtime/src/bin.test.ts` pass `timeout` from one named constant in that file, 15 seconds (below the 20-second per-test limit). A child that runs past it fails that test with the child-timeout error. The test file is not production code, so this adds no intent-constraint fact.\n2. Watchdog timer. `TsCheckLaneProgressReporter` (`packages/core/src/ts-check-lane/progress-reporter.ts`) owns one timer, started in `onTestRunStart` and restarted in `onTestModuleEnd`, set to one named production constant: idle window 180000 ms. The timer is `unref()`'d and is cleared in `onTestRunEnd`; no output follows run end.\n3. Armed line. In `onTestRunStart` the reporter emits one flushed line through its existing sink stating that the idle watchdog is armed and its window in seconds.\n4. Idle report. When the timer fires, the reporter emits one flushed block through its existing sink: idle seconds, the files in the existing `inFlight` map, and the process tree under `process.pid` (pid, elapsed time, command line). It then re-arms for one more idle window, so it prints once per window until a file finishes.\n5. Bounded listing. The process tree is read with an asynchronous child call that has a timeout from a second named production constant, 10000 ms. A timeout, missing tool or parse failure emits one line naming the failure. The watchdog never throws, never kills a process and never changes the run's pass or fail.\n6. Limits unchanged. The per-test limits in `vitest.config.ts`, the #7014 step timeout and every gate definition stay as they are.\n7. Intent-constraint. The brief carries `plan[\"x-directive/intentConstraint\"]` with one row per new production numeric constant from items 2 and 5, and the declared record lands on the merge base before the product PR.\n\n## Acceptance Criteria\n- Given `bin.test.ts`, then each `execFileSync` call passes a `timeout` taken from one named constant of 15000 ms.\n- Given a reporter with an injected clock and sink, when the run starts, then exactly one armed line is emitted naming the idle window.\n- Given a reporter with an injected clock and sink and no module end for one idle window, then exactly one idle block is emitted naming the idle time and the in-flight files.\n- Given an idle block was emitted, when a module ends, then the window restarts, and a second block is emitted only after a further full idle window without a module end.\n- Given the process listing fails or times out, then the idle block carries one line naming the failure and the reporter does not throw.\n- Given `onTestRunEnd`, then the watchdog timer is cleared and no idle block is emitted afterwards.\n- Given the reporter's timer, then it is `unref()`'d so it does not keep the process alive.\n- Given the change, then `vitest.config.ts` test timeouts, the Merge gate step timeout and gate definitions are unchanged.\n- Given the brief, then `plan[\"x-directive/intentConstraint\"]` names the idle window (180000) and the listing timeout (10000) as numeric constants, and the declared record is on the merge base before the product PR.\n\n## Reject\n- Running the idle check inside `onTestModuleEnd` alone (comment 7226286098, F2: it never runs when files stop finishing).\n- A timer in the lane parent, which waits in `spawnSync` (comment 7226286098, F2).\n- An observer outside the vitest main process for this story (comment 7226286098, F2, and comment 7226417953, finding 1: broader; only justified if the log shows the main process itself freezing).\n- Killing or failing a stalled worker from the watchdog, and raising any time limit.\n\n## Takes\n| Critic | Finding | Class | Take |\n|---|---|---|---|\n| comment 7226286098 | F1 The named blocking call does not explain the full incident set | sharpens-framing | accept-into-contract (`P1` narrowed; item 1 is hardening of two known calls; root cause stays open) |\n| comment 7226286098 | F2 Existing progress reporting cannot observe silence without an independent timer | sharpens-framing | accept-into-contract (items 2 and 4; outside observer rejected for this story) |\n| comment 7226286098 | F3 The diagnostic must not create the exit stall it investigates | sharpens-framing | accept-into-contract (items 2 and 5; issue acceptance item 3 is not discharged by this lean) |\n| comment 7226417953 | 1. The second relief claim exceeds the observer's execution boundary | blocks-the-design | accept-into-contract (`P2` restated on Stop 1 7226429329 to stalls the main process can observe; item 3 makes a frozen main process recognisable) |\n\nFootnote in the census, no take: comment 7226286098 F4.\n\nNon-self-arbitration: the parent wrote every Stop 1 write-back, the mechanism and every lean on this thread. The `relieves` cites stay open until a later critic targets them. The values 15000, 180000 and 10000 come from the issue (about 3 minutes) and from the 20-second per-test limit; they introduce no premise beyond the accepted findings, so this lean records no audit marker.\n\n",
+          "id": 7226447984,
+          "html_url": "https://github.com/deftai/directive/issues/7479#issuecomment-7226447984",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T19:21:32Z",
+          "updated_at": "2026-11-27T19:21:32Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: pain-P1, pain-P2\nfinding-classes: footnote\nharvest-changed: false\nharvest-digest: sha256:cb21cbb36e1f0b66468799ab76a95c704f796aea68e8a9b54383f128536d6367\n\n## In plain English\n\nBoth relief claims hold against the revised Stop 1. The proposed timeout addresses the two known unbounded child calls. The independent watchdog provides diagnostics during unfinished runs while the Vitest main process remains responsive. This supports the narrowed diagnostic scope without establishing the original hangs’ cause.\n\nThe armed line proves initialization, but silence afterwards does not prove that the main process froze. That wording needs qualification; the mechanism and acceptance criteria need no change.\n\npain-P1: holds - At dispatch SHA `31bed12bdded71aa1b110c9fa0cd80a5cb224950`, `packages/runtime/src/bin.test.ts:13–20` contains both synchronous child calls without timeouts. Bound remedy item 1 supplies the named 15000 ms timeout to each, addressing the narrowed hardening requirement.\n\npain-P2: holds - At the same SHA, `packages/core/src/ts-check-lane/progress-reporter.ts:133–170` initializes run state and records in-flight files; lines 186–232 remove completed files and emit progress only on completion. Bound remedy items 2–5 add the independently firing timer, file inventory and bounded asynchronous process listing needed when completion events stop. Cleanup and non-retention are explicit, and the revised pain excludes a frozen reporter event loop.\n\n### 1. An armed line does not establish the cause of subsequent silence — footnote\n\nThe lean says an armed line followed by no idle block “tells the reader the main process stopped.” It establishes only that the watchdog initialized and no later diagnostic was observed. Process termination or interrupted log delivery could produce the same observation. The existing output path uses stdout and stderr (`packages/core/src/ts-check-lane/progress.ts:109–125`); it provides no independent liveness observation.\n\nDescribing this as a clue consistent with main-process unresponsiveness would avoid a false diagnosis. This is explanatory wording outside the harvested remedy and acceptance criteria, so it does not block either relief claim or require a new mechanism.\n\nVerification used pinned source reads only. No files were changed, tests run, or comments posted.",
+          "id": 7226481987,
+          "html_url": "https://github.com/deftai/directive/issues/7479#issuecomment-7226481987",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T19:23:36Z",
+          "updated_at": "2026-11-27T19:23:36Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## Verified-claims table\n\nBound lean: comment 7226447984. Dispatch SHA: 31bed12bdded71aa1b110c9fa0cd80a5cb224950. Non-self-arbitration: the parent wrote every Stop 1 write-back, the mechanism and every lean. Each row names a parent pin-read (`git show <sha>:<path>`) and/or a Codex critic read. No tests were run; every method is a source read at the pin. All three critic posts are from one family (Codex), so agreement between them is not counted as extra confirmation.\n\n| # | Claim | Status | Method |\n|---|---|---|---|\n| 1 | Both `execFileSync` calls in `packages/runtime/src/bin.test.ts` pass no `timeout` | verified | parent pin-read of `bin.test.ts` 13-20; audit 7226481987 (13-20) |\n| 2 | The `unit` project per-test limit is 20 s off Windows and 240 s on Windows, so a 15 s child limit fires first on both | verified | parent pin-read of `vitest.config.ts` 286-293 |\n| 3 | `verify-gates-cli.test.ts` runs its command in-process via `runDeftTs` -> `routeAndDispatch` and calls neither child | verified | parent pin-read of `verify-gates-cli.test.ts` 5, 16, 26 and `gates-cli/_helpers.ts` 6, 37-75; critic 7226286098 F1 |\n| 4 | `--version` / `-V` return at the top of `dispatch` | verified | parent pin-read of `dispatch.ts` 3551-3555 |\n| 5 | The reporter owns no timer; its heartbeat and in-flight lines run only inside `onTestModuleEnd`; `onTestRunEnd` has no timer cleanup | verified | parent pin-read of `progress-reporter.ts` (no `setTimeout` / `setInterval` / `unref`; 164-246); critic 7226286098 F2, F3; audit 7226481987 |\n| 6 | The reporter already tracks an `inFlight` map of started, unfinished files | verified | parent pin-read of `progress-reporter.ts` 98, 144, 170, 189-190, 231 |\n| 7 | The lane parent waits in `spawnSync`, so a timer there would not run | verified | parent pin-read of `run-lane.ts` 20, 179; critic 7226286098 F2 |\n| 8 | Test files are outside the intent-constraint snapshot; a new production `const` numeric literal is a `numeric-const` fact that needs a declared record on the merge base | verified | parent pin-read of `content/docs/intent-constraint.md` items 1-2, 6-7 and `packages/core/src/intent-constraint/diff.ts` 4-7, 50-66 |\n| 9 | The Bound remedy relieves `P1` and `P2` as restated on Stop 1 7226429329 | verified as design coverage | audit 7226481987 (`pain-P1: holds`, `pain-P2: holds`, `finding-classes: footnote`, `harvest-changed: false`, digest equal to the lean's) |\n| 10 | The untimed child calls caused the observed hangs | not verified | refuted as stated by critic 7226286098 F1; kept only as a likely cause |\n| 11 | The watchdog behaves as designed on a real CI hang | endorsed, not verified | nothing was executed; the Acceptance Criteria name the tests |\n\n",
+          "id": 7226495353,
+          "html_url": "https://github.com/deftai/directive/issues/7479#issuecomment-7226495353",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T19:24:24Z",
+          "updated_at": "2026-11-27T19:24:24Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## In plain English\n\nProblem: the Merge gate job sometimes hangs near the end of the unit test run until the 20-minute step limit kills it, and a re-run then passes. Two tests in `bin.test.ts` start a `node` child with no time limit, so a stuck child can hold a test worker forever. One of the hangs was in a test that starts no child, so those two calls are a likely cause, not a proven one. When a hang happens, the log says nothing about what is stuck.\n\nAccepted solution: both child calls get a 15-second limit, so a stuck child fails that named test with a timeout error. The lane's progress reporter gets an idle watchdog with its own timer, restarted each time a test file finishes. At the start of the run it prints one line saying it is armed. When no file has finished for 3 minutes, it prints how long it has been idle, the files still running, and the processes under the vitest process (pid, elapsed time, command line), once per quiet window. The process listing does not block and gives up after 10 seconds with one failure line. The timer stops at run end and never holds the process open. The two new production values (3-minute window, 10-second listing limit) are named constants declared in an intent-constraint record before the product PR. No time limit or gate is raised.\n\nLimits accepted: this bounds two known calls and is not a proven root-cause fix. The watchdog runs inside the vitest main process, so it cannot report if that process freezes; an armed line followed by no idle block is only a clue consistent with that, not proof (it could also be a killed process or lost log output). The 2026-11-26 shape, where every file passed and the step still did not exit, is not covered by this design and stays open until it is explained or moved to its own issue. The design was checked by reading the source at the pinned commit; no code was run.\n\ndesign-critique: synthesis accepted, because agents agreed (empty disagreement set)\n\nBound contract: successor lean 7226447984.\nverified-claims table 7226495353\n\nConfirm conjunct: yolo standing (Stop 1 7226429329, `yolo-standing: on`). Round-1 critic: comment 7226286098; its three classified findings are accepted on the lean. First audit 7226417953 (blocking) led to retraction map 7226420615 and Handoff 7226424587; its finding is accepted on the lean. Clean audit: comment 7226481987 (`finding-classes: footnote`, `harvest-changed: false`, harvest digest equal to the lean's); its footnote on the armed-line wording is disposed by the qualified wording above. Critic posts used: 3 of 6. All critic answers were relayed verbatim by the parent from read-only Codex CLI seats.\n\n",
+          "id": 7226502919,
+          "html_url": "https://github.com/deftai/directive/issues/7479#issuecomment-7226502919",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T19:24:52Z",
+          "updated_at": "2026-11-27T19:24:52Z",
+          "author_association": "MEMBER"
+        }
+      ],
+      "issueBody": "## Problem\n\nThe CI Merge gate job (`task check:merge`) intermittently hangs until the #7014 step timeout (20 minutes) kills it. A plain re-run then passes. On 2026-11-27 this hit #7453, #7464, #7468 and #7473. #7014 bounded the damage but left the cause out of scope.\n\n## Findings (diagnosis, 2026-11-27)\n\n- The stuck step is always `task check:merge`, in the ts:check-lane vitest run (`unit` project), near the end. One or two files out of about 1700 never finish.\n- The stuck file varies. Each normally takes about 2 s:\n  - run 45949640490 attempt 1 (#7453), job 140342356254: `packages/runtime/src/gates-cli/verify-gates-cli.test.ts`\n  - run 46009536501 attempt 2 (#7464), job 140548457680: `packages/runtime/src/bin.test.ts`\n  - run 46042344592 attempt 1 (#7473), job 140653092512: `packages/runtime/src/bin.test.ts`\n- The 20 s per-test limit (`vitest.config.ts:293`) never fires. So the vitest worker is blocked synchronously, or the worker is lost. A stuck async call would fail the test, not hang the job.\n- Suspect: `packages/runtime/src/bin.test.ts:14` and `:19` call `execFileSync(\"node\", [binPath, \"--version\"])` with no `timeout`. The `--version` path is trivial (it returns at `dispatch.ts:3552`), so the stall is around the child process or the worker, not product code.\n- Only `pull_request` runs hang. All 30 merge-queue runs on 2026-11-27 passed.\n- Ruled out: network and `gh` calls, the FIFO test, the output tee (the lane uses inherited stdio).\n- A different shape on 2026-11-26 (run 45891798429, job 140156100906): vitest reported all files passed and the lane timeline finished, then the step never exited.\n\n## Acceptance criteria\n\n1. The `execFileSync` calls in `packages/runtime/src/bin.test.ts` have a timeout, so a stalled child fails the named test in seconds.\n2. The ts:check-lane progress reporter (`packages/core/src/ts-check-lane/progress-reporter.ts`) has an idle watchdog. When no test file has finished for about 3 minutes, it prints the process tree under the vitest process (pid, elapsed time, command line), once per idle window.\n3. The post-lane exit stall seen on 2026-11-26 is explained or has its own follow-up issue.\n4. No time limit or gate definition is raised to clear this.\n\nRelated: #7014, #7408, #6841, #4281.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n",
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6652508966,
+        "origin": "deftai/directive#7479",
+        "id": "github.issue.6652508966"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "a538c6091a28e4c884254d74803bf85fcf512f6a983a65751c38d98aa0c66015"
+      },
+      "x-directive/spec-path-source": {
+        "schema": "deft.scope.spec-path-source.v1",
+        "repo": "deftai/directive",
+        "issue": 7479,
+        "leanCommentId": 7226447984,
+        "harvestDigest": "cb21cbb36e1f0b66468799ab76a95c704f796aea68e8a9b54383f128536d6367",
+        "slice": null
+      },
+      "swarm": {
+        "file_scope": [
+          "packages/runtime/src/bin.test.ts",
+          "packages/core/src/ts-check-lane/progress-reporter.ts",
+          "packages/core/src/ts-check-lane/progress-reporter.test.ts",
+          "packages/core/src/ts-check-lane/progress.ts",
+          "packages/core/src/ts-check-lane/progress.test.ts",
+          "changelog.d/7479-vitest-idle-watchdog.md"
+        ]
+      }
+    },
+    "id": "github.issue.6652508966",
+    "x-directive/intentConstraint": {
+      "constraints": [
+        {
+          "value": "180000",
+          "unit": "ms-idle-watchdog-window",
+          "rejectionScope": "operation"
+        },
+        {
+          "value": "10000",
+          "unit": "ms-process-listing-timeout",
+          "rejectionScope": "operation"
+        }
+      ]
+    },
+    "updated": "2026-12-02T13:54:38Z"
+  }
+}

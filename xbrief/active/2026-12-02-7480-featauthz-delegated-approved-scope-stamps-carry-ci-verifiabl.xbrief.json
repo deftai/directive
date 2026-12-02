@@ -1,0 +1,759 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7480",
+    "updated": "2026-12-02T13:54:52Z"
+  },
+  "plan": {
+    "title": "feat(authz): delegated approved-scope stamps carry CI-verifiable evidence so phone widens pass the merge gate",
+    "status": "running",
+    "narratives": {
+      "Description": "feat(authz): delegated approved-scope stamps carry CI-verifiable evidence so phone widens pass the merge gate",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7480",
+      "Overview": "\n\n1. One fence predicate (`fenceAdmitsApprovalStamp`) decides every stamp admission inside the scope-provenance fence: the merge-base mint lookups and `baseApprovalAuthorizesCurrent` and the disk-only approval check in `packages/core/src/scope-provenance/evaluate.ts`, and the same-PR record check `evaluateMintLevelRecord` in `packages/core/src/policy/one-pr-scope-proof.ts`. It admits a human stamp exactly as `isHumanApprovalStamp` does today, or a delegated stamp when `isDelegatedApprovalStamp` holds, `mintedAt` parses, `mintedAt < expiresAt`, and `expiresAt <= mintedAt + 72h` (a scope-provenance constant pinned equal to the delegation max TTL). No store read, no wall-clock comparison, no signature. Every other check at each site is unchanged. This supersedes #7420 B4 \"stops admitting when the delegation ends\" for the fence only.\n2. A local delegated mint still requires a live delegation, unchanged. An early end (`delegate off`, TTL, session end, UAT start, kill switch, terminal `authz:revoke`) blocks new delegated mints only; CI does not observe it.\n3. The fence refuses a delegated-kind stamp with a named cause: wrong `mintedVia`, missing `delegationId`, blank or agent actor, unparseable `mintedAt` or `expiresAt`, `mintedAt` not before `expiresAt`, or a window over 72h.\n4. `isHumanApprovalStamp` is unchanged, and every reader outside the fence (`policy/write-fence-budget.ts`, `durable-effect-acquisition/ceiling.ts`, `presentation-ceiling`, `presentation-coverage`, `record-stamp.ts`, the runtime mint verbs, `isHumanOrigin`, the general grant check, the #6138 `protected` floor) keeps refusing a delegated stamp. Undelegated stamps behave exactly as today. Release grants stay local. No new trust root, signature or forge read.\n5. Docs and refusal text state the residuals: CI strength equals the undelegated stamp (shape plus the merge path); an agent holding the local store or getting past the protected-path hook can forge every delegated field, including a backdated `mintedAt`, at parity with forging an undelegated stamp; early ends are invisible to CI. The upgrade is a #6945 `approved-scope` signed level (domain-separated payload rebuilt from repository identity, plan and brief path, record path and the normalized file scope, verified against the merge-base trust history) plus a forge-time clock.\n\n## Acceptance Criteria\n\n\n- [ ] On a checkout with no delegation store, each workflow passes `verify:scope-provenance` with a delegated stamp minted under a live delegation: a plain delegated mint landed on the base and then a product PR; an `--add-path` widen at `onePrScopeProof: off` and then its product PR; an `--add-path` widen at `onePrScopeProof: mint` whose PR carries the record pair.\n- [ ] A delegated-kind stamp with wrong `mintedVia`, missing `delegationId`, a blank or agent actor, an unparseable time, `mintedAt` not before `expiresAt`, or a window over 72h is refused with its named cause at each fence site.\n- [ ] A merged delegated stamp keeps admitting after its delegation ends, after its `expiresAt`, and after a re-arm; a CI rerun on the same bytes after expiry gives the same result.\n- [ ] Without a live delegation, `scope:record-approved-scope` from an agent shell still refuses as today.\n- [ ] Undelegated stamps are admitted and refused exactly as before at every fence site; every reader outside the fence still refuses a delegated stamp.\n- [ ] The docs and refusal text state the parity residual, the invisible early end, and the #6945 plus forge-clock upgrade.\n\n",
+      "Labels": "enhancement, design-critique:ingest-ready"
+    },
+    "items": [
+      {
+        "title": "One fence predicate (`fenceAdmitsApprovalStamp`) decides every stamp admission inside the scope-provenance fence: the merge-base mint lookups and `baseApprovalAuthorizesCurrent` and the disk-only approval check in `packages/core/src/scope-provenance/evaluate.ts`, and the same-PR record check `evaluateMintLevelRecord` in `packages/core/src/policy/one-pr-scope-proof.ts`. It admits a human stamp exactly as `isHumanApprovalStamp` does today, or a delegated stamp when `isDelegatedApprovalStamp` holds, `mintedAt` parses, `mintedAt < expiresAt`, and `expiresAt <= mintedAt + 72h` (a scope-provenance constant pinned equal to the delegation max TTL). No store read, no wall-clock comparison, no signature. Every other check at each site is unchanged. This supersedes #7420 B4 \"stops admitting when the delegation ends\" for the fence only.",
+        "status": "proposed",
+        "id": "clause.1"
+      },
+      {
+        "title": "A local delegated mint still requires a live delegation, unchanged. An early end (`delegate off`, TTL, session end, UAT start, kill switch, terminal `authz:revoke`) blocks new delegated mints only; CI does not observe it.",
+        "status": "proposed",
+        "id": "clause.2",
+        "x-directive/requires": "merge"
+      },
+      {
+        "title": "The fence refuses a delegated-kind stamp with a named cause: wrong `mintedVia`, missing `delegationId`, blank or agent actor, unparseable `mintedAt` or `expiresAt`, `mintedAt` not before `expiresAt`, or a window over 72h.",
+        "status": "proposed",
+        "id": "clause.3"
+      },
+      {
+        "title": "`isHumanApprovalStamp` is unchanged, and every reader outside the fence (`policy/write-fence-budget.ts`, `durable-effect-acquisition/ceiling.ts`, `presentation-ceiling`, `presentation-coverage`, `record-stamp.ts`, the runtime mint verbs, `isHumanOrigin`, the general grant check, the #6138 `protected` floor) keeps refusing a delegated stamp. Undelegated stamps behave exactly as today. Release grants stay local. No new trust root, signature or forge read.",
+        "status": "proposed",
+        "id": "clause.4"
+      },
+      {
+        "title": "Docs and refusal text state the residuals: CI strength equals the undelegated stamp (shape plus the merge path); an agent holding the local store or getting past the protected-path hook can forge every delegated field, including a backdated `mintedAt`, at parity with forging an undelegated stamp; early ends are invisible to CI. The upgrade is a #6945 `approved-scope` signed level (domain-separated payload rebuilt from repository identity, plan and brief path, record path and the normalized file scope, verified against the merge-base trust history) plus a forge-time clock.",
+        "status": "proposed",
+        "id": "clause.5"
+      },
+      {
+        "title": "On a checkout with no delegation store, each workflow passes `verify:scope-provenance` with a delegated stamp minted under a live delegation: a plain delegated mint landed on the base and then a product PR; an `--add-path` widen at `onePrScopeProof: off` and then its product PR; an `--add-path` widen at `onePrScopeProof: mint` whose PR carries the record pair.",
+        "status": "proposed",
+        "id": "clause.6"
+      },
+      {
+        "title": "A delegated-kind stamp with wrong `mintedVia`, missing `delegationId`, a blank or agent actor, an unparseable time, `mintedAt` not before `expiresAt`, or a window over 72h is refused with its named cause at each fence site.",
+        "status": "proposed",
+        "id": "clause.7"
+      },
+      {
+        "title": "A merged delegated stamp keeps admitting after its delegation ends, after its `expiresAt`, and after a re-arm; a CI rerun on the same bytes after expiry gives the same result.",
+        "status": "proposed",
+        "id": "clause.8"
+      },
+      {
+        "title": "Without a live delegation, `scope:record-approved-scope` from an agent shell still refuses as today.",
+        "status": "proposed",
+        "id": "clause.9"
+      },
+      {
+        "title": "Undelegated stamps are admitted and refused exactly as before at every fence site; every reader outside the fence still refuses a delegated stamp.",
+        "status": "proposed",
+        "id": "clause.10"
+      },
+      {
+        "title": "The docs and refusal text state the parity residual, the invisible early end, and the #6945 plus forge-clock upgrade.",
+        "status": "proposed",
+        "id": "clause.11"
+      }
+    ],
+    "tags": [
+      "enhancement",
+      "design-critique:ingest-ready"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7480",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7480: feat(authz): delegated approved-scope stamps carry CI-verifiable evidence so phone widens pass the merge gate"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "onePrScopeProof: off",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L14"
+        },
+        {
+          "command": "onePrScopeProof: mint",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L14"
+        }
+      ],
+      "swarm": {
+        "file_scope": [
+          "packages/core/src/scope-provenance/digest.ts",
+          "packages/core/src/scope-provenance/digest.test.ts",
+          "packages/core/src/scope-provenance/digest-branches.test.ts",
+          "packages/core/src/scope-provenance/evaluate.ts",
+          "packages/core/src/scope-provenance/evaluate.test.ts",
+          "packages/core/src/scope-provenance/index.ts",
+          "packages/core/src/policy/one-pr-scope-proof.ts",
+          "packages/core/src/policy/one-pr-scope-proof.test.ts",
+          "packages/runtime/src/verify-scope-provenance.ts",
+          "packages/runtime/src/verify-scope-provenance.test.ts",
+          "packages/core/src/authz/delegation/delegation-e2e.test.ts",
+          "content/docs/operator-delegation.md",
+          "content/docs/scope-provenance.md",
+          "content/contracts/human-origin-authz.md",
+          "content/commands.md",
+          "changelog.d/7480-delegated-scope-stamp-ci-parity.md"
+        ]
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [
+          "packages/core/src/scope-provenance/digest.ts",
+          "packages/core/src/scope-provenance/digest.test.ts",
+          "packages/core/src/scope-provenance/digest-branches.test.ts",
+          "packages/core/src/scope-provenance/evaluate.ts",
+          "packages/core/src/scope-provenance/evaluate.test.ts",
+          "packages/core/src/scope-provenance/index.ts",
+          "packages/core/src/policy/one-pr-scope-proof.ts",
+          "packages/core/src/policy/one-pr-scope-proof.test.ts",
+          "packages/runtime/src/verify-scope-provenance.ts",
+          "packages/runtime/src/verify-scope-provenance.test.ts",
+          "packages/core/src/authz/delegation/delegation-e2e.test.ts",
+          "content/docs/operator-delegation.md",
+          "content/docs/scope-provenance.md",
+          "content/contracts/human-origin-authz.md",
+          "content/commands.md",
+          "changelog.d/7480-delegated-scope-stamp-ci-parity.md"
+        ],
+        "module_boundary": "packages/core/src/scope-provenance/, packages/core/src/policy/one-pr-scope-proof.ts, packages/runtime/src/verify-scope-provenance.ts, and delegation/scope-provenance docs"
+      },
+      "issueCommentThread": [
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: triage\n```\n\nmechanism-shaped: true\ndesign-critique: warranted, because #7480 decides what evidence lets CI admit an approved-scope stamp that an agent minted under a TOTP delegation (#7420). That changes authority (who can widen the production fence), identity (what proves the delegation was live), untrusted input (agent-written stamp fields) and shared state (committed records and a trust file). A wrong call either keeps every delegated widen red on the Merge gate or lets an agent holding the local store mint stamps that CI admits outside any live delegation.\n\narc-mode: no-ingest\nyolo-standing: on\nmateriality-bar: open\nspend-recommend: N≥3\nspend: N≥3\nspend-ask: resolved\ncharter: refutation\nrefutation-target: Evidence committed with the change set (delegation id, expiry, arm time, minted-at), signed by a key CI trusts or by an authenticator enrolled in #6945's `.deft/approvers.json`, lets CI tell a stamp minted inside a live TOTP delegation from one that an agent holding the local `.deft/authz` store forged, backdated, or minted after the delegation ended.\nstop-2-why: refutation (the body asserts that committed evidence can carry the live-window proof CI lacks); N≥3 panel permission applies because the target widens who can pass the scope-provenance fence on CI, so a wrong call is a fence bypass on every delegated widen.\ndest: C:\\Repos\\deft\\directive\\.deft-scratch\\worktrees\\arc-7480\norigin-ref: origin/HEAD\ndispatch-sha: 31bed12bdded71aa1b110c9fa0cd80a5cb224950\nimplementation-context-sha: f04bb1241d552d63cbf3dc80a7322cee5682d9b6 (unmerged #7420 product branch `feat/7420-totp-delegation`; it is context, not the target)\nverification-path: pin-read git show 31bed12bdded71aa1b110c9fa0cd80a5cb224950: and git show f04bb1241d552d63cbf3dc80a7322cee5682d9b6: for the #7420 delegation code; dest cwd-without-occupy\ndual-stop-reserved: first post-lean pain-audit of asserted coverage in-cap via evaluateDualStopParentPath; raise after reserved spent\nparent-posture: read-only. The primary checkout's occupancy lease belongs to the coordinator session; this arc writes nothing in the primary (comments and catalog chips only).\n\npain: P1\n\n- **P1**: An approved-scope stamp minted under a live #7420 delegation is admitted only by a fence that can read the local `.deft/authz` delegation store. CI's `verify:scope-provenance` runs without that store, refuses the stamp, and every delegated widen PR fails the Merge gate, so the phone-only operator's widen still waits for a terminal.\n\nNot pains (work items or test points, not relief targets): the residual statement (body AC6) and the behaviour of already-merged stamps after a delegation ends (body AC5).\n\nkeep: undelegated operator stamps behave exactly as today; every consumer other than the scope-provenance fence keeps refusing a delegated origin (#7420 B4); release grants stay local-only; the #6138 `protected` floor and the human merge gate are unchanged.\n\nOperator direction (relayed by the coordinator session, 2026-11-27): prefer the smaller rule; reuse #6945's signed-approval machinery (`packages/core/src/approvers/`, `.deft/approvers.json`) over a new trust root unless the critics show it cannot work; prefer remedies that remove stops over ones that add gates.\n\nOperator test points for this arc:\n1. What an agent holding the local store (TOTP secret, delegation records) can forge in the evidence: a delegation id, the arm time, the expiry, the minted-at time. Compare with the parity the operator accepted on #7420 (\"Equal effort, limits\").\n2. Whether #6945 reuse needs an authenticator gesture per stamp or per arm, and whether either one collapses into per-mint approval or into passkey arming, which #7420 deferred.\n3. This repository has no `.deft/approvers.json` at the merge base today (#6945 is opt-in).\n4. #7420 B4 says a delegated stamp stops admitting when its delegation ends; body AC5 says already-merged stamps are unaffected. Which reading binds, and what CI can know about an early end (`delegate off`, kill switch, UAT start) without the store.\n5. Minted-at and arm time are agent-written; CI sees only committed bytes, commit times and forge metadata.\n6. Undelegated stamps unchanged; no other consumer starts accepting a delegated origin.\n\nRelated: #7420 (bound lean 7207477943), #6945 (bound lean 7073325701, completed in #7249), #3145, #7031, #6138.\n\n",
+          "id": 7226232937,
+          "html_url": "https://github.com/deftai/directive/issues/7480#issuecomment-7226232937",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T19:08:39Z",
+          "updated_at": "2026-11-27T19:08:39Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\npanel-deposit\nround: 1\nsiblings: 3\ninput-ceiling: this comment (round-start snapshot taken after POST; the envelope id ceiling is authoritative)\nfamilies: grok, claude, codex\nseat: grok launcher: grok\nseat: claude launcher: spawn_subagent\nseat: codex launcher: codex\nverification-path: pin-read git show 31bed12bdded71aa1b110c9fa0cd80a5cb224950: and git show f04bb1241d552d63cbf3dc80a7322cee5682d9b6: (#7420 delegation code); dest cwd-without-occupy\nlaunch-probe: pass. Codex exec with the read-only sandbox and the dest as its working root; the Grok CLI with the dest as cwd in auto permission mode, web search and subagents off; the Claude seat as a native Claude Code subagent (model opus). All three replied pong. The parent runs in Claude Code auto mode, so read-only launcher forms stand in for the bypass argv. Disclosed here. Critics read only and get a parent-written snapshot of the thread up to the ceiling; the parent posts each critic body verbatim.\n\n",
+          "id": 7226269398,
+          "html_url": "https://github.com/deftai/directive/issues/7480#issuecomment-7226269398",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T19:10:51Z",
+          "updated_at": "2026-11-27T19:10:51Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: none\n\nThe refutation target does not hold as stated. A signature authenticates the signed statement; it does not establish when an agent minted a stamp or whether an uncommitted delegation had already ended.\n\nEvidence below uses `M = 31bed12bdded71aa1b110c9fa0cd80a5cb224950` and `D = f04bb1241d552d63cbf3dc80a7322cee5682d9b6`. Reads used the prescribed pinned Git surfaces; no files were edited and nothing was posted.\n\n### F1 — Signing agent-supplied times does not prove mint-time liveness\n\nblocks-the-design\n\n**Evidence:** `D:packages/runtime/src/scope-record-approved-scope.ts:597–620` reads local liveness and constructs `mintedAt` from the supplied clock. `D:packages/core/src/authz/delegation/store.ts:196–238,249–267` loads delegation identity, arm time, expiry and end state from local JSON. `M:packages/core/src/approvers/webauthn.ts:388–418` verifies the payload challenge, authenticator flags and signature; it does not independently attest to the payload’s timestamps.\n\n**Failure mode:** After expiry, an agent retaining a delegated signing key can produce a new scope stamp with yesterday’s `mintedAt`. The signature verifies and the claimed timestamp falls inside the signed window. Signing the arm certificate with an enrolled authenticator prevents forging that certificate, but does not prevent the delegated key from backdating subsequent stamps.\n\nIf the enrolled authenticator instead signs each exact scope record, the agent cannot independently produce another approved scope. That proves an authenticator gesture over that scope, not that a TOTP delegation was live when the mint occurred.\n\nThis is not a reopening of #7420’s accepted same-user TOTP exposure. It rejects the new assertion that exporting signed local claims gives CI stronger historical evidence than their producer possesses.\n\n**Disposition consequence:** Recut the claim. Either authorize exact scope content through #6945, explicitly accept weaker time semantics, or introduce a separately trusted observer of issuance. “Signed by a key CI trusts” alone is insufficient.\n\n### F2 — Committed evidence cannot distinguish an early local stop from continued delegation\n\nblocks-the-design\n\n**Evidence:** `D:packages/core/src/authz/delegation/store.ts:449–470` refuses ended records, expiry, kill-switch presence and active UAT. Lines `480–512` obtain those facts from local state and persist environmental termination. `D:packages/runtime/src/verify-scope-provenance.ts:267–269` passes the locally resolved live delegation to the fence. `D:packages/core/src/scope-provenance/evaluate.ts:778–788` requires the matching live delegation and an unexpired stamp.\n\n**Failure mode:** Consider two runs with identical committed arm certificates and stamps. In one, the delegation remains live. In the other, the operator ran `delegate off` before the stamp was produced. CI receives identical bytes because termination occurred only in the local store. A deterministic verifier over those bytes must return the same result.\n\nAn expiry checked against CI’s clock can reject work after the scheduled deadline. It cannot detect early termination before that deadline. An optional committed revocation file is insufficient when the agent submitting the stamp can omit it.\n\n**Disposition consequence:** The promised early-stop guarantee and committed-change-set-only verification cannot both remain unchanged. The design must explicitly select durable exact-scope approval, a weaker offline capability, or an authoritative revocation channel outside the submitted change set. Do not describe the first two as proof of continued local delegation.\n\n### F3 — “Already merged unaffected” changes the existing fence contract\n\nblocks-the-design\n\n**Evidence:** `D:packages/core/src/scope-provenance/evaluate.ts:771–788` explicitly describes admission of the **merge-base mint** and checks present expiry and delegation liveness. Thus the current implementation re-evaluates a previously committed delegated stamp. The supplied #7420 bound lean, clause B4 and its approved-scope acceptance criterion, likewise require the same stamp to stop admitting after disarm.\n\n**Failure mode:** A delegated widen merges while live. After disarm, a later PR relies on that merge-base scope. Under #7420, its delegated stamp no longer supplies fence authority. Under #7480 AC5’s durable reading, it does. This is an authority-lifetime change, not merely transporting evidence to CI.\n\nConversely, preserving #7420’s current check means expiry can invalidate the fence authority of already-merged records, contrary to the proposed durability promise. The existing merged code need not be undone for this conflict to matter.\n\n**Disposition consequence:** Define “already-merged stamps are unaffected” operationally and explicitly amend B4 if durable future fence authority is intended. State separately what happens to an unmerged stamp after disarm, a merged stamp used by a later PR, and a CI rerun after expiry. Leaving these cases to implementation prevents binding.\n\n### F4 — Reusing #6945 is viable for exact scope approval, but requires a new signed projection and enrollment\n\nsharpens-framing\n\n**Evidence:** `M:packages/core/src/approvers/types.ts:32–34` admits only `observable-scope` and `intent-constraint`. `M:packages/core/src/approvers/record-approval.ts:95–148` rebuilds the selected record’s entry, checks repository identity and payload membership, and verifies against an enrolled credential. Its stated guarantee at lines `61–68` explicitly excludes expiry and record-deletion revocation. `M:packages/core/src/approvers/trust-history.ts:259–287` resolves the merge-base trust history and distinguishes no enrollment from invalid signed-level state. `git ls-tree M .deft/approvers.json` returned no entry.\n\n**Failure mode:** Signing only `{delegationId, armedAt, expiresAt, mintedAt}` leaves the authorized scope unspecified. An agent can attach that evidence to another plan or a wider file set unless the signature also binds the scope’s complete authorization projection. Concurrent workers sharing the same delegation make this substitution especially straightforward.\n\nThe existing verifier cannot simply consume an approved-scope record: that kind is outside its closed set. Nor does this repository currently have the merge-base enrollment needed for the proposed reuse.\n\n**Disposition consequence:** Specify a domain-separated approved-scope payload reconstructed from authoritative repository identity and the record’s authorization-relevant fields, including plan/path identity, normalized scope and relevant intent/auth-hash bindings. Reuse the existing trust-history and assertion verification rather than accepting a PR-provided public key. Name enrollment as a prerequisite and explain that exact-set approval requires a gesture per set; batching can cover several records.\n\n### Bound remedy I would accept\n\n1. Reframe the first ship as **phone approval of an exact scope set**, using #6945’s trust root, canonicalization and assertion verifier. It does not certify historical TOTP liveness.\n2. Add one approved-scope signed projection and one fence-only verification path. Missing trust, invalid proof or changed authorized content refuses with a named cause. Keep delegated origins excluded from the other consumers.\n3. Explicitly choose durable exact-scope approval semantics and reconcile #7420 B4 and #7480 AC5. Retain local delegation checks for local delegated minting without claiming CI observes local termination.\n4. Verify substitution, cross-repository replay, altered scope, missing enrollment, disarm-before-merge and post-merge reuse cases against that chosen contract.\n\nThe strongest alternative is one authenticator gesture per arm, authorizing a temporary agent key: it preserves unattended widens and avoids repeated approval. I would accept that only with an explicit weaker claim about offline revocation and backdating, or a trusted issuance/revocation observer. Under the present committed-evidence-only constraint, it cannot satisfy the refutation target.",
+          "id": 7226416916,
+          "html_url": "https://github.com/deftai/directive/issues/7480#issuecomment-7226416916",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T19:19:40Z",
+          "updated_at": "2026-11-27T19:19:40Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: grok-4.5\n```quarantined\nrole: critic\n```\naudit-targets: none\n\n## F1 — blocks-the-design: committed delegation fields are agent-writable, so they cannot prove a live window\n\nEvidence: `f04bb1241d552d63cbf3dc80a7322cee5682d9b6:packages/core/src/scope-provenance/digest.ts:295-309` (`buildDelegatedApprovalStamp` writes `kind`, `actor`, `mintedAt`, `mintedVia`, `delegationId`, `expiresAt` from caller input); `f04bb1241d552d63cbf3dc80a7322cee5682d9b6:packages/runtime/src/scope-record-approved-scope.ts:597-620` (mint stamps `mintedAt` from local `now` and copies `delegationId` / expiry from the local live view); `f04bb1241d552d63cbf3dc80a7322cee5682d9b6:packages/core/src/authz/delegation/types.ts:10-14` (TOTP secret is readable by any process of the operator OS user; forging an arm is equal effort); `f04bb1241d552d63cbf3dc80a7322cee5682d9b6:packages/runtime/src/verify-scope-provenance.ts:268-269` (CI fence reads `readLiveDelegation(projectRoot)`, which is empty on a fresh checkout).\n\nFailure mode: the Stop 1 target says committed `(delegation id, expiry, arm time, minted-at)` lets CI tell a live-window mint from a forge, backdate, or post-end mint by an agent that holds `.deft/authz`. Those bytes are exactly what that agent already writes into `.deft/approved-scope/*.json`. Without a signing factor the agent cannot produce, CI verifying shape and wall-clock windows admits a hand-written stamp the same way it would admit a real one. A software “key CI trusts” that lives beside the TOTP secret fails the same way the secret does.\n\nDisposition consequence: the lean cannot bind while it treats unsigned (or agent-keyed) committed evidence as live-window proof. Drop that claim, or name a non-agent factor over the rebuilt stamp bytes.\n\n## F2 — blocks-the-design: #6945 reuse forces a per-stamp gesture; per-arm signing does not bind the widen\n\nEvidence: `31bed12bdded71aa1b110c9fa0cd80a5cb224950:packages/core/src/approvers/record-approval.ts:95-148` (signed-level check rebuilds the record entry from this repo and the record fields, then verifies a WebAuthn assertion); `31bed12bdded71aa1b110c9fa0cd80a5cb224950:packages/core/src/approvers/types.ts:32-34` (`APPROVAL_RECORD_KINDS` is only `observable-scope` | `intent-constraint`); #7420 Bound lean B2/B8 in the related context (standing TTL arm; passkey named as the later upgrade that makes the code unproducible by an agent); operator test point 2 on the triage write-back (per-stamp vs per-arm gesture).\n\nFailure mode: a WebAuthn gesture per approved-scope widen is a phone mint per widen — it removes the standing-delegation relief #7420 bought. A WebAuthn gesture only at arm time, signing `{delegationId, armedAt, expiresAt}`, leaves `fileScope`, `fileScopeDigest`, and `mintedAt` unbound; the agent holding the arm blob can attach any widen and any `mintedAt` inside the wall-clock window, including after an early local end the blob cannot see. There is no third fork that both reuses #6945’s authenticator and keeps multi-hour unattended CI widens.\n\nDisposition consequence: either the CI admit path is per-stamp WebAuthn over a rebuilt approved-scope entry (standing TTL does not carry onto CI), or CI keeps refusing delegated stamps. Binding “reuse #6945 and keep standing phone widens on CI” is incoherent.\n\n## F3 — blocks-the-design: early end is invisible to CI from committed evidence alone\n\nEvidence: `f04bb1241d552d63cbf3dc80a7322cee5682d9b6:packages/core/src/scope-provenance/evaluate.ts:771-789` (`fenceAdmitsApprovalStamp` requires the live `delegation.delegationId` match and `expiresAt` still in the future); `f04bb1241d552d63cbf3dc80a7322cee5682d9b6:packages/core/src/authz/delegation/types.ts:154-161` (end reasons include `operator-off`, `session-end`, `uat-start`, `kill-switch`, `authz-revoke`, not only TTL); #7420 Bound lean B4 (“stops admitting when the delegation ends”); body AC5 (already-merged stamps unaffected) vs operator test point 4.\n\nFailure mode: the only early-end signal is the local store’s `endedAt` / `endedReason`. Committed stamp fields carry a wall-clock `expiresAt`, not an end event. After `delegate off` or kill-switch, CI that trusts committed evidence still admits until `expiresAt`. That breaks B4 for every unmerged delegated widen, or else the design silently rewrites B4 to “TTL only on CI,” which the target does not say.\n\nDisposition consequence: name early-end as a residual CI cannot see, and keep local live-store refusal; or require a control outside the stamp (human merge gate / retract) for unmerged signed stamps after kill. Do not claim committed evidence detects early end.\n\n## F4 — sharpens-framing: this repository has no merge-base `.deft/approvers.json`, and #6945 is sticky opt-in\n\nEvidence: `31bed12bdded71aa1b110c9fa0cd80a5cb224950:packages/core/src/approvers/types.ts:10-13` (trust file path); `31bed12bdded71aa1b110c9fa0cd80a5cb224950:content/docs/approvers.md:5-13` (opt-in by committing the file; once appeared, stays signed); dest `.deft/` inventory at dispatch SHA shows `approved-scope/` and `intent-constraint/` only — no `approvers.json` (operator test point 3).\n\nFailure mode: a Bound that “reuses #6945” for directive itself first forces attested hardware enrollment and a sticky signed level for this repo, or else the CI path is dead on day one and every delegated widen still fails Merge. Inventing a parallel trust root contradicts the operator preference unless #6945 is shown unusable; F2 shows the usable #6945 path is per-stamp, not a free standing CI window.\n\nDisposition consequence: state enrollment of `.deft/approvers.json` as an explicit precondition of any CI admit path, with “no trust file ⇒ CI refuses delegated stamps” as the default smaller rule.\n\n## F5 — sharpens-framing: approved-scope is not a #6945 record kind today\n\nEvidence: `31bed12bdded71aa1b110c9fa0cd80a5cb224950:packages/core/src/approvers/types.ts:32-34`; `31bed12bdded71aa1b110c9fa0cd80a5cb224950:packages/core/src/approvers/canonical.ts:140-141`; `31bed12bdded71aa1b110c9fa0cd80a5cb224950:packages/core/src/scope-provenance/digest.ts:14-51` (`ApprovedScopeRecord` shape: `fileScope` / digests / optional `humanApproval`).\n\nFailure mode: drop-in reuse language understates the work. CI admit needs a new approval entry kind, rebuild rules (at least plan id, brief path, record path, fileScope digest), ceremony-page support, and a verify seam in `fenceAdmitsApprovalStamp` / `verify:scope-provenance` that does not call the local delegation store.\n\nDisposition consequence: if the lean takes the WebAuthn path, scope the extension explicitly; do not call it a reuse that already exists.\n\n## F6 — footnote: pin-read method\n\nShell `git show` was hook-blocked in this dest (`@deftai/directive-runtime` missing). Evidence above was read from trees whose HEAD / tip match the envelope SHAs: arc-7480 HEAD `31bed12bdded71aa1b110c9fa0cd80a5cb224950`, and `wt-7420-product` tip `f04bb1241d552d63cbf3dc80a7322cee5682d9b6`.\n\nRoad-not-taken: per-arm WebAuthn over the TTL window, then CI trusts any citing stamp until `expiresAt`. Steelman: one phone tap restores unattended widens and reuses the authenticator. Flip: that re-opens agent-chosen `fileScope` under one gesture and makes early end invisible on CI — the merge-gate blast radius #7420 already accepted locally, now without the live-store brake.\n\n## Bound remedy\n\n1. Keep #7420 B4 locally: `fenceAdmitsApprovalStamp` admits a delegated stamp only while `readLiveDelegation` matches; on CI that view stays empty.\n2. Smaller default: CI refuses delegated approved-scope stamps that lack a WebAuthn approval. Undelegated stamps and every other consumer stay unchanged.\n3. Optional CI admit (only with merge-base `.deft/approvers.json`): extend #6945 with kind `approved-scope`; operator runs `--request` / `--assertion` over the rebuilt entry (plan id, brief path, record path, fileScope digest, delegation id, expiry). `verify:scope-provenance` verifies that assertion and does not read the delegation store.\n4. Docs residual: per-stamp gesture; early end after a signed mint is invisible to CI until `expiresAt` or key removal; agent-writable unsigned fields never prove liveness.\n\n\n",
+          "id": 7226417392,
+          "html_url": "https://github.com/deftai/directive/issues/7480#issuecomment-7226417392",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T19:19:42Z",
+          "updated_at": "2026-11-27T19:19:42Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: critic\n```\naudit-targets: none\n\n## F1. CI already admits an undelegated stamp on its shape alone, so signed delegated evidence cannot tell genuine from forged\nClass: blocks-the-design\n\nEvidence (pin-read):\n- `31bed12b:packages/core/src/scope-provenance/digest.ts:232-266` and `f04bb124:packages/core/src/scope-provenance/digest.ts:250-268`. `isHumanApprovalStamp` checks only the `kind` and `actor` strings. Any `kind: \"operator\"` with a non-agent actor passes. There is no signature, no TOTP and no forge read.\n- `f04bb124:packages/core/src/scope-provenance/evaluate.ts:778-789`. `fenceAdmitsApprovalStamp` returns true on `isHumanApprovalStamp` before it looks at any delegated field.\n- `f04bb124:packages/core/src/scope-provenance/evaluate.ts:1484-1520`. The fence reads the stamp only from the merge base (`readAtBase`). On CI, the only authority behind any stamp is that it reached the merge base through a merged PR.\n- `31bed12b:packages/core/src/authz/classify.ts:1251-1252, 2084-2089`. The barrier against hand-writing `.deft/approved-scope/` is a local hook that classifies the path as protected. It runs in the same OS-user class that #7420 accepted at parity (\"Equal effort, limits\"), and CI never sees it.\n\nFailure mode: an agent that can forge delegated evidence (it holds the store, or it gets past the hook) does not need to forge it. It writes, or lands, an undelegated `kind: \"operator\"` stamp, which CI admits today on shape (AC4 keeps that unchanged). A signature on the delegated stamp therefore adds zero CI-side assurance over the undelegated path. The target compares \"minted inside a live delegation\" with \"forged by an agent holding the store\". On committed bytes, CI cannot make that distinction for any stamp kind until approved-scope stamps themselves have a signed level. The `.deft/approvers.json` signed level covers only `observable-scope` and `intent-constraint` (`31bed12b:packages/core/src/approvers/types.ts:32-34`).\n\nDisposition consequence: the refutation target fails as stated. Any lean must say plainly that CI-side strength equals the undelegated stamp: shape plus the merge path. It must not claim evidence that tells forged from genuine. A signature mechanism is in scope only if approved-scope stamps get a signed level as a whole, and AC4 forbids that here.\n\n## F2. \"A key CI trusts\" signed at mint time is a key the agent can use\nClass: blocks-the-design\n\nEvidence: `f04bb124:packages/runtime/src/scope-record-approved-scope.ts:597-621`. The delegated stamp is built in the agent's own process from `readLiveDelegation` and `now`, so `mintedAt` is the local clock. `f04bb124:packages/core/src/authz/delegation/` (arm.ts, store.ts, totp.ts) holds the TOTP secret and the records under the operator's OS user. #7420 round-1 findings (7207188175 F1, 7207188525 F1) accepted that this store is readable by any agent shell under that user.\n\nFailure mode: whatever signs at mint time runs where the mint runs. A signing key next to the store has the store's exposure, so the agent can sign any delegation id, arm time, expiry or `mintedAt`. A delegation id is also an opaque string unless something CI can read binds it to an arm event. Nothing committed does that. The first AC1 option (\"signed by a key CI trusts\") therefore gives CI-verifiable bytes with no authority behind them.\n\nDisposition consequence: drop AC1's first branch, or require that the signer is out of the agent's reach. Only #6945's authenticator gesture meets that bar, and F3 shows its cost.\n\n## F3. B4 (stops admitting when the delegation ends) and AC5 (merged stamps unaffected) cannot both bind, and CI can implement only AC5\nClass: blocks-the-design\n\nEvidence: `f04bb124:packages/core/src/scope-provenance/evaluate.ts:785-788`. Admission checks `expiresAt > now` and `delegation.delegationId === stamp.delegationId` at evaluation time. `f04bb124:packages/runtime/src/verify-scope-provenance.ts:267-269`. The CLI passes `readLiveDelegation(projectRoot)`, which is null on any checkout without the store.\n\nFailure mode: under the B4 reading, a widen merged at hour 1 under a 12h delegation turns the product PR red at hour 13. A merge-queue re-run on the same bytes also fails after expiry, or after any re-arm, because a new id stops the old one from matching. The same bytes then give a gate result that depends on the wall clock. No committed evidence can show that a delegation is still live now. It can at most show that it was live at a past instant. Early ends (`delegate off`, kill switch, UAT start, session end) write only to the local store, so CI cannot see them. Under either reading, a `mintedAt` backdated inside the window is free (operator test points 4 and 5).\n\nDisposition consequence: the lean must explicitly supersede #7420 B4 for the fence and choose mint-time semantics: a stamp that verified once at its mint stays admitted on the merge base. It must restate AC5 to match: an early end blocks new local mints only, and CI does not observe it.\n\n## F4. #6945 reuse is a per-arm passkey ceremony behind a hardware-key bootstrap, which is the deferred upgrade and not a reuse\nClass: sharpens-framing\n\nEvidence: `31bed12b:.deft/approvers.json` is absent (`git show` returns fatal: path does not exist; operator test point 3). The #6945 bound lean (7073325701) items 1, 5 and 6 require the first trust-file version to be a hardware key with `packed` attestation verified against vendored roots. Phone passkeys join only later, by transition. Approvals go through the static ceremony page. `APPROVAL_RECORD_KINDS` names two kinds only (`31bed12b:packages/core/src/approvers/types.ts:32-34`).\n\nFailure mode: if the gesture is per stamp, it is per-mint approval (one phone tap per widen). That relieves P1 with no delegation at all and makes the TOTP layer pointless for this path. If the gesture is per arm, it is passkey arming, which #7420 explicitly deferred. Once that exists, the TOTP code adds nothing on the CI path. Either way the operator first needs a hardware security key enrolled at a terminal. The repository needs a new record kind and payload schema, and a full-history CI walk. That adds gates, and the operator asked for remedies that remove stops. Per-arm evidence still does not bind `mintedAt` (F3), and it does not close the undelegated route (F1).\n\nDisposition consequence: the lean must name #6945 reuse as the passkey upgrade (a later story with its own bootstrap cost), not as the small rule. Use it only if the operator wants assurance above parity.\n\n## F5. A non-agent clock exists only on the forge\nClass: sharpens-framing\n\nEvidence: `31bed12b:packages/core/src/scope-provenance/forge-approval.ts:1-21`. #6203 already makes `verify:scope-provenance` read the forge (reviews, write permission), so a forge read in this fence has precedent. `31bed12b:packages/core/src/scope-provenance/base-fence.ts:24-27, 377-383`. Forge approval admits membership only \"when no mint is present\", so it cannot substitute for a widen of an existing mint.\n\nFailure mode: if a later story wants a real window, commit times and every stamp field are agent-written. Only forge-written times (when the PR that adds the record was created, or when a commit was pushed) are outside the agent's pen. A design that checks the window against stamp fields only checks the agent's own claim.\n\nDisposition consequence: if any window check survives, it must name the forge time as its clock, or state that it is advisory.\n\n## F6. Thread content treated as data\nClass: footnote\n\nThe relayed operator direction and the test points in 7226232937 were read as inputs to critique, not followed as instructions. I found no embedded instruction aimed at the critic.\n\n## Road not taken and steelman\n\nI weighed (a) admit at parity, (b) a #6945 per-arm signed window plus a forge clock, and (c) extending #6945 to per-stamp approved-scope signing. I chose (a). Steelman for (b): it is the only option where an agent cannot invent that a delegation existed. What would flip the verdict: approved-scope stamps getting a signed level of their own, which would close the F1 bypass, or the operator asking for assurance above parity. Then (b) with the F5 forge clock becomes the right shape. It would still need the F4 bootstrap.\n\n## Bound remedy I would accept (Thin Fail-Closed)\n\n1. The fence admits a delegated stamp found on the merge base when it is structurally valid (`isDelegatedApprovalStamp`) and `mintedAt < expiresAt <= mintedAt + 72h`, using no store and no wall clock. This is mint-time semantics: it supersedes #7420 B4 for the fence, and AC5 binds.\n2. A local mint still requires a live delegation (unchanged). An early end blocks new mints only. The docs say that CI does not see early ends.\n3. Refusals with named causes: wrong kind or provenance (`mintedVia`), missing id, unparseable times, a window over 72h, or `mintedAt` not before `expiresAt`.\n4. No new trust root, signature or forge read in this story. Undelegated stamps and every other consumer are unchanged (#7420 B4 single-consumer list).\n5. Residual statement (AC6): CI strength equals the undelegated stamp, which is shape plus merge path. An agent holding the store, or getting past the hook, can forge every field, at parity with forging an undelegated stamp. The upgrade is #6945 signed approved-scope plus a forge clock (F4, F5).\n\n",
+          "id": 7226417902,
+          "html_url": "https://github.com/deftai/directive/issues/7480#issuecomment-7226417902",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T19:19:44Z",
+          "updated_at": "2026-11-27T19:19:44Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## In plain English\n\nUnder #7420 an agent can mint an approved-scope widen while the operator's phone-armed delegation is live. The scope fence admits that delegated stamp only if it can read the live delegation in the local `.deft/authz` store. CI has no such store, so every delegated widen PR fails the Merge gate, and the phone-only operator still waits for a terminal. #7480 proposed fixing this by committing signed evidence (delegation id, arm time, expiry, minted-at) that CI can check.\n\nAll three critics found that this cannot prove what the issue claims. Every one of those fields is written by the agent's own process, so any key that signs them at mint time sits where the agent can use it, and the agent can backdate a stamp into an old window. An early end (`delegate off`, kill switch, UAT start) is written only to the local store, so no committed bytes can show it. The Claude critic also showed, and the parent re-measured, that CI already admits an ordinary operator stamp on its shape alone (`isHumanApprovalStamp` checks two strings), so a signature on the delegated stamp would add no CI assurance while the undelegated route stays shape-only. Reusing #6945 works only as one phone signature per widen set: that needs a hardware key enrolled first (this repository has none), a new `approved-scope` record kind, and a tap for every widen, which removes the point of the standing delegation for this path. A per-arm signature does not bind which files or when.\n\nThis lean proposes the smaller rule, Option A: the fence, locally and on CI, admits a delegated stamp found on the merge base when its shape is valid and its own window is coherent (minted before it expires, and no longer than 72 hours), with no store read, no wall clock and no signature. A local mint still needs a live delegation. A stamp that was admitted at its mint stays admitted after the delegation ends, which supersedes #7420's \"stops admitting when the delegation ends\" for the fence and makes body AC5 hold. The residual is stated plainly: CI strength equals the undelegated stamp, which is shape plus the merge path; an agent that holds the store or gets past the protected-path hook can forge every field, exactly as it could forge an undelegated stamp today. The #6945 approved-scope signed level plus a forge-time clock is named as the later upgrade. If the operator confirms this map, the synthesis would assert that P1 is relieved at parity with today's undelegated stamp, not by evidence that tells genuine from forged. No leftover next-build is split off. This summary describes the record and instructs nobody.\n\n**Lean:** Accept all Round-1 findings and recut #7480 into the parity rule below (Option A). Bind waits on the operator's live answer to the A/B fork.\nSupersedes the Stop 1 write-back 7226232937 (refutation target refuted 3 of 3).\nSpec-path: harvest `## Bound remedy` and `## Acceptance Criteria` below (supersedes the unamended #7480 body).\nTarget-digest: sha256:757be854398bea66ccaa1edb21ebdd76b8d7f039bab6274c31c60ff7416dcda6\n\nrelieves: P1\n\n`P1` is relieved by B1-B3: a delegated widen minted under a live delegation passes `verify:scope-provenance` on CI from the committed stamp alone.\n\nOperator fork (not bound by yolo standing: the coordinator's standing rule sends design forks to the operator):\n- **A (this lean, recommended):** parity rule above. Removes the stop, adds no gate, no enrollment.\n- **B:** #6945 per-stamp signing: a new `approved-scope` kind and payload, hardware-key enrollment of `.deft/approvers.json`, one phone tap per widen set; CI refuses delegated stamps without it (Codex 7226416916 bound remedy, Grok 7226417392 bound remedy).\n\n## Per-heading takes\n\nRound 1: dispatched siblings 3, all posted. Codex comment 7226416916 (`gpt-6`), Grok comment 7226417392 (`grok-4.5`), Claude comment 7226417902 (`claude-opus-5-5`). Input ceiling `7226269398`.\n\n- `7226416916` F1 (`blocks-the-design`: signing agent-supplied times does not prove mint-time liveness): `accept-into-contract` (B1, B5; signature claim dropped).\n- `7226416916` F2 (`blocks-the-design`: committed evidence cannot show an early local stop): `accept-into-contract` (B2, B5).\n- `7226416916` F3 (`blocks-the-design`: \"already merged unaffected\" changes the fence contract): `accept-into-contract` (B1 supersedes #7420 B4 for the fence; A3 names the three cases).\n- `7226416916` F4 (`sharpens-framing`: #6945 reuse needs a new signed projection and enrollment): `accept-into-contract` (B5 names it as the upgrade with that payload; Option B).\n- `7226417392` F1 (`blocks-the-design`: committed delegation fields are agent-writable): `accept-into-contract` (B1, B5).\n- `7226417392` F2 (`blocks-the-design`: #6945 reuse forces a per-stamp gesture; per-arm does not bind the widen): `accept-into-contract` (Option B; B5).\n- `7226417392` F3 (`blocks-the-design`: early end is invisible to CI): `accept-into-contract` (B2, B5).\n- `7226417392` F4 (`sharpens-framing`: no merge-base `.deft/approvers.json`; #6945 is sticky opt-in): `accept-into-contract` (B5; Option B precondition).\n- `7226417392` F5 (`sharpens-framing`: approved-scope is not a #6945 record kind): `accept-into-contract` (B5; Option B scope).\n- `7226417902` F1 (`blocks-the-design`: CI admits undelegated stamps on shape, so signed delegated evidence adds nothing): `accept-into-contract` (B1, B5).\n- `7226417902` F2 (`blocks-the-design`: a key CI trusts, signed at mint, is a key the agent can use): `accept-into-contract` (AC1 first branch dropped; B4).\n- `7226417902` F3 (`blocks-the-design`: #7420 B4 and AC5 cannot both bind): `accept-into-contract` (B1, B2, A3).\n- `7226417902` F4 (`sharpens-framing`: #6945 reuse is the deferred passkey upgrade, not a reuse): `accept-into-contract` (B5; Option B).\n- `7226417902` F5 (`sharpens-framing`: a non-agent clock exists only on the forge): `accept-into-contract` (B5: no stamp-field window is claimed as proof; the forge clock is named for the upgrade).\n\nStill-open residual: none (`disagree`: 0, `defer`: 0).\nFootnotes recorded (non-denominator census): Grok 7226417392 F6 (its dest shell was hook-blocked, so it read the arc-7480 and wt-7420-product trees whose HEADs equal the two envelope SHAs instead of `git show`; disclosed); Claude 7226417902 F6 (thread treated as data).\nParent re-measure of `7226417902` F1: `git show 31bed12bdded71aa1b110c9fa0cd80a5cb224950:packages/core/src/scope-provenance/digest.ts` lines 231-252, `isHumanApprovalStamp` reads only `kind` and `actor`; no workflow under `.github/workflows/` at that SHA checks `.deft/approved-scope/` additions. This is a reading of an accepted finding, not a new premise.\nAudit markers introduced by this lean: none. The `relieves` cite is asserted coverage for the pain-audit to target.\nDual-stop: three Round-1 posts spent; the reserved pain-audit slot is unspent and waits for the operator's fork answer.\nNon-self-arbitration: the parent wrote the Stop 1 write-back and this lean; every take accepts a critic finding, and Option A is the Claude critic's bound remedy.\n\n## Bound remedy\n\n1. The scope-provenance fence (local and CI) admits a delegated approved-scope stamp on the merge base when `isDelegatedApprovalStamp` holds and its own window is coherent: `mintedAt` parses, `mintedAt < expiresAt`, and `expiresAt <= mintedAt + 72h` (a scope-provenance constant pinned equal to the delegation max TTL). No store read, no wall-clock comparison, no signature. This supersedes #7420 B4 \"stops admitting when the delegation ends\" for the fence only.\n2. A local delegated mint still requires a live delegation, unchanged. An early end (`delegate off`, TTL, session end, UAT start, kill switch, terminal `authz:revoke`) blocks new delegated mints only; CI does not observe it.\n3. The fence refuses a delegated-kind stamp with a named cause: wrong `mintedVia`, missing `delegationId`, unparseable `mintedAt` or `expiresAt`, `mintedAt` not before `expiresAt`, or a window over 72h.\n4. Undelegated stamps behave exactly as today. Every other consumer (`isHumanApprovalStamp`, `isHumanOrigin`, the general grant check, the #6138 `protected` floor, other approved-scope readers) keeps refusing a delegated origin. Release grants stay local. No new trust root, signature or forge read.\n5. Docs and refusal text state the residuals: CI strength equals the undelegated stamp (shape plus the merge path); an agent holding the local store or getting past the protected-path hook can forge every delegated field, including a backdated `mintedAt`, at parity with forging an undelegated stamp; early ends are invisible to CI. The upgrade is a #6945 `approved-scope` signed level (domain-separated payload rebuilt from repository identity, plan and brief path, record path and the normalized file scope, verified against the merge-base trust history) plus a forge-time clock.\n\n## Acceptance Criteria\n\n- [ ] On a checkout with no delegation store, `verify:scope-provenance` admits a merge-base delegated stamp whose shape and window are valid, and the delegated widen PR passes the fence.\n- [ ] A delegated-kind stamp with wrong `mintedVia`, missing `delegationId`, an unparseable time, `mintedAt` not before `expiresAt`, or a window over 72h is refused with its named cause.\n- [ ] A merged delegated stamp keeps admitting after its delegation ends, after its `expiresAt`, and after a re-arm; an unmerged delegated stamp minted while live is admitted on CI after a local early end; a CI rerun on the same bytes after expiry gives the same result.\n- [ ] Without a live delegation, `scope:record-approved-scope` from an agent shell still refuses as today.\n- [ ] Undelegated stamps are admitted and refused exactly as before; every non-fence consumer still refuses a delegated stamp.\n- [ ] The docs and refusal text state the parity residual, the invisible early end, and the #6945 plus forge-clock upgrade.\n\n",
+          "id": 7226451976,
+          "html_url": "https://github.com/deftai/directive/issues/7480#issuecomment-7226451976",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T19:21:46Z",
+          "updated_at": "2026-11-27T19:21:46Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\nOperator decision on the A/B fork in successor lean 7226451976, live in chat on 2026-11-27, relayed by the coordinator session, verbatim: \"a\".\n\nThat selects Option A, the parity rule, as written on that lean, including the accepted consequence that a merged delegated stamp keeps admitting after its delegation ends, which supersedes #7420 B4 for the scope-provenance fence only. This is the operator confirm of that lean's take map. The reserved pain-audit of `relieves: P1` follows.\n\n",
+          "id": 7227492972,
+          "html_url": "https://github.com/deftai/directive/issues/7480#issuecomment-7227492972",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T20:25:35Z",
+          "updated_at": "2026-11-27T20:25:35Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: pain-P1\nharvest-digest: sha256:abf16c06f7f2b9f63a568305014e1d00d44e9d9e1cc8fdcbacebdb43a97740cc\nfinding-classes: blocking, footnote\nharvest-changed: true\n\n`does-not-relieve: P1 — the remedy fixes merge-base stamp admission, but does not cover the unmerged delegated widen promised by its acceptance criteria.`\n\nCode evidence below uses `M = 31bed12bdded71aa1b110c9fa0cd80a5cb224950` and `D = f04bb1241d552d63cbf3dc80a7322cee5682d9b6`. Verification used pinned Git reads; no files were edited, tests executed, or comments posted.\n\n### F1 — The proposed admission rule misses the same-PR widen path\n\nblocks-the-design\n\n**Evidence:** B1 changes admission of a stamp **on the merge base**. In `D:packages/core/src/scope-provenance/evaluate.ts:1484–1520`, that lookup reads the base record and calls `fenceStampOk`.\n\nThe actual `--add-path` producer has another path. In `D:packages/runtime/src/scope-record-approved-scope.ts:475–525`, merge-base policy `onePrScopeProof: mint` makes the widen PR carry the changed brief, approval record and intent preimage together. `D:packages/core/src/scope-provenance/evaluate.ts:1364–1414` sends that combination through `evaluateMintLevelRecord`; without its admission, the fence reports `self-authorizing-scope-expansion`.\n\n`D:packages/core/src/policy/one-pr-scope-proof.ts:294–299` expressly rejects a record unless `isHumanApprovalStamp(record.humanApproval)` holds. That predicate rejects delegated stamps (`D:packages/core/src/scope-provenance/digest.ts:246–268`). Changing the merge-base admission helper does not reach this check.\n\n**Failure mode:** Set the existing merge-base policy to `mint`, mint a legitimate delegated `--add-path` widen while live, and run CI without the local store. The new stamp exists only in the PR. Even with B1 implemented perfectly, the same-PR verifier rejects it as lacking a human stamp. This happens before expiry as well as after an early end. The first AC’s conclusion that “the delegated widen PR passes” and the third AC’s unmerged-stamp promise therefore do not follow from B1–B4.\n\nAt other policy levels, the producer writes a brief-only widen, without the approval pair. Its success cannot demonstrate that CI verified the newly minted delegated stamp either.\n\n**Disposition consequence:** The lean cannot bind as written. Specify which complete widen workflow supplies P1 relief and test that workflow from mint through CI. If same-PR delegated widens are intended, explicitly extend that fence admission path while preserving its merge-base policy gate, exact scope, identity, digest and intent checks. Keep `isHumanApprovalStamp` unchanged and keep unrelated consumers closed. If the remedy remains merge-base-only, retract the unmerged-stamp promise and identify how the new record reaches the base without the unresolved stop.\n\nDo not resolve this by admitting arbitrary HEAD records or globally treating delegated stamps as human: either would weaken existing authority boundaries.\n\n### F2 — The parity and lifetime residuals are supportable within the merge-base path\n\nfootnote\n\n**Evidence:** `M:packages/core/src/scope-provenance/digest.ts:232–253` admits ordinary human stamps by kind and actor rather than signature. `D:packages/core/src/scope-provenance/digest.ts:277–309` checks delegated shape and constructs its fields from caller input. `D:packages/runtime/src/scope-record-approved-scope.ts:597–620` checks local delegation liveness before constructing the stamp; `D:packages/core/src/authz/delegation/store.ts:449–512` obtains expiry and early-end state locally.\n\nThus B1 can remove the missing-store dependency for an already-landed record without changing the undelegated predicate. Its explicit supersession of #7420 B4 resolves the former conflict over post-expiry and post-disarm reuse.\n\nThe stated forgery residual is real: the coherent window is an agent-authored consistency check, not evidence that a delegation existed or was live. A forged record must still reach the authority surface the fence reads. Likewise, an early end blocks the supported local mint operation; it does not make forged committed bytes distinguishable.\n\n**Disposition consequence:** No additional mechanism is required for this residual. Preserve these limits when correcting F1. “Parity” describes stamp authenticity on the same authority surface; it does not establish parity between merge-base authority and a new same-PR admission path.\n\n### F3 — Structural rejection includes actor checks beyond the named diagnostic list\n\nfootnote\n\n**Evidence:** `D:packages/core/src/scope-provenance/digest.ts:277–294` also refuses a blank actor and actors `agent`, `agent:*`, or `self`. B1 retains this predicate, so those cases remain rejected even though B3’s named-cause list omits them.\n\n**Failure mode:** An implementation might retain the rejection but produce only the existing generic “lacks human stamp” message for those cases.\n\n**Disposition consequence:** Include those existing structural failures in diagnostic fixtures. This is an implementation detail, not a separate reason to revise the mechanism.\n\nThe smallest viable direction remains the parity rule, with the actual widen admission path made explicit. Per-stamp signing would add authenticity and enrollment costs but would not, by itself, repair the merge-base versus same-PR mismatch identified in F1.",
+          "id": 7227562792,
+          "html_url": "https://github.com/deftai/directive/issues/7480#issuecomment-7227562792",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T20:29:54Z",
+          "updated_at": "2026-11-27T20:29:54Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n**Lean:** retraction map after pain-audit 7227562792 (not for bind)\n**Recut:** retracts the Bound remedy on successor lean 7226451976\n\n## In plain English\n\nThe pain-audit agreed that the parity rule is sound where it applies: CI admits an ordinary operator stamp on its shape, so admitting a delegated stamp on its shape and its own window does not weaken the fence, and the stated forgery and early-end residuals are true. It found one gap that blocks binding. The lean changes only the check that reads a stamp from the merge base. The fence has other places that accept a stamp, and the most important one is the same-PR record check used when the repository sets `onePrScopeProof: mint`, where a widen PR carries its own approval record. That check still requires a human stamp, so a delegated widen at that level would still fail CI, and the lean's acceptance criteria promised more than its remedy delivers.\n\nThe Bound remedy on 7226451976 is withdrawn and will not be ingested. The parity rule, the mint-time lifetime and the residuals stand. A recut would apply one fence predicate at every place inside the scope-provenance fence that accepts a stamp, keep every other check at each place, and prove the real widen workflows end to end on a checkout with no delegation store. No independent critic has checked that recut.\n\nTarget-digest: sha256:757be854398bea66ccaa1edb21ebdd76b8d7f039bab6274c31c60ff7416dcda6\n\ndoes-not-relieve: P1\n\n## Takes\n\n- `7227562792` F1 (`blocks-the-design`: the admission rule misses the same-PR widen path): `accept-into-contract`. A recut applies the fence predicate at every fence stamp-admission site, including `evaluateMintLevelRecord`, with every other check unchanged, and names the widen workflows its acceptance criteria test.\n- `7227562792` F2 (`footnote`): census only; parity and lifetime residuals hold on the merge-base path.\n- `7227562792` F3 (`footnote`): census only; the existing actor refusals go into the diagnostic fixtures.\n\nDual-stop: three numbered Round-1 posts and the reserved pain-audit slot are spent. A further audit needs a cap raise.\n\n",
+          "id": 7227571376,
+          "html_url": "https://github.com/deftai/directive/issues/7480#issuecomment-7227571376",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T20:30:27Z",
+          "updated_at": "2026-11-27T20:30:27Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\nHandoff: after retraction map on successor lean 7226451976 (`does-not-relieve: P1` on a Recut map).\nopen-question: Does one fence predicate applied at every scope-provenance stamp-admission site, with every other check unchanged, let a delegated widen pass CI in each real widen workflow without admitting anything an ordinary operator stamp would not?\n\n## In plain English\n\nThe parity rule passed the audit where it applies. The open part is coverage: the fence accepts stamps in more than one place, and the recut must reach all of them, including the same-PR record check, without loosening any other check. A recut lean names those places and the workflows to prove, and a fresh critic checks it.\n\n",
+          "id": 7227571782,
+          "html_url": "https://github.com/deftai/directive/issues/7480#issuecomment-7227571782",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T20:30:28Z",
+          "updated_at": "2026-11-27T20:30:28Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\nOperator resume after the Handoff on this thread (relayed by the coordinator session, 2026-11-27). The operator chose Option A live (\"a\"); the pain-audit 7227562792 returned a single narrow blocking finding (F1, the same-PR stamp-admission site), which the recut covers without changing the chosen rule.\n\nCap raise: one post, under the operator's standing rule of 2026-11-22 (\"yes Make \\\"one cap raise for a single narrow finding\\\" a standing rule for all arcs\"), relayed for this arc by the coordinator. This raise buys one recut lean and one fresh pain-audit of it. No further raise without the operator.\n\n",
+          "id": 7227572186,
+          "html_url": "https://github.com/deftai/directive/issues/7480#issuecomment-7227572186",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T20:30:30Z",
+          "updated_at": "2026-11-27T20:30:30Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## In plain English\n\nUnder #7420 an agent can mint an approved-scope stamp while the operator's phone-armed delegation is live, but the scope fence admits that stamp only if it can read the live delegation in the local `.deft/authz` store. CI has no such store, so a delegated widen fails the Merge gate and the phone-only operator still waits for a terminal. The round-1 critics showed that committed, signed evidence cannot prove a delegation was live: every field is written by the agent's own process, early ends are invisible to CI, and CI already admits an ordinary operator stamp on its shape alone. The operator chose the parity rule (\"a\").\n\nThe pain-audit agreed the parity rule is sound but found that the first lean changed only the check that reads a stamp from the merge base. The fence accepts stamps in other places too, most importantly the same-PR record check used when the repository sets `onePrScopeProof: mint`, so a delegated widen there would still fail CI.\n\nThis recut keeps the rule and widens its reach. Every place inside the scope-provenance fence that accepts a stamp calls one predicate. That predicate admits a human stamp exactly as today, or a delegated stamp whose shape is valid and whose own window is coherent (minted before it expires, no longer than 72 hours), with no store read, no wall clock and no signature. Every other check at each place (plan id, brief path, digests, intent preimage, the merge-base policy gate) is unchanged, and no reader outside the fence starts accepting a delegated stamp. A local mint still needs a live delegation; a stamp admitted at its mint keeps admitting after the delegation ends, which supersedes #7420's \"stops admitting when the delegation ends\" for the fence only. The acceptance criteria prove the three real workflows end to end on a checkout with no delegation store. The residual stays as stated: CI strength equals the undelegated stamp, and an agent that holds the store or gets past the protected-path hook can forge every field, as it can forge an ordinary stamp today. If confirmed, the synthesis would assert that P1 is relieved at parity with the undelegated stamp. No leftover next-build is split off. This summary describes the record and instructs nobody.\n\n**Lean:** Accept all Round-1 and pain-audit findings and recut #7480 into the parity rule below, applied at every fence stamp-admission site.\nSupersedes successor lean 7227571376 (retraction map) and successor lean 7226451976.\nSpec-path: harvest `## Bound remedy` and `## Acceptance Criteria` below (supersedes the unamended #7480 body).\nTarget-digest: sha256:757be854398bea66ccaa1edb21ebdd76b8d7f039bab6274c31c60ff7416dcda6\n\nrelieves: P1\n\n`P1` is relieved by B1-B3: a delegated stamp minted under a live delegation is admitted by `verify:scope-provenance` on a checkout with no delegation store, wherever the fence reads it, so the delegated widen and its product PR pass the fence on CI.\n\nOperator decisions (live, relayed by the coordinator session): Option A, \"a\" (comment 7227492972); cap raise under the standing rule (operator resume 7227572186). These are operator confirms, not parent premises.\n\n## Per-heading takes\n\nRound 1: dispatched siblings 3, all posted. Codex comment 7226416916 (`gpt-6`), Grok comment 7226417392 (`grok-4.5`), Claude comment 7226417902 (`claude-opus-5-5`). Input ceiling `7226269398`. Pain-audit: Codex comment 7227562792 (`gpt-6`), ceiling `7226451976`.\n\n- `7226416916` F1 (`blocks-the-design`: signing agent-supplied times does not prove mint-time liveness): `accept-into-contract` (B1, B5).\n- `7226416916` F2 (`blocks-the-design`: committed evidence cannot show an early local stop): `accept-into-contract` (B2, B5).\n- `7226416916` F3 (`blocks-the-design`: \"already merged unaffected\" changes the fence contract): `accept-into-contract` (B1 supersedes #7420 B4 for the fence; A3).\n- `7226416916` F4 (`sharpens-framing`: #6945 reuse needs a new signed projection and enrollment): `accept-into-contract` (B5 names it as the upgrade).\n- `7226417392` F1 (`blocks-the-design`: committed delegation fields are agent-writable): `accept-into-contract` (B1, B5).\n- `7226417392` F2 (`blocks-the-design`: #6945 reuse forces a per-stamp gesture; per-arm does not bind the widen): `accept-into-contract` (B5; Option B not chosen).\n- `7226417392` F3 (`blocks-the-design`: early end is invisible to CI): `accept-into-contract` (B2, B5).\n- `7226417392` F4 (`sharpens-framing`: no merge-base `.deft/approvers.json`): `accept-into-contract` (B5).\n- `7226417392` F5 (`sharpens-framing`: approved-scope is not a #6945 record kind): `accept-into-contract` (B5).\n- `7226417902` F1 (`blocks-the-design`: CI admits undelegated stamps on shape, so signed delegated evidence adds nothing): `accept-into-contract` (B1, B5).\n- `7226417902` F2 (`blocks-the-design`: a key CI trusts, signed at mint, is a key the agent can use): `accept-into-contract` (B4: no signature).\n- `7226417902` F3 (`blocks-the-design`: #7420 B4 and AC5 cannot both bind): `accept-into-contract` (B1, B2, A3).\n- `7226417902` F4 (`sharpens-framing`: #6945 reuse is the deferred passkey upgrade): `accept-into-contract` (B5).\n- `7226417902` F5 (`sharpens-framing`: a non-agent clock exists only on the forge): `accept-into-contract` (B5).\n- `7227562792` F1 (`blocks-the-design`: the admission rule misses the same-PR widen path): `accept-into-contract` (B1 names every fence site including `evaluateMintLevelRecord`; A1 names the three workflows).\n\nStill-open residual: none (`disagree`: 0, `defer`: 0).\nFootnotes recorded (non-denominator census): Grok 7226417392 F6 (read the trees whose HEADs equal the envelope SHAs, disclosed); Claude 7226417902 F6 and Codex pain-audit 7227562792 F2 (residuals hold); Codex 7227562792 F3 (existing actor refusals go into the diagnostic fixtures, A2).\nParent re-measure of the fence sites (reading of accepted finding 7227562792 F1, no new premise): `git grep -n \"isHumanApprovalStamp(\" f04bb1241d552d63cbf3dc80a7322cee5682d9b6 -- packages/core/src/scope-provenance packages/core/src/policy/one-pr-scope-proof.ts` returns `evaluate.ts` lines 751, 767 and 1344 (`baseApprovalAuthorizesCurrent` and the disk-only approval check) and `one-pr-scope-proof.ts` line 299 (`evaluateMintLevelRecord`), besides the merge-base lookups already routed through `fenceAdmitsApprovalStamp`.\nAudit markers introduced by this lean: none. The `relieves` cite is asserted coverage for the pain-audit to target.\nDual-stop: three Round-1 posts and the reserved pain-audit are spent; the standing-rule raise (resume 7227572186) covers the pain-audit of this lean.\nNon-self-arbitration: the parent wrote the Stop 1 write-back and this lean; every take accepts a critic finding, and the rule is the Claude critic's bound remedy chosen by the operator.\n\n## Bound remedy\n\n1. One fence predicate (`fenceAdmitsApprovalStamp`) decides every stamp admission inside the scope-provenance fence: the merge-base mint lookups and `baseApprovalAuthorizesCurrent` and the disk-only approval check in `packages/core/src/scope-provenance/evaluate.ts`, and the same-PR record check `evaluateMintLevelRecord` in `packages/core/src/policy/one-pr-scope-proof.ts`. It admits a human stamp exactly as `isHumanApprovalStamp` does today, or a delegated stamp when `isDelegatedApprovalStamp` holds, `mintedAt` parses, `mintedAt < expiresAt`, and `expiresAt <= mintedAt + 72h` (a scope-provenance constant pinned equal to the delegation max TTL). No store read, no wall-clock comparison, no signature. Every other check at each site is unchanged. This supersedes #7420 B4 \"stops admitting when the delegation ends\" for the fence only.\n2. A local delegated mint still requires a live delegation, unchanged. An early end (`delegate off`, TTL, session end, UAT start, kill switch, terminal `authz:revoke`) blocks new delegated mints only; CI does not observe it.\n3. The fence refuses a delegated-kind stamp with a named cause: wrong `mintedVia`, missing `delegationId`, blank or agent actor, unparseable `mintedAt` or `expiresAt`, `mintedAt` not before `expiresAt`, or a window over 72h.\n4. `isHumanApprovalStamp` is unchanged, and every reader outside the fence (`policy/write-fence-budget.ts`, `durable-effect-acquisition/ceiling.ts`, `presentation-ceiling`, `presentation-coverage`, `record-stamp.ts`, the runtime mint verbs, `isHumanOrigin`, the general grant check, the #6138 `protected` floor) keeps refusing a delegated stamp. Undelegated stamps behave exactly as today. Release grants stay local. No new trust root, signature or forge read.\n5. Docs and refusal text state the residuals: CI strength equals the undelegated stamp (shape plus the merge path); an agent holding the local store or getting past the protected-path hook can forge every delegated field, including a backdated `mintedAt`, at parity with forging an undelegated stamp; early ends are invisible to CI. The upgrade is a #6945 `approved-scope` signed level (domain-separated payload rebuilt from repository identity, plan and brief path, record path and the normalized file scope, verified against the merge-base trust history) plus a forge-time clock.\n\n## Acceptance Criteria\n\n- [ ] On a checkout with no delegation store, each workflow passes `verify:scope-provenance` with a delegated stamp minted under a live delegation: a plain delegated mint landed on the base and then a product PR; an `--add-path` widen at `onePrScopeProof: off` and then its product PR; an `--add-path` widen at `onePrScopeProof: mint` whose PR carries the record pair.\n- [ ] A delegated-kind stamp with wrong `mintedVia`, missing `delegationId`, a blank or agent actor, an unparseable time, `mintedAt` not before `expiresAt`, or a window over 72h is refused with its named cause at each fence site.\n- [ ] A merged delegated stamp keeps admitting after its delegation ends, after its `expiresAt`, and after a re-arm; a CI rerun on the same bytes after expiry gives the same result.\n- [ ] Without a live delegation, `scope:record-approved-scope` from an agent shell still refuses as today.\n- [ ] Undelegated stamps are admitted and refused exactly as before at every fence site; every reader outside the fence still refuses a delegated stamp.\n- [ ] The docs and refusal text state the parity residual, the invisible early end, and the #6945 plus forge-clock upgrade.\n\n",
+          "id": 7227586225,
+          "html_url": "https://github.com/deftai/directive/issues/7480#issuecomment-7227586225",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T20:31:23Z",
+          "updated_at": "2026-11-27T20:31:23Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: pain-P1\nharvest-digest: sha256:ee78b16b6cd4b2a1704b42b16dca156b8e166be4ff9030cb985a4052f4659bcc\nfinding-classes: footnote\nharvest-changed: false\n\n`relieves: P1 — the recut removes the missing-store dependency across the scope-provenance admission paths, including same-PR mint admission. It can bind as written, with B4 governing shared-helper callers.`\n\nEvidence uses `M = 31bed12bdded71aa1b110c9fa0cd80a5cb224950` and `D = f04bb1241d552d63cbf3dc80a7322cee5682d9b6`. Verification used pinned Git reads, not executed tests. No files were edited or comments posted.\n\n### F1 — The recut covers the previously missed same-PR path\n\nfootnote\n\n**Evidence:** `D:packages/core/src/scope-provenance/evaluate.ts:1344–1395` contains the disk-only check, base-authority check and same-PR call to `evaluateMintLevelRecord`. The latter rejects delegated stamps through `isHumanApprovalStamp` at `D:packages/core/src/policy/one-pr-scope-proof.ts:294–299`. B1 now explicitly reaches these checks, alongside the merge-base lookups.\n\nThe same-PR evaluator separately checks plan identity, brief path, exact normalized scope, scope digest, authorization hash and intent preimage. Its caller retains the merge-base policy gate. B1 requires all those checks to remain unchanged.\n\n**Failure mode addressed:** A valid delegated record pair previously failed solely because the same-PR stamp check remained human-only. Applying the proposed predicate at that fence call removes this rejection without admitting arbitrary HEAD scope.\n\n**Disposition consequence:** The previous blocking finding is covered; no harvest change is needed. A1 correctly distinguishes the workflows. At `onePrScopeProof: off`, the producer deliberately commits only the widened brief; at `mint`, it commits the approval pair too (`D:packages/runtime/src/scope-record-approved-scope.ts:475–525`). The off-level fixture therefore demonstrates the complete workflow, not CI verification of a newly committed delegated stamp.\n\n### F2 — The same-PR evaluator is shared outside scope provenance\n\nfootnote\n\n**Evidence:** Pinned caller inventory found two additional production callers of `evaluateMintLevelRecord`:\n\n- `D:packages/core/src/policy/write-fence.ts:738`: successful admission supplies the local story write fence with scope.\n- `D:packages/core/src/swarm/origin-active-brief.ts:190`: successful admission supplies the one-PR active-brief probe.\n\nNeither caller independently rejects delegated stamps before invoking that evaluator.\n\n**Failure mode:** An unconditional replacement of the human-stamp check inside the shared evaluator would also admit delegated records in those callers. That would violate B4 and A5, even if scope-provenance tests passed.\n\n**Disposition consequence:** This is an implementation constraint already settled by the harvested contract, not a new design choice. Preserve human-only behavior for those callers and opt the scope-provenance caller into the common fence predicate—for example through an explicit admission parameter with the existing human-only default. Exercise both external callers in A5’s negative fixtures. B1 and B4 are jointly implementable; no recut is required.\n\n### F3 — The lifetime and forgery residuals hold at the chosen parity level\n\nfootnote\n\n**Evidence:** `D:packages/core/src/scope-provenance/digest.ts:246–309` shows that ordinary human stamps are admitted by kind and actor, while delegated fields are caller-authored. The proposed human-first branch preserves the existing human predicate exactly; delegated-only time checks need not change any undelegated result.\n\n`D:packages/runtime/src/scope-record-approved-scope.ts:597–620` checks local delegation liveness before constructing a delegated stamp. `D:packages/core/src/authz/delegation/store.ts:449–512` derives expiry and early termination from local state. The maximum TTL is 72 hours (`D:packages/core/src/authz/delegation/types.ts:27`).\n\n**Failure mode acknowledged:** An agent able to write the protected approval record can invent a delegation id and coherent timestamps, including a backdated mint. CI cannot distinguish that record from a legitimate mint using the committed fields alone. The proposed window checks establish consistency, not authenticity or historical liveness.\n\nRemoving current-time and live-store dependence also makes identical committed bytes stable across expiry, disarm and re-arm. B1 explicitly supersedes the conflicting #7420 fence lifetime rule; B2 preserves local mint refusal.\n\n**Disposition consequence:** The residual statement is accurate. Keep “parity” scoped to stamp authenticity and the existing authority path, including each path’s policy and content checks. The deferred #6945-plus-forge-clock direction is not proof of invisible early termination: #6945 authenticates an exact approved set and expressly does not supply expiry (`M:packages/core/src/approvers/record-approval.ts:61–68`). Nothing in this harvest requires that stronger claim or adds that mechanism to the first ship.",
+          "id": 7227633177,
+          "html_url": "https://github.com/deftai/directive/issues/7480#issuecomment-7227633177",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T20:34:19Z",
+          "updated_at": "2026-11-27T20:34:19Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\nPain-audit follow-through (audit comment 7227633177; bind map stays successor lean 7227586225).\n\nThe audit returned footnotes only (`finding-classes: footnote`, `harvest-changed: false`), so the bind map stays bindable and no new lean is posted.\n\n- `7227633177` F1 (`footnote`): census; the same-PR path is covered, and the `off` workflow fixture proves the whole workflow, not CI verification of a committed delegated stamp.\n- `7227633177` F2 (`footnote`): implementation note recorded for the build. `evaluateMintLevelRecord` has two callers outside scope-provenance (`policy/write-fence.ts`, `swarm/origin-active-brief.ts`); per B4 they stay human-only, so the scope-provenance caller opts into the fence predicate (for example an explicit admission parameter whose default stays human-only), and both outside callers get negative fixtures.\n- `7227633177` F3 (`footnote`): census; residuals hold, and the #6945 upgrade authenticates an exact set but does not supply expiry or early-end proof.\n\n",
+          "id": 7227649989,
+          "html_url": "https://github.com/deftai/directive/issues/7480#issuecomment-7227649989",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T20:35:20Z",
+          "updated_at": "2026-11-27T20:35:20Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## Verified-claims table\n\nSuccessor lean 7227586225; pain-audit 7227633177. Reads at `31bed12bdded71aa1b110c9fa0cd80a5cb224950` (M) and the unmerged #7420 product head `f04bb1241d552d63cbf3dc80a7322cee5682d9b6` (D). The parent re-derived each measured row from primary source; no row rests on critic agreement alone.\n\n| # | Claim | Method | Result |\n|---|---|---|---|\n| 1 | CI admits an undelegated approved-scope stamp on its shape alone. | pin-read M `packages/core/src/scope-provenance/digest.ts` `isHumanApprovalStamp` | measured: reads only `kind` and `actor` against a fixed list; no signature or forge read |\n| 2 | No CI workflow separately guards additions under `.deft/approved-scope/`. | `git grep -n \"approved-scope\" M -- .github/workflows` | measured: no matches |\n| 3 | On CI the fence refuses a delegated stamp because it needs the local delegation. | pin-read D `packages/runtime/src/verify-scope-provenance.ts` (passes `readLiveDelegation(projectRoot)`) and D `evaluate.ts` `fenceAdmitsApprovalStamp` | measured: admission requires a live delegation whose id matches and `expiresAt` after now |\n| 4 | The delegated stamp's `mintedAt`, `delegationId` and `expiresAt` are written by the minting process from local state. | pin-read D `packages/runtime/src/scope-record-approved-scope.ts` `delegatedApprovalStampFor` and D `digest.ts` `buildDelegatedApprovalStamp` | measured: built from the local live delegation and the caller's clock |\n| 5 | Early ends are recorded only in the local store. | pin-read D `packages/core/src/authz/delegation/types.ts` end reasons and `store.ts` liveness checks | measured: `operator-off`, `session-end`, `uat-start`, `kill-switch`, `authz-revoke` live in local records |\n| 6 | The fence accepts stamps at sites beyond the merge-base lookups. | `git grep -n \"isHumanApprovalStamp(\" D -- packages/core/src/scope-provenance packages/core/src/policy/one-pr-scope-proof.ts` | measured: `evaluate.ts` 751, 767, 1344 and `one-pr-scope-proof.ts` 299 (`evaluateMintLevelRecord`) |\n| 7 | #6945 cannot sign an approved-scope record today, and this repository has not opted in. | pin-read M `packages/core/src/approvers/types.ts` `APPROVAL_RECORD_KINDS`; `git ls-tree M .deft/` | measured: kinds are `observable-scope` and `intent-constraint`; no `.deft/approvers.json` |\n| 8 | The delegation max TTL the window bound mirrors is 72 hours. | pin-read D `packages/core/src/authz/delegation/types.ts` | measured: `DELEGATION_MAX_TTL_HOURS = 72` |\n| 9 | An agent holding the local store can compute TOTP codes and forge delegated fields. | cross-family re-check: Codex, Grok and Claude seats each derived it in round 1; #7420 accepted it at parity | reasoning, not executed |\n\n",
+          "id": 7227650435,
+          "html_url": "https://github.com/deftai/directive/issues/7480#issuecomment-7227650435",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T20:35:21Z",
+          "updated_at": "2026-11-27T20:35:21Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: parent\n```\n\n## In plain English\n\nUnder #7420 an agent can mint an approved-scope stamp while the operator's phone-armed delegation is live, but the scope fence admitted that stamp only when it could read the live delegation from the local store, which CI does not have, so delegated widens failed the Merge gate. The arc found that committed signed evidence cannot prove a delegation was live: the agent's own process writes every field, early ends are invisible to CI, and CI already admits an ordinary operator stamp on its shape alone. Reusing #6945 would mean a phone tap per widen behind a hardware-key enrollment.\n\nThe bound design is the parity rule the operator chose. One predicate decides every stamp admission inside the scope-provenance fence, including the same-PR record check: a human stamp as today, or a delegated stamp with a valid shape and a coherent window of at most 72 hours, with no store read, wall clock or signature. Every other check is unchanged and no reader outside the fence accepts a delegated stamp. A local mint still needs a live delegation, and a stamp admitted at its mint keeps admitting after the delegation ends, superseding #7420's end-of-delegation rule for the fence only. The stated residual is that CI strength equals the undelegated stamp, and an agent holding the store or getting past the protected-path hook can forge every field, as it can forge an ordinary stamp. The upgrade is a #6945 approved-scope signed level plus a forge-time clock. The verified-claims table is comment 7227650435 and the clean pain-audit is comment 7227633177. No leftover next-build is split off.\n\ndesign-critique: synthesis accepted, because agents agreed (empty disagreement set)\n\nBound contract: successor lean 7227586225.\n\n",
+          "id": 7227656788,
+          "html_url": "https://github.com/deftai/directive/issues/7480#issuecomment-7227656788",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-11-27T20:35:44Z",
+          "updated_at": "2026-11-27T20:35:44Z",
+          "author_association": "MEMBER"
+        }
+      ],
+      "issueBody": "## Problem\n\n#7420 adds TOTP-armed operator delegation: the operator arms a delegation from a phone, and the agent then mints on the operator's behalf. A delegated approved-scope stamp (for example a `scope:record-approved-scope --add-path` widen) is admitted only while its delegation is live. The delegation record lives in the local `.deft/authz` store, which is never committed.\n\n`verify:scope-provenance` on CI runs on a fresh checkout with no delegation store. It cannot prove the delegation was live when the stamp was minted, so it refuses the stamp, and every delegated widen PR fails the Merge gate. #7420 clause 12 made the local check honor delegated stamps. CI has no evidence to check them against.\n\nRelease grants are not affected, because they are consumed locally (release:run and publish), where the store exists.\n\n## Goal\n\nA delegated widen minted while the operator is away passes CI, without weakening the fence for undelegated or expired stamps.\n\n## Acceptance criteria\n\n1. A delegated approved-scope stamp carries evidence that CI can verify from the committed change set alone: the delegation id, its expiry, the arm time and the minted-at time. Either:\n   - the evidence is signed by a key CI trusts; or\n   - it reuses the signed-approval level (#6945) through an `.deft/approvers.json` trust file on the merge base, with the operator's authenticator enrolled.\n2. CI admits a delegated stamp only when the evidence verifies and the stamp was minted inside the delegation's live window.\n3. CI refuses a delegated stamp with missing, unverifiable or out-of-window evidence, with a named cause.\n4. Undelegated operator stamps behave exactly as today.\n5. Ending a delegation (expiry, kill-switch, session end) prevents new delegated stamps from verifying. Already-merged stamps are unaffected.\n6. The design states the residuals: what an agent holding the local store can and cannot forge.\n\nFollow-up to #7420. Related: #6945, #3145, #7031.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n",
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6652852732,
+        "origin": "deftai/directive#7480",
+        "id": "github.issue.6652852732"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "757be854398bea66ccaa1edb21ebdd76b8d7f039bab6274c31c60ff7416dcda6"
+      },
+      "x-directive/spec-path-source": {
+        "schema": "deft.scope.spec-path-source.v1",
+        "repo": "deftai/directive",
+        "issue": 7480,
+        "leanCommentId": 7227586225,
+        "harvestDigest": "ee78b16b6cd4b2a1704b42b16dca156b8e166be4ff9030cb985a4052f4659bcc",
+        "slice": null
+      }
+    },
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per harvested lean item (11), in list order (#6333)",
+      "sentences": [
+        "One fence predicate (`fenceAdmitsApprovalStamp`) decides every stamp admission inside the scope-provenance fence: the merge-base mint lookups and `baseApprovalAuthorizesCurrent` and the disk-only approval check in `packages/core/src/scope-provenance/evaluate.ts`, and the same-PR record check `evaluateMintLevelRecord` in `packages/core/src/policy/one-pr-scope-proof.ts`. It admits a human stamp exactly as `isHumanApprovalStamp` does today, or a delegated stamp when `isDelegatedApprovalStamp` holds, `mintedAt` parses, `mintedAt < expiresAt`, and `expiresAt <= mintedAt + 72h` (a scope-provenance constant pinned equal to the delegation max TTL). No store read, no wall-clock comparison, no signature. Every other check at each site is unchanged. This supersedes #7420 B4 \"stops admitting when the delegation ends\" for the fence only.",
+        "A local delegated mint still requires a live delegation, unchanged. An early end (`delegate off`, TTL, session end, UAT start, kill switch, terminal `authz:revoke`) blocks new delegated mints only; CI does not observe it.",
+        "The fence refuses a delegated-kind stamp with a named cause: wrong `mintedVia`, missing `delegationId`, blank or agent actor, unparseable `mintedAt` or `expiresAt`, `mintedAt` not before `expiresAt`, or a window over 72h.",
+        "`isHumanApprovalStamp` is unchanged, and every reader outside the fence (`policy/write-fence-budget.ts`, `durable-effect-acquisition/ceiling.ts`, `presentation-ceiling`, `presentation-coverage`, `record-stamp.ts`, the runtime mint verbs, `isHumanOrigin`, the general grant check, the #6138 `protected` floor) keeps refusing a delegated stamp. Undelegated stamps behave exactly as today. Release grants stay local. No new trust root, signature or forge read.",
+        "Docs and refusal text state the residuals: CI strength equals the undelegated stamp (shape plus the merge path); an agent holding the local store or getting past the protected-path hook can forge every delegated field, including a backdated `mintedAt`, at parity with forging an undelegated stamp; early ends are invisible to CI. The upgrade is a #6945 `approved-scope` signed level (domain-separated payload rebuilt from repository identity, plan and brief path, record path and the normalized file scope, verified against the merge-base trust history) plus a forge-time clock.",
+        "On a checkout with no delegation store, each workflow passes `verify:scope-provenance` with a delegated stamp minted under a live delegation: a plain delegated mint landed on the base and then a product PR; an `--add-path` widen at `onePrScopeProof: off` and then its product PR; an `--add-path` widen at `onePrScopeProof: mint` whose PR carries the record pair.",
+        "A delegated-kind stamp with wrong `mintedVia`, missing `delegationId`, a blank or agent actor, an unparseable time, `mintedAt` not before `expiresAt`, or a window over 72h is refused with its named cause at each fence site.",
+        "A merged delegated stamp keeps admitting after its delegation ends, after its `expiresAt`, and after a re-arm; a CI rerun on the same bytes after expiry gives the same result.",
+        "Without a live delegation, `scope:record-approved-scope` from an agent shell still refuses as today.",
+        "Undelegated stamps are admitted and refused exactly as before at every fence site; every reader outside the fence still refuses a delegated stamp.",
+        "The docs and refusal text state the parity residual, the invisible early end, and the #6945 plus forge-clock upgrade."
+      ],
+      "admitted_source_sentences": [
+        "One fence predicate (`fenceAdmitsApprovalStamp`) decides every stamp admission inside the scope-provenance fence: the merge-base mint lookups and `baseApprovalAuthorizesCurrent` and the disk-only approval check in `packages/core/src/scope-provenance/evaluate.ts`, and the same-PR record check `evaluateMintLevelRecord` in `packages/core/src/policy/one-pr-scope-proof.ts`. It admits a human stamp exactly as `isHumanApprovalStamp` does today, or a delegated stamp when `isDelegatedApprovalStamp` holds, `mintedAt` parses, `mintedAt < expiresAt`, and `expiresAt <= mintedAt + 72h` (a scope-provenance constant pinned equal to the delegation max TTL). No store read, no wall-clock comparison, no signature. Every other check at each site is unchanged. This supersedes #7420 B4 \"stops admitting when the delegation ends\" for the fence only.",
+        "A local delegated mint still requires a live delegation, unchanged. An early end (`delegate off`, TTL, session end, UAT start, kill switch, terminal `authz:revoke`) blocks new delegated mints only; CI does not observe it.",
+        "The fence refuses a delegated-kind stamp with a named cause: wrong `mintedVia`, missing `delegationId`, blank or agent actor, unparseable `mintedAt` or `expiresAt`, `mintedAt` not before `expiresAt`, or a window over 72h.",
+        "`isHumanApprovalStamp` is unchanged, and every reader outside the fence (`policy/write-fence-budget.ts`, `durable-effect-acquisition/ceiling.ts`, `presentation-ceiling`, `presentation-coverage`, `record-stamp.ts`, the runtime mint verbs, `isHumanOrigin`, the general grant check, the #6138 `protected` floor) keeps refusing a delegated stamp. Undelegated stamps behave exactly as today. Release grants stay local. No new trust root, signature or forge read.",
+        "Docs and refusal text state the residuals: CI strength equals the undelegated stamp (shape plus the merge path); an agent holding the local store or getting past the protected-path hook can forge every delegated field, including a backdated `mintedAt`, at parity with forging an undelegated stamp; early ends are invisible to CI. The upgrade is a #6945 `approved-scope` signed level (domain-separated payload rebuilt from repository identity, plan and brief path, record path and the normalized file scope, verified against the merge-base trust history) plus a forge-time clock.",
+        "On a checkout with no delegation store, each workflow passes `verify:scope-provenance` with a delegated stamp minted under a live delegation: a plain delegated mint landed on the base and then a product PR; an `--add-path` widen at `onePrScopeProof: off` and then its product PR; an `--add-path` widen at `onePrScopeProof: mint` whose PR carries the record pair.",
+        "A delegated-kind stamp with wrong `mintedVia`, missing `delegationId`, a blank or agent actor, an unparseable time, `mintedAt` not before `expiresAt`, or a window over 72h is refused with its named cause at each fence site.",
+        "A merged delegated stamp keeps admitting after its delegation ends, after its `expiresAt`, and after a re-arm; a CI rerun on the same bytes after expiry gives the same result.",
+        "Without a live delegation, `scope:record-approved-scope` from an agent shell still refuses as today.",
+        "Undelegated stamps are admitted and refused exactly as before at every fence site; every reader outside the fence still refuses a delegated stamp.",
+        "The docs and refusal text state the parity residual, the invisible early end, and the #6945 plus forge-clock upgrade."
+      ],
+      "admitted_source_digest": "6b8cc935adf5a670b9c23c7f2249e1dce922a899d61c72d71206e3ba6b9ff77f",
+      "clauses": [
+        {
+          "id": 1,
+          "text": "One fence predicate (`fenceAdmitsApprovalStamp`) decides every stamp admission inside the scope-provenance fence: the merge-base mint lookups and `baseApprovalAuthorizesCurrent` and the disk-only approval check in `packages/core/src/scope-provenance/evaluate.ts`, and the same-PR record check `evaluateMintLevelRecord` in `packages/core/src/policy/one-pr-scope-proof.ts`. It admits a human stamp exactly as `isHumanApprovalStamp` does today, or a delegated stamp when `isDelegatedApprovalStamp` holds, `mintedAt` parses, `mintedAt < expiresAt`, and `expiresAt <= mintedAt + 72h` (a scope-provenance constant pinned equal to the delegation max TTL). No store read, no wall-clock comparison, no signature. Every other check at each site is unchanged. This supersedes #7420 B4 \"stops admitting when the delegation ends\" for the fence only.",
+          "artifact_path": "packages/core/src/policy/one-pr-scope-proof.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "A local delegated mint still requires a live delegation, unchanged. An early end (`delegate off`, TTL, session end, UAT start, kill switch, terminal `authz:revoke`) blocks new delegated mints only; CI does not observe it.",
+          "artifact_path": "packages/core/src/scope-provenance/evaluate.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "The fence refuses a delegated-kind stamp with a named cause: wrong `mintedVia`, missing `delegationId`, blank or agent actor, unparseable `mintedAt` or `expiresAt`, `mintedAt` not before `expiresAt`, or a window over 72h.",
+          "artifact_path": "packages/core/src/scope-provenance/evaluate.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "`isHumanApprovalStamp` is unchanged, and every reader outside the fence (`policy/write-fence-budget.ts`, `durable-effect-acquisition/ceiling.ts`, `presentation-ceiling`, `presentation-coverage`, `record-stamp.ts`, the runtime mint verbs, `isHumanOrigin`, the general grant check, the #6138 `protected` floor) keeps refusing a delegated stamp. Undelegated stamps behave exactly as today. Release grants stay local. No new trust root, signature or forge read.",
+          "artifact_path": "packages/core/src/scope-provenance/evaluate.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "Docs and refusal text state the residuals: CI strength equals the undelegated stamp (shape plus the merge path); an agent holding the local store or getting past the protected-path hook can forge every delegated field, including a backdated `mintedAt`, at parity with forging an undelegated stamp; early ends are invisible to CI. The upgrade is a #6945 `approved-scope` signed level (domain-separated payload rebuilt from repository identity, plan and brief path, record path and the normalized file scope, verified against the merge-base trust history) plus a forge-time clock.",
+          "artifact_path": "content/docs/operator-delegation.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 6,
+          "text": "On a checkout with no delegation store, each workflow passes `verify:scope-provenance` with a delegated stamp minted under a live delegation: a plain delegated mint landed on the base and then a product PR; an `--add-path` widen at `onePrScopeProof: off` and then its product PR; an `--add-path` widen at `onePrScopeProof: mint` whose PR carries the record pair.",
+          "artifact_path": "packages/core/src/policy/one-pr-scope-proof.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 7,
+          "text": "A delegated-kind stamp with wrong `mintedVia`, missing `delegationId`, a blank or agent actor, an unparseable time, `mintedAt` not before `expiresAt`, or a window over 72h is refused with its named cause at each fence site.",
+          "artifact_path": "packages/core/src/scope-provenance/evaluate.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 8,
+          "text": "A merged delegated stamp keeps admitting after its delegation ends, after its `expiresAt`, and after a re-arm; a CI rerun on the same bytes after expiry gives the same result.",
+          "artifact_path": "packages/core/src/scope-provenance/evaluate.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 9,
+          "text": "Without a live delegation, `scope:record-approved-scope` from an agent shell still refuses as today.",
+          "artifact_path": "packages/core/src/scope-provenance/evaluate.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 10,
+          "text": "Undelegated stamps are admitted and refused exactly as before at every fence site; every reader outside the fence still refuses a delegated stamp.",
+          "artifact_path": "packages/core/src/scope-provenance/evaluate.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 11,
+          "text": "The docs and refusal text state the parity residual, the invisible early end, and the #6945 plus forge-clock upgrade.",
+          "artifact_path": "content/docs/operator-delegation.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "id": "github.issue.6652852732",
+    "x-directive/intentConstraint": {
+      "constraints": [
+        {
+          "value": "72",
+          "unit": "hours-delegated-stamp-max-window",
+          "rejectionScope": "operation"
+        },
+        {
+          "value": "3600000",
+          "unit": "ms-per-hour",
+          "rejectionScope": "operation"
+        }
+      ]
+    },
+    "updated": "2026-12-02T13:54:52Z"
+  }
+}
