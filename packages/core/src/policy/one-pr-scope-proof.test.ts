@@ -211,7 +211,7 @@ describe("evaluateMintLevelRecord (#6273)", () => {
     });
   });
 
-  it("admits a valid <=72h delegated stamp and refuses malformed delegated stamps with named causes (#7480)", () => {
+  it("refuses delegated stamps by default (local callers) and admits valid <=72h delegated stamps only when allowDelegatedStamp is enabled (#7480)", () => {
     const base = input();
     const delegated = {
       ...base.record,
@@ -224,7 +224,18 @@ describe("evaluateMintLevelRecord (#6273)", () => {
         expiresAt: "2026-12-02T00:00:00Z",
       },
     };
-    const admitted = evaluateMintLevelRecord({ ...base, record: delegated });
+    // Default (local write fence / swarm origin): human-only, refuses delegated stamps.
+    expect(evaluateMintLevelRecord({ ...base, record: delegated })).toEqual({
+      kind: "reject",
+      reason: "record lacks a human stamp",
+    });
+
+    // Scope-provenance fence opt-in: admits valid <=72h delegated stamp.
+    const admitted = evaluateMintLevelRecord({
+      ...base,
+      record: delegated,
+      allowDelegatedStamp: true,
+    });
     expect(admitted.kind).toBe("admit");
 
     const over72h = {
@@ -234,7 +245,11 @@ describe("evaluateMintLevelRecord (#6273)", () => {
         expiresAt: "2026-12-05T00:00:00Z",
       },
     };
-    const rejected = evaluateMintLevelRecord({ ...base, record: over72h });
+    const rejected = evaluateMintLevelRecord({
+      ...base,
+      record: over72h,
+      allowDelegatedStamp: true,
+    });
     expect(rejected.kind).toBe("reject");
     if (rejected.kind === "reject") {
       expect(rejected.reason).toMatch(/exceeds 72h max/);

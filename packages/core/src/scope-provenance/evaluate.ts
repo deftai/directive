@@ -1363,6 +1363,7 @@ function evaluateWithRunner(
           decisionExists: (decisionRel) =>
             readAtBase(decisionRel).kind === "text" ||
             existsSync(join(root, ...decisionRel.split("/"))),
+          allowDelegatedStamp: true,
         });
         if (verdict.kind === "admit") {
           mintLevelScope = verdict.fileScope;
