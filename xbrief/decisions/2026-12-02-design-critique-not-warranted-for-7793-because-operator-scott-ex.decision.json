@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7793-because-operator-scott-ex",
+  "decision": "design-critique: not warranted for #7793, because operator Scott explicitly approved fixing the three concrete live desktop-agy helper bugs observed during the #7580 security proof in 0.132.7 (2026-12-02 10:56 CST): recognizing desktop <home>/.gemini/antigravity/worktrees/ alongside antigravity-cli/worktrees/, accepting hyphenated multi-word role names in HELPER_LEAF, deriving parentRoot from .git commondir when desktop agy sends single-entry workspacePaths, and adding full PowerShell file cmdlets (Remove-Item, Copy-Item, Move-Item, New-Item, Rename-Item, Clear-Content, Erase) to agy-helper-fences FILE_VERBS.",
+  "governingRule": {
+    "description": "Desktop Antigravity (agy) self+share helpers must be classified and fenced with the same fail-closed guarantees as CLI agy helpers, including PowerShell Remove-Item denial on parent and own hook files",
+    "path": "packages/core/src/hooks/classify/agy-helper-shape.ts",
+    "rfc2119": null
+  },
+  "alternativesConsidered": [
+    {
+      "option": "Run a multi-pass design-critique arc for a bounded bug fix discovered during #7580 live verification",
+      "whyNot": null
+    },
+    {
+      "option": "Defer desktop agy helper recognition past 0.132.7",
+      "whyNot": null
+    }
+  ],
+  "whyWinner": "All three defects are direct concrete bugs against the already-accepted #7580 design (lean 7266140498) observed verbatim on real Windows desktop Antigravity, with zero OVPR decision reversals (AC9.1 and AC9.12 entry guards preserved)",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-12-02T17:02:00Z",
+  "revisitTrigger": "If Antigravity changes its desktop or CLI helper worktree path layout or subagent leaf naming convention",
+  "tags": [
+    "hooks",
+    "agy",
+    "security",
+    "installer"
+  ],
+  "relatedIssues": [
+    7793,
+    7580
+  ]
+}
