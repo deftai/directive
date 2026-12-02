@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7479",
-    "updated": "2026-12-02T13:54:38Z"
+    "updated": "2026-12-02T16:30:52Z"
   },
   "plan": {
     "title": "bug(ci): merge gate vitest worker hangs near the end of the unit run until the 20-minute step timeout",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "bug(ci): merge gate vitest worker hangs near the end of the unit run until the 20-minute step timeout",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7479",
@@ -17,83 +17,195 @@
     "items": [
       {
         "title": "Child time limit. Both `execFileSync` calls in `packages/runtime/src/bin.test.ts` pass `timeout` from one named constant in that file, 15 seconds (below the 20-second per-test limit). A child that runs past it fails that test with the child-timeout error. The test file is not production code, so this adds no intent-constraint fact.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ee42db2011fe817cdc9cb0dc3255e790ed87ad03",
+          "recorded_at": "2026-12-02T16:10:48Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Watchdog timer. `TsCheckLaneProgressReporter` (`packages/core/src/ts-check-lane/progress-reporter.ts`) owns one timer, started in `onTestRunStart` and restarted in `onTestModuleEnd`, set to one named production constant: idle window 180000 ms. The timer is `unref()`'d and is cleared in `onTestRunEnd`; no output follows run end.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ee42db2011fe817cdc9cb0dc3255e790ed87ad03",
+          "recorded_at": "2026-12-02T16:10:48Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Armed line. In `onTestRunStart` the reporter emits one flushed line through its existing sink stating that the idle watchdog is armed and its window in seconds.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ee42db2011fe817cdc9cb0dc3255e790ed87ad03",
+          "recorded_at": "2026-12-02T16:10:48Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Idle report. When the timer fires, the reporter emits one flushed block through its existing sink: idle seconds, the files in the existing `inFlight` map, and the process tree under `process.pid` (pid, elapsed time, command line). It then re-arms for one more idle window, so it prints once per window until a file finishes.",
-        "status": "proposed",
-        "id": "clause.4"
+        "status": "completed",
+        "id": "clause.4",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ee42db2011fe817cdc9cb0dc3255e790ed87ad03",
+          "recorded_at": "2026-12-02T16:10:48Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Bounded listing. The process tree is read with an asynchronous child call that has a timeout from a second named production constant, 10000 ms. A timeout, missing tool or parse failure emits one line naming the failure. The watchdog never throws, never kills a process and never changes the run's pass or fail.",
-        "status": "proposed",
-        "id": "clause.5"
+        "status": "completed",
+        "id": "clause.5",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ee42db2011fe817cdc9cb0dc3255e790ed87ad03",
+          "recorded_at": "2026-12-02T16:10:48Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Limits unchanged. The per-test limits in `vitest.config.ts`, the #7014 step timeout and every gate definition stay as they are.",
-        "status": "proposed",
-        "id": "clause.6"
+        "status": "completed",
+        "id": "clause.6",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ee42db2011fe817cdc9cb0dc3255e790ed87ad03",
+          "recorded_at": "2026-12-02T16:10:48Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Intent-constraint. The brief carries `plan[\"x-directive/intentConstraint\"]` with one row per new production numeric constant from items 2 and 5, and the declared record lands on the merge base before the product PR.",
-        "status": "proposed",
-        "id": "clause.7"
+        "status": "completed",
+        "id": "clause.7",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ee42db2011fe817cdc9cb0dc3255e790ed87ad03",
+          "recorded_at": "2026-12-02T16:10:48Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given `bin.test.ts`, then each `execFileSync` call passes a `timeout` taken from one named constant of 15000 ms.",
-        "status": "proposed",
-        "id": "clause.8"
+        "status": "completed",
+        "id": "clause.8",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ee42db2011fe817cdc9cb0dc3255e790ed87ad03",
+          "recorded_at": "2026-12-02T16:10:48Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given a reporter with an injected clock and sink, when the run starts, then exactly one armed line is emitted naming the idle window.",
-        "status": "proposed",
-        "id": "clause.9"
+        "status": "completed",
+        "id": "clause.9",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ee42db2011fe817cdc9cb0dc3255e790ed87ad03",
+          "recorded_at": "2026-12-02T16:10:48Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given a reporter with an injected clock and sink and no module end for one idle window, then exactly one idle block is emitted naming the idle time and the in-flight files.",
-        "status": "proposed",
-        "id": "clause.10"
+        "status": "completed",
+        "id": "clause.10",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ee42db2011fe817cdc9cb0dc3255e790ed87ad03",
+          "recorded_at": "2026-12-02T16:10:48Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given an idle block was emitted, when a module ends, then the window restarts, and a second block is emitted only after a further full idle window without a module end.",
-        "status": "proposed",
-        "id": "clause.11"
+        "status": "completed",
+        "id": "clause.11",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ee42db2011fe817cdc9cb0dc3255e790ed87ad03",
+          "recorded_at": "2026-12-02T16:10:48Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given the process listing fails or times out, then the idle block carries one line naming the failure and the reporter does not throw.",
-        "status": "proposed",
-        "id": "clause.12"
+        "status": "completed",
+        "id": "clause.12",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ee42db2011fe817cdc9cb0dc3255e790ed87ad03",
+          "recorded_at": "2026-12-02T16:10:48Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given `onTestRunEnd`, then the watchdog timer is cleared and no idle block is emitted afterwards.",
-        "status": "proposed",
-        "id": "clause.13"
+        "status": "completed",
+        "id": "clause.13",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ee42db2011fe817cdc9cb0dc3255e790ed87ad03",
+          "recorded_at": "2026-12-02T16:10:48Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given the reporter's timer, then it is `unref()`'d so it does not keep the process alive.",
-        "status": "proposed",
-        "id": "clause.14"
+        "status": "completed",
+        "id": "clause.14",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ee42db2011fe817cdc9cb0dc3255e790ed87ad03",
+          "recorded_at": "2026-12-02T16:10:48Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given the change, then `vitest.config.ts` test timeouts, the Merge gate step timeout and gate definitions are unchanged.",
-        "status": "proposed",
-        "id": "clause.15"
+        "status": "completed",
+        "id": "clause.15",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ee42db2011fe817cdc9cb0dc3255e790ed87ad03",
+          "recorded_at": "2026-12-02T16:10:48Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given the brief, then `plan[\"x-directive/intentConstraint\"]` names the idle window (180000) and the listing timeout (10000) as numeric constants, and the declared record is on the merge base before the product PR.",
-        "status": "proposed",
-        "id": "clause.16"
+        "status": "completed",
+        "id": "clause.16",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "ee42db2011fe817cdc9cb0dc3255e790ed87ad03",
+          "recorded_at": "2026-12-02T16:10:48Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -108,8 +220,13 @@
       }
     ],
     "acceptance": {
-      "commands": [],
-      "none_stated": true,
+      "commands": [
+        {
+          "command": "pnpm exec vitest run packages/core/src/ts-check-lane/progress-reporter.test.ts packages/core/src/ts-check-lane/progress.test.ts packages/runtime/src/bin.test.ts",
+          "expectedExitCode": 0
+        }
+      ],
+      "none_stated": false,
       "source_rung": "derived",
       "derived_reason": "one clause per harvested lean item (16), in list order (#6333)",
       "sentences": [
@@ -658,6 +775,34 @@
           "packages/core/src/ts-check-lane/progress.test.ts",
           "changelog.d/7479-vitest-idle-watchdog.md"
         ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "6d000b54e163e11a1c6ba9141f3e8ea16f98f7c2",
+        "prNumber": 7786,
+        "prBase": "master",
+        "mergeCommit": "ee42db2011fe817cdc9cb0dc3255e790ed87ad03",
+        "deliveryBranch": "master",
+        "deliveryCommit": "b90cde4339ced5cce291e2f51a770557de7ca2a5",
+        "verifiedAt": "2026-12-02T16:30:52Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7777,
+          7782
+        ]
+      },
+      "completedAt": "2026-12-02T16:30:52Z",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-02T16:30:52Z"
       }
     },
     "id": "github.issue.6652508966",
@@ -675,6 +820,6 @@
         }
       ]
     },
-    "updated": "2026-12-02T13:54:38Z"
+    "updated": "2026-12-02T16:30:52Z"
   }
 }
