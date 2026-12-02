@@ -463,7 +463,9 @@ describe("host-hook-outer bytes stay put (#6613)", () => {
     // b47ef9ff -> b4ce6863.
     // #7420 changed them on purpose (prompt.submit never blocks a prompt: a
     // missing pin allows quietly): b4ce6863 -> 2d5307f7.
-    expect(hostHookOuterSha8()).toBe("2d5307f7");
+    // #7793 changed them on purpose (desktop agy worktrees root + single-entry
+    // workspacePaths parent derivation in agyHelperOuterSource): 2d5307f7 -> 7d8bee70.
+    expect(hostHookOuterSha8()).toBe("7d8bee70");
   });
 });
 

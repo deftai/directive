@@ -54,20 +54,25 @@ export type AgyHelperShape =
   | { readonly kind: "unknown-helper-dir"; readonly reason: string };
 
 export const AGY_WORKTREES_REL = [".gemini", "antigravity-cli", "worktrees"] as const;
+/** Desktop Antigravity (`agy`) spawns `self` + `share` helpers under `.gemini/antigravity/worktrees/` (#7793). */
+export const AGY_DESKTOP_WORKTREES_REL = [".gemini", "antigravity", "worktrees"] as const;
+export const AGY_ALL_WORKTREES_RELS = [AGY_WORKTREES_REL, AGY_DESKTOP_WORKTREES_REL] as const;
 
 /** A plain conversation id: no separators, dots or spaces. */
 const CONVERSATION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
-/** `subagent-<Role>-self-<hex>`. */
-const HELPER_LEAF = /^subagent-[A-Za-z][A-Za-z0-9]*-self-[0-9A-Fa-f]+$/;
+/** `subagent-<Role>-self-<hex>` (desktop agy hyphenates multi-word roles, e.g. `Agy-Helper-Hook-Proof`, #7793). */
+const HELPER_LEAF = /^subagent-[A-Za-z][A-Za-z0-9-]*(?<!-)-self-[0-9A-Fa-f]+$/;
 
-/** True when the path has `.gemini`, `antigravity-cli`, `worktrees` as consecutive segments. */
+/** True when the path has `.gemini`, `antigravity-cli` or `antigravity`, `worktrees` as consecutive segments. */
 function hasFolderSegments(raw: string): boolean {
   const segs = raw
     .split(/[\\/]+/)
     .filter((s) => s.length > 0)
     .map((s) => s.toLowerCase());
-  for (let i = 0; i + AGY_WORKTREES_REL.length <= segs.length; i += 1) {
-    if (AGY_WORKTREES_REL.every((s, j) => segs[i + j] === s)) return true;
+  for (const rel of AGY_ALL_WORKTREES_RELS) {
+    for (let i = 0; i + rel.length <= segs.length; i += 1) {
+      if (rel.every((s, j) => segs[i + j] === s)) return true;
+    }
   }
   return false;
 }
@@ -196,13 +201,16 @@ export function readAgyHelperShape(
       ? { kind: "unknown-helper-dir", reason: "home directory unresolvable" }
       : { kind: "not-helper" };
   }
-  const folder = canonical(f, fs, f.p.join(home, ...AGY_WORKTREES_REL));
-  if (folder === null) return { kind: "not-helper" };
-  const under = (c: unknown): boolean => {
+  const cliFolder = canonical(f, fs, f.p.join(home, ...AGY_WORKTREES_REL));
+  const desktopFolder = canonical(f, fs, f.p.join(home, ...AGY_DESKTOP_WORKTREES_REL));
+  const folders = [cliFolder, desktopFolder].filter((dir): dir is string => dir !== null);
+  if (folders.length === 0) return { kind: "not-helper" };
+  const underFolder = (folder: string, c: unknown): boolean => {
     const n = canonical(f, fs, c);
     // A path that is the folder itself counts as under it (it is not an ordinary root).
     return n !== null && (key(f, n) === key(f, folder) || below(f, folder, n) !== null);
   };
+  const under = (c: unknown): boolean => folders.some((folder) => underFolder(folder, c));
   const anyUnder = candidates.some(under);
   // A relative entry cannot be located; judge it by its path segments (never a
   // substring of the text).
@@ -210,13 +218,31 @@ export function readAgyHelperShape(
   if (!anyUnder && !segUnder) return { kind: "not-helper" };
 
   const unknown = (reason: string): AgyHelperShape => ({ kind: "unknown-helper-dir", reason });
-  if (rawPaths === null || rawPaths.length !== 2) {
+  if (rawPaths === null || (rawPaths.length !== 2 && rawPaths.length !== 1)) {
     return unknown("workspacePaths is not exactly [payload root, parent root]");
   }
   const payloadRoot = canonical(f, fs, rawPaths[0]);
-  const parentRoot = canonical(f, fs, rawPaths[1]);
-  if (payloadRoot === null || parentRoot === null)
-    return unknown("a workspace path is not absolute");
+  if (payloadRoot === null) return unknown("a workspace path is not absolute");
+  const matchedDesktop = desktopFolder !== null && below(f, desktopFolder, payloadRoot) !== null;
+  let parentRoot: string | null;
+  if (rawPaths.length === 2) {
+    parentRoot = canonical(f, fs, rawPaths[1]);
+  } else if (matchedDesktop) {
+    // Desktop agy may send single-entry workspacePaths: [helperRoot]; derive parentRoot
+    // from the helper worktree's `.git` common dir parent (`.git` dir -> its parent, #7793).
+    const common = gitCommonDir(f, fs, payloadRoot);
+    const derived =
+      common !== null && f.p.basename(common).toLowerCase() === ".git"
+        ? canonical(f, fs, f.p.dirname(common))
+        : null;
+    if (derived === null) {
+      return unknown("desktop helper parent root could not be derived from .git common dir");
+    }
+    parentRoot = derived;
+  } else {
+    return unknown("workspacePaths is not exactly [payload root, parent root]");
+  }
+  if (parentRoot === null) return unknown("a workspace path is not absolute");
   // The helper's working folder must lie within its own root before the shape is trusted.
   if (typeof input.cwd === "string") {
     const cwd = canonical(f, fs, input.cwd);
@@ -227,7 +253,11 @@ export function readAgyHelperShape(
       return unknown("cwd is not within the helper root");
     }
   }
-  const segments = below(f, folder, payloadRoot);
+  let segments: string[] | null = null;
+  for (const folder of folders) {
+    segments = below(f, folder, payloadRoot);
+    if (segments !== null) break;
+  }
   if (segments === null) return unknown("payload root is not under the agy worktrees folder");
   if (segments.length !== 2) return unknown("payload root is not <id>/<leaf> below the folder");
   const [conversationId, leaf] = segments as [string, string];
@@ -269,10 +299,15 @@ export function readAgyHelperRootIdentity(
   const fs = options.fs ?? defaultAgyHelperShapeFs;
   const home = clean(f, options.home ?? homedir());
   if (home === null) return null;
-  const folder = canonical(f, fs, f.p.join(home, ...AGY_WORKTREES_REL));
   const root = canonical(f, fs, rawRoot);
-  if (folder === null || root === null) return null;
-  const segments = below(f, folder, root);
+  if (root === null) return null;
+  let segments: string[] | null = null;
+  for (const rel of AGY_ALL_WORKTREES_RELS) {
+    const folder = canonical(f, fs, f.p.join(home, ...rel));
+    if (folder === null) continue;
+    segments = below(f, folder, root);
+    if (segments !== null) break;
+  }
   if (segments === null || segments.length !== 2) return null;
   const [conversationId, leaf] = segments as [string, string];
   if (!CONVERSATION_ID.test(conversationId) || !HELPER_LEAF.test(leaf)) return null;

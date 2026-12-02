@@ -429,6 +429,7 @@ const FILE_VERBS = new Set([
   "install",
   "rmdir",
   "del",
+  "erase",
   "ri",
   "rd",
   "copy",
@@ -436,14 +437,21 @@ const FILE_VERBS = new Set([
   "md",
   "ni",
   "tee",
+  // PowerShell full file-cmdlet names (#7793 / #7580).
+  "remove-item",
+  "copy-item",
+  "move-item",
+  "new-item",
+  "rename-item",
+  "clear-content",
 ]);
 
 /** Verbs that change the execution location; the fence cannot follow them. */
 const CHDIR_VERBS = new Set(["cd", "pushd", "popd", "chdir", "set-location", "sl"]);
 /** Verbs that copy or move: only the destination is written (and a moved source). */
-const COPY_VERBS = new Set(["cp", "mv", "ln", "install", "copy", "move"]);
+const COPY_VERBS = new Set(["cp", "mv", "ln", "install", "copy", "move", "copy-item", "move-item"]);
 const COPY_PLAIN_FLAGS =
-  /^-[rRfpavnuiTHLP]+$|^--(recursive|force|preserve|no-clobber|verbose|archive)$/;
+  /^-[rRfpavnuiTHLP]+$|^--(recursive|force|preserve|no-clobber|verbose|archive)$|^-(force|recurse|passthru|verbose|confirm)$/i;
 /** An environment name that can move git's target repository, index or objects. */
 const GIT_ENV = /\bGIT_[A-Z_]+=/;
 
@@ -473,13 +481,23 @@ function verbTargets(
     const pos: string[] = [];
     for (let i = 0; i < args.length; i += 1) {
       const a = args[i] as string;
-      if (a === "-t" || a === "--target-directory") {
+      const lower = a.toLowerCase();
+      if (a === "-t" || a === "--target-directory" || lower === "-destination") {
         const v = args[i + 1];
-        if (v === undefined) return { deny: `${verb} has -t without a directory` };
+        if (v === undefined) return { deny: `${verb} has ${a} without a destination` };
         targets.push(v);
         i += 1;
       } else if (a.startsWith("--target-directory=")) {
         targets.push(a.slice("--target-directory=".length));
+      } else if (lower.startsWith("-destination:")) {
+        targets.push(a.slice("-destination:".length));
+      } else if (lower === "-path" || lower === "-literalpath") {
+        const v = args[i + 1];
+        if (v === undefined) return { deny: `${verb} has ${a} without a path` };
+        pos.push(v);
+        i += 1;
+      } else if (lower.startsWith("-path:") || lower.startsWith("-literalpath:")) {
+        pos.push(a.slice(a.indexOf(":") + 1));
       } else if (a.startsWith("-") && a.length > 1) {
         if (!COPY_PLAIN_FLAGS.test(a))
           return { deny: `${verb} uses an option the fence cannot read (${a})` };
@@ -504,10 +522,20 @@ function verbTargets(
       }
     }
     // A move removes its sources, so they are written too.
-    if (verb === "mv" || verb === "move") targets.push(...pos);
+    if (verb === "mv" || verb === "move" || verb === "move-item") targets.push(...pos);
     return { targets };
   }
-  return { targets: args.filter((a) => !a.startsWith("-") || a.length === 1) };
+  const targets: string[] = [];
+  for (const a of args) {
+    const lower = a.toLowerCase();
+    if (lower.startsWith("-path:") || lower.startsWith("-literalpath:")) {
+      const v = a.slice(a.indexOf(":") + 1);
+      if (v.length > 0) targets.push(v);
+    } else if (!a.startsWith("-") || a.length === 1) {
+      targets.push(a);
+    }
+  }
+  return { targets };
 }
 
 function shellTargets(
