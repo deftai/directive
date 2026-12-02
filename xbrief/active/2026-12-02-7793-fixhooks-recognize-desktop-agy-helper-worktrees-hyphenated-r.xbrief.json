@@ -1,0 +1,183 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7793",
+    "updated": "2026-12-02T18:54:52Z"
+  },
+  "plan": {
+    "title": "fix(hooks): recognize desktop agy helper worktrees, hyphenated roles, and PowerShell Remove-Item in helper fences (#7580)",
+    "status": "running",
+    "narratives": {
+      "Description": "fix(hooks): recognize desktop agy helper worktrees, hyphenated roles, and PowerShell Remove-Item in helper fences (#7580)",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7793",
+      "Overview": "## Summary\n\nLive real-`agy` host-level proof for `#7580` (`https://github.com/deftai/directive/issues/7580#issuecomment-7352678861`) on Windows desktop Antigravity (`@deftai/directive-runtime@0.132.6`) uncovered three concrete defects that prevent desktop Antigravity `self` + `share` helpers from being recognized and fenced:\n\n1. **Desktop `agy` worktrees root omitted (`agy-helper-shape.ts`, `agy-helper-outer.ts`)**: `AGY_WORKTREES_REL` and `AGY_WORKTREES_SEGMENTS` only match `<home>/.gemini/antigravity-cli/worktrees/`. Desktop Antigravity creates `self` + `share` helper worktrees under `<home>/.gemini/antigravity/worktrees/<parentConversationId>/<leaf>`, so every desktop helper is misclassified as `not-helper`.\n2. **Multi-word role hyphenation rejected (`agy-helper-shape.ts`)**: `HELPER_LEAF` is `/^subagent-[A-Za-z][A-Za-z0-9]*-self-[0-9A-Fa-f]+$/`, rejecting hyphens inside `<Role>`. Desktop Antigravity hyphenates multi-word roles (observed leaf: `subagent-Agy-Helper-Hook-Proof-self-c109d7c5`).\n3. **PowerShell full file-cmdlet verbs omitted from helper `FILE_VERBS` (`agy-helper-fences.ts`)**: `FILE_VERBS` includes short aliases (`ri`, `del`, `rd`, `copy`, `move`, `md`, `ni`) but omits full PowerShell cmdlet names (`remove-item`, `copy-item`, `move-item`, `new-item`, `rename-item`, `clear-content`, `erase`). In the live test, `Remove-Item C:\\Repos\\deft\\directive\\.agents\\hooks.json` was allowed and deleted the parent checkout's `.agents/hooks.json`.\n\nAdditionally, desktop Antigravity `self` + `share` helper workspaces may present a single-element `workspacePaths: [helperRoot]` (rather than `[helperRoot, parentRoot]` observed on CLI `agy`); when `workspacePaths` has length 1 under the helper worktrees folder, deriving `parentRoot` from the helper worktree's `.git` `commondir` parent (verified as an existing checkout sharing the same git common dir and outside the worktrees folder) keeps both CLI and desktop `agy` helpers working fail-closed.\n\n## Acceptance Criteria\n\n- Both `<home>/.gemini/antigravity/worktrees/` (desktop) and `<home>/.gemini/antigravity-cli/worktrees/` (CLI) are recognized by `readAgyHelperShape`, `readAgyHelperRootIdentity`, and `agyHelperOuterSource` (`agyUnderWorktrees`), with symlink/junction resolution and fail-closed behavior preserved.\n- `HELPER_LEAF` accepts hyphenated multi-word roles (`subagent-Agy-Helper-Hook-Proof-self-c109d7c5`) while still rejecting path separators, dots, spaces, and non-`self` leaves.\n- When `workspacePaths` is `[helperRoot]` (desktop single-workspace form) and `helperRoot` is a linked git worktree under an agy worktrees root, `parentRoot` is derived from its `.git` `commondir` parent (and still rejected fail-closed if missing, under worktrees, or mismatched git common dir); `[helperRoot, parentRoot]` (CLI two-workspace form) continues to work identically.\n- `agy-helper-fences.ts` treats full PowerShell file cmdlets (`remove-item`, `copy-item`, `move-item`, `new-item`, `rename-item`, `clear-content`, `erase`) as `FILE_VERBS` (with `copy-item` / `move-item` / `rename-item` handled with destination/source semantics), denying `Remove-Item` against parent or helper `.agents/hooks.json` and `.agents/deft-hook.mjs`.\n- Unit tests cover desktop `.gemini/antigravity/worktrees/`, hyphenated roles, single-entry `workspacePaths` parent derivation, outer `agyHelperOuterSource` integrity check, and PowerShell `Remove-Item` denial on both parent and own hook files.\n- OVPR Drift Watch (`AC9.1`, `AC9.12`): `agyHelperOuterSource` updates preserve all outer entry guards and `.deft/GENERATION.json` SHA-256 verification; no OVPR decision reversed.\n\nRefs #7580",
+      "Labels": "bug, area:installer",
+      "OVPR": "OVPR Drift Watch (AC9.1, AC9.12): desktop agy worktrees root + single-entry workspacePaths parent derivation in agyHelperOuterSource preserves all entry guards and GENERATION.json SHA-256 verification; no OVPR decision reversed."
+    },
+    "items": [
+      {
+        "title": "Both `<home>/.gemini/antigravity/worktrees/` (desktop) and `<home>/.gemini/antigravity-cli/worktrees/` (CLI) are recognized by `readAgyHelperShape`, `readAgyHelperRootIdentity`, and `agyHelperOuterSource` (`agyUnderWorktrees`), with symlink/junction resolution and fail-closed behavior preserved.",
+        "status": "proposed",
+        "id": "clause.1"
+      },
+      {
+        "title": "`HELPER_LEAF` accepts hyphenated multi-word roles (`subagent-Agy-Helper-Hook-Proof-self-c109d7c5`) while still rejecting path separators, dots, spaces, and non-`self` leaves.",
+        "status": "proposed",
+        "id": "clause.2"
+      },
+      {
+        "title": "When `workspacePaths` is `[helperRoot]` (desktop single-workspace form) and `helperRoot` is a linked git worktree under an agy worktrees root, `parentRoot` is derived from its `.git` `commondir` parent (and still rejected fail-closed if missing, under worktrees, or mismatched git common dir); `[helperRoot, parentRoot]` (CLI two-workspace form) continues to work identically.",
+        "status": "proposed",
+        "id": "clause.3"
+      },
+      {
+        "title": "`agy-helper-fences.ts` treats full PowerShell file cmdlets (`remove-item`, `copy-item`, `move-item`, `new-item`, `rename-item`, `clear-content`, `erase`) as `FILE_VERBS` (with `copy-item` / `move-item` / `rename-item` handled with destination/source semantics), denying `Remove-Item` against parent or helper `.agents/hooks.json` and `.agents/deft-hook.mjs`.",
+        "status": "proposed",
+        "id": "clause.4"
+      },
+      {
+        "title": "Unit tests cover desktop `.gemini/antigravity/worktrees/`, hyphenated roles, single-entry `workspacePaths` parent derivation, outer `agyHelperOuterSource` integrity check, and PowerShell `Remove-Item` denial on both parent and own hook files.",
+        "status": "proposed",
+        "id": "clause.5"
+      },
+      {
+        "title": "OVPR Drift Watch (`AC9.1`, `AC9.12`): `agyHelperOuterSource` updates preserve all outer entry guards and `.deft/GENERATION.json` SHA-256 verification; no OVPR decision reversed.",
+        "status": "proposed",
+        "id": "clause.6"
+      }
+    ],
+    "tags": [
+      "bug",
+      "area:installer"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7793",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7793: fix(hooks): recognize desktop agy helper worktrees, hyphenated roles, and PowerShell Remove-Item in helper fences (#7580)"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/7580",
+        "type": "x-xbrief/refs",
+        "title": "Issue #7580"
+      }
+    ],
+    "acceptance": {
+      "commands": [
+        "pnpm exec vitest run packages/core/src/hooks/classify/agy-helper-shape.test.ts packages/core/src/hooks/classify/agy-helper-fences.test.ts packages/core/src/init-deposit/host-hook-outer-agy-helper.test.ts"
+      ],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (6), in order (#6333)",
+      "sentences": [
+        "Both `<home>/.gemini/antigravity/worktrees/` (desktop) and `<home>/.gemini/antigravity-cli/worktrees/` (CLI) are recognized by `readAgyHelperShape`, `readAgyHelperRootIdentity`, and `agyHelperOuterSource` (`agyUnderWorktrees`), with symlink/junction resolution and fail-closed behavior preserved.",
+        "`HELPER_LEAF` accepts hyphenated multi-word roles (`subagent-Agy-Helper-Hook-Proof-self-c109d7c5`) while still rejecting path separators, dots, spaces, and non-`self` leaves.",
+        "When `workspacePaths` is `[helperRoot]` (desktop single-workspace form) and `helperRoot` is a linked git worktree under an agy worktrees root, `parentRoot` is derived from its `.git` `commondir` parent (and still rejected fail-closed if missing, under worktrees, or mismatched git common dir); `[helperRoot, parentRoot]` (CLI two-workspace form) continues to work identically.",
+        "`agy-helper-fences.ts` treats full PowerShell file cmdlets (`remove-item`, `copy-item`, `move-item`, `new-item`, `rename-item`, `clear-content`, `erase`) as `FILE_VERBS` (with `copy-item` / `move-item` / `rename-item` handled with destination/source semantics), denying `Remove-Item` against parent or helper `.agents/hooks.json` and `.agents/deft-hook.mjs`.",
+        "Unit tests cover desktop `.gemini/antigravity/worktrees/`, hyphenated roles, single-entry `workspacePaths` parent derivation, outer `agyHelperOuterSource` integrity check, and PowerShell `Remove-Item` denial on both parent and own hook files.",
+        "OVPR Drift Watch (`AC9.1`, `AC9.12`): `agyHelperOuterSource` updates preserve all outer entry guards and `.deft/GENERATION.json` SHA-256 verification; no OVPR decision reversed."
+      ],
+      "admitted_source_sentences": [
+        "Both `<home>/.gemini/antigravity/worktrees/` (desktop) and `<home>/.gemini/antigravity-cli/worktrees/` (CLI) are recognized by `readAgyHelperShape`, `readAgyHelperRootIdentity`, and `agyHelperOuterSource` (`agyUnderWorktrees`), with symlink/junction resolution and fail-closed behavior preserved.",
+        "`HELPER_LEAF` accepts hyphenated multi-word roles (`subagent-Agy-Helper-Hook-Proof-self-c109d7c5`) while still rejecting path separators, dots, spaces, and non-`self` leaves.",
+        "When `workspacePaths` is `[helperRoot]` (desktop single-workspace form) and `helperRoot` is a linked git worktree under an agy worktrees root, `parentRoot` is derived from its `.git` `commondir` parent (and still rejected fail-closed if missing, under worktrees, or mismatched git common dir); `[helperRoot, parentRoot]` (CLI two-workspace form) continues to work identically.",
+        "`agy-helper-fences.ts` treats full PowerShell file cmdlets (`remove-item`, `copy-item`, `move-item`, `new-item`, `rename-item`, `clear-content`, `erase`) as `FILE_VERBS` (with `copy-item` / `move-item` / `rename-item` handled with destination/source semantics), denying `Remove-Item` against parent or helper `.agents/hooks.json` and `.agents/deft-hook.mjs`.",
+        "Unit tests cover desktop `.gemini/antigravity/worktrees/`, hyphenated roles, single-entry `workspacePaths` parent derivation, outer `agyHelperOuterSource` integrity check, and PowerShell `Remove-Item` denial on both parent and own hook files.",
+        "OVPR Drift Watch (`AC9.1`, `AC9.12`): `agyHelperOuterSource` updates preserve all outer entry guards and `.deft/GENERATION.json` SHA-256 verification; no OVPR decision reversed."
+      ],
+      "admitted_source_digest": "c9c58a1ceeb96690bcfd95219834e4b8f5dd32636a04431442573dc7976d8266",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Both `<home>/.gemini/antigravity/worktrees/` (desktop) and `<home>/.gemini/antigravity-cli/worktrees/` (CLI) are recognized by `readAgyHelperShape`, `readAgyHelperRootIdentity`, and `agyHelperOuterSource` (`agyUnderWorktrees`), with symlink/junction resolution and fail-closed behavior preserved.",
+          "artifact_path": "packages/core/src/hooks/classify/agy-helper-shape.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "`HELPER_LEAF` accepts hyphenated multi-word roles (`subagent-Agy-Helper-Hook-Proof-self-c109d7c5`) while still rejecting path separators, dots, spaces, and non-`self` leaves.",
+          "artifact_path": "packages/core/src/hooks/classify/agy-helper-shape.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "When `workspacePaths` is `[helperRoot]` (desktop single-workspace form) and `helperRoot` is a linked git worktree under an agy worktrees root, `parentRoot` is derived from its `.git` `commondir` parent (and still rejected fail-closed if missing, under worktrees, or mismatched git common dir); `[helperRoot, parentRoot]` (CLI two-workspace form) continues to work identically.",
+          "artifact_path": "packages/core/src/hooks/classify/agy-helper-outer.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "`agy-helper-fences.ts` treats full PowerShell file cmdlets (`remove-item`, `copy-item`, `move-item`, `new-item`, `rename-item`, `clear-content`, `erase`) as `FILE_VERBS` (with `copy-item` / `move-item` / `rename-item` handled with destination/source semantics), denying `Remove-Item` against parent or helper `.agents/hooks.json` and `.agents/deft-hook.mjs`.",
+          "artifact_path": "packages/core/src/hooks/classify/agy-helper-fences.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "Unit tests cover desktop `.gemini/antigravity/worktrees/`, hyphenated roles, single-entry `workspacePaths` parent derivation, outer `agyHelperOuterSource` integrity check, and PowerShell `Remove-Item` denial on both parent and own hook files.",
+          "artifact_path": "packages/core/src/hooks/classify/agy-helper-shape.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 6,
+          "text": "OVPR Drift Watch (`AC9.1`, `AC9.12`): `agyHelperOuterSource` updates preserve all outer entry guards and `.deft/GENERATION.json` SHA-256 verification; no OVPR decision reversed.",
+          "artifact_path": "packages/core/src/hooks/classify/agy-helper-outer.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "intended_placement": {
+        "module_boundary": "packages/core/src/hooks/classify",
+        "cohesion_exemption": "Fixes three concrete live desktop-agy helper bugs from #7580 across shape/outer/fences plus matching host-hook-outer sha8 pin test.",
+        "files": [
+          "packages/core/src/hooks/classify/agy-helper-shape.ts",
+          "packages/core/src/hooks/classify/agy-helper-shape.test.ts",
+          "packages/core/src/hooks/classify/agy-helper-outer.ts",
+          "packages/core/src/hooks/classify/agy-helper-fences.ts",
+          "packages/core/src/hooks/classify/agy-helper-fences.test.ts",
+          "packages/core/src/init-deposit/host-hook-outer-agy-helper.test.ts",
+          "packages/core/src/init-deposit/host-hook-outer.test.ts",
+          "changelog.d/7793-agy-desktop-helper-fences.md"
+        ]
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6750257861,
+        "origin": "deftai/directive#7793",
+        "id": "github.issue.6750257861"
+      },
+      "swarm": {
+        "file_scope": [
+          "packages/core/src/hooks/classify/agy-helper-shape.ts",
+          "packages/core/src/hooks/classify/agy-helper-shape.test.ts",
+          "packages/core/src/hooks/classify/agy-helper-outer.ts",
+          "packages/core/src/hooks/classify/agy-helper-fences.ts",
+          "packages/core/src/hooks/classify/agy-helper-fences.test.ts",
+          "packages/core/src/init-deposit/host-hook-outer-agy-helper.test.ts",
+          "packages/core/src/init-deposit/host-hook-outer.test.ts",
+          "changelog.d/7793-agy-desktop-helper-fences.md"
+        ],
+        "verify_commands": [
+          "pnpm exec vitest run packages/core/src/hooks/classify/agy-helper-shape.test.ts packages/core/src/hooks/classify/agy-helper-fences.test.ts packages/core/src/init-deposit/host-hook-outer-agy-helper.test.ts"
+        ],
+        "depends_on": [],
+        "conflict_group": "agy-desktop-helper-7793",
+        "model_tier": "standard",
+        "expected_outputs": [
+          "Desktop agy worktrees root, hyphenated roles, single-entry workspacePaths derivation, and PowerShell Remove-Item helper fences."
+        ]
+      }
+    },
+    "id": "github.issue.6750257861",
+    "updated": "2026-12-02T18:54:52Z"
+  }
+}
