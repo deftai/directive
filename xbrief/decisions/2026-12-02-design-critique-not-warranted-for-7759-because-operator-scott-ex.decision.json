@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7759-because-operator-scott-ex",
+  "decision": "design-critique: not warranted for #7759, because operator Scott explicitly approved shipping an immediate P0 hotfix into 0.132.6 (2026-12-01 20:08 CST) enforcing isReadOnlyHookContext (read-only-deny) before #7734/#7609 write-capable agy spawn admission.",
+  "governingRule": {
+    "description": "Read-only posture (DEFT_HOOK_READ_ONLY=1) is a fail-closed safety rail across both strict and advisory hookEnforcement modes and must run before write-capable agy spawn admission",
+    "path": "packages/core/src/hooks/dispatcher.ts",
+    "rfc2119": null
+  },
+  "alternativesConsidered": [
+    {
+      "option": "Run a multi-pass design-critique arc for a 6-line safety-rail ordering regression",
+      "whyNot": null
+    },
+    {
+      "option": "Change agent-hooks-live-probe to avoid invoke_subagent instead of restoring read-only-deny on agy",
+      "whyNot": null
+    }
+  ],
+  "whyWinner": "Enforcing isReadOnlyHookContext before #7734/#7609 agy spawn admission fixes both the real read-only safety-rail escape and the agy/deny live probe in one 6-line change with zero architectural surface change",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-12-02T02:11:00Z",
+  "revisitTrigger": "If Antigravity introduces a host-native read-only subagent sandbox flag beyond TypeName=research",
+  "tags": [
+    "hooks",
+    "agy",
+    "security"
+  ],
+  "relatedIssues": [
+    7759
+  ]
+}
