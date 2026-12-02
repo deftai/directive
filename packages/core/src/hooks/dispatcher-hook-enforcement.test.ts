@@ -596,4 +596,52 @@ describe("dispatcher plan.policy.hookEnforcement (#7745)", () => {
       expect(d.code, `${host} strict`).toBe("ritual-not-ready");
     }
   });
+
+  it("keeps agy read-only-deny fail-closed on agent-hooks-live-probe and native spawns in both advisory and strict modes (#7759)", () => {
+    for (const mode of ["advisory", "strict"] as const) {
+      const root = createRepo({ hookEnforcement: mode });
+      const readOnlyEnv = { DEFT_HOOK_READ_ONLY: "1", DEFT_DOCTOR_HOOK_DIAGNOSTIC: "1" };
+      const probePayload = {
+        hookEventName: "PreToolUse",
+        conversationId: "deft-live-probe",
+        cwd: root,
+        workspacePaths: [root],
+        toolCall: {
+          id: "probe-deny",
+          name: "invoke_subagent",
+          args: { TypeName: "generalPurpose", Role: "worker", Prompt: "implement" },
+        },
+      };
+      const probeDecision = decideHook({
+        host: "agy",
+        event: "tool.before",
+        projectRoot: root,
+        payload: probePayload,
+        environ: readOnlyEnv,
+      });
+      expect(probeDecision.verdict, `${mode} live-probe`).toBe("deny");
+      expect(probeDecision.code, `${mode} live-probe`).toBe("read-only-deny");
+      const wire = JSON.parse(renderHostDecision("agy", probeDecision)) as Record<string, unknown>;
+      expect(wire.decision, `${mode} wire`).toBe("deny");
+      expect(typeof wire.reason, `${mode} wire`).toBe("string");
+
+      for (const tool of ["swarm", "run_workflow"] as const) {
+        const d = decideHook({
+          host: "agy",
+          event: "tool.before",
+          projectRoot: root,
+          payload: {
+            hookEventName: "PreToolUse",
+            conversationId: "deft-live-probe",
+            cwd: root,
+            workspacePaths: [root],
+            toolCall: { id: `ro-${tool}`, name: tool, args: {} },
+          },
+          environ: readOnlyEnv,
+        });
+        expect(d.verdict, `${mode} ${tool}`).toBe("deny");
+        expect(d.code, `${mode} ${tool}`).toBe("read-only-deny");
+      }
+    }
+  });
 });

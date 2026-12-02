@@ -1351,6 +1351,74 @@ describe("agy through decideHook and renderHostDecision (#7346)", () => {
     }
   });
 
+  it("denies write-capable native agy spawns under DEFT_HOOK_READ_ONLY=1 while keeping research allowed (#7759)", () => {
+    const projectRoot = mkdtempSync(join(tmpdir(), "deft-agy-ro-"));
+    try {
+      const readOnlyEnv = { DEFT_HOOK_READ_ONLY: "1", DEFT_DOCTOR_HOOK_DIAGNOSTIC: "1" };
+      const deniedPayloads: Array<{ label: string; payload: unknown }> = [
+        {
+          label: "live-probe invoke_subagent generalPurpose",
+          payload: {
+            hookEventName: "PreToolUse",
+            conversationId: "deft-live-probe",
+            cwd: projectRoot,
+            workspacePaths: [projectRoot],
+            toolCall: {
+              id: "probe-deny",
+              name: "invoke_subagent",
+              args: { TypeName: "generalPurpose", Role: "worker", Prompt: "implement" },
+            },
+          },
+        },
+        {
+          label: "invoke_subagent self+share (#7609)",
+          payload: agyPayload("invoke_subagent", {
+            TypeName: "self",
+            Workspace: "share",
+            Role: "worker",
+            Prompt: "implement",
+          }),
+        },
+        {
+          label: "swarm",
+          payload: agyPayload("swarm", { action: "add", name: "worker" }),
+        },
+        {
+          label: "run_workflow",
+          payload: agyPayload("run_workflow", { Description: "fanout" }),
+        },
+      ];
+      for (const { label, payload } of deniedPayloads) {
+        const decision = decideHook(
+          { host: "agy", event: "tool.before", projectRoot, payload, environ: readOnlyEnv },
+          seams(),
+        );
+        expect(decision, label).toMatchObject({ verdict: "deny", code: "read-only-deny" });
+        const wire = JSON.parse(renderHostDecision("agy", decision)) as Record<string, unknown>;
+        expect(wire.decision, label).toBe("deny");
+        expect(typeof wire.reason, label).toBe("string");
+      }
+
+      // Read-only research child stays allowed under DEFT_HOOK_READ_ONLY=1.
+      const researchDecision = decideHook(
+        {
+          host: "agy",
+          event: "tool.before",
+          projectRoot,
+          payload: agyPayload("invoke_subagent", { TypeName: "research", Prompt: "read docs" }),
+          environ: readOnlyEnv,
+        },
+        seams(),
+      );
+      expect(researchDecision).toMatchObject({
+        verdict: "allow",
+        code: "spawn-explore-ready",
+      });
+    } finally {
+      rmSync(projectRoot, { recursive: true, force: true });
+    }
+  });
+
   it("lets a native spawn tool through while a valid kill record stands the project down", () => {
     const projectRoot = mkdtempSync(join(tmpdir(), "deft-agy-kill-"));
     try {

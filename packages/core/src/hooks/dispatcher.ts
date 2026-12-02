@@ -5471,6 +5471,22 @@ function routeHookDecision(
         "explore",
       );
     }
+    // #7759: read-only posture (DEFT_HOOK_READ_ONLY=1 / read-only payload) is a fail-closed
+    // safety rail across both strict and consumer advisory hookEnforcement modes; enforce it
+    // before admitting write-capable agy helper (#7609) or native multi-agent (#7734) spawns.
+    if (
+      agyTool !== null &&
+      (isAgyHelperSpawnPair(agyTool, input.payload) || isAgyUnsupportedSpawnTool(agyTool)) &&
+      isReadOnlyHookContext(input.payload, input.environ ?? process.env)
+    ) {
+      return deny(
+        input,
+        "read-only-deny",
+        agyTool,
+        `Directive denied ${agyTool}: read-only posture blocks implementation sub-agent spawns. ` +
+          spawnReadOnlyRecoveryFor(input.host, agyTool),
+      );
+    }
     // #7609: the one write-capable admission, exactly `self` + `share`. A helper or an
     // unknown shape under the worktrees folder was denied above, so only the parent
     // session reaches here.
