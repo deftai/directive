@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #6413",
-    "updated": "2026-12-02T16:20:55Z"
+    "updated": "2026-12-03T00:31:20Z"
   },
   "plan": {
     "title": "bug(hooks): writes to an agent memory folder are judged by the launching checkout's session ritual",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "bug(hooks): writes to an agent memory folder are judged by the launching checkout's session ritual",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/6413",
@@ -17,190 +17,447 @@
     "items": [
       {
         "title": "Consent. `deft authz:grant --template agent-memory --target <host family> --confirm` mints a human-origin grant under the existing human-presence rules (interactive terminal, typed phrase, refusal from an agent or CI shell, refusal under an active UAT campaign). The target must name a row of the host table (item 3), and the command refuses any other target. The grant has no expiry, is not used up by a write, and is ended by the existing revoke. USER.md, project policy, environment variables and files in a checkout are not consent.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.1",
-        "x-directive/requires": "merge"
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Where the grant is read. The hook reads active grants of this template from the authz store of the payload repository's main worktree. It finds that worktree the way the class already finds the checkout folder: `git rev-parse --git-common-dir` on the payload root, in physical form. So one grant covers the main checkout and every linked worktree of that repository. A grant in a linked worktree's own store is not read. If the lookup fails or is in doubt, no grant is found and nothing changes.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Host table. A closed table in code maps a host family to the exact layout of its memory folders. It has one row, `claude`: a memory folder is a directory `<home>/.claude/projects/<one component>/memory`, where `<home>` is a home directory as in class rule 1 and `<one component>` is any single path component. The folder is the one at that position on the target's typed path, and the physical destination must be under the same folder. Every component from `<home>` down to and including `memory` must exist and be a real directory: not a symbolic link, not a junction or other reparse point. The host family is the host the hook call is for (the dispatcher's `host` input). The payload, the tool input, the working directory and environment variables never name the folder or the host, and the transcript path is not read. A memory folder of any project qualifies (operator answer, resume 7207813872). Adding a row is a code change.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Admission, on every call. A Write or Edit target is also in the outside-every-checkout class (#6376 as built, `content/docs/hook-root-admission.md`) when all of these hold: an active grant of this template for the hook call's host family is found as in item 2 (existing active-grant rules: human origin, not revoked, UAT pin honoured); item 3 gives a memory folder for the target; the typed path and the physical destination of the target are both inside that folder and not equal to it; the typed file name and the physical destination file name both end in `.md`; and both paths pass class rules 3, 4 and 5, with the name exception of item 5. Class rule 2 (configuration area) is the one rule this location replaces.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.4",
-        "x-directive/requires": "merge"
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Name rule. The `deft`/`directive` part of class rule 4 skips the components of the memory folder's own path and reads every component below it. This is the same shape as the checkout-folder exception (#6871). The host builds the per-project component from the launch directory, so a project path that contains either word would otherwise never qualify. Every other part of rules 3 to 5 reads the whole path.",
-        "status": "proposed",
-        "id": "clause.5"
+        "status": "completed",
+        "id": "clause.5",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Outcome and gates. Any failed condition leaves the target out of the class, and it is judged exactly as today. A target in the class gets the class gates table unchanged. The occupancy lease, the gated session ritual, active scope and the story write fence do not run. The kill switch, a host read-only mode, the planning-choice store check, protected-store authz, runtime authority and the mutation intent ceiling run. The class combining rule applies: every target of the mutation must be in the class. The allow carries its own decision code and the grant id. No deny is added and no existing authz or store check is edited.",
-        "status": "proposed",
-        "id": "clause.6"
+        "status": "completed",
+        "id": "clause.6",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Guarantee. For each admitted target, the path the Write or Edit names and the path it resolves to are both a `.md` file inside one memory folder of the exact host layout. The layout has no link, and an existing file has one hard link. Neither path is host configuration, a credential or a Directive file. A note write may reach the memory folder of another project of the same host (operator answer, resume 7207813872). A link placed elsewhere that points into a memory folder is outside the guarantee (operator answer, resume 7207134482). This design does not change how such a link is made or judged.",
-        "status": "proposed",
-        "id": "clause.7"
+        "status": "completed",
+        "id": "clause.7",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "#6138 alignment. Items 1 to 5 are the identification rule for the \"host agent memory directory\" entry of the `host-owned` class in #6138. When #6138 lands, that entry uses this rule and consults no worktree gate there either. This item changes nothing in #6138.",
-        "status": "proposed",
-        "id": "clause.8"
+        "status": "completed",
+        "id": "clause.8",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given no agent-memory grant, when the hook evaluates a Write to a note in a host memory folder, then the result is the same as today.",
-        "status": "proposed",
-        "id": "clause.9"
+        "status": "completed",
+        "id": "clause.9",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given an active agent-memory grant for `claude` and a live lease held by another session on the payload root, when the hook evaluates a Write to `<home>/.claude/projects/<C>/memory/note.md`, then the write is allowed with the agent-memory decision code.",
-        "status": "proposed",
-        "id": "clause.10"
+        "status": "completed",
+        "id": "clause.10",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant and a stale or missing session ritual in the payload root, when the hook evaluates an Edit to a note in a host memory folder, then the edit is allowed.",
-        "status": "proposed",
-        "id": "clause.11"
+        "status": "completed",
+        "id": "clause.11",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant in the main checkout's store and a payload root that is a linked worktree of the same repository, when the hook evaluates a Write to a note in the main checkout's per-project memory folder, then the write is allowed.",
-        "status": "proposed",
-        "id": "clause.12"
+        "status": "completed",
+        "id": "clause.12",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant in the main checkout's store and a payload root that is a linked worktree, when the hook evaluates a Write to a note in the linked worktree's own per-project memory folder, then the write is allowed.",
-        "status": "proposed",
-        "id": "clause.13"
+        "status": "completed",
+        "id": "clause.13",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant, when the hook evaluates a Write to a note in the memory folder of another project of the host, then the write is allowed.",
-        "status": "proposed",
-        "id": "clause.14"
+        "status": "completed",
+        "id": "clause.14",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given a grant only in a linked worktree's own authz store, when the hook evaluates a Write to a note in a host memory folder, then the result is the same as today.",
-        "status": "proposed",
-        "id": "clause.15"
+        "status": "completed",
+        "id": "clause.15",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant, when a hook call for a host other than `claude` evaluates a Write to a note in a `.claude` memory folder, then the result is the same as today.",
-        "status": "proposed",
-        "id": "clause.16"
+        "status": "completed",
+        "id": "clause.16",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant, when the hook evaluates a Write to a note in `<home>/.claude/projects/<A>/<B>/memory`, then the target is not in the class.",
-        "status": "proposed",
-        "id": "clause.17"
+        "status": "completed",
+        "id": "clause.17",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant, when the hook evaluates a Write to `<home>/.claude/projects/memory/note.md`, then the target is not in the class.",
-        "status": "proposed",
-        "id": "clause.18"
+        "status": "completed",
+        "id": "clause.18",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given a `memory` directory that is a junction or symbolic link, when the hook evaluates a Write to a note through it, then the target is not in the class.",
-        "status": "proposed",
-        "id": "clause.19"
+        "status": "completed",
+        "id": "clause.19",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given a per-project folder under `.claude/projects` that is itself a junction, when the hook evaluates a Write to a note in its `memory` directory, then the target is not in the class.",
-        "status": "proposed",
-        "id": "clause.20"
+        "status": "completed",
+        "id": "clause.20",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant, when the hook evaluates a Write to `<home>/.claude/settings.json`, then the result is the same as today.",
-        "status": "proposed",
-        "id": "clause.21"
+        "status": "completed",
+        "id": "clause.21",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant, when the hook evaluates a Write to a `SKILL.md` under `<home>/.claude/skills`, then the result is the same as today.",
-        "status": "proposed",
-        "id": "clause.22"
+        "status": "completed",
+        "id": "clause.22",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant, when the hook evaluates a Write to `<memory folder>/settings.json`, then the target is not in the class.",
-        "status": "proposed",
-        "id": "clause.23"
+        "status": "completed",
+        "id": "clause.23",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant and a link `<memory folder>/note.md` that resolves to a file whose name does not end in `.md`, when the hook evaluates a write through it, then the target is not in the class.",
-        "status": "proposed",
-        "id": "clause.24"
+        "status": "completed",
+        "id": "clause.24",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant and a link in one memory folder that resolves to a file outside every memory folder, when the hook evaluates a write through it, then the target is not in the class.",
-        "status": "proposed",
-        "id": "clause.25"
+        "status": "completed",
+        "id": "clause.25",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant and an existing note with two hard links, when the hook evaluates a write to it, then the target is not in the class.",
-        "status": "proposed",
-        "id": "clause.26"
+        "status": "completed",
+        "id": "clause.26",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant and a subfolder of a memory folder that holds a `.git` entry, when the hook evaluates a Write to a note under it, then the target is not in the class.",
-        "status": "proposed",
-        "id": "clause.27"
+        "status": "completed",
+        "id": "clause.27",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant and a target whose path below the memory folder has a component that contains `deft` or `directive`, when the hook evaluates the write, then the target is not in the class.",
-        "status": "proposed",
-        "id": "clause.28"
+        "status": "completed",
+        "id": "clause.28",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given a memory folder whose own path has a component that contains `deft`, when the other conditions hold, then a note directly in it is in the class.",
-        "status": "proposed",
-        "id": "clause.29"
+        "status": "completed",
+        "id": "clause.29",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given that grant and a mutation with one target in a memory folder and one target in the checkout, when the hook evaluates it, then it is judged as today.",
-        "status": "proposed",
-        "id": "clause.30"
+        "status": "completed",
+        "id": "clause.30",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given a revoked agent-memory grant, when the hook evaluates a write to a note in a host memory folder, then the result is the same as today.",
-        "status": "proposed",
-        "id": "clause.31"
+        "status": "completed",
+        "id": "clause.31",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given a grant file of this template whose origin is not a human-origin kind, when the hook evaluates a write to a note in a host memory folder, then the target is not in the class.",
-        "status": "proposed",
-        "id": "clause.32"
+        "status": "completed",
+        "id": "clause.32",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given a `**Memory folder**` line in USER.md and no grant, when the hook evaluates a write to a note in that folder, then the result is the same as today.",
-        "status": "proposed",
-        "id": "clause.33"
+        "status": "completed",
+        "id": "clause.33",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given an agent or CI shell, when `deft authz:grant --template agent-memory` runs, then it refuses to mint.",
-        "status": "proposed",
-        "id": "clause.34"
+        "status": "completed",
+        "id": "clause.34",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given a target that names no row of the host table, when the grant command runs, then it refuses to mint.",
-        "status": "proposed",
-        "id": "clause.35"
+        "status": "completed",
+        "id": "clause.35",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Given the kill switch or a host read-only mode, when the hook evaluates a write to a note in a host memory folder, then the result is the same as today.",
-        "status": "proposed",
-        "id": "clause.36"
+        "status": "completed",
+        "id": "clause.36",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "`content/docs/hook-root-admission.md` states the grant, that it is minted in the main checkout and read from its store, the host table, the per-call checks, the guarantee and its limits.",
-        "status": "proposed",
-        "id": "clause.37"
+        "status": "completed",
+        "id": "clause.37",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+          "recorded_at": "2026-12-03T00:31:20Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -1445,9 +1702,42 @@
           "changelog.d/6413-agent-memory-grant.md"
         ]
       },
-      "productPullRequest": 7817
+      "productPullRequest": 7817,
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "bfa29ff7c4d5b448946e4583346b7ec26dc15958",
+        "prNumber": 7817,
+        "prBase": "master",
+        "mergeCommit": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+        "deliveryBranch": "master",
+        "deliveryCommit": "e35b8c65e56162a200cff21bfd7b9e1ecda5295b",
+        "verifiedAt": "2026-12-03T00:31:20Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7789
+        ],
+        "competingMarkedPrs": [
+          7796,
+          7811
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-12-03T00:31:20Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-03T00:31:20Z"
+      }
     },
     "id": "github.issue.6426035343",
-    "updated": "2026-12-02T16:20:55Z"
+    "updated": "2026-12-03T00:31:20Z"
   }
 }
