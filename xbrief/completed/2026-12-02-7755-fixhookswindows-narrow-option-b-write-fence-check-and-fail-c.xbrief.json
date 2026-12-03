@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7755",
-    "updated": "2026-12-02T12:20:44Z"
+    "updated": "2026-12-03T00:43:56Z"
   },
   "plan": {
     "title": "fix(hooks,windows): narrow Option B write-fence check and fail closed on links/unreadable (#7354 follow-up)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "fix(hooks,windows): narrow Option B write-fence check and fail closed on links/unreadable (#7354 follow-up)",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7755",
@@ -16,48 +16,111 @@
     "items": [
       {
         "title": "Replace `canonicalPathIdentity` in `loadStoryWriteFenceFromMergeBase` (`packages/core/src/policy/write-fence.ts`) with a fence-only Windows verifier (never reusing escape-only `assertDepositContained`/`assertProjectionContained`) anchored on an explicit trust boundary: (a) when `root` and `abs` share an exact accepted-root prefix (matching case-sensitively on disk so case-distinct NTFS sibling roots `Foo` and `foo` never collide, preserving matching-spelling junction checkouts per `F7(e)`), keep the accepted root as given and `lstat`-walk every segment below `root` refusing any symlink/junction segment; (b) when spellings differ, walk both `root` and `abs` segment-by-segment from the volume or UNC share root using `lstat`, refusing any symlink/junction/reparse segment before checking exact on-disk name via `readdir`, then unique case-insensitive on-disk name (refusing ambiguity), then 8.3 (`~<digit>`) single-segment native expansion verified to remain inside the same verified parent; refuse anything else.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "a99b447df21e4dca6a7aa65299ed5ce7c145987b",
+          "recorded_at": "2026-12-03T00:04:36Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Enforce strict three-way fail-closed outcomes on the Windows fence check (and drop the raw-relative fallback for absolute `scopePath`): (a) verified in-root match → `canonRel`; (b) both sides verified non-link with every existing segment (leaf included) verified via `lstat` as non-link (allowing only verified clean `ENOENT` for missing segments) and genuinely outside root → inactive fence; (c) anything else — dangling symlink/junction (where `realpath` returns `ENOENT` while `lstat` still sees the link), `ENOTDIR`, `ELOOP`, `EACCES`/`EPERM`, `null`, unknown error codes, ambiguous case, or link hit → `unreadableFence(scopePath, detail)` with actionable spelling-match guidance, never reaching the inactive fence.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "a99b447df21e4dca6a7aa65299ed5ce7c145987b",
+          "recorded_at": "2026-12-03T00:04:36Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Add an injectable options seam `{ platform, lstat, readdir, realpath }` to `loadStoryWriteFenceFromMergeBase` so `(c)`, `(g)`, `(h)`, and an explicit `platform: \"linux\"` POSIX byte-identity test run cleanly off Windows.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "a99b447df21e4dca6a7aa65299ed5ce7c145987b",
+          "recorded_at": "2026-12-03T00:04:36Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Update `memoizeGitRunner` (`packages/core/src/session/git.ts:223-226`) on `win32` to key via the narrow F1 helper and bypass both cache lookup/insertion and coalesced-probe state whenever identity cannot be verified or encounters a link (withdrawing `#7354` junction coalescing; keeping 8.3↔long coalescing only on junction-free paths; noting `win32PhysicalRelative` and other non-fence `canonicalPathIdentity` callers out of scope); update `git.ts:272-274` to restore the `#4023` no-follow fence doc invariant and explain why fence policy intentionally differs from `#4023` below-root helpers.",
-        "status": "proposed",
-        "id": "clause.4"
+        "status": "completed",
+        "id": "clause.4",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "a99b447df21e4dca6a7aa65299ed5ce7c145987b",
+          "recorded_at": "2026-12-03T00:04:36Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Rewrite `dispatcher-write-gate.test.ts:316-342` to deny junction-spelled `scopePath` (dropping junction memo coalescing), add tests `(a)`–`(h)` including the outside-junction-to-subpath brief-remap fixture in `(g)`, lexically-nested-link and case-distinct-root loader tests (`C1`), dangling-link and `ENOTDIR`/`ELOOP` `unreadableFence` tests, end-to-end `decideHook` denial assertions under a live `mergeGateSignals` seam on `(c)` and `(g)` (`runtime-policy-deny-path`), skip `(h)` where per-directory case sensitivity is unsupported, optionally align `dispatcher.ts` root-note `===` compares (`L1804`, `L3310`, `L6042`, re-checked at PR base), and include a PR security read pinned to head SHA plus an explicit PR/doc note stating this is a hook-time policy check (not an OS sandbox; links created after the check are not covered).",
-        "status": "proposed",
-        "id": "clause.5"
+        "status": "completed",
+        "id": "clause.5",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "a99b447df21e4dca6a7aa65299ed5ce7c145987b",
+          "recorded_at": "2026-12-03T00:04:36Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "On `win32`, `loadStoryWriteFenceFromMergeBase` enforces the accepted-root + below-root no-link walk for matching root spellings (`F7(e)`, keeping case-distinct NTFS sibling roots `Foo`/`foo` distinct and rejecting lexically nested links) and the volume/UNC-root narrow F1 segment walk for mismatched spellings; anything other than a verified match or verified non-link clean-`ENOENT` genuinely-outside path (including dangling links, junctions/symlinks, `ENOTDIR`, `ELOOP`, `null`, or unknown errors) returns `unreadableFence`, never an active `fileScope` or inactive fence.",
-        "status": "proposed",
-        "id": "clause.6"
+        "status": "completed",
+        "id": "clause.6",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "a99b447df21e4dca6a7aa65299ed5ce7c145987b",
+          "recorded_at": "2026-12-03T00:04:36Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "`memoizeGitRunner` on `win32` never coalesces through junctions and bypasses memo lookup/insertion/coalesced-probe when narrow F1 identity is unverified or hits a link; `git.ts:272-274` restores the no-follow fence invariant and documents the boundary vs `#4023` below-root helpers; non-fence `canonicalPathIdentity` / `win32PhysicalRelative` callers are left unchanged and documented out of scope.",
-        "status": "proposed",
-        "id": "clause.7"
+        "status": "completed",
+        "id": "clause.7",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "a99b447df21e4dca6a7aa65299ed5ce7c145987b",
+          "recorded_at": "2026-12-03T00:04:36Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Injectable `{ platform, lstat, readdir, realpath }` seam covers `(c)`, `(g)` (including subpath remap and live `mergeGateSignals` `decideHook` `runtime-policy-deny-path` deny), `(h)` (skipped on OS/FS without per-directory case sensitivity), dangling-link / `ENOTDIR` / `ELOOP` fail-closed tests, and an explicit `platform: \"linux\"` POSIX byte-identity test; all Windows tests `(a)`–`(h)` pass on Windows CI.",
-        "status": "proposed",
-        "id": "clause.8"
+        "status": "completed",
+        "id": "clause.8",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "a99b447df21e4dca6a7aa65299ed5ce7c145987b",
+          "recorded_at": "2026-12-03T00:04:36Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "PR carries a head-SHA-pinned security read over `write-fence.ts` and `git.ts` plus an explicit hook-time-policy-check (not OS sandbox / post-check link creation) note; optional F9 root-note `===` compares are re-checked against PR base (`dispatcher.ts` `L1804`/`L3310`/`L6042`).",
-        "status": "proposed",
-        "id": "clause.9"
+        "status": "completed",
+        "id": "clause.9",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "a99b447df21e4dca6a7aa65299ed5ce7c145987b",
+          "recorded_at": "2026-12-03T00:04:36Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -444,6 +507,36 @@
         "leanCommentId": 7329260903,
         "harvestDigest": "43d6d7ceec2eba3e7d5b7ac8123245a4a72c546c7bb7558f60057d5ccb116cbc",
         "slice": null
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "497fb0f2338992bd4b52653477ccaa805cc86552",
+        "prNumber": 7818,
+        "prBase": "master",
+        "mergeCommit": "12f3a93d448db3dea4705c37d5e85e28231568d7",
+        "deliveryBranch": "master",
+        "deliveryCommit": "da6772a5f9a084880c4e2d7e3a5a25379ba8851a",
+        "verifiedAt": "2026-12-03T00:43:56Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7767,
+          7773
+        ]
+      },
+      "completedAt": "2026-12-03T00:43:56Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "technical-debt",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-03T00:43:56Z"
       }
     },
     "acceptance": {
@@ -543,6 +636,6 @@
       "ambiguity_attestation": "none_found"
     },
     "id": "github.issue.6732767205",
-    "updated": "2026-12-02T12:20:44Z"
+    "updated": "2026-12-03T00:43:56Z"
   }
 }
