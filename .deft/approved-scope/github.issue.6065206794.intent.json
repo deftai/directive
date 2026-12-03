@@ -84,7 +84,8 @@
           ".codex/skills/deft-directive-feedback/SKILL.md",
           ".cursor/skills/deft-directive-feedback/SKILL.md",
           ".github/skills/deft-directive-feedback/SKILL.md",
-          "changelog.d/5982-feedback-file-two-tier-dedupe.md"
+          "changelog.d/5982-feedback-file-two-tier-dedupe.md",
+          "docs/RULE-MAP.md"
         ]
       },
       "intended_placement": {
