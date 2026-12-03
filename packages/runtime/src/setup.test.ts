@@ -572,6 +572,7 @@ describe("runSetup convert-via-removals (WAVE3-V2 3f)", () => {
       ".codex/deft-hook.mjs",
       ".cursor/hooks/deft-hook.mjs",
       ".grok/hooks/deft-hook.mjs",
+      ".pi/deft-hook.mjs",
     ]);
     expect(outers.every((o) => o.kind === "whole-file")).toBe(true);
     for (const o of outers) expect(existsSync(join(root, o.path))).toBe(true);

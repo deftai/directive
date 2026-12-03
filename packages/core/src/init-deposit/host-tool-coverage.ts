@@ -98,7 +98,10 @@ function classifiesAs(host: HookHost, group: MutationGroup, toolName: string): b
  * agy alone `*` covers every name (#7438).
  */
 function matcherCoversTool(host: HookHost, matcher: string, toolName: string): boolean {
-  return (host === "agy" && matcher === "*") || matcherHasLiteralToken(matcher, toolName);
+  return (
+    ((host === "agy" || host === "pi") && matcher === "*") ||
+    matcherHasLiteralToken(matcher, toolName)
+  );
 }
 
 function auditFor(host: HookHost): HostToolSurfaceAudit | undefined {

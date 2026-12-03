@@ -1498,8 +1498,8 @@ describe("Pi host identity contract (#7753 / #7770 s2)", () => {
   it("defines Pi identity source as payload session_id and keeps PI_SESSION_ID print-companion only", () => {
     expect(PI_HOST_IDENTITY_SOURCE).toEqual({ kind: "payload", field: "session_id" });
     expect(PI_PRINT_COMPANION_ENV_VAR).toBe("PI_SESSION_ID");
-    // In s2, pi is not yet added to HOST_IDENTITY_PROVIDERS (deferred to s4 deposit activation).
-    expect(HOST_IDENTITY_PROVIDERS).not.toContain("pi");
+    // In s4 (#7772), pi is wired into HOST_IDENTITY_PROVIDERS (gated on deposit presence).
+    expect(HOST_IDENTITY_PROVIDERS).toContain("pi");
   });
 
   it("resolves host:pi:v1:<base64url> strictly from payload session_id and refuses missing/invalid payloads", () => {
@@ -1516,6 +1516,6 @@ describe("Pi host identity contract (#7753 / #7770 s2)", () => {
     expect(resolvePiHookHostIdentity({ session_id: " bad " }).status).toBe("invalid");
     expect(resolvePiHookHostIdentity(null).status).toBe("invalid");
     // PI_SESSION_ID in env never satisfies Pi hook identity.
-    expect(resolveHookHostIdentity("pi", {}, { PI_SESSION_ID: raw }).status).toBe("unsupported");
+    expect(resolveHookHostIdentity("pi", {}, { PI_SESSION_ID: raw }).status).toBe("missing");
   });
 });
