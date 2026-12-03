@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7832-because-operator-scott-ex",
+  "decision": "design-critique: not warranted for #7832, because operator Scott explicitly approved exempting Directive-managed hook deposits (including .pi/extensions/deft-directive.js via canonical MANAGED_HOOK_DEPOSIT_REL_PATHS) from verify:forward-coverage new-file correspondence in 0.132.8 (2026-12-03 09:49 CST); no OVPR decision reversed.",
+  "governingRule": {
+    "description": "Directive-managed hook deposit files deposited by directive install/upgrade must not trigger false-positive verify:forward-coverage failures in consumer repositories (#7772 / AC9.1).",
+    "path": null,
+    "rfc2119": null
+  },
+  "alternativesConsidered": [
+    {
+      "option": "Require consumers to add .pi/extensions/deft-directive.js to a manual allow-list"
+    }
+  ],
+  "whyWinner": "Single canonical exemption reusing MANAGED_HOOK_DEPOSIT_REL_PATHS keeps ordinary .js source files fail-closed while fixing consumer 0.132.7 upgrades.",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-12-03T16:30:28Z",
+  "revisitTrigger": "If managed hook deposit paths stop being enumerated in MANAGED_HOOK_DEPOSIT_REL_PATHS",
+  "tags": [
+    "installer",
+    "forward-coverage",
+    "pi"
+  ],
+  "relatedIssues": [
+    7832,
+    7772
+  ]
+}

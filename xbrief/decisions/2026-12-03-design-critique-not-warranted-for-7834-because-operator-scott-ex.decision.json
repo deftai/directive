@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7834-because-operator-scott-ex",
+  "decision": "design-critique: not warranted for #7834, because operator Scott explicitly approved fixing the contradictory 'System check passed!' inner product-doctor footer when composed inside directive doctor alongside a failing install-sync section in 0.132.8 (2026-12-03 09:49 CST); strictly read-only doctor presentation under AC8.8/AC9.10/AC12.3 with no OVPR decision reversed.",
+  "governingRule": {
+    "description": "directive doctor must present a coherent combined verdict without printing 'System check passed!' right above 'directive doctor: problems found (see above)' (AC8.8/AC9.10/AC12.3).",
+    "path": null,
+    "rfc2119": null
+  },
+  "alternativesConsidered": [
+    {
+      "option": "Leave the inner product-doctor banner unchanged"
+    }
+  ],
+  "whyWinner": "Strictly read-only presentation fix scoped to composed directive doctor output while keeping standalone deft doctor tests unchanged.",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-12-03T16:30:29Z",
+  "revisitTrigger": "If directive doctor stops composing install-sync and product doctor output",
+  "tags": [
+    "installer",
+    "doctor"
+  ],
+  "relatedIssues": [
+    7834
+  ]
+}
