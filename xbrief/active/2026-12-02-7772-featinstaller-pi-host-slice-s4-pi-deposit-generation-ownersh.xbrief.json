@@ -149,7 +149,13 @@
           "packages/runtime/src/setup-wiring.ts",
           "packages/runtime/src/setup-wiring.test.ts",
           "packages/runtime/src/hook-host-identity-lifetime.test.ts",
-          "changelog.d/7772-pi-s4-deposit-doctor.md"
+          "changelog.d/7772-pi-s4-deposit-doctor.md",
+          "packages/core/src/hooks/hook-hosts.ts",
+          "packages/core/src/session/occupancy.ts",
+          "packages/core/src/install-health/owned-paths.ts",
+          "packages/runtime/src/setup.ts",
+          "packages/cli/src/uninstall-map.ts",
+          "packages/cli/src/uninstall-bookend.test.ts"
         ],
         "verify_commands": [
           "pnpm exec vitest run packages/core/src/init-deposit/agent-hooks.test.ts packages/core/src/init-deposit/host-hook-outer.test.ts packages/core/src/policy/host-hooks.test.ts packages/core/src/session/host-session-owner.test.ts packages/runtime/src/setup-wiring.test.ts"
