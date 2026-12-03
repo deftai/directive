@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "xbriefRelPath": "xbrief/active/2026-12-02-5982-framework-gap-feedbackfile-dedupe-a-cheap-default-normalized.xbrief.json",
   "planId": "github.issue.6065206794",
-  "approvedAt": "2026-12-02T23:53:15Z",
+  "approvedAt": "2026-12-03T02:01:28Z",
   "fileScope": [
     ".agents/skills/deft-directive-feedback/SKILL.md",
     ".claude/skills/deft-directive-feedback/SKILL.md",
@@ -14,6 +14,7 @@
     "content/commands.md",
     "content/packs/skills/skills-pack-0.1.json",
     "content/skills/deft-directive-feedback/SKILL.md",
+    "docs/RULE-MAP.md",
     "packages/core/src/scm/gh-rest.test.ts",
     "packages/core/src/scm/gh-rest.ts",
     "packages/core/src/scm/index.ts",
@@ -24,14 +25,14 @@
     "packages/core/src/value/index.ts",
     "tasks/feedback.yml"
   ],
-  "fileScopeDigest": "a6f5708b6c9239d6893788ea24d7a37f46f1c180d3de9e77ce4c5bbbf73ca513",
+  "fileScopeDigest": "b016b468701f8e28c2f08bfdf0ab7910fef2f2e75bf0a7b02c6d31b968bdf507",
   "humanApproval": {
     "kind": "operator",
     "actor": "MScottAdams",
-    "mintedAt": "2026-12-02T23:53:10Z",
+    "mintedAt": "2026-12-03T02:01:25Z",
     "mintedVia": "scope:record-approved-scope"
   },
-  "intentDigest": "966027cd31ede3fb5953cd9197155cbf378d0b37a8d3a46c4b0a060ea12cc313",
+  "intentDigest": "1bb488e6ecded1913324ca04ce56058d8e7cd722afb2fbb3e430e57a1994d6a3",
   "digestAlgo": "intent-extract-v1",
-  "authHashV1": "sha256:d1a292a245960cbf9543ddca2c7cd85f8336bd78282b960aa58ba06141b829c1"
+  "authHashV1": "sha256:1f254e75f7831a7680344324f12ce0632f4960e111639dff8c3b2881ad19fd2d"
 }
