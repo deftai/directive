@@ -1,0 +1,55 @@
+{
+  "schema": "deft.intent-constraint.v1",
+  "planId": "github.issue.6065206794",
+  "xbriefRelPath": "xbrief/active/2026-12-02-5982-framework-gap-feedbackfile-dedupe-a-cheap-default-normalized.xbrief.json",
+  "approvedAt": "2026-12-03T02:50:39Z",
+  "constraints": [
+    {
+      "value": "1",
+      "unit": "malformed-search-payload-throw",
+      "rejectionScope": "operation"
+    },
+    {
+      "value": "6",
+      "unit": "terms",
+      "rejectionScope": "operation"
+    },
+    {
+      "value": "200",
+      "unit": "chars",
+      "rejectionScope": "operation"
+    },
+    {
+      "value": "20",
+      "unit": "items-per-page",
+      "rejectionScope": "operation"
+    },
+    {
+      "value": "5",
+      "unit": "candidates",
+      "rejectionScope": "operation"
+    },
+    {
+      "value": "160",
+      "unit": "chars",
+      "rejectionScope": "operation"
+    },
+    {
+      "value": "500",
+      "unit": "pages",
+      "rejectionScope": "operation"
+    },
+    {
+      "value": "50000",
+      "unit": "rows",
+      "rejectionScope": "operation"
+    }
+  ],
+  "humanApproval": {
+    "kind": "declared",
+    "actor": "unspecified",
+    "mintedAt": "2026-12-03T02:50:39Z",
+    "mintedVia": "scope:record-intent-constraint"
+  },
+  "contractDigest": "9cd84bcb0982b1e36b328c67c1fa40b1dd8e9427dd3e0dae54175170de6ac025"
+}
