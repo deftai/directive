@@ -15,7 +15,11 @@ import {
   containedWrite,
 } from "@deftai/directive-core/dist/fs/contained-write.js";
 import { AGY_DIRECTIVE_HOOK_NAME } from "@deftai/directive-core/dist/hooks/classify/agy-hook-order.js";
-import { AGY_HOOK_PATH } from "@deftai/directive-core/dist/init-deposit/agent-hooks.js";
+import {
+  AGY_HOOK_PATH,
+  isManagedPiExtensionSource,
+  PI_HOOK_PATH,
+} from "@deftai/directive-core/dist/init-deposit/agent-hooks.js";
 import {
   isManagedAgyHookEntry,
   listHostHookOuterFiles,
@@ -414,10 +418,10 @@ function buildOwnershipArtifacts(projectRoot: string): OwnedArtifact[] {
       });
     }
   }
-  // AC11.10 / #6615 / #7697: committed host `.mjs` outers (`deft-hook.mjs` plus any
+  // AC11.10 / #6615 / #7697 / #7772: committed host `.mjs` outers (`deft-hook.mjs` plus any
   // kept legacy `deft-hook-<sha8>.mjs` forwarders). Fingerprint LF-normalized text so
   // the record does not change with core.autocrlf (AC13.2).
-  for (const host of ["claude", "codex", "cursor", "grok", "agy"] as const) {
+  for (const host of ["claude", "codex", "cursor", "grok", "agy", "pi"] as const) {
     for (const rel of listHostHookOuterFiles(projectRoot, host)) {
       const body = readText(join(projectRoot, rel));
       if (body !== null) {
@@ -428,6 +432,16 @@ function buildOwnershipArtifacts(projectRoot: string): OwnedArtifact[] {
         });
       }
     }
+  }
+  // OVPR v261202 / #7772: thin Pi extension spawner recorded in GENERATION.json only
+  // when it is Directive's managed spawner (never claims user-authored extensions).
+  const piExtBody = readText(join(projectRoot, PI_HOOK_PATH));
+  if (piExtBody !== null && isManagedPiExtensionSource(piExtBody)) {
+    artifacts.push({
+      path: PI_HOOK_PATH,
+      kind: "whole-file",
+      fingerprint: fingerprintContent(piExtBody.replace(/\r\n/g, "\n")),
+    });
   }
   // AC11.10 / OWN-SKILLS: wholly owned skill pointer paths (all hosts × inventory).
   for (const rel of listSkillPointerPaths()) {

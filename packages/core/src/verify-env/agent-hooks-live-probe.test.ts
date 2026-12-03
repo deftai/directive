@@ -146,13 +146,14 @@ describe("probeAgentHooksLive", () => {
     const result = probeAgentHooksLive("/project", { resolveCommand: () => null });
 
     expect(result.code).toBe(2);
-    // agy is a registered host (#7346); real callers pass only the deposited hosts.
+    // agy (#7346) and pi (#7772) are registered hosts; real callers pass only deposited hosts.
     expect(result.hosts.map((entry) => entry.host)).toEqual([
       "claude",
       "grok",
       "cursor",
       "codex",
       "agy",
+      "pi",
     ]);
     expect(result.hosts.every((entry) => entry.status === "unavailable")).toBe(true);
   });

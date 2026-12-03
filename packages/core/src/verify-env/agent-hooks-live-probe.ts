@@ -312,6 +312,20 @@ function agyFixture(projectRoot: string, fixture: "allow" | "deny"): string {
   });
 }
 
+/** Pi payload shape (`toolName` + `input`): `read` is allowed, `write` to `.pi/extensions/deft-directive.js` is denied (#7772). */
+function piFixture(projectRoot: string, fixture: "allow" | "deny"): string {
+  return JSON.stringify({
+    hookEventName: "tool_call",
+    session_id: "deft-live-probe",
+    cwd: projectRoot,
+    toolName: fixture === "allow" ? "read" : "write",
+    input:
+      fixture === "allow"
+        ? { path: join(projectRoot, "package.json") }
+        : { path: join(projectRoot, ".pi", "extensions", "deft-directive.js"), content: "x" },
+  });
+}
+
 function allowFixture(projectRoot: string): string {
   return JSON.stringify({
     tool_name: "Read",
@@ -396,6 +410,27 @@ function validateFixtureOutput(
     return parsed.value.decision === "deny" && typeof parsed.value.reason === "string"
       ? { ok: true }
       : { ok: false, issue: "missing-deny", detail: "expected agy deny with a reason" };
+  }
+  if (host === "pi") {
+    // Pi thin extension fails closed on empty stdout; require explicit non-contradictory decision JSON (#7772).
+    const parsed = parseJsonObject(stdout);
+    if (parsed.value === null) {
+      return {
+        ok: false,
+        issue: parsed.issue as "empty-stdout" | "unparseable-json",
+        detail: parsed.detail,
+      };
+    }
+    if (fixture === "allow") {
+      return parsed.value.decision === "allow" && parsed.value.block !== true
+        ? { ok: true }
+        : { ok: false, issue: "missing-allow", detail: "expected Pi decision allow" };
+    }
+    return parsed.value.decision === "deny" &&
+      parsed.value.block !== false &&
+      typeof parsed.value.reason === "string"
+      ? { ok: true }
+      : { ok: false, issue: "missing-deny", detail: "expected Pi deny with a reason" };
   }
   if (fixture === "allow" && host !== "cursor") {
     if (stdout.trim().length === 0) return { ok: true };
@@ -489,9 +524,11 @@ function runFixtureProbe(
     stdin:
       host === "agy"
         ? agyFixture(projectRoot, fixture)
-        : fixture === "allow"
-          ? allowFixture(projectRoot)
-          : denyFixture(projectRoot),
+        : host === "pi"
+          ? piFixture(projectRoot, fixture)
+          : fixture === "allow"
+            ? allowFixture(projectRoot)
+            : denyFixture(projectRoot),
     cwd: projectRoot,
     env: fixture === "allow" ? allowProbeEnv() : denyProbeEnv(),
   };

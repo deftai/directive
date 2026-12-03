@@ -64,6 +64,8 @@ export const DEFAULT_HOST_HOOKS_POLICY: HostHooksPolicy = {
   codex: true,
   // agy is on by default (#7347); deposit still needs the activation gate (agyActivationAdmitted).
   agy: true,
+  // pi is on by default (#7772); deposit still needs the s2 admission gate (isPiDepositAdmitted).
+  pi: true,
 };
 
 export interface HostHooksPolicyField {
@@ -95,6 +97,7 @@ export function resolveHostHooksPolicy(raw: unknown): HostHooksPolicy {
     grok: readHostBoolean(rec, "grok", DEFAULT_HOST_HOOKS_POLICY.grok),
     codex: readHostBoolean(rec, "codex", DEFAULT_HOST_HOOKS_POLICY.codex),
     agy: readHostBoolean(rec, "agy", DEFAULT_HOST_HOOKS_POLICY.agy),
+    pi: readHostBoolean(rec, "pi", DEFAULT_HOST_HOOKS_POLICY.pi),
   };
 }
 
@@ -297,6 +300,10 @@ export function disableHostHooks(
       if (options.host === "agy") {
         lines.push(
           "  Warning: live agy sessions may cache the removed hook module; quit and respawn them.",
+        );
+      } else if (options.host === "pi") {
+        lines.push(
+          "  Warning: live Pi sessions cache loaded extensions; restart Pi after removing .pi/extensions/deft-directive.js.",
         );
       }
     }

@@ -215,6 +215,7 @@ import {
   toolInputRecord,
 } from "./classify/index.js";
 import { GROK_SPAWN_WRITING_SKIP_CLASS_FIELD, PROCESS_ONLY_FLAG_KEYS } from "./classify/payload.js";
+import { normalizePiHookPayload, renderPiHostDecision } from "./classify/pi-wire.js";
 import {
   COMMIT_TARGET_ACCEPTED_FORMS,
   findGitCommitIndexMutatingWord,
@@ -458,6 +459,8 @@ export type HookDecisionCode =
   | "spawn-not-ready"
   | "runtime-policy-deny-path"
   | "runtime-policy-deny-scope"
+  /** Direct write/edit targeting Directive's managed `.pi/` hook deposit (#7772). */
+  | "pi-hook-self-protect-denied"
   /** Shell/MCP classifiable push/merge allowed under runtimeAuthority (#2711). */
   | "shell-op-ready"
   /** Shell/MCP tool seen but command/tool not classifiable as push/merge — fail open (#2711). */
@@ -5382,9 +5385,13 @@ function decideHookWithSignals(input: HookDispatchInput, seams: HookPolicySeams)
   const observation: DispatchObservation = { effectiveRoots: [], foreignTarget: false };
   const landed: HookDispatchInput = {
     ...input,
-    // #7346: agy keeps tool args at toolCall.args; read them in the shape the gates know.
+    // #7346 / #7772: agy keeps tool args at toolCall.args; Pi keeps them at toolName + input.
     payload: landProcessOnlyFlagOnToolInput(
-      input.host === "agy" ? normalizeAgyHookPayload(input.payload) : input.payload,
+      input.host === "agy"
+        ? normalizeAgyHookPayload(input.payload)
+        : input.host === "pi"
+          ? normalizePiHookPayload(input.payload)
+          : input.payload,
     ),
   };
   const decision = applyHookEnforcementPolicy(
@@ -5436,6 +5443,32 @@ function routeHookDecision(
         message,
         scopePath: null,
       };
+    }
+  }
+
+  // #7772: self-protection fence for Directive-managed `.pi/` hook deposit paths.
+  // Applies after the kill-switch stand-down so an intentionally disabled repo stays unblocked.
+  if (input.event === "tool.before") {
+    const targetPaths = hookMutationTargetPaths(input.payload);
+    for (const rawTarget of targetPaths) {
+      const absTarget = resolve(projectRoot, rawTarget);
+      const relTarget = relative(projectRoot, absTarget).replace(/\\/g, "/");
+      if (isPiManagedHookSelfProtectRelPath(relTarget)) {
+        return {
+          verdict: "deny",
+          code: "pi-hook-self-protect-denied",
+          event: input.event,
+          host: input.host,
+          toolName: hookToolName(input.payload, input.host),
+          projectRoot,
+          message:
+            `Directive denied write to managed Pi hook deposit ${relTarget}. ` +
+            "Agents may not edit or delete `.pi/extensions/deft-directive.js` or `.pi/deft-hook*.mjs`. " +
+            "Recovery: a person runs `directive install --repair` to restore wiring or " +
+            "`directive policy:disable-host-hooks --host pi --confirm` to opt out.",
+          scopePath: null,
+        };
+      }
     }
   }
 
@@ -6542,8 +6575,20 @@ const MANAGED_HOOK_DEPOSIT_REL_PATHS: ReadonlySet<string> = new Set([
   ".grok/hooks/deft-pretooluse-wrapper.sh",
   ".cursor/hooks.json",
   ".codex/hooks.json",
+  ".agents/hooks.json",
+  ".agents/deft-hook.mjs",
+  ".pi/extensions/deft-directive.js",
+  ".pi/deft-hook.mjs",
   ".deft/hook-gate-off.json",
 ]);
+
+const PI_MANAGED_OUTER_REL_RE = /^\.pi\/deft-hook(?:-[a-f0-9]{8})?\.mjs$/i;
+
+/** True when a repo-relative POSIX path is Directive's managed `.pi/` hook deposit (#7772). */
+export function isPiManagedHookSelfProtectRelPath(relPathPosix: string): boolean {
+  const p = relPathPosix.replace(/\\/g, "/").replace(/^\.\//, "");
+  return p.toLowerCase() === ".pi/extensions/deft-directive.js" || PI_MANAGED_OUTER_REL_RE.test(p);
+}
 
 export function isLifecycleOrInstallerRelPath(relPathPosix: string): boolean {
   const p = relPathPosix.replace(/\\/g, "/").replace(/^\.\//, "");
@@ -6933,6 +6978,7 @@ export function runSessionEndHook(
 
 export function renderHostDecision(host: HookHost, decision: HookDecision): string {
   if (host === "agy") return renderAgyHostDecision(decision);
+  if (host === "pi") return renderPiHostDecision(decision);
   if (decision.verdict === "allow") {
     const advisory = decision.event === "tool.before" ? allowAdvisoryText(decision) : null;
     if (

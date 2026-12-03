@@ -113,6 +113,10 @@ export function installerManagedMatchers(): InstallerManagedMatcher[] {
     { exact: ".agents/hooks.json" },
     { exact: ".agents/deft-hook.mjs" },
     { prefix: ".agents/deft-hook-" },
+    // `.pi/` is shared with the user's own Pi extensions (#7772): claim only Directive's own paths.
+    { exact: ".pi/extensions/deft-directive.js" },
+    { exact: ".pi/deft-hook.mjs" },
+    { prefix: ".pi/deft-hook-" },
     ...CONSUMER_SKILL_DISCOVERY_INVENTORY.map((skill) => ({
       exact: `.agents/skills/${skill.dir}/SKILL.md`,
     })),

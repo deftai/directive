@@ -10,7 +10,11 @@
  * gate later presents is the #3873 defect -- the session denied by its own lease.
  */
 
-export const HOST_IDENTITY_PROVIDERS = ["codex", "claude", "cursor", "grok", "agy"] as const;
+import { lstatSync } from "node:fs";
+import { join } from "node:path";
+import { PI_ADMISSION_VERDICT, piDepositAdmitted } from "../hooks/classify/pi-observation.js";
+
+export const HOST_IDENTITY_PROVIDERS = ["codex", "claude", "cursor", "grok", "agy", "pi"] as const;
 export type HookHostIdentityProvider = (typeof HOST_IDENTITY_PROVIDERS)[number];
 export const MAX_HOOK_HOST_IDENTITY_UTF8_BYTES = 512;
 
@@ -35,6 +39,10 @@ const HOST_IDENTITY_SOURCES: Readonly<Record<HookHostIdentityProvider, HookHostI
   // ANTIGRAVITY_CONVERSATION_ID, but an invoke_subagent child gets its own id with no
   // parent field (#7345 observation). Payload-only, like the other payload hosts.
   agy: { kind: "payload", field: "conversationId" },
+  // Pi (@earendil-works/pi-coding-agent, #7753 / #7770 / #7772): payload-only
+  // `session_id` supplied on stdin by `.pi/extensions/deft-directive.js`;
+  // `PI_SESSION_ID` is print-companion only and never an occupancy identity source.
+  pi: { kind: "payload", field: "session_id" },
 };
 
 /**
@@ -53,6 +61,7 @@ export const HOST_SESSION_END_SUPPORT: Readonly<
   cursor: "unsupported",
   grok: "unsupported",
   agy: "unsupported",
+  pi: "unsupported",
 };
 
 // #4431: payload hosts stay payload-only. Adding CLAUDE_CODE_SESSION_ID (or a
@@ -235,6 +244,10 @@ const DECLARED_IDENTITY_HOST_PRESENCE: Readonly<
   // agy sets ANTIGRAVITY_CONVERSATION_ID in its shell; refuse-mint then prints the
   // owner the deposited hook presents instead of minting a UUID lease (#7505).
   agy: ["ANTIGRAVITY_CONVERSATION_ID"],
+  // Pi (#7753 / #7772): gated in detectDeclaredIdentityHosts on BOTH
+  // piDepositAdmitted === true AND `.pi/` deposit present in the checkout, so
+  // hookless Pi sessions continue to mint unchanged.
+  pi: ["PI_CODING_AGENT", "PI_SESSION_ID"],
 };
 
 /**
@@ -248,6 +261,7 @@ const DECLARED_IDENTITY_HOST_PRESENCE: Readonly<
 const PAYLOAD_HOST_PRINT_COMPANIONS: Readonly<Partial<Record<HookHostIdentityProvider, string>>> = {
   claude: "CLAUDE_CODE_SESSION_ID",
   agy: "ANTIGRAVITY_CONVERSATION_ID",
+  pi: "PI_SESSION_ID",
   // grok is intentionally absent: GROK_SESSION_ID is the occupancy identity
   // source, not a print companion. uniquePrintCompanion must not treat Claude
   // as unopposed when grok is co-declared (#4565). Do not add grok here as
@@ -259,13 +273,57 @@ function envMarkerPresent(environ: NodeJS.ProcessEnv, name: string): boolean {
   return raw !== undefined && raw.length > 0;
 }
 
+function isRegularFile(filePath: string): boolean {
+  try {
+    const st = lstatSync(filePath);
+    return !st.isSymbolicLink() && st.isFile();
+  } catch {
+    return false;
+  }
+}
+
+/** True iff both `.pi/extensions/deft-directive.js` and `.pi/deft-hook.mjs` exist as regular files. */
+export function hasPiHookDeposit(projectRoot: string): boolean {
+  return (
+    isRegularFile(join(projectRoot, ".pi", "extensions", "deft-directive.js")) &&
+    isRegularFile(join(projectRoot, ".pi", "deft-hook.mjs"))
+  );
+}
+
+export interface DetectDeclaredIdentityHostsOptions {
+  /** Checkout root inspected for `.pi/` deposit presence (#7772). */
+  readonly projectRoot?: string;
+  /** Override for `piDepositAdmitted(...)` in tests (#7772). */
+  readonly piDepositAdmitted?: boolean;
+  /** Override for `.pi/` deposit presence in tests (#7772). */
+  readonly piDepositPresent?: boolean;
+}
+
+const DEFAULT_PI_WIRING = {
+  extensionFreezesEventInputOnAllow: true,
+  failsClosedOnSpawnErrorOrMalformedStdout: true,
+} as const;
+
 /** Hosts with a declared identity contract visible in this process environment. */
 export function detectDeclaredIdentityHosts(
   environ: NodeJS.ProcessEnv = process.env,
+  options: DetectDeclaredIdentityHostsOptions = {},
 ): readonly HookHostIdentityProvider[] {
-  return HOST_IDENTITY_PROVIDERS.filter((provider) =>
-    DECLARED_IDENTITY_HOST_PRESENCE[provider].some((name) => envMarkerPresent(environ, name)),
-  );
+  const piAdmitted =
+    options.piDepositAdmitted ?? piDepositAdmitted(PI_ADMISSION_VERDICT, DEFAULT_PI_WIRING);
+  const piPresent =
+    options.piDepositPresent ??
+    (options.projectRoot !== undefined && options.projectRoot.length > 0
+      ? hasPiHookDeposit(options.projectRoot)
+      : false);
+  return HOST_IDENTITY_PROVIDERS.filter((provider) => {
+    if (provider === "pi" && (!piAdmitted || !piPresent)) {
+      return false;
+    }
+    return DECLARED_IDENTITY_HOST_PRESENCE[provider].some((name) =>
+      envMarkerPresent(environ, name),
+    );
+  });
 }
 
 /**

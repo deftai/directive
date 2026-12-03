@@ -219,6 +219,7 @@ export const HOST_HOOK_OUTER_DIRS = [
   ".cursor/hooks",
   ".grok/hooks",
   ".agents",
+  ".pi",
 ] as const;
 
 /** Wholly owned git hook files setup writes. */
@@ -327,6 +328,7 @@ function knownDirectivePaths(): readonly DirectiveOwnedPath[] {
       }),
     );
   }
+  out.push(known(".pi/extensions/deft-directive.js", "whole-file"));
   for (const rel of DIRECTIVE_GITHOOK_RELS) out.push(known(rel, "whole-file"));
   out.push(known(GENERATION_REL, "whole-file"));
   out.push(known(DATA_SCHEMA_MARKER_REL, "whole-file"));

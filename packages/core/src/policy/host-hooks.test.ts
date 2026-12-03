@@ -67,7 +67,7 @@ describe("hostHooks policy (#2752)", () => {
       "plan.policy.hostHooks.claude must be a boolean",
     );
     expect(validateHostHooks({ opencode: false })).toContain(
-      "plan.policy.hostHooks.opencode is not a deposited host (claude, grok, cursor, codex, agy)",
+      "plan.policy.hostHooks.opencode is not a deposited host (claude, grok, cursor, codex, agy, pi)",
     );
   });
 

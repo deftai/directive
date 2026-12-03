@@ -28,6 +28,12 @@ import {
   AGY_DIRECTIVE_HOOK_NAME,
   agyHookOrderOuterSource,
 } from "../hooks/classify/agy-hook-order.js";
+import {
+  PI_ADMISSION_VERDICT,
+  type PiAdmissionVerdict,
+  type PiDepositWiring,
+  piDepositAdmitted,
+} from "../hooks/classify/pi-observation.js";
 import type { HookHost } from "../hooks/dispatcher.js";
 import { SHELL_TOOL_NAMES } from "../hooks/tools.js";
 import { ENTRY_GUARD_MESSAGES } from "../install-health/constants.js";
@@ -114,11 +120,244 @@ export function hostHookOuterDepositDir(host: HookHost): string {
       return ".codex";
     case "agy":
       return ".agents";
+    case "pi":
+      return ".pi";
     default: {
       const _exhaustive: never = host;
       return _exhaustive;
     }
   }
+}
+
+/** Directive's thin Pi ESM extension spawner path (OVPR v261202 / AC9.1 / #7772). */
+export const PI_EXTENSION_REL_PATH = ".pi/extensions/deft-directive.js";
+
+/** Marker line identifying Directive's managed Pi extension spawner (never touches user extensions). */
+export const PI_EXTENSION_MARKER = "Directive Pi thin hook spawner";
+
+/** Proven wiring properties for the committed Pi extension spawner (#7753 / #7772). */
+export const PI_DEPOSIT_WIRING: PiDepositWiring = {
+  extensionFreezesEventInputOnAllow: true,
+  failsClosedOnSpawnErrorOrMalformedStdout: true,
+};
+
+/** Single gate controlling whether `.pi/` extension + outer deposit is admitted (#7772). */
+export function isPiDepositAdmitted(
+  verdict: PiAdmissionVerdict | null | undefined = PI_ADMISSION_VERDICT,
+  wiring: PiDepositWiring = PI_DEPOSIT_WIRING,
+): boolean {
+  return piDepositAdmitted(verdict, wiring);
+}
+
+/** True when `source` is Directive's managed `.pi/extensions/deft-directive.js` spawner. */
+export function isManagedPiExtensionSource(source: string): boolean {
+  return source.includes(PI_EXTENSION_MARKER) && source.includes(".pi/deft-hook.mjs");
+}
+
+/**
+ * Thin ESM extension spawner deposited at `.pi/extensions/deft-directive.js`
+ * (OVPR v261202 / `ovpr-d-002` RC / #7771 / #7772).
+ *
+ * Uses Node built-ins only, applies the v261119 nearest-`.git` checkout-top
+ * locator rule to cwd selection, spawns `node <checkout-top>/.pi/deft-hook.mjs`
+ * with `shell: false`, fails closed on spawn error/timeout/non-zero/missing
+ * outer/unparseable stdout, deep-freezes `event.input` + `event` on allow, and
+ * holds zero policy and zero duplicated AC9.12 entry guards.
+ */
+export function piExtensionSpawnerSource(): string {
+  return `/**
+ * ${PI_EXTENSION_MARKER} (OVPR v261202 / AC9.1 / #7753 / #7772).
+ * Node built-ins only. Zero policy and zero duplicated AC9.12 guards.
+ */
+import { spawnSync } from "node:child_process";
+import { existsSync, lstatSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+
+const OUTER_REL = ".pi/deft-hook.mjs";
+const TOOL_TIMEOUT_MS = 25000;
+
+function findCheckoutTop(startDir) {
+  let dir = resolve(typeof startDir === "string" && startDir.length > 0 ? startDir : process.cwd());
+  while (true) {
+    if (existsSync(join(dir, ".git"))) return dir;
+    const parent = dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
+
+function isRegularOuter(filePath) {
+  try {
+    const st = lstatSync(filePath);
+    return !st.isSymbolicLink() && st.isFile();
+  } catch {
+    return false;
+  }
+}
+
+function deepFreeze(value, seen = new WeakSet()) {
+  if (value === null || typeof value !== "object") return value;
+  if (seen.has(value)) return value;
+  seen.add(value);
+  for (const key of Reflect.ownKeys(value)) {
+    const child = value[key];
+    if (child !== null && typeof child === "object") {
+      deepFreeze(child, seen);
+    }
+  }
+  return Object.freeze(value);
+}
+
+function readSessionId(ctx) {
+  try {
+    const id = ctx?.sessionManager?.getSessionId?.();
+    if (typeof id === "string" && id.trim().length > 0) return id.trim();
+  } catch {
+    /* ignore */
+  }
+  if (typeof ctx?.sessionId === "string" && ctx.sessionId.trim().length > 0) {
+    return ctx.sessionId.trim();
+  }
+  return "";
+}
+
+function parseDecision(stdout) {
+  const trimmed = typeof stdout === "string" ? stdout.trim() : "";
+  if (trimmed.length === 0) {
+    return { block: true, reason: "Directive Pi hook produced empty stdout (fail-closed)." };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    return { block: true, reason: "Directive Pi hook produced invalid JSON stdout (fail-closed)." };
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return {
+      block: true,
+      reason: "Directive Pi hook stdout must be a single JSON object (fail-closed).",
+    };
+  }
+  if (parsed.decision === "allow") {
+    if (parsed.block === true) {
+      return {
+        block: true,
+        reason: "Directive Pi hook emitted contradictory allow+block decision (fail-closed).",
+      };
+    }
+    return { block: false };
+  }
+  if (parsed.decision === "deny") {
+    if (parsed.block === false) {
+      return {
+        block: true,
+        reason: "Directive Pi hook emitted contradictory deny+unblocked decision (fail-closed).",
+      };
+    }
+    const reason =
+      typeof parsed.reason === "string" && parsed.reason.trim().length > 0
+        ? parsed.reason.trim()
+        : "Directive denied this Pi tool call.";
+    return { block: true, reason };
+  }
+  return {
+    block: true,
+    reason: "Directive Pi hook emitted an unrecognized decision value (fail-closed).",
+  };
+}
+
+function runOuter(checkoutTop, eventName, payload) {
+  const outer = join(checkoutTop, OUTER_REL);
+  if (!isRegularOuter(outer)) {
+    return {
+      missing: true,
+      reason:
+        "Directive's hook file is missing in " +
+        checkoutTop +
+        "; a person restores it or runs \`directive install --repair\`.",
+    };
+  }
+  const res = spawnSync(process.execPath, [outer, "--host", "pi", "--event", eventName], {
+    cwd: checkoutTop,
+    input: JSON.stringify(payload),
+    encoding: "utf8",
+    timeout: TOOL_TIMEOUT_MS,
+    shell: false,
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  return { missing: false, res };
+}
+
+export default function directivePiExtension(pi) {
+  pi.on("session_start", (_event, ctx) => {
+    const startDir = typeof ctx?.cwd === "string" && ctx.cwd.length > 0 ? ctx.cwd : process.cwd();
+    const top = findCheckoutTop(startDir);
+    if (top === null) return;
+    const sessionId = readSessionId(ctx);
+    runOuter(top, "session.start", {
+      hookEventName: "session_start",
+      ...(sessionId.length > 0 ? { session_id: sessionId } : {}),
+      cwd: startDir,
+    });
+  });
+
+  pi.on("tool_call", (event, ctx) => {
+    const startDir = typeof ctx?.cwd === "string" && ctx.cwd.length > 0 ? ctx.cwd : process.cwd();
+    const top = findCheckoutTop(startDir);
+    if (top === null) {
+      return undefined;
+    }
+    const sessionId = readSessionId(ctx);
+    const out = runOuter(top, "tool.before", {
+      hookEventName: "tool_call",
+      ...(sessionId.length > 0 ? { session_id: sessionId } : {}),
+      cwd: startDir,
+      toolName: typeof event?.toolName === "string" ? event.toolName : "",
+      input: event?.input ?? {},
+    });
+    if (out.missing) {
+      return { block: true, reason: out.reason };
+    }
+    const { res } = out;
+    if (res.error) {
+      const code = typeof res.error.code === "string" ? res.error.code : "ERROR";
+      if (code === "ETIMEDOUT") {
+        return {
+          block: true,
+          reason: "Directive Pi hook timed out before returning a decision (fail-closed).",
+        };
+      }
+      return {
+        block: true,
+        reason: "Directive Pi hook failed to start (" + code + "; fail-closed).",
+      };
+    }
+    if (res.status === null) {
+      return {
+        block: true,
+        reason: "Directive Pi hook terminated without an exit status (fail-closed).",
+      };
+    }
+    if (res.status !== 0) {
+      const parsed = parseDecision(res.stdout);
+      if (parsed.block && parsed.reason) return { block: true, reason: parsed.reason };
+      return {
+        block: true,
+        reason: "Directive Pi hook exited with status " + res.status + " (fail-closed).",
+      };
+    }
+    const verdict = parseDecision(res.stdout);
+    if (verdict.block) {
+      return { block: true, reason: verdict.reason };
+    }
+    if (event && typeof event === "object") {
+      deepFreeze(event.input);
+      Object.freeze(event);
+    }
+    return undefined;
+  });
+}
+`;
 }
 
 /** Host registration file that lists Directive PreToolUse entries (#7349). */
@@ -134,6 +373,8 @@ export function hostHookRegistrationRelPath(host: HookHost): string {
       return ".codex/hooks.json";
     case "agy":
       return ".agents/hooks.json";
+    case "pi":
+      return PI_EXTENSION_REL_PATH;
     default: {
       const _exhaustive: never = host;
       return _exhaustive;
@@ -637,7 +878,28 @@ export function stripHostHookRegistrationInPlace(
   let keep: ReadonlySet<string> = new Set();
   const regRel = hostHookRegistrationRelPath(host);
   const regAbs = join(projectRoot, regRel);
-  if (existsSync(regAbs)) {
+  if (host === "pi") {
+    if (existsSync(regAbs)) {
+      try {
+        const before = readFileSync(regAbs, "utf8");
+        if (isManagedPiExtensionSource(before)) {
+          containedRemove({
+            root: projectRoot,
+            target: regAbs,
+            mutation: { path: regRel },
+          });
+          touched.push(regRel);
+          stripped = true;
+        }
+      } catch (cause) {
+        return {
+          touchedPaths: [],
+          stripped: false,
+          error: `${regRel} could not be stripped: ${cause}`,
+        };
+      }
+    }
+  } else if (existsSync(regAbs)) {
     const before = readFileSync(regAbs, "utf8");
     let parsed: unknown;
     try {
@@ -1115,19 +1377,25 @@ function installCommand(root) {
 function quietAllow(host, event) {
   if (host === "agy" && event === "tool.before") {
     process.stdout.write(JSON.stringify({ decision: "allow" }) + "\\n");
+  } else if (host === "pi" && event === "tool.before") {
+    process.stdout.write(JSON.stringify({ decision: "allow", block: false }) + "\\n");
   }
   process.exit(0);
 }
 
 /**
  * The single failure exit (#6201). tool.before blocks: Claude/Codex/unknown
- * exit 2, Cursor and Grok one deny JSON on exit 0. Other events: Grok deny
- * JSON on exit 0, every other host stderr + exit 1 (no compaction or prompt
- * blocks, D-018).
+ * exit 2, Cursor, Grok, agy, and Pi one deny JSON on exit 0. Other events:
+ * Grok deny JSON on exit 0, every other host stderr + exit 1 (no compaction
+ * or prompt blocks, D-018).
  */
 function blockToolCall(host, event, reason) {
   if (host === "agy" && event === "tool.before") {
     process.stdout.write(JSON.stringify({ decision: "deny", reason }) + "\\n");
+    process.exit(0);
+  }
+  if (host === "pi" && event === "tool.before") {
+    process.stdout.write(JSON.stringify({ decision: "deny", block: true, reason }) + "\\n");
     process.exit(0);
   }
   if (host === "grok") {
@@ -1171,6 +1439,20 @@ function agyOutputIsDecision(text) {
   }
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return false;
   return ["allow", "deny", "ask", "force_ask"].includes(parsed.decision);
+}
+
+/** Pi success output: exactly one object with non-contradictory decision allow|deny (#7772). */
+function piOutputIsDecision(text) {
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return false;
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return false;
+  if (parsed.decision === "allow") return parsed.block !== true;
+  if (parsed.decision === "deny") return parsed.block !== false;
+  return false;
 }
 
 ${agyHookOrderOuterSource()}
@@ -1520,6 +1802,9 @@ if (host === "grok") {
 }
 if (agyToolBefore && !agyOutputIsDecision(text)) {
   blockToolCall(host, event, nonDecision("pin hook-bin output is not one agy decision"));
+}
+if (host === "pi" && event === "tool.before" && !piOutputIsDecision(text)) {
+  blockToolCall(host, event, nonDecision("pin hook-bin output is not one Pi decision"));
 }
 let outBytes = child.stdout;
 if (agyToolBefore && agyHelper !== null && agyOwnInWorktrees) {

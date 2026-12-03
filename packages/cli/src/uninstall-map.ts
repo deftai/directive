@@ -122,6 +122,7 @@ export const HOST_HOOK_OUTER_DIRS = [
   ".cursor/hooks",
   ".grok/hooks",
   ".agents",
+  ".pi",
 ] as const;
 
 const HOST_HOOK_OUTER_FILE_RE = /^deft-hook(?:-[a-f0-9]{8})?\.mjs$/;
@@ -531,6 +532,15 @@ export function discoverKnownArtifacts(projectRoot: string): DiscoveredArtifact[
         source: "known-map",
       });
     }
+  }
+  const piExtRel = ".pi/extensions/deft-directive.js";
+  const piExt = readText(join(projectRoot, piExtRel));
+  if (
+    piExt !== null &&
+    piExt.includes("Directive Pi thin hook spawner") &&
+    piExt.includes(".pi/deft-hook.mjs")
+  ) {
+    push({ path: piExtRel, kind: "whole-file", source: "known-map" });
   }
 
   const taskfile = readText(join(projectRoot, "Taskfile.yml"));
