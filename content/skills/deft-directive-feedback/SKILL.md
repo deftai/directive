@@ -49,21 +49,22 @@ Legend (from RFC2119): !=MUST, ~=SHOULD, ≉=SHOULD NOT, ⊗=MUST NOT, ?=MAY.
 
 ## Phase 2 -- Draft + dedup
 
-- ! For each candidate report, run a dry draft (reuse the same report fields and target repo in Phase 3; confirmation adds `--confirm` and drops `--dry-run`/`--json`):
+- ! For each candidate report, run a dry draft (reuse the same report fields and target repo in Phase 3; confirmation adds `--confirm` and drops `--dry-run`/`--json`). Default dedupe checks exact normalized-title matches plus a bounded REST `/search/issues` keyword search over issue bodies; pass `--expansive` for an opt-in full-content compare across all open and closed repository issues (best-effort under concurrent upstream filing):
 
 ```bash
-deft feedback:file --summary "<one-line summary>" --context "<session context>" --expected "<expected>" --actual "<actual>" --notes "<optional>" [--blocker --flow "<flow and version>" --alternatives "<alts>" --recovery-cost "<cost>"] [--dry-run|--json]
+deft feedback:file --summary "<one-line summary>" --context "<session context>" --expected "<expected>" --actual "<actual>" --notes "<optional>" [--blocker --flow "<flow and version>" --alternatives "<alts>" --recovery-cost "<cost>"] [--expansive] [--dry-run|--json]
 ```
 
-- ! Read the printed draft title/body with the operator before proceeding
-- ! If the command reports a duplicate open issue, STOP and link the existing issue instead of filing again
-- ⊗ Proceed past a duplicate-detection block without operator override
+- ! Read the printed draft title/body, searched query, coverage status (`complete`, `incomplete`, `error`, `skipped-offline`), and any advisory candidates with the operator before proceeding
+- ! If the command reports an exact duplicate open issue, STOP and link the existing issue instead of filing again
+- ⊗ Proceed past a duplicate-detection block or online search/expansive error without operator override
 - ~ When go-task is installed, the Taskfile may wrap the same verb; prefer `deft feedback:file` as primary
 
 ## Phase 3 -- Confirm + file
 
 - ! Present the final draft and ask for explicit yes/no confirmation
-- ! Only after approval, re-run the **same report fields and target repo** with `--confirm` added and without `--dry-run` or `--json`:
+- ! Whenever dry-run returns non-empty advisory candidates, display every candidate (issue number, state, URL, title, and match reason) in the Phase 3 approval prompt and offer "link #N instead" alongside "file new" (advisory candidates never auto-comment without explicit selection; exact-duplicate stops still hold)
+- ! Only after approval to file new, re-run the **same report fields and target repo** with `--confirm` added and without `--dry-run` or `--json`:
 
 ```bash
 deft feedback:file --summary "<one-line summary>" --context "<session context>" --expected "<expected>" --actual "<actual>" --confirm [--blocker]

@@ -65,11 +65,24 @@ function isIssueCreatePost(args: readonly string[]): boolean {
   );
 }
 
+const EMPTY_SEARCH_RESPONSE = {
+  returncode: 0,
+  stdout: JSON.stringify({ total_count: 0, incomplete_results: false, items: [] }),
+  stderr: "",
+};
+
+function isSearchIssues(args: readonly string[]): boolean {
+  return args[0] === "search/issues";
+}
+
 function emptySeams(): { runGhApiFn: ReturnType<typeof vi.fn> } {
   return {
     runGhApiFn: vi.fn((args: readonly string[]) => {
       if (isOpenInventory(args) || isClosedPage(args)) {
         return { returncode: 0, stdout: "[]", stderr: "" };
+      }
+      if (isSearchIssues(args)) {
+        return EMPTY_SEARCH_RESPONSE;
       }
       return { returncode: 0, stdout: "{}", stderr: "" };
     }),
@@ -268,6 +281,7 @@ describe("runFeedbackFile gates", () => {
         confirm: true,
         seams: {
           runGhApiFn: (args: readonly string[]) => {
+            if (isSearchIssues(args)) return EMPTY_SEARCH_RESPONSE;
             if (isIssueCreatePost(args)) {
               return createPayload();
             }
@@ -774,6 +788,7 @@ describe("Prefer-A Recut-2 open inventory + closed walk (#5099)", () => {
                 stderr: "",
               };
             }
+            if (isSearchIssues(args)) return EMPTY_SEARCH_RESPONSE;
             if (isIssueCreatePost(args)) {
               return {
                 returncode: 0,
@@ -809,6 +824,7 @@ describe("Prefer-A Recut-2 open inventory + closed walk (#5099)", () => {
             if (isOpenInventory(args) || isClosedPage(args)) {
               return { returncode: 0, stdout: "[]", stderr: "" };
             }
+            if (isSearchIssues(args)) return EMPTY_SEARCH_RESPONSE;
             if (isIssueCreatePost(args)) {
               return {
                 returncode: 0,
@@ -879,6 +895,7 @@ describe("Prefer-A Recut-2 open inventory + closed walk (#5099)", () => {
                 stderr: "",
               };
             }
+            if (isSearchIssues(args)) return EMPTY_SEARCH_RESPONSE;
             if (isIssueCreatePost(args)) {
               return {
                 returncode: 0,
@@ -1066,6 +1083,7 @@ describe("Prefer-A Recut-2 open inventory + closed walk (#5099)", () => {
                 stderr: "",
               };
             }
+            if (isSearchIssues(args)) return EMPTY_SEARCH_RESPONSE;
             if (isIssueCreatePost(args)) {
               const input = args[args.indexOf("--input") + 1];
               const payload = JSON.parse(readFileSync(String(input), "utf8")) as {
@@ -1263,6 +1281,7 @@ describe("adoption-blocker title token (#3713)", () => {
         confirm: true,
         seams: {
           runGhApiFn: (args: readonly string[]) => {
+            if (isSearchIssues(args)) return EMPTY_SEARCH_RESPONSE;
             if (isIssueCreatePost(args)) {
               const input = args[args.indexOf("--input") + 1];
               const payload = JSON.parse(readFileSync(String(input), "utf8")) as {
@@ -1304,6 +1323,7 @@ describe("adoption-blocker title token (#3713)", () => {
         confirm: true,
         seams: {
           runGhApiFn: (args: readonly string[]) => {
+            if (isSearchIssues(args)) return EMPTY_SEARCH_RESPONSE;
             if (isIssueCreatePost(args)) {
               const input = args[args.indexOf("--input") + 1];
               const payload = JSON.parse(readFileSync(String(input), "utf8")) as {

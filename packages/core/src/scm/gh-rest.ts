@@ -339,6 +339,7 @@ export const PUBLIC_HELPERS = [
   "restIssueList",
   "restIssueListPaginated",
   "restIssueListOpenInventory",
+  "restSearchIssues",
 ] as const;
 
 function writeJsonPayload(payload: Record<string, unknown>): { path: string; dir: string } {
@@ -934,4 +935,101 @@ export function restWalkClosedPullsUpdatedDesc(
       errorMessage: message,
     };
   }
+}
+
+export interface RestSearchIssuesOptions {
+  readonly perPage?: number;
+  readonly page?: number;
+}
+
+export interface RestSearchIssuesResult {
+  readonly totalCount: number;
+  readonly incompleteResults: boolean;
+  readonly items: readonly Record<string, unknown>[];
+  readonly query: string;
+}
+
+/**
+ * Bounded GitHub REST `/search/issues` helper (#5982).
+ *
+ * Always binds fixed `repo:<owner>/<name> is:issue` qualifiers validated via
+ * `splitRepo(repo)`, enforces a single bounded page (`per_page <= 100`),
+ * excludes PR rows, and throws `GhRestError` on HTTP, quota, or malformed
+ * responses so callers can fail closed on online search errors while
+ * disclosing `incomplete_results: true` separately.
+ */
+export function restSearchIssues(
+  repo: string,
+  query: string,
+  options: RestSearchIssuesOptions = {},
+  seams: GhRestSeams = {},
+): RestSearchIssuesResult {
+  const [owner, name] = splitRepo(repo);
+  const requiredPrefix = `repo:${owner}/${name} is:issue`;
+  const trimmed = query.trim();
+  const effectiveQuery = trimmed.toLowerCase().startsWith(requiredPrefix.toLowerCase())
+    ? trimmed
+    : trimmed.length > 0
+      ? `${requiredPrefix} ${trimmed}`
+      : requiredPrefix;
+  const perPage = Math.min(Math.max(1, options.perPage ?? 20), REST_MAX_PER_PAGE);
+  const page = Math.max(1, options.page ?? 1);
+  const endpoint = "search/issues";
+
+  const args: string[] = [
+    endpoint,
+    "--method",
+    "GET",
+    "--raw-field",
+    `q=${effectiveQuery}`,
+    "--raw-field",
+    `per_page=${perPage}`,
+    "--raw-field",
+    `page=${page}`,
+  ];
+
+  const parsed = execApi(args, {
+    endpoint,
+    payload: null,
+    hint: "verify search API quota and network connectivity for /search/issues",
+    expectList: false,
+    runGhApiFn: seams.runGhApiFn,
+    whichFn: seams.whichFn,
+  }) as Record<string, unknown>;
+
+  if (!Array.isArray(parsed.items)) {
+    throw new GhRestError({
+      stderr: "malformed /search/issues payload: missing items array",
+      exitCode: 0,
+      endpoint,
+      payload: null,
+      hint: "GitHub /search/issues must return an object with an items array",
+    });
+  }
+
+  const totalCount =
+    typeof parsed.total_count === "number" && Number.isFinite(parsed.total_count)
+      ? parsed.total_count
+      : parsed.items.length;
+  const incompleteResults = parsed.incomplete_results === true;
+  const expectedPrefix = `https://github.com/${owner.toLowerCase()}/${name.toLowerCase()}/issues/`;
+
+  const items: Record<string, unknown>[] = [];
+  for (const raw of parsed.items) {
+    if (raw === null || typeof raw !== "object" || Array.isArray(raw)) continue;
+    const rec = raw as Record<string, unknown>;
+    if ("pull_request" in rec && rec.pull_request !== null && rec.pull_request !== undefined) {
+      continue;
+    }
+    const htmlUrl = typeof rec.html_url === "string" ? rec.html_url.trim().toLowerCase() : "";
+    if (!htmlUrl.startsWith(expectedPrefix)) continue;
+    items.push(rec);
+  }
+
+  return {
+    totalCount,
+    incompleteResults,
+    items,
+    query: effectiveQuery,
+  };
 }
