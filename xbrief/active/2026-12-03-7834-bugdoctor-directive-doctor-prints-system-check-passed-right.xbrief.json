@@ -8,7 +8,7 @@
     "title": "bug(doctor): directive doctor prints 'System check passed!' right above 'directive doctor: problems found'",
     "status": "running",
     "narratives": {
-      "Description": "bug(doctor): directive doctor prints 'System check passed!' right above 'directive doctor: problems found'",
+      "Description": "When directive doctor runs on a repository whose OVPR install-sync fails, the inner product doctor section prints 'System check passed!' immediately above 'directive doctor: problems found (see above)'. This fix passes a composed mode flag through contract-entry.ts and doctor.ts to doctor/main.ts so composed output avoids the contradictory global banner while standalone deft doctor stays unchanged.",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7834",
       "Overview": "## Summary  When `directive doctor` runs on a repository whose OVPR install-sync check fails (for example `Install sync: not in sync` because `GENERATION.json` or `wiring-ready.<V>.json` is behind the pin), the composed `--- product doctor ---` section still prints `✓ System check passed!` immediately above the outer verdict line `directive doctor: problems found (see above)`.  ## Observed output (Directive 0.132.7)  `  ext Install sync: not in sync   ...   GENERATION.json: FAIL — GENERATION.json runtimeVersion 0.132.6 ≠ pin 0.132.7   readiness: FAIL — wiring-ready.0.132.7.json missing   ... --- product doctor ---   ... ✓ System check passed!  directive doctor: problems found (see above) `  ## Root cause  - `packages/runtime/src/contract-entry.ts` composes `formatDoctorReport(diag)` + `--- product doctor ---` + `runProductDoctor(...)` + `formatDoctorOverallLine(diag.exitCode, productCode)`. - `packages/core/src/doctor/main.ts` unconditionally prints `✓ System check passed!` whenever the inner product checks pass, without knowing that it was composed inside `directive doctor` alongside a failing install-sync section.  ## Expected behavior  When composed under `directive doctor` (especially when install-sync failed), the inner product-doctor footer must not claim `✓ System check passed!` right above `directive doctor: problems found (see above)` — e.g. scope the inner summary clearly to `✓ Product checks passed` (or suppress the redundant global-sounding pass banner when composed) while keeping the final `directive doctor: OK` / `directive doctor: problems found (see above)` verdict authoritative.  ## OVPR alignment  Strictly read-only `doctor` presentation under `AC8.8` / `AC9.10` / `AC12.3`; no OVPR decision reversed. \n\n## Acceptance Criteria\n\n- `packages/runtime/src/contract-entry.ts`, `packages/runtime/src/doctor.ts`, and `packages/core/src/doctor/main.ts` prevent composed `directive doctor` output from printing `System check passed!` right above `directive doctor: problems found (see above)` while preserving standalone `deft doctor` behavior and strictly read-only `AC8.8`/`AC9.10`/`AC12.3` semantics.\n- Unit tests in `packages/runtime/src/contract-entry-doctor-compose.test.ts` verify composed `directive doctor` output on both passing and failing install-sync states.",
       "Labels": "bug, area:installer",
@@ -79,7 +79,8 @@
           "packages/runtime/src/contract-entry-doctor-compose.test.ts",
           "changelog.d/7834-doctor-composed-footer.md"
         ],
-        "module_boundary": "packages/runtime/src"
+        "module_boundary": "packages/runtime/src",
+        "cohesion_exemption": "packages/core/src/doctor/main.ts owns the product doctor entrypoint and footer output; this slice only threads a composed-mode display option without restructuring doctor checks."
       },
       "x-directive/plan-id": {
         "version": 1,

@@ -8,7 +8,7 @@
     "title": "[framework-gap] vbrief docs use x-vbrief/ reference types that the commit check rejects",
     "status": "running",
     "narratives": {
-      "Description": "[framework-gap] vbrief docs use x-vbrief/ reference types that the commit check rejects",
+      "Description": "Directive documentation in vbrief.md and references.md still demonstrates legacy x-vbrief/ reference types that pre-commit drift gates reject, and two rendered skills duplicate their AUTO-GENERATED header blocks. This fix updates canonical docs to x-xbrief/, removes embedded headers from skills-pack-0.1.json, re-renders affected skills and RULE-MAP.md, and adds regression tests.",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7804",
       "Overview": "## Summary\n\nFollowing the vbrief docs produces briefs that the pre-commit corpus check refuses. The docs still use `x-vbrief/` reference types:\n- `vbrief/vbrief.md`, lines 106, 114, 164 and 172\n- `conventions/references.md`, lines 2, 16 and 22\n\n`xbrief-migrate/drift-gate.js` (lines 41 and 289) rejects them: \"bare legacy reference token `x-vbrief/` in a canonical corpus artifact (canonical: `x-xbrief/`)\".\n\n## Environment\n\nDirective 0.132.4 and 0.132.6.\n\n## Steps\n\n1. Copy the `x-vbrief/plan` or `x-vbrief/github-issue` reference examples from those docs into a brief.\n2. Commit.\n\n## Expected\n\nThe docs use the canonical `x-xbrief/` types.\n\n## Actual\n\nThe commit check refuses the brief.\n\n## Suggested fix\n\nUpdate the docs to `x-xbrief/`, or have the check name the replacement and the doc to fix.\n\n## Also (rendered docs)\n\nThe rendered skills repeat their AUTO-GENERATED header block:\n- `skills/deft-directive-setup/SKILL.md`: lines 10 and 16\n- `skills/deft-directive-review-cycle/SKILL.md`: lines 9 and 23\n\n",
       "UserStory": "As a consumer following Directive's vbrief/references docs and reading rendered skills, I want canonical x-xbrief/ reference examples that pass pre-commit checks and rendered skills without duplicated frontmatter or AUTO-GENERATED headers.",
@@ -188,7 +188,8 @@
           "packages/core/src/content-contracts/standards/vbrief_schema.test.ts",
           "changelog.d/7804-vbrief-docs-and-skill-headers.md"
         ],
-        "module_boundary": "content"
+        "module_boundary": "content",
+        "cohesion_exemption": "content/skills/deft-directive-setup/SKILL.md and content/skills/deft-directive-review-cycle/SKILL.md are generated pack outputs owned by skills-pack-0.1.json; this slice only removes duplicated baked-in headers and re-renders."
       },
       "x-directive/plan-id": {
         "version": 1,

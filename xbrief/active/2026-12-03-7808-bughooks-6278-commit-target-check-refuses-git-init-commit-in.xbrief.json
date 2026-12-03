@@ -8,7 +8,7 @@
     "title": "bug(hooks): #6278 commit-target check refuses git init + commit in a plain folder outside the checkout",
     "status": "running",
     "narratives": {
-      "Description": "bug(hooks): #6278 commit-target check refuses git init + commit in a plain folder outside the checkout",
+      "Description": "Chaining cd <abs-folder> && git init && git commit in a fresh non-Directive folder outside the project is currently refused by the #6278 commit-target check because the directory is not yet a git repository when the hook runs. This fix detects safe &&-chained same-target git init before commit and admits disjoint non-Directive existing plain folders while keeping all fail-closed boundaries intact.",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7808",
       "Overview": "## Summary\n\nRunning `git init` and then `git commit` in a new folder outside the project, in one Bash call, is refused by the #6278 commit-target check. The folder isn't a repository yet when the hook decides. `admitCommitTargetRoot` has \"no non-repository fallback\" for this case. #6871 fixed foreign repositories that already exist; this case remains.\n\n## Environment\n\n- Directive 0.132.4 live hook; same logic in 0.132.6 source (`hooks/dispatcher.js`, about lines 4425–4485)\n- Windows 11, Claude Code, Git Bash tool\n\n## Steps\n\n1. Create a plain folder outside the project (separate call).\n2. Run `cd <abs folder> && git init -q && git commit --allow-empty -qm init`.\n\n## Expected\n\nThe commit is allowed and judged as a fresh foreign repository, as #6871 does for existing ones. Or the refusal names how to do it.\n\n## Actual\n\n`Directive denied Bash: the commit target <path> is not a checkout of the hook payload root's repository (candidate=<none>) (#6278). payloadRoot=<project>`\n\nThe working form is two calls:\n1. `git init` on its own.\n2. `git -C <abs path> commit ...`\n\n## Suggested fix\n\n- When the same command runs `git init` on an existing directory, treat that directory as a new foreign repository.\n- Or name the two-call workaround in the deny.\n\n## Related\n\n#6871, #7393.\n\n",
       "UserStory": "As a developer running cd <abs-folder> && git init && git commit in a new plain folder outside the Directive project, I want the #6278 commit-target check to admit that fresh foreign repository cleanly while preserving all fail-closed boundaries.",
@@ -78,7 +78,8 @@
           "packages/core/src/hooks/dispatcher-active-scope.test.ts",
           "changelog.d/7808-commit-target-git-init-plain-folder.md"
         ],
-        "module_boundary": "packages/core/src/hooks"
+        "module_boundary": "packages/core/src/hooks",
+        "cohesion_exemption": "packages/core/src/hooks/commit-target.ts and packages/core/src/hooks/dispatcher.ts own the cohesive #6278 commit-target parser and admission check; this slice makes a targeted surgical fix without refactoring the hook dispatcher."
       },
       "x-directive/plan-id": {
         "version": 1,
