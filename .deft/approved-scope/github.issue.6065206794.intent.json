@@ -1,0 +1,532 @@
+{
+  "schemaVersion": 1,
+  "algo": "intent-extract-v1",
+  "plan": {
+    "title": "[framework-gap] feedback:file dedupe: a cheap default (normalized title match plus a GitHub keyword search over issue bodies) and an opt-in expansive full content compare",
+    "narratives": {
+      "Description": "[framework-gap] feedback:file dedupe: a cheap default (normalized title match plus a GitHub keyword search over issue bodies) and an opt-in expansive full content compare",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/5982",
+      "Overview": "\n\n1. Preserve exact normalized-title matching (`normalizeForDedup` / `matchTitleRow`) and existing `--confirm` and `--on-closed` write gates; return non-exact matches strictly as advisory candidates (`DuplicateCandidate[]`) and never promote an advisory candidate to an automatic comment target without explicit repository-scoped issue selection and validated issue identity/state.\n2. Add a bounded default GitHub REST `/search/issues` candidate discovery helper in `packages/core/src/scm/gh-rest.ts` and wire it into `packages/core/src/value/feedback-file.ts`: extract distinctive literal terms (file paths, error strings, command names, title tokens) with fixed priority and query-length/operator budgets, bind fixed `repo:<owner>/<name> is:issue` qualifiers, enforce bounded request/result caps, validate returned repository and issue identity, sanitize candidate titles via `sanitizeOneLine` (and fence any displayed excerpt via `fenceFreeTextSection`), score and rank candidates deterministically with issue-number tie-breaks, report typed search status (`complete`, `incomplete`, `error`, `skipped-offline`) plus the searched query in text and JSON output, block writes on online search HTTP/quota errors while disclosing `incomplete_results: true` as `incomplete` without blocking, and keep `DEFT_NO_NETWORK=1` offline and mutation-free.\n3. Add an opt-in `--expansive` full-content compare mode (default off) over paginated repository issue lists (not search) with its own dedicated named page/row bound sized above the target repository with headroom (not inheriting `REST_SHARED_ROW_BUDGET` or the 100-page `REST_PAGINATION_MAX_PAGES` loop; PR rows count toward raw cost but not toward `open N, closed N`) and separate enumeration and comparison accounting (`open N, closed N, nothing skipped`), reporting complete only after both lists exhaust and every retained issue is compared, and refusing purportedly exhaustive filing when incomplete, capped, or errored.\n4. Update `content/skills/deft-directive-feedback/SKILL.md` so that whenever dry-run returns non-empty advisory candidates, the existing Phase 3 approval prompt displays every candidate (number, state, URL, title, match reason) and offers \"link #N instead\" alongside \"file new\" while preserving exact-duplicate stops; add unit tests in `packages/core/src/value/feedback-file.test.ts` covering differently titled same-gap drafts, common-token false positives, deterministic tie-breaks, hostile query/body syntax, incomplete search/expansive fail-closed paths, and a PR-heavy >10,000-raw-row `--expansive` fixture reaching complete.\n\n## Acceptance Criteria\n\n\n- Default `deft feedback:file` retains exact normalized-title matching (`--confirm` / `--on-closed` unchanged) and adds bounded default REST `/search/issues` candidate discovery over issue bodies using literal extracted terms, fixed `repo:<owner>/<name> is:issue` qualifiers, sanitized display output, deterministic ranking with issue-number tie-break, and advisory-only candidate output (never auto-commenting on non-exact matches).\n- Dry-run text and `--json` outputs list top advisory candidates with issue number, state, URL, title, match reason, searched query, and typed search coverage status (`complete`, `incomplete`, `error`, `skipped-offline`), failing closed before writes on online search HTTP/quota errors (disclosing `incomplete_results: true` as `incomplete`) and keeping `DEFT_NO_NETWORK=1` network-free and mutation-free.\n- Opt-in `--expansive` mode paginates all accessible open and closed repository issues under its own dedicated named high-headroom page/row bound (not `REST_SHARED_ROW_BUDGET` or `REST_PAGINATION_MAX_PAGES`), performs deterministic local content comparison against every retained issue, reports exact coverage (`open N, closed N, nothing skipped`) only on verified full exhaustion and comparison, fails closed on cap/error/incomplete comparison, and passes a PR-heavy >10,000-raw-row completion fixture.\n- `content/skills/deft-directive-feedback/SKILL.md` surfaces non-empty advisory candidates in Phase 3's approval prompt with \"link #N instead\" beside \"file new\", documents concurrent best-effort limitations, and unit tests cover exact vs advisory handling, differently titled same-gap matches, common-token false positives, tie-breaks, hostile query/body input, and zero mutations without `--confirm`.\n\r\n\n",
+      "Labels": "enhancement, agent-experience, tooling, area:cli, design-critique:ingest-ready, framework-gap"
+    },
+    "items": [
+      {
+        "id": "clause.1",
+        "title": "Preserve exact normalized-title matching (`normalizeForDedup` / `matchTitleRow`) and existing `--confirm` and `--on-closed` write gates; return non-exact matches strictly as advisory candidates (`DuplicateCandidate[]`) and never promote an advisory candidate to an automatic comment target without explicit repository-scoped issue selection and validated issue identity/state."
+      },
+      {
+        "id": "clause.2",
+        "title": "Add a bounded default GitHub REST `/search/issues` candidate discovery helper in `packages/core/src/scm/gh-rest.ts` and wire it into `packages/core/src/value/feedback-file.ts`: extract distinctive literal terms (file paths, error strings, command names, title tokens) with fixed priority and query-length/operator budgets, bind fixed `repo:<owner>/<name> is:issue` qualifiers, enforce bounded request/result caps, validate returned repository and issue identity, sanitize candidate titles via `sanitizeOneLine` (and fence any displayed excerpt via `fenceFreeTextSection`), score and rank candidates deterministically with issue-number tie-breaks, report typed search status (`complete`, `incomplete`, `error`, `skipped-offline`) plus the searched query in text and JSON output, block writes on online search HTTP/quota errors while disclosing `incomplete_results: true` as `incomplete` without blocking, and keep `DEFT_NO_NETWORK=1` offline and mutation-free."
+      },
+      {
+        "id": "clause.3",
+        "title": "Add an opt-in `--expansive` full-content compare mode (default off) over paginated repository issue lists (not search) with its own dedicated named page/row bound sized above the target repository with headroom (not inheriting `REST_SHARED_ROW_BUDGET` or the 100-page `REST_PAGINATION_MAX_PAGES` loop; PR rows count toward raw cost but not toward `open N, closed N`) and separate enumeration and comparison accounting (`open N, closed N, nothing skipped`), reporting complete only after both lists exhaust and every retained issue is compared, and refusing purportedly exhaustive filing when incomplete, capped, or errored."
+      },
+      {
+        "id": "clause.4",
+        "title": "Update `content/skills/deft-directive-feedback/SKILL.md` so that whenever dry-run returns non-empty advisory candidates, the existing Phase 3 approval prompt displays every candidate (number, state, URL, title, match reason) and offers \"link #N instead\" alongside \"file new\" while preserving exact-duplicate stops; add unit tests in `packages/core/src/value/feedback-file.test.ts` covering differently titled same-gap drafts, common-token false positives, deterministic tie-breaks, hostile query/body syntax, incomplete search/expansive fail-closed paths, and a PR-heavy >10,000-raw-row `--expansive` fixture reaching complete."
+      },
+      {
+        "id": "clause.5",
+        "title": "Default `deft feedback:file` retains exact normalized-title matching (`--confirm` / `--on-closed` unchanged) and adds bounded default REST `/search/issues` candidate discovery over issue bodies using literal extracted terms, fixed `repo:<owner>/<name> is:issue` qualifiers, sanitized display output, deterministic ranking with issue-number tie-break, and advisory-only candidate output (never auto-commenting on non-exact matches)."
+      },
+      {
+        "id": "clause.6",
+        "title": "Dry-run text and `--json` outputs list top advisory candidates with issue number, state, URL, title, match reason, searched query, and typed search coverage status (`complete`, `incomplete`, `error`, `skipped-offline`), failing closed before writes on online search HTTP/quota errors (disclosing `incomplete_results: true` as `incomplete`) and keeping `DEFT_NO_NETWORK=1` network-free and mutation-free."
+      },
+      {
+        "id": "clause.7",
+        "title": "Opt-in `--expansive` mode paginates all accessible open and closed repository issues under its own dedicated named high-headroom page/row bound (not `REST_SHARED_ROW_BUDGET` or `REST_PAGINATION_MAX_PAGES`), performs deterministic local content comparison against every retained issue, reports exact coverage (`open N, closed N, nothing skipped`) only on verified full exhaustion and comparison, fails closed on cap/error/incomplete comparison, and passes a PR-heavy >10,000-raw-row completion fixture."
+      },
+      {
+        "id": "clause.8",
+        "title": "`content/skills/deft-directive-feedback/SKILL.md` surfaces non-empty advisory candidates in Phase 3's approval prompt with \"link #N instead\" beside \"file new\", documents concurrent best-effort limitations, and unit tests cover exact vs advisory handling, differently titled same-gap matches, common-token false positives, tie-breaks, hostile query/body input, and zero mutations without `--confirm`."
+      }
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/5982",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #5982: [framework-gap] feedback:file dedupe: a cheap default (normalized title match plus a GitHub keyword search over issue bodies) and an opt-in expansive full content compare"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/1709",
+        "type": "x-xbrief/refs",
+        "title": "Issue #1709"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "incomplete_results: true",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L14"
+        }
+      ],
+      "swarm": {
+        "file_scope": [
+          "packages/core/src/scm/gh-rest.ts",
+          "packages/core/src/scm/gh-rest.test.ts",
+          "packages/core/src/scm/index.ts",
+          "packages/core/src/value/feedback-file-dedupe.ts",
+          "packages/core/src/value/feedback-file-dedupe.test.ts",
+          "packages/core/src/value/feedback-file.ts",
+          "packages/core/src/value/feedback-file.test.ts",
+          "packages/core/src/value/index.ts",
+          "tasks/feedback.yml",
+          "content/commands.md",
+          "content/packs/skills/skills-pack-0.1.json",
+          "content/skills/deft-directive-feedback/SKILL.md",
+          "content/.agents/skills/deft-directive-feedback/SKILL.md",
+          ".agents/skills/deft-directive-feedback/SKILL.md",
+          ".claude/skills/deft-directive-feedback/SKILL.md",
+          ".codex/skills/deft-directive-feedback/SKILL.md",
+          ".cursor/skills/deft-directive-feedback/SKILL.md",
+          ".github/skills/deft-directive-feedback/SKILL.md",
+          "changelog.d/5982-feedback-file-two-tier-dedupe.md"
+        ]
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [
+          "packages/core/src/scm/gh-rest.ts",
+          "packages/core/src/scm/gh-rest.test.ts",
+          "packages/core/src/scm/index.ts",
+          "packages/core/src/value/feedback-file-dedupe.ts",
+          "packages/core/src/value/feedback-file-dedupe.test.ts",
+          "packages/core/src/value/feedback-file.ts",
+          "packages/core/src/value/feedback-file.test.ts",
+          "packages/core/src/value/index.ts",
+          "tasks/feedback.yml",
+          "content/commands.md",
+          "content/packs/skills/skills-pack-0.1.json",
+          "content/skills/deft-directive-feedback/SKILL.md",
+          "content/.agents/skills/deft-directive-feedback/SKILL.md",
+          ".agents/skills/deft-directive-feedback/SKILL.md",
+          ".claude/skills/deft-directive-feedback/SKILL.md",
+          ".codex/skills/deft-directive-feedback/SKILL.md",
+          ".cursor/skills/deft-directive-feedback/SKILL.md",
+          ".github/skills/deft-directive-feedback/SKILL.md",
+          "changelog.d/5982-feedback-file-two-tier-dedupe.md"
+        ],
+        "module_boundary": "packages/core/src/value",
+        "cohesion_exemption": "packages/core/src/scm/gh-rest.ts and packages/core/src/value/feedback-file.ts are existing large entrypoints; all new query extraction, scoring, ranking, and expansive pagination/comparison logic lives in dedicated module packages/core/src/value/feedback-file-dedupe.ts with minimal wiring in existing files."
+      },
+      "issueCommentThread": [
+        {
+          "body": "## Dogfood evidence (do not refile)\n\n`deft feedback:file --dry-run` for this same class of gap returned `duplicate_url: null` again (exact normalized-title only), while **this issue (#5982)** already tracks the fix.\n\n### Concrete miss this session\n1. Hand-filed open [deftai/directive#7753](https://github.com/deftai/directive/issues/7753) — first-class Pi host (`feat(harness): first-class Pi…`).\n2. Ran feedback skill dry-run with a different summary/title for the **same** Pi gap → `outcome: draft`, invited `--confirm`.\n3. Operator chose keep #7753 (no second Pi issue).\n4. Manual search found **#5982** as the open duplicate for the dedupe design itself.\n\n### Observed mechanism (0.132.4)\n`findDuplicateIssue` / `matchTitleRow`: `normalizeForDedup(issueTitle) === needle` only. No body/keyword near-match on the default path (exactly what #5982 asks to add as cheap default).\n\nClosed walk still notes `window-exhausted` @ 500 (#5099) — separate from open-title miss.\n\n### Ask\nKeep **#5982** as canonical. No new issue from this consumer pass.\n\nRefs #1709 #7753 #5099\n\n",
+          "id": 7327578484,
+          "html_url": "https://github.com/deftai/directive/issues/5982#issuecomment-7327578484",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-12-01T22:18:03Z",
+          "updated_at": "2026-12-01T22:18:03Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "## Status update (consumer dogfood · 0.132.4)\n\n**Keep this issue open.** Still the right home for improving `feedback:file` open-issue dedupe beyond exact title match.\n\n### Fresh reproduction (same session as #7753)\n1. Open issue already existed: **#7753** — `feat(harness): first-class Pi (@earendil-works/pi-coding-agent) host — hooks, deposit, routing, doctor`\n2. Operator ran `deft-directive-feedback` → `deft feedback:file --dry-run --json` with a **different** summary/title for the **same** Pi-host gap.\n3. Result: `outcome: \"draft\"`, `duplicate_url: null`, message invited `--confirm` to file again.\n4. Manual search + skill STOP: kept #7753; no second Pi issue.\n5. Dry-run for *this* dedupe gap also returned `duplicate_url: null` until a human keyword search found **#5982** — same class of miss against the issue that already describes the fix.\n\n### Mechanism (unchanged vs this issue’s body)\n- `normalizeForDedup` + `matchTitleRow`: equality only after strip `[framework-gap]` / `BLOCKER`, lowercase, collapse non-alphanumerics.\n- Open inventory is complete **for titles**; bodies / distinctive tokens are not searched on the default path.\n- Closed walk still emits `window-exhausted` at 500 (#5099) — orthogonal advisory.\n\n### Why it matters for the skill\n`deft-directive-feedback` Phase 2 tells the agent to trust command duplicate detection. Silent title-only miss → double-file risk unless the agent does an extra manual `gh` search (as required here twice in one session).\n\n### Ask (aligned with existing AC on this issue)\nShip the cheap default tier (title match **plus** keyword/body candidate search with dry-run disclosure) so hand-filed ↔ feedback-titled same-gap pairs collide. Opt-in expansive compare remains optional.\n\nRefs #1709 #3713 #5099 #7753\n\n",
+          "id": 7327668301,
+          "html_url": "https://github.com/deftai/directive/issues/5982#issuecomment-7327668301",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-12-01T22:20:46Z",
+          "updated_at": "2026-12-01T22:20:46Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: antigravity\n```quarantined\nrole: triage\n```\n\nmechanism-shaped: true\ndesign-critique: warranted\ncharter: open critique\nspend-recommend: N=1\nspend: N=1\nspend-ask: resolved\narc-mode: no-ingest\nyolo-standing: on\nverification-path: pin-read (git show d50c1492d664bba37c8a259e632b5cf4756178c1:, dest C:\\Repos\\deft\\wt\\arc-dest cwd-without-occupy)\nSHA at dispatch: d50c1492d664bba37c8a259e632b5cf4756178c1\npain:\n- P1: Default `deft feedback:file` dedupe matches exact normalized titles only (`packages/core/src/value/feedback-file.ts`), missing differently titled open/closed duplicates for the same gap.\n- P2: Closed-issue dedupe stops at `FEEDBACK_CLOSED_DEDUP_WINDOW = 500` (`window-exhausted`), leaving older closed issues uninspected with no opt-in full-coverage compare mode.\n\nWhy `open critique` + `N=1`: `#5982` has a bounded module scope (`packages/core/src/value/feedback-file.ts`, `packages/core/src/scm/gh-rest.ts`, runtime CLI flags, and `deft-directive-feedback` skill) with a clear two-tier dedupe proposal.\n\r\n\n",
+          "id": 7328003702,
+          "html_url": "https://github.com/deftai/directive/issues/5982#issuecomment-7328003702",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-12-01T22:32:44Z",
+          "updated_at": "2026-12-01T22:32:44Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: none\n\nRound 1, fresh; open critique; spend: N=1; materiality-bar: open.\nInput ceiling: 7328003702. Verification: pin-read at d50c1492d664bba37c8a259e632b5cf4756178c1, cwd-without-occupy. Read the issue body and all three comments at or below the ceiling. No repository edits or test execution.\n\n## Existing mechanisms verified\n\nThe reported title-only gap is real. At the pinned SHA, `normalizeForDedup` and `matchTitleRow` compare normalized equality, and `findDuplicateIssue` obtains the open inventory first. `walkClosedIssuesForFeedbackDedup` retains at most 500 closed issues by default, excludes PR rows, counts those rows against a separate budget, and distinguishes window exhaustion, cap, and error. Existing open inventory fails closed on errors and its 10,000-issue cap; it is complete on successful return, not unconditionally. Closed cap/window exhaustion currently permits confirmed creation with an incomplete-search warning.\n\nThe existing mutation gate requires confirmation and excludes dry-run/offline operation. An exact open match with `--confirm` comments automatically; a closed match requires `--on-closed`. The tests explicitly cover these behaviors, open-inventory failure, PR-heavy closed caps, and zero mutations under dry-run. Runtime dispatch maps `feedback:file` to the core module (`packages/runtime/src/dispatch.ts:603,3116`); the core owns argument parsing and JSON output. The feedback skill Phase 2 stops on an open duplicate and Phase 3 reruns the same fields with confirmation. No search helper exists in the inspected `packages/core/src/scm` tree.\n\nPinned sources: [feedback-file.ts](https://github.com/deftai/directive/blob/d50c1492d664bba37c8a259e632b5cf4756178c1/packages/core/src/value/feedback-file.ts), [tests](https://github.com/deftai/directive/blob/d50c1492d664bba37c8a259e632b5cf4756178c1/packages/core/src/value/feedback-file.test.ts), [gh-rest.ts](https://github.com/deftai/directive/blob/d50c1492d664bba37c8a259e632b5cf4756178c1/packages/core/src/scm/gh-rest.ts), [feedback skill](https://github.com/deftai/directive/blob/d50c1492d664bba37c8a259e632b5cf4756178c1/content/skills/deft-directive-feedback/SKILL.md).\n\n### F1 — blocks-the-design: candidate evidence must not acquire write authority\n\nEvidence: the proposal says candidates are compared but does not define whether a similarity result becomes `DuplicateMatch`. Today `runFeedbackFile` passes an open match directly to `restPostComment` under generic `--confirm` (lines 671–700). `fenceFreeTextSection` (line 121) only protects Markdown section structure; it does not neutralize instructions inside retrieved bodies.\n\nFailure: two unrelated errors mentioning the same command can become an automatic comment destination. If comparison uses an agent/model, an issue body saying to select itself or change the filing destination crosses an additional instruction boundary. Generic confirmation of a draft is not selection of a newly suggested issue, especially if ranking changes between preview and execution.\n\nDisposition: cannot bind the proposed comparison without defining this boundary. Preserve exact-match behavior; return non-exact matches as advisory candidates, not `DuplicateMatch`. Any new candidate-directed write must require an explicit issue selection scoped to the target repository and validated issue identity/state. Prefer a deterministic text comparator for this bounded CLI; retrieved text supplies evidence only and cannot choose commands, repositories, or permissions. Updating the skill's treatment of candidate versus exact duplicate is part of the same change.\n\n### F2 — blocks-the-design: removing 500 does not establish exhaustive comparison\n\nEvidence: the closed walker still has `REST_PAGINATION_MAX_PAGES=100` and `REST_SHARED_ROW_BUDGET=10000`; it returns `list-exhausted` immediately on a title match, before exhausting the inventory. Open inventory has its own cap. The current closed-cap path warns and proceeds. These existing statuses cannot directly substantiate the requested expansive report of “open N, closed N, nothing skipped.”\n\nFailure: merely increasing/removing `closedWindow`, or treating a successful match as completed enumeration, can label a partial run exhaustive. A large or PR-heavy repository reaches another limit; a comparator can also omit/truncate bodies even after enumeration succeeds.\n\nDisposition: the expansive tier needs separate enumeration and comparison completion accounting, counts, and stop reasons. Use repository issue-list pagination, not search, for coverage. Report complete only after actual list exhaustion and comparison of every retained issue; on quota/error/cap/omission, report incomplete and refuse a purported exhaustive filing. Reuse the existing page/transport seams, but do not reinterpret today's early-match `list-exhausted` as coverage proof. “All” should mean issues accessible to the caller during the scan, not an atomic snapshot of a changing repository.\n\n### F3 — blocks-the-design: bounded search needs an explicit failure and query contract\n\nEvidence: [GitHub's REST search documentation](https://docs.github.com/en/rest/search/search) specifies a separate authenticated search limit of 30 requests/minute, at most 1,000 results, a 256-character query limit excluding qualifiers/operators, at most five Boolean operators, and `incomplete_results` on timeout. The proposal names distinctive paths/errors/commands but does not bound or encode their search syntax. Existing `runGhApi` uses an argv subprocess seam; that avoids shell interpolation but does not make GitHub query syntax literal.\n\nFailure: long error strings produce validation errors; qualifier-shaped input changes repository/state scope; concurrent filers share search quota and can turn an unavailable check into a misleading empty candidate list. A truncated search is not evidence of no content duplicate.\n\nDisposition: bind fixed repository/issue/body qualifiers, deterministic literal-term extraction with a query budget, bounded requests/results, and separate complete/no-hit versus incomplete/error/skipped states. Validate returned repository/issue identity independently. Preserve `DEFT_NO_NETWORK=1` as no network and no mutation. On required online search failure, fail closed before writes with an actionable diagnostic; do not retry without bounds or silently treat failure as zero matches. Expose the actual query and coverage status in both text and JSON. No new distributed quota scheduler is needed for this scope.\n\n### F4 — sharpens-framing: define reproducible candidates and narrow the flat-cost claim\n\nEvidence: existing exact-title dedupe already paginates every open issue; the default proposal retains it. GitHub defaults search ordering to server-defined best match. “Top few compared” names neither a count nor a comparison rule, threshold, or tie-break.\n\nFailure: total filing cost still grows with open inventory, while a common command token can consume every candidate slot and hide the distinctive symptom. An unspecified comparator makes the dogfood examples impossible to use as stable acceptance fixtures.\n\nDisposition: the two-tier direction can bind with “bounded additional search/comparison work” replacing total flat cost. Publish term priority, candidate cap, deterministic local scoring and issue-number tie-break over the returned candidate pool, and reasons/state per candidate. This promises repeatability for identical inputs/results, not stable membership across GitHub index updates. Include fixtures for differently titled same-gap reports, common-token false positives, tied candidates, and hostile query/body text.\n\n### F5 — footnote: this remains best-effort dedupe under concurrent filing\n\nTwo workers can both complete discovery before either creates an issue, and search indexing can lag. Neither the existing confirmation gate nor deterministic candidate ranking provides atomic check-and-create. Describe that remaining race honestly; distributed locking/idempotency is optional follow-up complexity, not a requirement for the bounded improvement.\n\n## Bound remedy\n\n- Keep exact-title routing; add advisory, deterministic non-exact candidates with explicit selection for any candidate-directed write.\n- Add a bounded, literal query builder and typed search coverage/error results using the existing REST seam.\n- Give expansive enumeration/comparison its own truthful completion accounting; refuse incomplete exhaustive filing.\n- Publish candidate ordering and incremental cost bounds; carry candidate/coverage output through CLI JSON and the feedback skill.\n\nRoad not taken: a model pass over every issue could catch paraphrases that literal tokens miss, and would be attractive if measured recall required it. It also introduces an inference dependency, token budgets, and a prompt-injection surface that the current CLI does not have. A demonstrated recall requirement plus a concrete bounded, non-authoritative comparison interface would change that choice; the current dogfood evidence justifies candidate discovery first.\r\n\n",
+          "id": 7328104490,
+          "html_url": "https://github.com/deftai/directive/issues/5982#issuecomment-7328104490",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-12-01T22:37:10Z",
+          "updated_at": "2026-12-01T22:37:10Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: antigravity\n```quarantined\nrole: parent\n```\n\n## In plain English\n\n`deft feedback:file` currently checks for duplicate upstream issues using exact normalized-title equality only and caps its closed-issue scan at the 500 most recently updated issues. When an open issue already exists under a different title for the same framework gap, `--dry-run` reports no duplicate and invites filing a second issue, and older closed issues beyond 500 are never checked.\n\nThe accepted design keeps exact normalized-title matching and confirmation gates unchanged, adds a bounded default GitHub keyword search over issue bodies that returns deterministic advisory candidates (never auto-commenting on a non-exact match without explicit issue selection), and adds an opt-in `--expansive` full-content compare mode over paginated repository issues with truthful open/closed coverage accounting that fails closed on incomplete scans. Both modes disclose what was searched in text and JSON output and never mutate GitHub without `--confirm`.\n\n**Lean:** Accept all four classified findings (`F1`–`F4`) from Round-1 critic comment `7328104490` into the contract (`F5` noted as footnote; zero `disagree`, zero `defer`, zero unresolved parent audit markers). Supersedes Stop 1 write-back comment `7328003702`. Non-self-arbitration disclosure: `antigravity` authored Stop 1 (`7328003702`) and this successor lean; all four findings originated independently from the Round-1 `gpt-6` critic (`7328104490`).\n\nSpec-path: #5982\nTarget-digest: sha256:536793ee2279a0fb4e0ed2d63da289db950fcd4782cfd5e26a44a7327cc1bf15\n\n### Per-heading takes (Round 1 critic `7328104490`)\n\n- `F1` (`blocks-the-design` — candidate evidence must not acquire write authority): `accept-into-contract`\n- `F2` (`blocks-the-design` — removing 500 does not establish exhaustive comparison): `accept-into-contract`\n- `F3` (`blocks-the-design` — bounded search needs an explicit failure and query contract): `accept-into-contract`\n- `F4` (`sharpens-framing` — define reproducible candidates and narrow the flat-cost claim): `accept-into-contract`\n- `F5` (`footnote` — best-effort dedupe under concurrent filing): `footnote` (not residual; documented honestly)\n\n### Pain coverage\n\nrelieves: P1\nrelieves: P2\n\n## Bound remedy\n\n1. Preserve exact normalized-title matching (`normalizeForDedup` / `matchTitleRow`) and existing `--confirm` and `--on-closed` write gates; return non-exact matches strictly as advisory candidates (`DuplicateCandidate[]`) and never promote an advisory candidate to an automatic comment target without explicit repository-scoped issue selection and validated issue identity/state.\n2. Add a bounded default GitHub REST `/search/issues` candidate discovery helper in `packages/core/src/scm/gh-rest.ts` and wire it into `packages/core/src/value/feedback-file.ts`: extract distinctive literal terms (file paths, error strings, command names, title tokens) with fixed priority and query-length/operator budgets, bind fixed `repo:<owner>/<name> is:issue` qualifiers, enforce bounded request/result caps, validate returned repository and issue identity, score and rank candidates deterministically with issue-number tie-breaks, report typed search status (`complete`, `incomplete`, `error`, `skipped-offline`) plus the searched query in text and JSON output, and fail closed before writes on required online search errors while keeping `DEFT_NO_NETWORK=1` offline and mutation-free.\n3. Add an opt-in `--expansive` full-content compare mode (default off) over paginated repository issue lists (not search) with separate enumeration and comparison accounting (`open N, closed N, nothing skipped`), reporting complete only after both lists exhaust and every retained issue is compared, and refusing purportedly exhaustive filing when incomplete, capped, or errored.\n4. Update `content/skills/deft-directive-feedback/SKILL.md` and `packages/core/src/value/feedback-file.test.ts` to distinguish exact duplicates from advisory candidates, document concurrent best-effort limitations, and lock fixtures for differently titled same-gap drafts, common-token false positives, deterministic tie-breaks, hostile query/body syntax, and incomplete search/expansive fail-closed paths.\n\n## Acceptance Criteria\n\n- Default `deft feedback:file` retains exact normalized-title matching (`--confirm` / `--on-closed` unchanged) and adds bounded default REST `/search/issues` candidate discovery over issue bodies using literal extracted terms, fixed `repo:<owner>/<name> is:issue` qualifiers, deterministic ranking with issue-number tie-break, and advisory-only candidate output (never auto-commenting on non-exact matches).\n- Dry-run text and `--json` outputs list top advisory candidates with issue number, state, URL, title, match reason, searched query, and typed search coverage status (`complete`, `incomplete`, `error`, `skipped-offline`), failing closed before writes on required online search failure and keeping `DEFT_NO_NETWORK=1` network-free and mutation-free.\n- Opt-in `--expansive` mode paginates all accessible open and closed repository issues, performs deterministic local content comparison against every retained issue, reports exact coverage (`open N, closed N, nothing skipped`) only on verified full exhaustion and comparison, and fails closed on cap, error, or incomplete comparison.\n- `content/skills/deft-directive-feedback/SKILL.md` and unit tests cover exact vs advisory candidate handling, differently titled same-gap matches, common-token false positives, tie-breaks, hostile query/body input, concurrent best-effort disclosure, and zero mutations without `--confirm`.\n\r\n\n",
+          "id": 7328199533,
+          "html_url": "https://github.com/deftai/directive/issues/5982#issuecomment-7328199533",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-12-01T22:41:24Z",
+          "updated_at": "2026-12-01T22:41:24Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: claude-opus-5-5\n```quarantined\nrole: critic\n```\naudit-targets: pain-P1, pain-P2\nharvest-digest: sha256:d27b1a972c521d8c82231a4d2f6db851c54f09d0314b20fe73d9b973fefbaee7\nfinding-classes: sharpening, footnote\nharvest-changed: true\n\nRound 2 reiteration (pain-audit), fresh, cross-family from Round 1 `gpt-6`; open critique; spend: N=1; materiality-bar: open. Input ceiling: comment `7328199533` (inclusive). Verification: pin-read `git show d50c1492d664bba37c8a259e632b5cf4756178c1:` from dest `C:\\Repos\\deft\\wt\\arc-dest`, cwd-without-occupy. No repository edits, no tests run. Read the issue body and all five comments at or below the ceiling.\n\n## Verdict per target\n\n- `pain-P1` (default dedupe is exact normalized title only): the CLI half is relieved. Bound remedy item 2 adds a `repo:<owner>/<name> is:issue` body search with no state qualifier, so it reaches open and closed issues past the 500 window. The operator half is not bound. See PA-1.\n- `pain-P2` (closed scan stops at 500; no opt-in full compare): the shape is right (list pagination, separate accounting, fail closed when incomplete). But the remedy does not say which row cap the expansive mode uses. If it inherits the existing caps, it reports incomplete on the main target repo within weeks, and P2 is not relieved there. See PA-2.\n\nNo new blocking defect found. Both sharpening findings change the harvested `## Bound remedy` by one clause each, so `harvest-changed: true`.\n\n## Mechanisms checked at the pin\n\n- `findDuplicateIssue` (`feedback-file.ts:477-500`) runs `restIssueListOpenInventory` and returns the first `matchTitleRow` equality hit. No body or token compare. Confirms P1.\n- `walkClosedIssuesForFeedbackDedup` (`feedback-file.ts:345-470`): window `FEEDBACK_CLOSED_DEDUP_WINDOW = 500` (`:25`, `:361`); raw-row budget `REST_SHARED_ROW_BUDGET` (`:366`); loop bound `REST_PAGINATION_MAX_PAGES` (`:370`). PR rows use the raw budget but are not counted as issues. Confirms P2.\n- `gh-rest.ts`: `REST_PAGINATION_MAX_PAGES = 100` (`:323`); `OPEN_INVENTORY_MAX_ISSUES = REST_PAGINATION_MAX_PAGES * REST_MAX_PER_PAGE` (`:601`), and `restIssueListOpenInventory` throws when it reaches that cap (`:656-711`); `REST_SHARED_ROW_BUDGET = REST_PAGINATION_MAX_PAGES * REST_MAX_PER_PAGE` (`:774`), i.e. 10,000 rows. No search helper exists.\n- `runFeedbackFile` (`feedback-file.ts:584-910`): without `--confirm`, the no-match path returns `outcome: \"draft\"` with only the confirmation prompt; `duplicateUrl` is set only for an exact match. With `--confirm` and no exact match, it calls `restCreateIssue`.\n- Skill `content/skills/deft-directive-feedback/SKILL.md` Phase 2 (`:59-60`): STOP only \"If the command reports a duplicate open issue\". Phase 3 (`:65-66`): \"Present the final draft and ask for explicit yes/no confirmation\".\n\n## Findings\n\n### PA-1 — sharpens-framing: advisory candidates must reach the operator in the existing Phase 3 approval\n\nEvidence: Both dogfood comments (`7327578484`, `7327668301`) show the miss happened on the skill path: the agent ran the skill, read `duplicate_url: null`, and was invited to `--confirm`. At the pin the skill stops only on \"a duplicate open issue\" (`SKILL.md:59`). The lean keeps `duplicate_url` / `DuplicateMatch` for exact matches only and returns candidates as a separate advisory list (Bound remedy item 1). Item 4 says only that the skill must \"distinguish exact duplicates from advisory candidates\". The fourth Acceptance Criteria bullet says the same (\"exact vs advisory candidate handling\").\n\nFailure mode: an implementation can meet item 4 by documenting the difference, while Phase 2 still keys on the exact-duplicate signal and Phase 3 presents only title and body. The agent then files again with candidates `#7753` / `#5982` printed in the dry-run output but never shown to the operator. The CLI found the duplicate, and the double filing that P1 describes happens anyway.\n\nDisposition consequence: the lean can bind, but item 4 (and the matching AC bullet) should say: when the dry-run lists non-empty advisory candidates, the Phase 3 approval prompt MUST show each candidate (number, state, URL, title, reason) and offer \"link #N instead\" next to \"file new\". This reuses the existing explicit yes/no step. It adds no new stop and no new CLI flag, in line with the fewer-gates posture. A CLI-side refusal of `--confirm` while candidates exist is the road not taken. It would also cover direct CLI callers, but it adds a gate to every filing that has a common-token false positive. That choice would flip if non-skill `--confirm` callers turn out to be a real double-filing source.\n\n### PA-2 — sharpens-framing: the expansive mode needs its own enumeration cap, not the inherited 10,000-row budget\n\nEvidence: the issues list endpoint returns PR rows. The closed walker already charges them to `REST_SHARED_ROW_BUDGET` (10,000), and open inventory throws at `OPEN_INVENTORY_MAX_ISSUES` (10,000). Round-1 F2 told implementers to \"Reuse the existing page/transport seams\". Bound remedy item 3 says \"refusing purportedly exhaustive filing when incomplete, capped, or errored\" but names no cap. Live numbering on `deftai/directive` (issues plus PRs): `#6000` was created 2026-10-28, `#7000` on 2026-11-22, and the thread now cites `#7753`. That is roughly 50 new rows per day. At that rate, a `state=closed` or `state=all` walk passes 10,000 raw rows in about 5 to 7 weeks.\n\nFailure mode: an implementation that reuses the walker budget or the 100-page bound is correct under item 3 and the AC. On `deftai/directive`, which is the default target of `feedback:file`, it then always reports `cap` and refuses. The opt-in full-coverage mode exists in name only, and the second half of P2 (\"no opt-in full-coverage compare mode\") is not relieved where it matters. The fail-closed behaviour is correct; the inherited cap is the defect.\n\nDisposition consequence: the lean can bind, but item 3 (and the third AC bullet) should state that `--expansive` uses its own named page/row bound, sized above the target repo with headroom, or paginates until the list is exhausted under a stated cost ceiling. The bound must not be `REST_SHARED_ROW_BUDGET` or the 100-page `REST_PAGINATION_MAX_PAGES` loop. PR rows count toward cost but not toward `open N, closed N`. Per the intent-constraint practice this is a new named constant, not a borrowed one. Add a fixture with more than 10,000 raw rows (PR-heavy) that reaches complete.\n\n### PA-3 — footnote: say which search failures block writes\n\nBound remedy item 2 says \"fail closed before writes on required online search errors\" but does not define \"required\". Proposed reading, to keep with the open-inventory precedent (`error-network` on failure): an online default run treats search HTTP or quota errors as blocking before any write. GitHub `incomplete_results: true` is disclosed as `incomplete` and does not block. Wording only; the mechanism does not change.\n\n### PA-4 — footnote: candidate output is untrusted text placed in front of the agent\n\nCandidate titles (and any match-reason snippet) come from issue authors and now go into agent context on every dry run. Pass titles through the existing `sanitizeOneLine`. Do not print body excerpts unless they are fenced the same way `fenceFreeTextSection` fences free text. Round-1 F1 already removed write authority from candidates; this only limits what is shown.\n\n## Injection / swarm lens\n\nThis applies because the target newly reads untrusted issue bodies through search. The authority boundary (F1 in the lean) holds: non-exact matches never become `DuplicateMatch`, and writes stay behind `--confirm`. The remaining exposure is display only (PA-4). Concurrency stays best-effort, as Round-1 F5 says.",
+          "id": 7328276687,
+          "html_url": "https://github.com/deftai/directive/issues/5982#issuecomment-7328276687",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-12-01T22:44:51Z",
+          "updated_at": "2026-12-01T22:44:51Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: antigravity\n```quarantined\nrole: parent\n```\n\n## In plain English\n\n`deft feedback:file` currently checks for duplicate upstream issues using exact normalized-title equality only and caps its closed-issue scan at the 500 most recently updated issues. When an open issue already exists under a different title for the same framework gap, `--dry-run` reports no duplicate and invites filing a second issue, and older closed issues beyond 500 are never checked.\n\nThe updated design keeps exact normalized-title matching and confirmation gates unchanged, adds a bounded default GitHub keyword search over issue bodies that returns sanitized, deterministic advisory candidates (shown directly in the feedback skill's Phase 3 approval prompt with a \"link #N instead\" choice beside \"file new\", never auto-commenting without explicit selection), and adds an opt-in `--expansive` full-content compare mode over paginated repository issues using its own named high-headroom pagination bound (not the 10,000-row shared cap) with truthful open/closed coverage accounting that fails closed on incomplete scans. Both modes disclose what was searched in text and JSON output and never mutate GitHub without `--confirm`.\n\n**Lean:** Accept both sharpening findings (`PA-1`, `PA-2`; `harvest-changed: true`) from Round-2 pain-audit critic comment `7328276687` (`claude-opus-5-5`, footnotes `PA-3` and `PA-4` noted) alongside all four Round-1 findings (`F1`–`F4` from `7328104490`, `gpt-6`; zero `disagree`, zero `defer`, zero unresolved parent audit markers). Recut-supersedes successor lean `7328199533` under `#5284` harvest follow-through (`harvest-changed: true`). Non-self-arbitration disclosure: `antigravity` authored Stop 1 (`7328003702`), prior lean `7328199533`, and this updated lean; every finding originated independently from the cross-family `gpt-6` (`7328104490`) and `claude-opus-5-5` (`7328276687`) critics.\n\nSpec-path: #5982\nTarget-digest: sha256:536793ee2279a0fb4e0ed2d63da289db950fcd4782cfd5e26a44a7327cc1bf15\n\n### Per-heading takes (Round 2 pain-audit `7328276687` + Round 1 `7328104490`)\n\nFrom `7328104490` (`gpt-6`):\n- `F1` (`blocks-the-design` — candidate evidence must not acquire write authority): `accept-into-contract`\n- `F2` (`blocks-the-design` — removing 500 does not establish exhaustive comparison): `accept-into-contract`\n- `F3` (`blocks-the-design` — bounded search needs an explicit failure and query contract): `accept-into-contract`\n- `F4` (`sharpens-framing` — define reproducible candidates and narrow the flat-cost claim): `accept-into-contract`\n- `F5` (`footnote` — best-effort dedupe under concurrent filing): `footnote` (census only; not residual)\n\nFrom `7328276687` (`claude-opus-5-5`):\n- `PA-1` (`sharpens-framing` — advisory candidates must reach the operator in the existing Phase 3 approval): `accept-into-contract`\n- `PA-2` (`sharpens-framing` — the expansive mode needs its own enumeration cap, not the inherited 10,000-row budget): `accept-into-contract`\n- `PA-3` (`footnote` — specify which online search errors block writes vs `incomplete_results: true`): `footnote` (clarified in item 2)\n- `PA-4` (`footnote` — sanitize candidate titles with `sanitizeOneLine` and fence any displayed excerpt with `fenceFreeTextSection`): `footnote` (clarified in item 2)\n\n### Pain coverage\n\nrelieves: P1\nrelieves: P2\n\n## Bound remedy\n\n1. Preserve exact normalized-title matching (`normalizeForDedup` / `matchTitleRow`) and existing `--confirm` and `--on-closed` write gates; return non-exact matches strictly as advisory candidates (`DuplicateCandidate[]`) and never promote an advisory candidate to an automatic comment target without explicit repository-scoped issue selection and validated issue identity/state.\n2. Add a bounded default GitHub REST `/search/issues` candidate discovery helper in `packages/core/src/scm/gh-rest.ts` and wire it into `packages/core/src/value/feedback-file.ts`: extract distinctive literal terms (file paths, error strings, command names, title tokens) with fixed priority and query-length/operator budgets, bind fixed `repo:<owner>/<name> is:issue` qualifiers, enforce bounded request/result caps, validate returned repository and issue identity, sanitize candidate titles via `sanitizeOneLine` (and fence any displayed excerpt via `fenceFreeTextSection`), score and rank candidates deterministically with issue-number tie-breaks, report typed search status (`complete`, `incomplete`, `error`, `skipped-offline`) plus the searched query in text and JSON output, block writes on online search HTTP/quota errors while disclosing `incomplete_results: true` as `incomplete` without blocking, and keep `DEFT_NO_NETWORK=1` offline and mutation-free.\n3. Add an opt-in `--expansive` full-content compare mode (default off) over paginated repository issue lists (not search) with its own dedicated named page/row bound sized above the target repository with headroom (not inheriting `REST_SHARED_ROW_BUDGET` or the 100-page `REST_PAGINATION_MAX_PAGES` loop; PR rows count toward raw cost but not toward `open N, closed N`) and separate enumeration and comparison accounting (`open N, closed N, nothing skipped`), reporting complete only after both lists exhaust and every retained issue is compared, and refusing purportedly exhaustive filing when incomplete, capped, or errored.\n4. Update `content/skills/deft-directive-feedback/SKILL.md` so that whenever dry-run returns non-empty advisory candidates, the existing Phase 3 approval prompt displays every candidate (number, state, URL, title, match reason) and offers \"link #N instead\" alongside \"file new\" while preserving exact-duplicate stops; add unit tests in `packages/core/src/value/feedback-file.test.ts` covering differently titled same-gap drafts, common-token false positives, deterministic tie-breaks, hostile query/body syntax, incomplete search/expansive fail-closed paths, and a PR-heavy >10,000-raw-row `--expansive` fixture reaching complete.\n\n## Acceptance Criteria\n\n- Default `deft feedback:file` retains exact normalized-title matching (`--confirm` / `--on-closed` unchanged) and adds bounded default REST `/search/issues` candidate discovery over issue bodies using literal extracted terms, fixed `repo:<owner>/<name> is:issue` qualifiers, sanitized display output, deterministic ranking with issue-number tie-break, and advisory-only candidate output (never auto-commenting on non-exact matches).\n- Dry-run text and `--json` outputs list top advisory candidates with issue number, state, URL, title, match reason, searched query, and typed search coverage status (`complete`, `incomplete`, `error`, `skipped-offline`), failing closed before writes on online search HTTP/quota errors (disclosing `incomplete_results: true` as `incomplete`) and keeping `DEFT_NO_NETWORK=1` network-free and mutation-free.\n- Opt-in `--expansive` mode paginates all accessible open and closed repository issues under its own dedicated named high-headroom page/row bound (not `REST_SHARED_ROW_BUDGET` or `REST_PAGINATION_MAX_PAGES`), performs deterministic local content comparison against every retained issue, reports exact coverage (`open N, closed N, nothing skipped`) only on verified full exhaustion and comparison, fails closed on cap/error/incomplete comparison, and passes a PR-heavy >10,000-raw-row completion fixture.\n- `content/skills/deft-directive-feedback/SKILL.md` surfaces non-empty advisory candidates in Phase 3's approval prompt with \"link #N instead\" beside \"file new\", documents concurrent best-effort limitations, and unit tests cover exact vs advisory handling, differently titled same-gap matches, common-token false positives, tie-breaks, hostile query/body input, and zero mutations without `--confirm`.\n\r\n\n",
+          "id": 7328312988,
+          "html_url": "https://github.com/deftai/directive/issues/5982#issuecomment-7328312988",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-12-01T22:46:27Z",
+          "updated_at": "2026-12-01T22:46:27Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: gpt-6\n```quarantined\nrole: critic\n```\naudit-targets: pain-P1, pain-P2\nharvest-digest: sha256:ee0872f0565d7a71510a96b48ab76f683dc6eb96ba7644a33dcd1c6b17ad50f4\nfinding-classes: none\nharvest-changed: false\n\nRound 3 pain-audit; fresh; open critique; spend: N=1; materiality-bar: open. Input ceiling: 7328312988 inclusive. Verification: pin-read via git show d50c1492d664bba37c8a259e632b5cf4756178c1: from the designated dest, without occupancy. Reviewed the issue body and comments through the ceiling; no later comments informed this audit. No repository edits or tests run.\n\n## Verdict\n\nThe Bound remedy and Acceptance Criteria on [updated successor 7328312988](https://github.com/deftai/directive/issues/5982#issuecomment-7328312988) honestly cover both named Stop 1 pains. No blocking or sharpening finding; no harvest change required. This is a design-coverage judgment, not evidence that the feature is already implemented or an ingest authorization.\n\n**pain-P1: covered.** At the pin, `findDuplicateIssue` calls the open inventory and `matchTitleRow`; the comparison remains normalized-title equality. The skill's Phase 2 stops on an open duplicate, while Phase 3 asks approval of the draft. Remedy items 1, 2 and 4 jointly close the reported different-title path: bounded body-based candidate discovery, deterministic ranking, separate advisory output, and mandatory presentation of every returned candidate with identifying details and a \"link #N instead\" choice beside \"file new\". AC 1, 2 and 4 bind those same behaviors. PA-1 is therefore incorporated into the approval step, rather than merely documented elsewhere. Explicit repository-scoped selection and identity/state validation prevent similarity evidence from becoming automatic comment authority.\n\nThis is bounded candidate discovery, not a promise to detect every semantic duplicate. The disclosed incomplete-search state and concurrent best-effort limitation are consistent with the requested cheap default. Online HTTP/quota errors block writes; offline mode remains mutation-free. Disclosed `incomplete_results` does not falsely become exhaustive assurance.\n\n**pain-P2: covered.** The pinned closed walker has three distinct bounds: 500 retained issues, the shared raw-row budget, and the 100-page loop. It also returns `list-exhausted` on an early exact match, so that existing status alone cannot prove full coverage. Remedy item 3 and AC 3 require actual exhaustion of both issue lists plus comparison of every retained issue before reporting complete, with refusal on cap/error/incomplete comparison. They explicitly exclude inheritance of both shared bounds, charge PR rows to cost but not issue totals, and require a dedicated high-headroom bound. Item 4 and AC 3 add a PR-heavy completion fixture above 10,000 raw rows. PA-2 is incorporated: merely lifting 500 while retaining the old ceiling cannot satisfy this contract. A finite dedicated cost bound remains appropriate because reaching it must report incomplete and refuse, not claim full coverage.\n\n## Pinned evidence and authority boundary\n\nInspected [feedback-file.ts](https://github.com/deftai/directive/blob/d50c1492d664bba37c8a259e632b5cf4756178c1/packages/core/src/value/feedback-file.ts) (`FEEDBACK_CLOSED_DEDUP_WINDOW`, `walkClosedIssuesForFeedbackDedup`, `findDuplicateIssue`, `runFeedbackFile`, and the formatting helpers), [gh-rest.ts](https://github.com/deftai/directive/blob/d50c1492d664bba37c8a259e632b5cf4756178c1/packages/core/src/scm/gh-rest.ts) (pagination constants and open inventory), [existing test cases](https://github.com/deftai/directive/blob/d50c1492d664bba37c8a259e632b5cf4756178c1/packages/core/src/value/feedback-file.test.ts), and [feedback skill Phases 2–3](https://github.com/deftai/directive/blob/d50c1492d664bba37c8a259e632b5cf4756178c1/content/skills/deft-directive-feedback/SKILL.md).\n\nInjection/concurrency lens applies: retrieved titles and bodies remain untrusted data. `sanitizeOneLine` and `fenceFreeTextSection` are formatting helpers, not semantic injection defenses. The safety argument rests on deterministic comparison, fixed query scope, validated identity, advisory-only results, and explicit selection/confirmation; formatting does not grant authority. Concurrent discovery remains best-effort as the AC already states. No new blocking defect was found in these boundaries.\r\n\n",
+          "id": 7328363124,
+          "html_url": "https://github.com/deftai/directive/issues/5982#issuecomment-7328363124",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-12-01T22:48:43Z",
+          "updated_at": "2026-12-01T22:48:43Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: antigravity\n```quarantined\nrole: parent\n```\n\n## Verified-claims table\n\nVerified at SHA `d50c1492d664bba37c8a259e632b5cf4756178c1` (primary-source pin-reads by cross-family critics `gpt-6` (`7328104490`, `7328363124`) and `claude-opus-5-5` (`7328276687`), plus direct parent pin-read).\n\n| Claim / Anchor | Verdict | Evidence pointer | Method |\n|---|---|---|---|\n| Default dedupe compares exact normalized titles only (`normalizeForDedup` / `matchTitleRow`) | Verified | `packages/core/src/value/feedback-file.ts:147-152, 261-280, 477-500` | Primary-source pin-read at `d50c1492d` + cross-family re-check (`gpt-6`, `claude-opus-5-5`) |\n| Closed-issue dedupe stops at `FEEDBACK_CLOSED_DEDUP_WINDOW = 500` and shares `REST_SHARED_ROW_BUDGET` (10,000) / `REST_PAGINATION_MAX_PAGES` (100) | Verified | `packages/core/src/value/feedback-file.ts:25, 345-470`; `packages/core/src/scm/gh-rest.ts:323, 601, 774` | Primary-source pin-read at `d50c1492d` + cross-family re-check (`gpt-6`, `claude-opus-5-5`) |\n| No REST `/search/issues` helper exists under `packages/core/src/scm/` | Verified | `packages/core/src/scm/gh-rest.ts` | Primary-source pin-read at `d50c1492d` + cross-family re-check (`gpt-6`, `claude-opus-5-5`) |\n| Open exact match auto-comments under `--confirm`; `fenceFreeTextSection` protects Markdown structure only, not write authority | Verified | `packages/core/src/value/feedback-file.ts:121-131, 575-700` | Primary-source pin-read at `d50c1492d` + cross-family re-check (`gpt-6`, `claude-opus-5-5`) |\n| `deft-directive-feedback` skill Phase 2 stops only on exact open duplicate and Phase 3 asks draft approval | Verified | `content/skills/deft-directive-feedback/SKILL.md:59-66` | Primary-source pin-read at `d50c1492d` + cross-family re-check (`gpt-6`, `claude-opus-5-5`) |\n| `deftai/directive` raw issue+PR count exceeds 7,750 (~50/day), so inheriting the 10,000-row shared cap would exhaust `--expansive` within weeks | Verified | Live REST issue numbering (`#6000`..`#7753`) + `gh-rest.ts:774` | Primary-source pin-read + REST issue count cross-checked (`claude-opus-5-5`, `gpt-6`) |\n| Updated successor lean `7328312988` (`harvest-digest: sha256:ee0872f0565d7a71510a96b48ab76f683dc6eb96ba7644a33dcd1c6b17ad50f4`) relieves `P1` and `P2` with zero blocking/sharpening residuals | Verified | Round-3 pain-audit `7328363124` (`gpt-6`, `finding-classes: none`, `harvest-changed: false`) | Independent cross-family pain-audit after Round-2 `claude-opus-5-5` (`7328276687`) |\n\r\n\n",
+          "id": 7328439860,
+          "html_url": "https://github.com/deftai/directive/issues/5982#issuecomment-7328439860",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-12-01T22:52:13Z",
+          "updated_at": "2026-12-01T22:52:13Z",
+          "author_association": "MEMBER"
+        },
+        {
+          "body": "model: antigravity\n```quarantined\nrole: parent\n```\n\n## In plain English\n\n`deft feedback:file` currently checks for duplicate upstream issues using exact normalized-title equality only and caps its closed-issue scan at 500 issues, causing differently titled duplicates for the same framework gap to slip through on `--dry-run` and leaving older closed issues uninspected.\n\nThe accepted design keeps exact normalized-title matching and `--confirm` / `--on-closed` gates unchanged, adds a bounded default GitHub REST `/search/issues` candidate discovery pass over issue bodies that returns sanitized deterministic advisory candidates (surfaced in the feedback skill's Phase 3 approval prompt with a \"link #N instead\" choice beside \"file new\", never auto-commenting without explicit selection), and adds an opt-in `--expansive` full-content compare mode over paginated repository issues using its own dedicated high-headroom page/row bound with truthful open/closed coverage accounting that fails closed when incomplete.\n\ndesign-critique: synthesis accepted, because agents agreed (empty disagreement set)\n\nCiting successor lean 7328312988 and verified-claims table 7328439860 (pain-audit cleared by comment 7328363124). Non-self-arbitration disclosure: `antigravity` authored Stop 1 (`7328003702`), leans (`7328199533`, `7328312988`), and this synthesis; all findings and pain-audit clearances were produced independently by cross-family critics `gpt-6` (`7328104490`, `7328363124`) and `claude-opus-5-5` (`7328276687`).\n\r\n\n",
+          "id": 7328440237,
+          "html_url": "https://github.com/deftai/directive/issues/5982#issuecomment-7328440237",
+          "user": {
+            "login": "MScottAdams",
+            "id": 59447805,
+            "node_id": "MDQ6VXNlcjU5NDQ3ODA1",
+            "avatar_url": "https://avatars.githubusercontent.com/u/59447805?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/MScottAdams",
+            "html_url": "https://github.com/MScottAdams",
+            "followers_url": "https://api.github.com/users/MScottAdams/followers",
+            "following_url": "https://api.github.com/users/MScottAdams/following{/other_user}",
+            "gists_url": "https://api.github.com/users/MScottAdams/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/MScottAdams/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/MScottAdams/subscriptions",
+            "organizations_url": "https://api.github.com/users/MScottAdams/orgs",
+            "repos_url": "https://api.github.com/users/MScottAdams/repos",
+            "events_url": "https://api.github.com/users/MScottAdams/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/MScottAdams/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "created_at": "2026-12-01T22:52:14Z",
+          "updated_at": "2026-12-01T22:52:14Z",
+          "author_association": "MEMBER"
+        }
+      ],
+      "issueBody": "## Summary\n\nfeedback:file dedupe: a cheap default (normalized title match plus a GitHub keyword search over issue bodies) and an opt-in expansive full content compare\n\n## Context\n\nConsumer on 0.129.1 running `deft feedback:file --dry-run` with upstreamPrompt ON. Source read on v0.129.1 and master 61152d8 (identical lines): packages/core/src/value/feedback-file.ts, packages/core/src/scm/gh-rest.ts.\n\n## Expected behavior\n\nFeature request: two dedupe tiers in feedback:file.\n1. Default (cheap): the existing normalized title match, plus a GitHub keyword search over issue bodies built from the draft's distinctive terms (file paths, error strings, command names). Only the top few candidates are compared against the draft. The cost per filing is flat, with no full-repo model pass. Candidates are listed on --dry-run, and the output states what was searched.\n2. Opt-in (expansive): a full content compare of the draft against all open and closed issues, with no closed-issue window, for filers who want a thorough check before a new issue is created.\nIn both modes, the exact-title block and the existing operator confirmation stay as they are.\n\n## Actual behavior / gap\n\n1. Matching is title equality after normalization: strip [framework-gap] and BLOCKER, lowercase, collapse non-alphanumerics (feedback-file.ts:27-37, :147-152, matchTitleRow :261-264). Bodies, file names and symptoms are never compared.\n2. The open-issue inventory is complete: paginated state=open (findDuplicateIssue :472-500; gh-rest.ts:653-660). So open coverage is complete for titles only.\n3. The closed scan stops after the 500 most recently updated closed issues (FEEDBACK_CLOSED_DEDUP_WINDOW, feedback-file.ts:24-25; walk :361, :441-443). The dry-run prints \"closed-issue search incomplete (stopReason=window-exhausted, inspectedIssueCount=500, window=500)\", and older closed issues are not checked.\n4. Observed: six dry-run drafts all returned duplicate_url=null. A manual content search then found two had open issues covering the same symptom (#4679/#4722 and #4236). Separately, a draft whose title was a near-identical, truncated form of a closed issue's title did not match.\n\n## Session notes\n\nMotivation: the gaps listed above (title-only matching, the 500 closed-issue cap) let content duplicates through as new issues. #5099 (closed) was a prior, partial fix: it added closed-issue search and comments on open matches. This request builds on it. Suggested acceptance: the default mode adds a bounded number of search calls per filing and lists the top candidates with their state; the expansive mode is off unless requested and reports its coverage (open N, closed N, nothing skipped); neither mode files or comments without confirmation. Related: #5099, #1178, #3713 (all closed).\n\nFiled for @MScottAdams\n\n---\n_Filed via `deft feedback:file` from a directive consumer project (Refs #1709 value-feedback gap escalation)._\n\n",
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6065206794,
+        "origin": "deftai/directive#5982",
+        "id": "github.issue.6065206794"
+      },
+      "x-directive/admitted-target-digest": {
+        "schema": "deft.scope.admitted-target-digest.v1",
+        "algorithm": "sha256",
+        "sha256": "536793ee2279a0fb4e0ed2d63da289db950fcd4782cfd5e26a44a7327cc1bf15"
+      },
+      "x-directive/spec-path-source": {
+        "schema": "deft.scope.spec-path-source.v1",
+        "repo": "deftai/directive",
+        "issue": 5982,
+        "leanCommentId": 7328312988,
+        "harvestDigest": "ee0872f0565d7a71510a96b48ab76f683dc6eb96ba7644a33dcd1c6b17ad50f4",
+        "slice": null
+      }
+    },
+    "acceptance": {
+      "commands": [
+        "pnpm exec vitest run packages/core/src/scm/gh-rest.test.ts packages/core/src/value/feedback-file-dedupe.test.ts packages/core/src/value/feedback-file.test.ts"
+      ],
+      "source_rung": "derived",
+      "derived_reason": "one clause per harvested lean item (8), in list order (#6333)",
+      "sentences": [
+        "Preserve exact normalized-title matching (`normalizeForDedup` / `matchTitleRow`) and existing `--confirm` and `--on-closed` write gates; return non-exact matches strictly as advisory candidates (`DuplicateCandidate[]`) and never promote an advisory candidate to an automatic comment target without explicit repository-scoped issue selection and validated issue identity/state.",
+        "Add a bounded default GitHub REST `/search/issues` candidate discovery helper in `packages/core/src/scm/gh-rest.ts` and wire it into `packages/core/src/value/feedback-file.ts`: extract distinctive literal terms (file paths, error strings, command names, title tokens) with fixed priority and query-length/operator budgets, bind fixed `repo:<owner>/<name> is:issue` qualifiers, enforce bounded request/result caps, validate returned repository and issue identity, sanitize candidate titles via `sanitizeOneLine` (and fence any displayed excerpt via `fenceFreeTextSection`), score and rank candidates deterministically with issue-number tie-breaks, report typed search status (`complete`, `incomplete`, `error`, `skipped-offline`) plus the searched query in text and JSON output, block writes on online search HTTP/quota errors while disclosing `incomplete_results: true` as `incomplete` without blocking, and keep `DEFT_NO_NETWORK=1` offline and mutation-free.",
+        "Add an opt-in `--expansive` full-content compare mode (default off) over paginated repository issue lists (not search) with its own dedicated named page/row bound sized above the target repository with headroom (not inheriting `REST_SHARED_ROW_BUDGET` or the 100-page `REST_PAGINATION_MAX_PAGES` loop; PR rows count toward raw cost but not toward `open N, closed N`) and separate enumeration and comparison accounting (`open N, closed N, nothing skipped`), reporting complete only after both lists exhaust and every retained issue is compared, and refusing purportedly exhaustive filing when incomplete, capped, or errored.",
+        "Update `content/skills/deft-directive-feedback/SKILL.md` so that whenever dry-run returns non-empty advisory candidates, the existing Phase 3 approval prompt displays every candidate (number, state, URL, title, match reason) and offers \"link #N instead\" alongside \"file new\" while preserving exact-duplicate stops; add unit tests in `packages/core/src/value/feedback-file.test.ts` covering differently titled same-gap drafts, common-token false positives, deterministic tie-breaks, hostile query/body syntax, incomplete search/expansive fail-closed paths, and a PR-heavy >10,000-raw-row `--expansive` fixture reaching complete.",
+        "Default `deft feedback:file` retains exact normalized-title matching (`--confirm` / `--on-closed` unchanged) and adds bounded default REST `/search/issues` candidate discovery over issue bodies using literal extracted terms, fixed `repo:<owner>/<name> is:issue` qualifiers, sanitized display output, deterministic ranking with issue-number tie-break, and advisory-only candidate output (never auto-commenting on non-exact matches).",
+        "Dry-run text and `--json` outputs list top advisory candidates with issue number, state, URL, title, match reason, searched query, and typed search coverage status (`complete`, `incomplete`, `error`, `skipped-offline`), failing closed before writes on online search HTTP/quota errors (disclosing `incomplete_results: true` as `incomplete`) and keeping `DEFT_NO_NETWORK=1` network-free and mutation-free.",
+        "Opt-in `--expansive` mode paginates all accessible open and closed repository issues under its own dedicated named high-headroom page/row bound (not `REST_SHARED_ROW_BUDGET` or `REST_PAGINATION_MAX_PAGES`), performs deterministic local content comparison against every retained issue, reports exact coverage (`open N, closed N, nothing skipped`) only on verified full exhaustion and comparison, fails closed on cap/error/incomplete comparison, and passes a PR-heavy >10,000-raw-row completion fixture.",
+        "`content/skills/deft-directive-feedback/SKILL.md` surfaces non-empty advisory candidates in Phase 3's approval prompt with \"link #N instead\" beside \"file new\", documents concurrent best-effort limitations, and unit tests cover exact vs advisory handling, differently titled same-gap matches, common-token false positives, tie-breaks, hostile query/body input, and zero mutations without `--confirm`."
+      ],
+      "admitted_source_sentences": [
+        "Preserve exact normalized-title matching (`normalizeForDedup` / `matchTitleRow`) and existing `--confirm` and `--on-closed` write gates; return non-exact matches strictly as advisory candidates (`DuplicateCandidate[]`) and never promote an advisory candidate to an automatic comment target without explicit repository-scoped issue selection and validated issue identity/state.",
+        "Add a bounded default GitHub REST `/search/issues` candidate discovery helper in `packages/core/src/scm/gh-rest.ts` and wire it into `packages/core/src/value/feedback-file.ts`: extract distinctive literal terms (file paths, error strings, command names, title tokens) with fixed priority and query-length/operator budgets, bind fixed `repo:<owner>/<name> is:issue` qualifiers, enforce bounded request/result caps, validate returned repository and issue identity, sanitize candidate titles via `sanitizeOneLine` (and fence any displayed excerpt via `fenceFreeTextSection`), score and rank candidates deterministically with issue-number tie-breaks, report typed search status (`complete`, `incomplete`, `error`, `skipped-offline`) plus the searched query in text and JSON output, block writes on online search HTTP/quota errors while disclosing `incomplete_results: true` as `incomplete` without blocking, and keep `DEFT_NO_NETWORK=1` offline and mutation-free.",
+        "Add an opt-in `--expansive` full-content compare mode (default off) over paginated repository issue lists (not search) with its own dedicated named page/row bound sized above the target repository with headroom (not inheriting `REST_SHARED_ROW_BUDGET` or the 100-page `REST_PAGINATION_MAX_PAGES` loop; PR rows count toward raw cost but not toward `open N, closed N`) and separate enumeration and comparison accounting (`open N, closed N, nothing skipped`), reporting complete only after both lists exhaust and every retained issue is compared, and refusing purportedly exhaustive filing when incomplete, capped, or errored.",
+        "Update `content/skills/deft-directive-feedback/SKILL.md` so that whenever dry-run returns non-empty advisory candidates, the existing Phase 3 approval prompt displays every candidate (number, state, URL, title, match reason) and offers \"link #N instead\" alongside \"file new\" while preserving exact-duplicate stops; add unit tests in `packages/core/src/value/feedback-file.test.ts` covering differently titled same-gap drafts, common-token false positives, deterministic tie-breaks, hostile query/body syntax, incomplete search/expansive fail-closed paths, and a PR-heavy >10,000-raw-row `--expansive` fixture reaching complete.",
+        "Default `deft feedback:file` retains exact normalized-title matching (`--confirm` / `--on-closed` unchanged) and adds bounded default REST `/search/issues` candidate discovery over issue bodies using literal extracted terms, fixed `repo:<owner>/<name> is:issue` qualifiers, sanitized display output, deterministic ranking with issue-number tie-break, and advisory-only candidate output (never auto-commenting on non-exact matches).",
+        "Dry-run text and `--json` outputs list top advisory candidates with issue number, state, URL, title, match reason, searched query, and typed search coverage status (`complete`, `incomplete`, `error`, `skipped-offline`), failing closed before writes on online search HTTP/quota errors (disclosing `incomplete_results: true` as `incomplete`) and keeping `DEFT_NO_NETWORK=1` network-free and mutation-free.",
+        "Opt-in `--expansive` mode paginates all accessible open and closed repository issues under its own dedicated named high-headroom page/row bound (not `REST_SHARED_ROW_BUDGET` or `REST_PAGINATION_MAX_PAGES`), performs deterministic local content comparison against every retained issue, reports exact coverage (`open N, closed N, nothing skipped`) only on verified full exhaustion and comparison, fails closed on cap/error/incomplete comparison, and passes a PR-heavy >10,000-raw-row completion fixture.",
+        "`content/skills/deft-directive-feedback/SKILL.md` surfaces non-empty advisory candidates in Phase 3's approval prompt with \"link #N instead\" beside \"file new\", documents concurrent best-effort limitations, and unit tests cover exact vs advisory handling, differently titled same-gap matches, common-token false positives, tie-breaks, hostile query/body input, and zero mutations without `--confirm`."
+      ],
+      "admitted_source_digest": "55393edcb2d32215fe7a0d037f7bbe1dd59a83b8ce8a75a22d01e2d52714f4c6",
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Preserve exact normalized-title matching (`normalizeForDedup` / `matchTitleRow`) and existing `--confirm` and `--on-closed` write gates; return non-exact matches strictly as advisory candidates (`DuplicateCandidate[]`) and never promote an advisory candidate to an automatic comment target without explicit repository-scoped issue selection and validated issue identity/state.",
+          "artifact_path": "packages/core/src/value/feedback-file.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Add a bounded default GitHub REST `/search/issues` candidate discovery helper in `packages/core/src/scm/gh-rest.ts` and wire it into `packages/core/src/value/feedback-file.ts`: extract distinctive literal terms (file paths, error strings, command names, title tokens) with fixed priority and query-length/operator budgets, bind fixed `repo:<owner>/<name> is:issue` qualifiers, enforce bounded request/result caps, validate returned repository and issue identity, sanitize candidate titles via `sanitizeOneLine` (and fence any displayed excerpt via `fenceFreeTextSection`), score and rank candidates deterministically with issue-number tie-breaks, report typed search status (`complete`, `incomplete`, `error`, `skipped-offline`) plus the searched query in text and JSON output, block writes on online search HTTP/quota errors while disclosing `incomplete_results: true` as `incomplete` without blocking, and keep `DEFT_NO_NETWORK=1` offline and mutation-free.",
+          "artifact_path": "packages/core/src/scm/gh-rest.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "Add an opt-in `--expansive` full-content compare mode (default off) over paginated repository issue lists (not search) with its own dedicated named page/row bound sized above the target repository with headroom (not inheriting `REST_SHARED_ROW_BUDGET` or the 100-page `REST_PAGINATION_MAX_PAGES` loop; PR rows count toward raw cost but not toward `open N, closed N`) and separate enumeration and comparison accounting (`open N, closed N, nothing skipped`), reporting complete only after both lists exhaust and every retained issue is compared, and refusing purportedly exhaustive filing when incomplete, capped, or errored.",
+          "artifact_path": "packages/core/src/value/feedback-file-dedupe.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "Update `content/skills/deft-directive-feedback/SKILL.md` so that whenever dry-run returns non-empty advisory candidates, the existing Phase 3 approval prompt displays every candidate (number, state, URL, title, match reason) and offers \"link #N instead\" alongside \"file new\" while preserving exact-duplicate stops; add unit tests in `packages/core/src/value/feedback-file.test.ts` covering differently titled same-gap drafts, common-token false positives, deterministic tie-breaks, hostile query/body syntax, incomplete search/expansive fail-closed paths, and a PR-heavy >10,000-raw-row `--expansive` fixture reaching complete.",
+          "artifact_path": "content/skills/deft-directive-feedback/SKILL.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "Default `deft feedback:file` retains exact normalized-title matching (`--confirm` / `--on-closed` unchanged) and adds bounded default REST `/search/issues` candidate discovery over issue bodies using literal extracted terms, fixed `repo:<owner>/<name> is:issue` qualifiers, sanitized display output, deterministic ranking with issue-number tie-break, and advisory-only candidate output (never auto-commenting on non-exact matches).",
+          "artifact_path": "packages/core/src/value/feedback-file-dedupe.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 6,
+          "text": "Dry-run text and `--json` outputs list top advisory candidates with issue number, state, URL, title, match reason, searched query, and typed search coverage status (`complete`, `incomplete`, `error`, `skipped-offline`), failing closed before writes on online search HTTP/quota errors (disclosing `incomplete_results: true` as `incomplete`) and keeping `DEFT_NO_NETWORK=1` network-free and mutation-free.",
+          "artifact_path": "packages/core/src/value/feedback-file.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 7,
+          "text": "Opt-in `--expansive` mode paginates all accessible open and closed repository issues under its own dedicated named high-headroom page/row bound (not `REST_SHARED_ROW_BUDGET` or `REST_PAGINATION_MAX_PAGES`), performs deterministic local content comparison against every retained issue, reports exact coverage (`open N, closed N, nothing skipped`) only on verified full exhaustion and comparison, fails closed on cap/error/incomplete comparison, and passes a PR-heavy >10,000-raw-row completion fixture.",
+          "artifact_path": "packages/core/src/value/feedback-file.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 8,
+          "text": "`content/skills/deft-directive-feedback/SKILL.md` surfaces non-empty advisory candidates in Phase 3's approval prompt with \"link #N instead\" beside \"file new\", documents concurrent best-effort limitations, and unit tests cover exact vs advisory handling, differently titled same-gap matches, common-token false positives, tie-breaks, hostile query/body input, and zero mutations without `--confirm`.",
+          "artifact_path": "content/skills/deft-directive-feedback/SKILL.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "id": "github.issue.6065206794"
+  },
+  "approvedRepos": [
+    "deftai/directive"
+  ],
+  "unknownPaths": [
+    "metadata.intended_placement",
+    "metadata.issueBody",
+    "metadata.issueCommentThread",
+    "metadata.literal_acceptance_commands",
+    "metadata.literal_acceptance_rejected",
+    "metadata.x-directive/admitted-target-digest",
+    "metadata.x-directive/plan-id",
+    "metadata.x-directive/spec-path-source"
+  ]
+}

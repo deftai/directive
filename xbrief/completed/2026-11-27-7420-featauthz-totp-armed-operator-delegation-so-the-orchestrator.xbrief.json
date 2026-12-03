@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7420",
-    "updated": "2026-11-27T05:44:17Z"
+    "updated": "2026-12-02T23:54:06Z"
   },
   "plan": {
     "title": "feat(authz): TOTP-armed operator delegation so the orchestrator can run terminal-only steps from a phone-only operator",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "feat(authz): TOTP-armed operator delegation so the orchestrator can run terminal-only steps from a phone-only operator",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7420",
@@ -16,110 +16,255 @@
     "items": [
       {
         "title": "One core arming verb takes the prompt text and the host session id from a thin host adapter. It checks the TOTP code against the secret enrolled at a real terminal, accepts it only when its time step is greater than `lastAcceptedStep` in the protected delegation store, sets `lastAcceptedStep` to that step whenever a valid code is seen (even when the rest of the command is refused), and writes the record in the same locked step. A step at or below `lastAcceptedStep` is a quiet no-op.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "6a01c57c78c3987fbde859e03ed96aa0462d778a",
+          "recorded_at": "2026-12-02T14:20:33Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "The record holds the arm-time host session id, `expiresAt` (default 12h, max 72h) and the allowlist. The session id limits the record's life and labels the audit; it is not isolation between same-user agents, and the TTL is the real cap. `deft delegate off`, TTL, session end, UAT start, the kill switch and a terminal `deft authz:revoke` each end it.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.2",
-        "x-directive/requires": "merge"
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "6a01c57c78c3987fbde859e03ed96aa0462d778a",
+          "recorded_at": "2026-12-02T14:20:33Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "While the record is live, #7279 harness-attended requests complete with a new provenance `delegated-totp` (not `host-user-event`), only for `scope:record-approved-scope` and `authz:grant` with one of the templates `release-cut`, `release-publish`, `release-rollback` or `release-promote-latest`. Every other harness-attended verb and template refuses. Completing a request is one compare-and-set from open to completed.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "6a01c57c78c3987fbde859e03ed96aa0462d778a",
+          "recorded_at": "2026-12-02T14:20:33Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Grants and approved-scope stamps minted this way carry a distinct delegated origin, and exactly one consumer accepts each: the scope-provenance fence check (`packages/core/src/scope-provenance/evaluate.ts`) for a delegated approved-scope stamp, and `evaluateClosedVerb` (`packages/core/src/authz/closed-verb.ts`) for a delegated release grant, only for the release verb its template names. `isHumanOrigin`, `isHumanApprovalStamp`, the general grant check in `authz/evaluate.ts`, the #6138 `protected`-class floor and every other consumer keep refusing a delegated origin. A delegated grant or stamp expires no later than the delegation and stops admitting when the delegation ends.",
-        "status": "proposed",
-        "id": "clause.4"
+        "status": "completed",
+        "id": "clause.4",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "6a01c57c78c3987fbde859e03ed96aa0462d778a",
+          "recorded_at": "2026-12-02T14:20:33Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Hook denies: the only delegable deny in this change is `prospective-scope-cover-deny`, and only for the advisory-capable scope-cover failure (targets resolved, staged paths read). It becomes allow-with-audit and the remaining checks still run. Unresolved targets, unreadable staged paths and index-changing forms still refuse. The inventory adds deny codes only in this per-condition form.",
-        "status": "proposed",
-        "id": "clause.5"
+        "status": "completed",
+        "id": "clause.5",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "6a01c57c78c3987fbde859e03ed96aa0462d778a",
+          "recorded_at": "2026-12-02T14:20:33Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "The install-health stop is removed rather than delegated: while the runtime is missing, the outer hook stub admits one standalone install invocation, the lockfile-matched command its refusal names, run with the stub's resolved project root as its working directory and with no extra arguments or chained commands. Every other tool call stays blocked.",
-        "status": "proposed",
-        "id": "clause.6"
+        "status": "completed",
+        "id": "clause.6",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "6a01c57c78c3987fbde859e03ed96aa0462d778a",
+          "recorded_at": "2026-12-02T14:20:33Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Never delegable: the body's list, plus `finish-loop`, `gate-override` and `spec-drift-override` grants, grants with raw ops and no template, `authz:uat-*` and `authz:revoke`. The human merge gate is unchanged.",
-        "status": "proposed",
-        "id": "clause.7"
+        "status": "completed",
+        "id": "clause.7",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "6a01c57c78c3987fbde859e03ed96aa0462d778a",
+          "recorded_at": "2026-12-02T14:20:33Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Each delegated mint or allow is audited with its provenance and posts one chat line. The docs state the strength as parity of forging effort with the terminal gate and a wider blast radius, name the passkey (#6945 / #7046) as the upgrade that makes the code unproducible by an agent, and say that under standing delegation the #7279 digest is not human review.",
-        "status": "proposed",
-        "id": "clause.8"
+        "status": "completed",
+        "id": "clause.8",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "6a01c57c78c3987fbde859e03ed96aa0462d778a",
+          "recorded_at": "2026-12-02T14:20:33Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "A valid code arms; a wrong or missing code, or a step at or below `lastAcceptedStep`, writes nothing; a valid code inside a refused command still advances `lastAcceptedStep`; a repeat of the same input is a quiet no-op.",
-        "status": "proposed",
-        "id": "clause.9"
+        "status": "completed",
+        "id": "clause.9",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "6a01c57c78c3987fbde859e03ed96aa0462d778a",
+          "recorded_at": "2026-12-02T14:20:33Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Two concurrent arms with the same code create one record, and two concurrent completions of one request complete it once.",
-        "status": "proposed",
-        "id": "clause.10"
+        "status": "completed",
+        "id": "clause.10",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "6a01c57c78c3987fbde859e03ed96aa0462d778a",
+          "recorded_at": "2026-12-02T14:20:33Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "The record carries the arm-time session id and an expiry no later than 72h; a fixture shows that `delegate off`, TTL expiry, session end, UAT start, the kill switch and a terminal `authz:revoke` each end it.",
-        "status": "proposed",
+        "status": "completed",
         "id": "clause.11",
-        "x-directive/requires": "merge"
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "6a01c57c78c3987fbde859e03ed96aa0462d778a",
+          "recorded_at": "2026-12-02T14:20:33Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "End to end for approved-scope: with a live record an agent shell mints a stamp, the scope-provenance fence check admits the stamped path, and after disarm the same stamp no longer admits; without a record the mint refuses as today.",
-        "status": "proposed",
-        "id": "clause.12"
+        "status": "completed",
+        "id": "clause.12",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "6a01c57c78c3987fbde859e03ed96aa0462d778a",
+          "recorded_at": "2026-12-02T14:20:33Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "End to end for each of the four release templates: with a live record an agent shell mints the grant, `evaluateClosedVerb` admits the matching release verb and refuses every other verb, and after disarm the same grant no longer admits.",
-        "status": "proposed",
-        "id": "clause.13"
+        "status": "completed",
+        "id": "clause.13",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "6a01c57c78c3987fbde859e03ed96aa0462d778a",
+          "recorded_at": "2026-12-02T14:20:33Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "A delegated grant or stamp is refused by `isHumanOrigin`, `isHumanApprovalStamp`, the general grant check, the #6138 `protected`-class floor and the other approved-scope readers.",
-        "status": "proposed",
-        "id": "clause.14"
+        "status": "completed",
+        "id": "clause.14",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "6a01c57c78c3987fbde859e03ed96aa0462d778a",
+          "recorded_at": "2026-12-02T14:20:33Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "`prospective-scope-cover-deny` allows with audit only for the advisory-capable scope-cover failure and the remaining checks still run; unresolved targets, unreadable staged paths and index-changing forms still refuse.",
-        "status": "proposed",
-        "id": "clause.15"
+        "status": "completed",
+        "id": "clause.15",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "6a01c57c78c3987fbde859e03ed96aa0462d778a",
+          "recorded_at": "2026-12-02T14:20:33Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "With the runtime missing, the hook stub admits its named install command run in the stub's project root, and refuses the same command in another working directory, with extra arguments, or chained with another command; every other tool call stays blocked.",
-        "status": "proposed",
-        "id": "clause.16"
+        "status": "completed",
+        "id": "clause.16",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "6a01c57c78c3987fbde859e03ed96aa0462d778a",
+          "recorded_at": "2026-12-02T14:20:33Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "With a live record, `finish-loop`, `gate-override`, `spec-drift-override`, raw-ops grants, `authz:uat-*`, `authz:revoke` and the body's never-delegable list still refuse.",
-        "status": "proposed",
-        "id": "clause.17"
+        "status": "completed",
+        "id": "clause.17",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "6a01c57c78c3987fbde859e03ed96aa0462d778a",
+          "recorded_at": "2026-12-02T14:20:33Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Each delegated action is told apart from a terminal action by its provenance in the record and the audit, and posts one chat line.",
-        "status": "proposed",
-        "id": "clause.18"
+        "status": "completed",
+        "id": "clause.18",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "6a01c57c78c3987fbde859e03ed96aa0462d778a",
+          "recorded_at": "2026-12-02T14:20:33Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "The docs state parity of forging effort, the wider blast radius, the passkey upgrade, and that the #7279 digest is not human review under standing delegation.",
-        "status": "proposed",
-        "id": "clause.19"
+        "status": "completed",
+        "id": "clause.19",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "6a01c57c78c3987fbde859e03ed96aa0462d778a",
+          "recorded_at": "2026-12-02T14:20:33Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Arming logic lives in one core verb; the Claude adapter passes only prompt text and session id; the Antigravity adapter follows #7332 and the two probes in amendment comment 7206768951.",
-        "status": "proposed",
-        "id": "clause.20"
+        "status": "completed",
+        "id": "clause.20",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "6a01c57c78c3987fbde859e03ed96aa0462d778a",
+          "recorded_at": "2026-12-02T14:20:33Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "The inventory table is in the PR, with an outcome (delegable in the B5 form, remove, or human-only with a reason) for each stop.",
-        "status": "proposed",
-        "id": "clause.21"
+        "status": "completed",
+        "id": "clause.21",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "6a01c57c78c3987fbde859e03ed96aa0462d778a",
+          "recorded_at": "2026-12-02T14:20:33Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -951,10 +1096,47 @@
         "leanCommentId": 7207477943,
         "harvestDigest": "83530615cc34d97a173574bfcb91d4a141c429b6e586277901e0fbe3bedc97b5",
         "slice": null
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "40f5ff495643b80f6a751bd7f8e8781b3a43e2b5",
+        "prNumber": 7486,
+        "prBase": "master",
+        "mergeCommit": "6a01c57c78c3987fbde859e03ed96aa0462d778a",
+        "deliveryBranch": "master",
+        "deliveryCommit": "c85f8f0e95b236e2272028cb1919e3f7967e4534",
+        "verifiedAt": "2026-12-02T23:54:06Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7452,
+          7467,
+          7472,
+          7475,
+          7477,
+          7482,
+          7768,
+          7774,
+          7776
+        ]
+      },
+      "completedAt": "2026-12-02T23:54:06Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-02T23:54:06Z"
       }
     },
     "id": "github.issue.6637624220",
-    "updated": "2026-11-27T05:44:17Z",
+    "updated": "2026-12-02T23:54:06Z",
     "x-directive/intentConstraint": {
       "constraints": [
         {

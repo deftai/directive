@@ -776,6 +776,9 @@ function loadOnePrMintFence(
  * mismatched spellings walk from the volume/UNC root without following links,
  * and any link hit, dangling link, ambiguous case, or non-`ENOENT` error fails
  * closed via `unreadableDetail` (hook-time policy check only; not an OS sandbox).
+ * Accepts an injectable `{ platform, lstat, readdir, realpath }` seam so callers
+ * and tests can exercise both `win32` and explicit `platform: "linux"` POSIX
+ * byte-identity paths deterministically on any host OS.
  */
 export function loadStoryWriteFenceFromMergeBase(
   projectRoot: string,
