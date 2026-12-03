@@ -886,3 +886,16 @@ describe("newestInRangeCommitWithPath (#6480)", () => {
     expect(newestInRangeCommitWithPath("/r", "base", "a.json", missing.runGit)).toBeNull();
   });
 });
+
+describe("loadStoryWriteFenceFromMergeBase injectable platform seam (#7755)", () => {
+  it("preserves POSIX byte-identity membership under explicit platform: 'linux' seam", () => {
+    const linuxFence = loadStoryWriteFenceFromMergeBase(
+      "/workspace/deft-repo",
+      "/workspace/other/brief.xbrief.json",
+      {
+        platform: "linux",
+      },
+    );
+    expect(linuxFence).toEqual({ fileScope: [], denyPaths: [] });
+  });
+});
