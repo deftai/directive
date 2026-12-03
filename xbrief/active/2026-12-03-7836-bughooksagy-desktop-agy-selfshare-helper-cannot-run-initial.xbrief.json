@@ -1,0 +1,157 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7836",
+    "updated": "2026-12-03T16:54:48Z"
+  },
+  "plan": {
+    "title": "bug(hooks,agy): desktop agy self+share helper cannot run initial session:start claim due to applying-host conflict with parent lease",
+    "status": "running",
+    "narratives": {
+      "Description": "bug(hooks,agy): desktop agy self+share helper cannot run initial session:start claim due to applying-host conflict with parent lease",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7836",
+      "Overview": "## Summary  When a parent desktop-Antigravity (`agy`) session spawns a write-capable `self` + `share` helper worktree on `0.132.7` (with an admitted unclaimed story via `deft agy:admit-story`), the helper is now correctly recognized as an `agy` helper (`#7793`) and all hook-tampering / unauthorized writes are denied fail-closed — **but** the helper cannot complete its initial `deft session:start` story-claim step:  1. `deft session:start --session-id=... --defer ...` is denied by `helper fence: the helper has no claimed story` (extra flags fall outside the pre-claim `session:start` setup allowlist). 2. Bare `deft session:start` passes the helper setup allowlist, then fails with an `applying-host` conflict against the **parent** session's lease:    `hook --host agy: Applying-host record conflicts with this host session. Live occupant host:agy:v1:<parent> still holds this worktree.`  ## Observed Environment  - Directive `0.132.7` (outer shim `acd7ce22`) - Desktop Antigravity `self` + `share` helper worktree: `<home>\\.gemini\\antigravity\\worktrees\\<parentConvId>\\subagent-Agy-Helper-Hook-Proof-self-25a7830e` - Parent checkout: `C:\\Repos\\deft\\directive` holding parent's own lease + unclaimed admitted story `github.issue.6451421243`  ## Root cause  In `.agents/deft-hook.mjs`, `agyOwnInWorktrees` resolves `runRoot = agyHelper.parentRoot` so the helper can execute the parent's installed `@deftai/directive-runtime` without requiring `node_modules` in the helper worktree. During pre-claim `deft session:start`, the hook's `applying-host` check evaluates against `parentRoot` (where the parent holds the active lease) instead of scoping the helper's applying-host / occupancy check to the helper worktree root, blocking the helper from claiming its admitted story.  ## Expected behavior  1. A desktop-`agy` `self` + `share` helper's initial `deft session:start` (with or without standard flags like `--session-id` / `--defer`) should check applying-host / occupancy against the **helper worktree root** (not the parent checkout's lease), claim the parent's admitted story, and establish its own helper lease. 2. Post-claim, all #7608 / #7793 helper security fences (denying edits/deletes of parent hooks, helper's own hooks, and out-of-scope files) remain fail-closed.  Refs #7580 #7609 #7793 \n\n## Acceptance Criteria\n\n- `packages/core/src/hooks/dispatcher.ts` scopes `evaluateApplyingHostLifecycleAdmission` and lifecycle occupancy root to `helperShape.payloadRoot` for recognized `agy` helpers so initial `deft session:start` claims the admitted story against the helper worktree instead of colliding with the parent checkout lease.\n- `packages/core/src/hooks/classify/agy-helper-fences.ts` admits `--defer` in `isAgyHelperSetupCommand` while keeping all post-claim and pre-claim helper hook-tampering and out-of-scope write fences fail-closed, covered by unit tests.",
+      "Labels": "bug",
+      "UserStory": "As a desktop Antigravity (agy) parent dispatching a write-capable self+share helper, I want the helper's initial deft session:start to claim its admitted story against the helper worktree instead of colliding with the parent checkout's applying-host/occupancy lease.",
+      "ImplementationPlan": "In packages/core/src/hooks/dispatcher.ts, when host === 'agy' and readAgyHelperShape(input.payload) is a recognised helper, scope lifecycle applying-host/occupancy evaluation (evaluateApplyingHostLifecycleAdmission and liveOccupant) to helperShape.payloadRoot rather than parentRoot. In packages/core/src/hooks/classify/agy-helper-fences.ts, admit --defer <key>=<reason> / --defer=<key>=<reason> in isAgyHelperSetupCommand while preserving all pre-claim and post-claim hook-tampering and out-of-scope write fences. Add unit tests in agy-helper-fences.test.ts and dispatcher-agy-helper-fences.test.ts.",
+      "Acceptance": "A recognised desktop-agy self+share helper can execute initial deft session:start (with or without --session-id / --defer) to claim its admitted story while all parent and own hook-tampering attempts remain denied fail-closed.",
+      "OVPR": "Audited against docs/installer-refactor-ovpr/LLM-CONTEXT.md and deft decision:list. Touches dispatcher/hook-decision layer only (AC9.1 and AC9.12 outer shim .agents/deft-hook.mjs untouched; outerSha8 remains acd7ce22). Zero hand pin bumps, zero fail-open, zero doctor writes. No OVPR decision reversed."
+    },
+    "items": [
+      {
+        "title": "`packages/core/src/hooks/dispatcher.ts` scopes `evaluateApplyingHostLifecycleAdmission` and lifecycle occupancy root to `helperShape.payloadRoot` for recognized `agy` helpers so initial `deft session:start` claims the admitted story against the helper worktree instead of colliding with the parent checkout lease.",
+        "status": "proposed",
+        "id": "clause.1"
+      },
+      {
+        "title": "`packages/core/src/hooks/classify/agy-helper-fences.ts` admits `--defer` in `isAgyHelperSetupCommand` while keeping all post-claim and pre-claim helper hook-tampering and out-of-scope write fences fail-closed, covered by unit tests.",
+        "status": "proposed",
+        "id": "clause.2"
+      }
+    ],
+    "tags": [
+      "bug"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7836",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7836: bug(hooks,agy): desktop agy self+share helper cannot run initial session:start claim due to applying-host conflict with parent lease"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/7580",
+        "type": "x-xbrief/refs",
+        "title": "Issue #7580"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "deft agy:admit-story",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L3"
+        },
+        {
+          "command": "deft session:start",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L3"
+        },
+        {
+          "command": "deft session:start --session-id=... --defer ...",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L3"
+        },
+        {
+          "command": "helper fence: the helper has no claimed story",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L3"
+        },
+        {
+          "command": "hook --host agy: Applying-host record conflicts with this host session. Live occupant host:agy:v1:<parent> still holds this worktree",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L3"
+        },
+        {
+          "command": "runRoot = agyHelper.parentRoot",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L3"
+        }
+      ],
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": false,
+        "conflict_group": "hooks-dispatcher",
+        "size": "S",
+        "model_tier": "standard",
+        "file_scope": [
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/hooks/classify/agy-helper-fences.ts",
+          "packages/core/src/hooks/classify/agy-helper-fences.test.ts",
+          "packages/core/src/hooks/dispatcher-agy-helper-fences.test.ts",
+          "changelog.d/7836-agy-helper-session-start-claim.md"
+        ],
+        "verify_commands": [
+          "pnpm exec vitest run packages/core/src/hooks/classify/agy-helper-fences.test.ts packages/core/src/hooks/dispatcher-agy-helper-fences.test.ts"
+        ],
+        "expected_outputs": [
+          "Desktop agy self+share helper session:start scopes applying-host/occupancy to helperShape.payloadRoot and admits --defer with unit tests"
+        ]
+      },
+      "kind": "story",
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/hooks/classify/agy-helper-fences.ts",
+          "packages/core/src/hooks/classify/agy-helper-fences.test.ts",
+          "packages/core/src/hooks/dispatcher-agy-helper-fences.test.ts",
+          "changelog.d/7836-agy-helper-session-start-claim.md"
+        ],
+        "module_boundary": "packages/core/src/hooks"
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6770932851,
+        "origin": "deftai/directive#7836",
+        "id": "github.issue.6770932851"
+      }
+    },
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (2), in order (#6333)",
+      "sentences": [
+        "`packages/core/src/hooks/dispatcher.ts` scopes `evaluateApplyingHostLifecycleAdmission` and lifecycle occupancy root to `helperShape.payloadRoot` for recognized `agy` helpers so initial `deft session:start` claims the admitted story against the helper worktree instead of colliding with the parent checkout lease.",
+        "`packages/core/src/hooks/classify/agy-helper-fences.ts` admits `--defer` in `isAgyHelperSetupCommand` while keeping all post-claim and pre-claim helper hook-tampering and out-of-scope write fences fail-closed, covered by unit tests."
+      ],
+      "admitted_source_sentences": [
+        "`packages/core/src/hooks/dispatcher.ts` scopes `evaluateApplyingHostLifecycleAdmission` and lifecycle occupancy root to `helperShape.payloadRoot` for recognized `agy` helpers so initial `deft session:start` claims the admitted story against the helper worktree instead of colliding with the parent checkout lease.",
+        "`packages/core/src/hooks/classify/agy-helper-fences.ts` admits `--defer` in `isAgyHelperSetupCommand` while keeping all post-claim and pre-claim helper hook-tampering and out-of-scope write fences fail-closed, covered by unit tests."
+      ],
+      "admitted_source_digest": "d6e8986f2abbce1d840b6292318c6098889090853bd39686237a1b3b9ec309ef",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "`packages/core/src/hooks/dispatcher.ts` scopes `evaluateApplyingHostLifecycleAdmission` and lifecycle occupancy root to `helperShape.payloadRoot` for recognized `agy` helpers so initial `deft session:start` claims the admitted story against the helper worktree instead of colliding with the parent checkout lease.",
+          "artifact_path": "packages/core/src/hooks/dispatcher.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "`packages/core/src/hooks/classify/agy-helper-fences.ts` admits `--defer` in `isAgyHelperSetupCommand` while keeping all post-claim and pre-claim helper hook-tampering and out-of-scope write fences fail-closed, covered by unit tests.",
+          "artifact_path": "packages/core/src/hooks/classify/agy-helper-fences.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "id": "github.issue.6770932851",
+    "updated": "2026-12-03T16:54:48Z"
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7832",
+    "updated": "2026-12-03T16:54:25Z"
+  },
+  "plan": {
+    "title": "bug(forward-coverage): exempt Directive-managed .pi/extensions/deft-directive.js hook deposit from new-file correspondence",
+    "status": "running",
+    "narratives": {
+      "Description": "bug(forward-coverage): exempt Directive-managed .pi/extensions/deft-directive.js hook deposit from new-file correspondence",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7832",
+      "Overview": "## Summary\n\nWhen a consumer repository runs `directive install` or `directive upgrade` to `0.132.7+`, Directive deposits the managed Pi extension wrapper at `.pi/extensions/deft-directive.js` (per `#7771` / `#7772`).\n\nBecause `verify:forward-coverage` (`packages/core/src/forward-coverage/correspondence.ts`) treats all newly added `.js` files as in-scope source files (whereas other managed host hook deposits use `.mjs`), committing the upgrade deposit in a consumer repository flags `.pi/extensions/deft-directive.js` as a new source file missing a corresponding test.\n\n## Expected behavior\n\nDirective-managed hook deposit paths (specifically `.pi/extensions/deft-directive.js` and the canonical `MANAGED_HOOK_DEPOSIT_REL_PATHS` / `installerManagedMatchers()` surface) should be exempted from `verify:forward-coverage` new-file correspondence checks so consumers upgrading to `0.132.7+` do not hit false-positive forward-coverage failures on Directive's own hook deposit.\n\n## Acceptance criteria\n\n- `packages/core/src/forward-coverage/evaluate.ts` (or `correspondence.ts`) exempts Directive-managed hook deposit paths (including `.pi/extensions/deft-directive.js`) using the canonical managed hook deposit list rather than a duplicate hardcoded path list.\n- Unit tests verify that staging a newly added `.pi/extensions/deft-directive.js` passes `verify:forward-coverage` cleanly while ordinary new `.js` files under `.pi/` or project source directories remain fail-closed.\n\nRefs #7772 #7753",
+      "Labels": "bug, area:installer",
+      "UserStory": "As a consumer upgrading to Directive 0.132.7+, I want Directive-managed hook deposits like .pi/extensions/deft-directive.js exempted from verify:forward-coverage so upgrading does not fail pre-commit on Directive's own hook file.",
+      "ImplementationPlan": "In packages/core/src/forward-coverage/evaluate.ts, exempt Directive-managed hook deposit paths using the canonical MANAGED_HOOK_DEPOSIT_REL_PATHS list (including .pi/extensions/deft-directive.js) from new-file correspondence while keeping all other .js source files fail-closed; add regression tests in packages/core/src/forward-coverage/evaluate.test.ts.",
+      "Acceptance": "Staging a newly deposited .pi/extensions/deft-directive.js passes verify:forward-coverage cleanly while ordinary new .js files under .pi/ or project source directories remain fail-closed.",
+      "OVPR": "Audited against docs/installer-refactor-ovpr/LLM-CONTEXT.md and deft decision:list. Touches AC9.1 and Scott-approved ovpr-d-002 (Pi thin .pi/extensions/deft-directive.js spawner deposit). Reuses canonical MANAGED_HOOK_DEPOSIT_REL_PATHS; zero hand pin bumps, zero fail-open on user source files, zero doctor writes. No OVPR decision reversed."
+    },
+    "items": [
+      {
+        "title": "`packages/core/src/forward-coverage/evaluate.ts` (or `correspondence.ts`) exempts Directive-managed hook deposit paths (including `.pi/extensions/deft-directive.js`) using the canonical managed hook deposit list rather than a duplicate hardcoded path list.",
+        "status": "proposed",
+        "id": "clause.1"
+      },
+      {
+        "title": "Unit tests verify that staging a newly added `.pi/extensions/deft-directive.js` passes `verify:forward-coverage` cleanly while ordinary new `.js` files under `.pi/` or project source directories remain fail-closed.",
+        "status": "proposed",
+        "id": "clause.2"
+      }
+    ],
+    "tags": [
+      "bug",
+      "area:installer"
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7832",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7832: bug(forward-coverage): exempt Directive-managed .pi/extensions/deft-directive.js hook deposit from new-file correspondence"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/7772",
+        "type": "x-xbrief/refs",
+        "title": "Issue #7772"
+      }
+    ],
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (2), in order (#6333)",
+      "sentences": [
+        "`packages/core/src/forward-coverage/evaluate.ts` (or `correspondence.ts`) exempts Directive-managed hook deposit paths (including `.pi/extensions/deft-directive.js`) using the canonical managed hook deposit list rather than a duplicate hardcoded path list.",
+        "Unit tests verify that staging a newly added `.pi/extensions/deft-directive.js` passes `verify:forward-coverage` cleanly while ordinary new `.js` files under `.pi/` or project source directories remain fail-closed."
+      ],
+      "admitted_source_sentences": [
+        "`packages/core/src/forward-coverage/evaluate.ts` (or `correspondence.ts`) exempts Directive-managed hook deposit paths (including `.pi/extensions/deft-directive.js`) using the canonical managed hook deposit list rather than a duplicate hardcoded path list.",
+        "Unit tests verify that staging a newly added `.pi/extensions/deft-directive.js` passes `verify:forward-coverage` cleanly while ordinary new `.js` files under `.pi/` or project source directories remain fail-closed."
+      ],
+      "admitted_source_digest": "2dbd1bf995d3343882786ed10437f9b54dae2be3d9738cb28a172dfb64f226c4",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "`packages/core/src/forward-coverage/evaluate.ts` (or `correspondence.ts`) exempts Directive-managed hook deposit paths (including `.pi/extensions/deft-directive.js`) using the canonical managed hook deposit list rather than a duplicate hardcoded path list.",
+          "artifact_path": "packages/core/src/forward-coverage/evaluate.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Unit tests verify that staging a newly added `.pi/extensions/deft-directive.js` passes `verify:forward-coverage` cleanly while ordinary new `.js` files under `.pi/` or project source directories remain fail-closed.",
+          "artifact_path": "packages/core/src/forward-coverage/evaluate.test.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found"
+    },
+    "metadata": {
+      "kind": "story",
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "forward-coverage-7832",
+        "size": "S",
+        "model_tier": "standard",
+        "file_scope": [
+          "packages/core/src/forward-coverage/evaluate.ts",
+          "packages/core/src/forward-coverage/evaluate.test.ts",
+          "changelog.d/7832-forward-coverage-exempt-managed-hooks.md"
+        ],
+        "verify_commands": [
+          "pnpm exec vitest run packages/core/src/forward-coverage/evaluate.test.ts"
+        ],
+        "expected_outputs": [
+          "Managed hook deposits exempted from verify:forward-coverage via MANAGED_HOOK_DEPOSIT_REL_PATHS with unit tests"
+        ]
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [
+          "packages/core/src/forward-coverage/evaluate.ts",
+          "packages/core/src/forward-coverage/evaluate.test.ts",
+          "changelog.d/7832-forward-coverage-exempt-managed-hooks.md"
+        ],
+        "module_boundary": "packages/core/src/forward-coverage"
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6769953072,
+        "origin": "deftai/directive#7832",
+        "id": "github.issue.6769953072"
+      }
+    },
+    "id": "github.issue.6769953072",
+    "updated": "2026-12-03T16:54:25Z"
+  }
+}
