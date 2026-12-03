@@ -16,6 +16,16 @@ import {
   splitRepo,
 } from "../scm/gh-rest.js";
 import { resolveProjectRoot } from "../scope/project-context.js";
+import {
+  type AdvisorySearchResult,
+  type AdvisorySearchStatus,
+  type DedupeMode,
+  type DuplicateCandidate,
+  type ExpansiveCoverageAccounting,
+  formatAdvisorySearchSection,
+  runDefaultAdvisorySearch,
+  runExpansiveFeedbackDedup,
+} from "./feedback-file-dedupe.js";
 
 export const DEFAULT_UPSTREAM_REPO = "deftai/directive";
 export const FRAMEWORK_GAP_TITLE_PREFIX = "[framework-gap]";
@@ -77,6 +87,12 @@ export interface FeedbackFileOptions extends FeedbackGapInput {
   readonly closedWindow?: number;
   /** Test/builder override for closed-walk raw-row budget (default REST_SHARED_ROW_BUDGET). */
   readonly closedRowBudget?: number;
+  /** Opt-in expansive full-content compare over paginated repository issues (#5982). */
+  readonly expansive?: boolean;
+  /** Test/builder override for expansive max pages (default FEEDBACK_EXPANSIVE_MAX_PAGES). */
+  readonly expansiveMaxPages?: number;
+  /** Test/builder override for expansive raw-row budget (default FEEDBACK_EXPANSIVE_RAW_ROW_BUDGET). */
+  readonly expansiveRowBudget?: number;
   readonly seams?: GhRestSeams;
 }
 
@@ -89,6 +105,11 @@ export interface FeedbackFileResult {
   readonly issueUrl?: string | null;
   readonly commentUrl?: string | null;
   readonly duplicateUrl?: string | null;
+  readonly dedupeMode?: DedupeMode;
+  readonly searchStatus?: AdvisorySearchStatus;
+  readonly searchQuery?: string | null;
+  readonly advisoryCandidates?: readonly DuplicateCandidate[];
+  readonly expansiveCoverage?: ExpansiveCoverageAccounting;
   readonly message: string;
 }
 
@@ -647,12 +668,218 @@ export function runFeedbackFile(options: FeedbackFileOptions): FeedbackFileResul
 
   const offline = isOffline();
   const dryRun = options.dryRun ?? false;
+  const expansive = options.expansive === true;
+  const dedupeMode: DedupeMode = expansive ? "expansive" : "default";
   const seams = options.seams ?? {};
   let dedupSkippedNote = "";
   let incompleteNote = "";
+  let advisoryNote = "";
   let createBody = issueBody;
+  let advisorySearch: AdvisorySearchResult = {
+    mode: dedupeMode,
+    status: offline ? "skipped-offline" : "complete",
+    query: null,
+    candidates: [],
+  };
 
-  if (!offline) {
+  const searchFields = (): Pick<
+    FeedbackFileResult,
+    "dedupeMode" | "searchStatus" | "searchQuery" | "advisoryCandidates" | "expansiveCoverage"
+  > => ({
+    dedupeMode: advisorySearch.mode,
+    searchStatus: advisorySearch.status,
+    searchQuery: advisorySearch.query,
+    advisoryCandidates: advisorySearch.candidates,
+    ...(advisorySearch.coverage !== undefined
+      ? { expansiveCoverage: advisorySearch.coverage }
+      : {}),
+  });
+
+  const handleExactOpenMatch = (openMatch: DuplicateMatch): FeedbackFileResult => {
+    if (!options.confirm) {
+      return {
+        outcome: "draft",
+        exitCode: 1,
+        title,
+        body: commentBody,
+        repo,
+        duplicateUrl: openMatch.url,
+        issueUrl: openMatch.url,
+        ...searchFields(),
+        message: `${advisoryNote}${buildOpenMatchPreview(openMatch, commentBody)}`,
+      };
+    }
+    if (!mutationsAllowed(options, offline, dryRun)) {
+      return {
+        outcome: "draft",
+        exitCode: 0,
+        title,
+        body: commentBody,
+        repo,
+        duplicateUrl: openMatch.url,
+        issueUrl: openMatch.url,
+        ...searchFields(),
+        message:
+          `${advisoryNote}[deft feedback] Dry run: would comment on open duplicate ${openMatch.url}.\n` +
+          `${buildOpenMatchPreview(openMatch, commentBody)}`,
+      };
+    }
+    try {
+      const created = restPostComment(repo, openMatch.number, commentBody, seams);
+      const commentUrl = extractCommentUrl(repo, openMatch.number, created);
+      return {
+        outcome: "commented-open-duplicate",
+        exitCode: 0,
+        title,
+        body: commentBody,
+        repo,
+        issueUrl: openMatch.url,
+        duplicateUrl: openMatch.url,
+        commentUrl,
+        ...searchFields(),
+        message:
+          commentUrl !== null
+            ? `[deft feedback] Commented on open duplicate ${openMatch.url}\nComment: ${commentUrl}\n`
+            : `[deft feedback] Commented on open duplicate ${openMatch.url}\n`,
+      };
+    } catch (err: unknown) {
+      return {
+        outcome: "error-network",
+        exitCode: 2,
+        title,
+        body: commentBody,
+        repo,
+        duplicateUrl: openMatch.url,
+        ...searchFields(),
+        message: networkErrorMessage("Open-duplicate comment failed", err),
+      };
+    }
+  };
+
+  const handleExactClosedMatch = (closedMatch: DuplicateMatch): FeedbackFileResult | null => {
+    if (options.onClosed === undefined) {
+      return {
+        outcome: "blocked-closed-duplicate",
+        exitCode: 1,
+        title,
+        body: issueBody,
+        repo,
+        duplicateUrl: closedMatch.url,
+        issueUrl: closedMatch.url,
+        ...searchFields(),
+        message: `${advisoryNote}${buildClosedMatchBlock(closedMatch)}`,
+      };
+    }
+
+    if (options.onClosed === "comment") {
+      if (!options.confirm) {
+        return {
+          outcome: "draft",
+          exitCode: 1,
+          title,
+          body: commentBody,
+          repo,
+          duplicateUrl: closedMatch.url,
+          issueUrl: closedMatch.url,
+          ...searchFields(),
+          message:
+            advisoryNote +
+            buildClosedMatchBlock(closedMatch) +
+            "\nProposed evidence comment (not posted):\n\n" +
+            `${commentBody}\n` +
+            "Re-run with --confirm --on-closed=comment to append evidence (no reopen).\n",
+        };
+      }
+      if (!mutationsAllowed(options, offline, dryRun)) {
+        return {
+          outcome: "draft",
+          exitCode: 0,
+          title,
+          body: commentBody,
+          repo,
+          duplicateUrl: closedMatch.url,
+          issueUrl: closedMatch.url,
+          ...searchFields(),
+          message:
+            `${advisoryNote}[deft feedback] Dry run: would comment on closed duplicate ${closedMatch.url} (no reopen).\n` +
+            `${commentBody}\n`,
+        };
+      }
+      try {
+        const created = restPostComment(repo, closedMatch.number, commentBody, seams);
+        const commentUrl = extractCommentUrl(repo, closedMatch.number, created);
+        return {
+          outcome: "commented-open-duplicate",
+          exitCode: 0,
+          title,
+          body: commentBody,
+          repo,
+          issueUrl: closedMatch.url,
+          duplicateUrl: closedMatch.url,
+          commentUrl,
+          ...searchFields(),
+          message:
+            commentUrl !== null
+              ? `[deft feedback] Commented on closed duplicate ${closedMatch.url} (no reopen)\nComment: ${commentUrl}\n`
+              : `[deft feedback] Commented on closed duplicate ${closedMatch.url} (no reopen)\n`,
+        };
+      } catch (err: unknown) {
+        return {
+          outcome: "error-network",
+          exitCode: 2,
+          title,
+          body: commentBody,
+          repo,
+          duplicateUrl: closedMatch.url,
+          ...searchFields(),
+          message: networkErrorMessage("Closed-duplicate comment failed", err),
+        };
+      }
+    }
+
+    createBody = buildFrameworkGapBody(options, {
+      mode: "issue",
+      relatedClosedNumber: closedMatch.number,
+    });
+    return null;
+  };
+
+  if (!offline && expansive) {
+    const expansiveRes = runExpansiveFeedbackDedup(
+      repo,
+      title,
+      options,
+      {
+        maxPages: options.expansiveMaxPages,
+        rawRowBudget: options.expansiveRowBudget,
+      },
+      seams,
+    );
+    advisorySearch = expansiveRes.search;
+    if (advisorySearch.status !== "complete" || !advisorySearch.coverage?.complete) {
+      return {
+        outcome: "error-network",
+        exitCode: 2,
+        title,
+        body: issueBody,
+        repo,
+        ...searchFields(),
+        message: networkErrorMessage(
+          "Expansive full-content dedupe incomplete (fail closed)",
+          advisorySearch.errorMessage ?? advisorySearch.coverage?.summary ?? "incomplete scan",
+        ),
+      };
+    }
+    advisoryNote = formatAdvisorySearchSection(advisorySearch);
+    if (expansiveRes.exactOpenMatch !== null) {
+      return handleExactOpenMatch(expansiveRes.exactOpenMatch);
+    }
+    if (expansiveRes.exactClosedMatch !== null) {
+      const closedResult = handleExactClosedMatch(expansiveRes.exactClosedMatch);
+      if (closedResult !== null) return closedResult;
+    }
+  } else if (!offline) {
+    const excludeNumbers = new Set<number>();
     try {
       const openSearch = findDuplicateIssue(repo, title, seams);
       if (!openSearch.ok) {
@@ -662,6 +889,7 @@ export function runFeedbackFile(options: FeedbackFileOptions): FeedbackFileResul
           title,
           body: issueBody,
           repo,
+          ...searchFields(),
           message: networkErrorMessage(
             "Open-issue inventory / duplicate search failed",
             openSearch.error,
@@ -670,60 +898,7 @@ export function runFeedbackFile(options: FeedbackFileOptions): FeedbackFileResul
       }
       const openMatch = openSearch.match;
       if (openMatch !== null) {
-        if (!options.confirm) {
-          return {
-            outcome: "draft",
-            exitCode: 1,
-            title,
-            body: commentBody,
-            repo,
-            duplicateUrl: openMatch.url,
-            issueUrl: openMatch.url,
-            message: buildOpenMatchPreview(openMatch, commentBody),
-          };
-        }
-        if (!mutationsAllowed(options, offline, dryRun)) {
-          return {
-            outcome: "draft",
-            exitCode: 0,
-            title,
-            body: commentBody,
-            repo,
-            duplicateUrl: openMatch.url,
-            issueUrl: openMatch.url,
-            message:
-              `[deft feedback] Dry run: would comment on open duplicate ${openMatch.url}.\n` +
-              `${buildOpenMatchPreview(openMatch, commentBody)}`,
-          };
-        }
-        try {
-          const created = restPostComment(repo, openMatch.number, commentBody, seams);
-          const commentUrl = extractCommentUrl(repo, openMatch.number, created);
-          return {
-            outcome: "commented-open-duplicate",
-            exitCode: 0,
-            title,
-            body: commentBody,
-            repo,
-            issueUrl: openMatch.url,
-            duplicateUrl: openMatch.url,
-            commentUrl,
-            message:
-              commentUrl !== null
-                ? `[deft feedback] Commented on open duplicate ${openMatch.url}\nComment: ${commentUrl}\n`
-                : `[deft feedback] Commented on open duplicate ${openMatch.url}\n`,
-          };
-        } catch (err: unknown) {
-          return {
-            outcome: "error-network",
-            exitCode: 2,
-            title,
-            body: commentBody,
-            repo,
-            duplicateUrl: openMatch.url,
-            message: networkErrorMessage("Open-duplicate comment failed", err),
-          };
-        }
+        return handleExactOpenMatch(openMatch);
       }
     } catch (err: unknown) {
       return {
@@ -732,6 +907,7 @@ export function runFeedbackFile(options: FeedbackFileOptions): FeedbackFileResul
         title,
         body: issueBody,
         repo,
+        ...searchFields(),
         message: networkErrorMessage("Open-issue inventory / duplicate search failed", err),
       };
     }
@@ -753,6 +929,7 @@ export function runFeedbackFile(options: FeedbackFileOptions): FeedbackFileResul
         title,
         body: issueBody,
         repo,
+        ...searchFields(),
         message: networkErrorMessage(
           "Closed-issue search failed",
           closedWalk.errorMessage ?? "closed walk error",
@@ -761,85 +938,9 @@ export function runFeedbackFile(options: FeedbackFileOptions): FeedbackFileResul
     }
 
     if (closedWalk.match !== null) {
-      const closedMatch = closedWalk.match;
-      if (options.onClosed === undefined) {
-        return {
-          outcome: "blocked-closed-duplicate",
-          exitCode: 1,
-          title,
-          body: issueBody,
-          repo,
-          duplicateUrl: closedMatch.url,
-          issueUrl: closedMatch.url,
-          message: buildClosedMatchBlock(closedMatch),
-        };
-      }
-
-      if (options.onClosed === "comment") {
-        if (!options.confirm) {
-          return {
-            outcome: "draft",
-            exitCode: 1,
-            title,
-            body: commentBody,
-            repo,
-            duplicateUrl: closedMatch.url,
-            issueUrl: closedMatch.url,
-            message:
-              buildClosedMatchBlock(closedMatch) +
-              "\nProposed evidence comment (not posted):\n\n" +
-              `${commentBody}\n` +
-              "Re-run with --confirm --on-closed=comment to append evidence (no reopen).\n",
-          };
-        }
-        if (!mutationsAllowed(options, offline, dryRun)) {
-          return {
-            outcome: "draft",
-            exitCode: 0,
-            title,
-            body: commentBody,
-            repo,
-            duplicateUrl: closedMatch.url,
-            issueUrl: closedMatch.url,
-            message:
-              `[deft feedback] Dry run: would comment on closed duplicate ${closedMatch.url} (no reopen).\n` +
-              `${commentBody}\n`,
-          };
-        }
-        try {
-          const created = restPostComment(repo, closedMatch.number, commentBody, seams);
-          const commentUrl = extractCommentUrl(repo, closedMatch.number, created);
-          return {
-            outcome: "commented-open-duplicate",
-            exitCode: 0,
-            title,
-            body: commentBody,
-            repo,
-            issueUrl: closedMatch.url,
-            duplicateUrl: closedMatch.url,
-            commentUrl,
-            message:
-              commentUrl !== null
-                ? `[deft feedback] Commented on closed duplicate ${closedMatch.url} (no reopen)\nComment: ${commentUrl}\n`
-                : `[deft feedback] Commented on closed duplicate ${closedMatch.url} (no reopen)\n`,
-          };
-        } catch (err: unknown) {
-          return {
-            outcome: "error-network",
-            exitCode: 2,
-            title,
-            body: commentBody,
-            repo,
-            duplicateUrl: closedMatch.url,
-            message: networkErrorMessage("Closed-duplicate comment failed", err),
-          };
-        }
-      }
-
-      createBody = buildFrameworkGapBody(options, {
-        mode: "issue",
-        relatedClosedNumber: closedMatch.number,
-      });
+      excludeNumbers.add(closedWalk.match.number);
+      const closedResult = handleExactClosedMatch(closedWalk.match);
+      if (closedResult !== null) return closedResult;
     } else if (closedWalk.outcome === "window-exhausted") {
       incompleteNote = incompleteClosedSearchNote(
         "window-exhausted",
@@ -853,6 +954,29 @@ export function runFeedbackFile(options: FeedbackFileOptions): FeedbackFileResul
         options.closedRowBudget ?? REST_SHARED_ROW_BUDGET,
       );
     }
+
+    // Tier 1 default bounded advisory keyword search over issue bodies (#5982).
+    // Online HTTP/quota/transport errors fail closed before writes; incomplete_results
+    // is disclosed as status="incomplete" without blocking.
+    advisorySearch = runDefaultAdvisorySearch(repo, options, {
+      excludeIssueNumbers: excludeNumbers,
+      seams,
+    });
+    if (advisorySearch.status === "error") {
+      return {
+        outcome: "error-network",
+        exitCode: 2,
+        title,
+        body: createBody,
+        repo,
+        ...searchFields(),
+        message: networkErrorMessage(
+          "Advisory keyword duplicate search failed",
+          advisorySearch.errorMessage ?? "search error",
+        ),
+      };
+    }
+    advisoryNote = formatAdvisorySearchSection(advisorySearch);
   } else {
     dedupSkippedNote = "[deft feedback] Note: duplicate detection skipped (DEFT_NO_NETWORK=1).\n\n";
   }
@@ -864,7 +988,8 @@ export function runFeedbackFile(options: FeedbackFileOptions): FeedbackFileResul
       title,
       body: createBody,
       repo,
-      message: `${dedupSkippedNote}${incompleteNote}${buildConfirmationPrompt(title, createBody)}`,
+      ...searchFields(),
+      message: `${dedupSkippedNote}${incompleteNote}${advisoryNote}${buildConfirmationPrompt(title, createBody)}`,
     };
   }
 
@@ -875,8 +1000,9 @@ export function runFeedbackFile(options: FeedbackFileOptions): FeedbackFileResul
       title,
       body: createBody,
       repo,
+      ...searchFields(),
       message:
-        `${dedupSkippedNote}${incompleteNote}[deft feedback] Dry run: would file upstream issue in ${repo}.\n` +
+        `${dedupSkippedNote}${incompleteNote}${advisoryNote}[deft feedback] Dry run: would file upstream issue in ${repo}.\n` +
         `${buildConfirmationPrompt(title, createBody)}`,
     };
   }
@@ -897,8 +1023,9 @@ export function runFeedbackFile(options: FeedbackFileOptions): FeedbackFileResul
       body: createBody,
       repo,
       issueUrl: urlLine,
+      ...searchFields(),
       message:
-        `${incompleteNote}` +
+        `${incompleteNote}${advisoryNote}` +
         (urlLine !== null
           ? `[deft feedback] Filed upstream issue: ${urlLine}\n`
           : "[deft feedback] Issue filed upstream (URL unavailable in API response).\n"),
@@ -910,6 +1037,7 @@ export function runFeedbackFile(options: FeedbackFileOptions): FeedbackFileResul
       title,
       body: createBody,
       repo,
+      ...searchFields(),
       message: networkErrorMessage("Upstream filing failed", err),
     };
   }
@@ -928,6 +1056,7 @@ export interface FeedbackFileCliArgs {
   confirm?: boolean;
   dryRun?: boolean;
   json?: boolean;
+  expansive?: boolean;
   onClosed?: OnClosedDisposition;
   repo?: string;
   projectRoot?: string;
@@ -959,6 +1088,7 @@ export const FEEDBACK_FILE_HELP =
   "  --repo OWNER/REPO          Override upstream repository\n" +
   "  --project-root PATH        Project root path\n" +
   "  --dry-run                  Preview without creating or commenting\n" +
+  "  --expansive                Full-content compare over all open and closed repository issues\n" +
   "  --confirm                  Actually file or comment upstream\n" +
   "  --json                     Emit structured JSON output\n";
 
@@ -987,6 +1117,7 @@ export function parseFeedbackFileArgs(argv: readonly string[]): FeedbackFileCliA
     else if (arg === "--confirm") out.confirm = true;
     else if (arg === "--dry-run") out.dryRun = true;
     else if (arg === "--json") out.json = true;
+    else if (arg === "--expansive") out.expansive = true;
     else if (arg === "--blocker") out.adoptionBlocker = true;
     else if (arg === "--summary") {
       out.summary = argv[++i];
@@ -1084,6 +1215,7 @@ export function feedbackFileMain(argv: readonly string[]): number {
     confirm: args.confirm,
     dryRun: args.dryRun,
     json: args.json,
+    expansive: args.expansive,
     onClosed: args.onClosed,
     repo: args.repo,
     projectRoot: args.projectRoot,
@@ -1101,6 +1233,32 @@ export function feedbackFileMain(argv: readonly string[]): number {
           issue_url: result.issueUrl ?? null,
           comment_url: result.commentUrl ?? null,
           duplicate_url: result.duplicateUrl ?? null,
+          dedupe_mode: result.dedupeMode ?? (args.expansive ? "expansive" : "default"),
+          search_status: result.searchStatus ?? null,
+          search_query: result.searchQuery ?? null,
+          advisory_candidates: (result.advisoryCandidates ?? []).map((cand) => ({
+            number: cand.number,
+            state: cand.state,
+            url: cand.url,
+            title: cand.title,
+            match_reason: cand.matchReason,
+            score: cand.score,
+            ...(cand.excerpt !== undefined ? { excerpt: cand.excerpt } : {}),
+          })),
+          ...(result.expansiveCoverage !== undefined
+            ? {
+                expansive_coverage: {
+                  enumerated_open: result.expansiveCoverage.enumeratedOpen,
+                  enumerated_closed: result.expansiveCoverage.enumeratedClosed,
+                  compared_open: result.expansiveCoverage.comparedOpen,
+                  compared_closed: result.expansiveCoverage.comparedClosed,
+                  raw_rows: result.expansiveCoverage.rawRows,
+                  skipped: result.expansiveCoverage.skipped,
+                  complete: result.expansiveCoverage.complete,
+                  summary: result.expansiveCoverage.summary,
+                },
+              }
+            : {}),
           message: result.message.trim(),
         },
         null,
