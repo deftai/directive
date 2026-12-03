@@ -213,6 +213,13 @@ the grant id. Accepted design: [#6413, lean 7207814406](https://github.com/defta
    memory folder's own path and reading every component below it). Class rule 2 (configuration
    area) is the one rule this location replaces. The class combining rule applies: every target of
    the mutation must be in the class. Any failed condition leaves the target judged as today.
+5. **Guarantee and limits.** For each admitted target, both the named path and the resolved path
+   are a `.md` file inside one link-free memory folder of the exact host layout, with one hard link
+   on an existing file, and neither path is host configuration (such as `<home>/.claude/settings.json`
+   or `<home>/.claude/skills/SKILL.md`), a credential or a Directive file. Limits: a note write may
+   reach another project's memory folder of the same host; notes are read by agents and are not made
+   harmless; an incoming link placed elsewhere that points into a memory folder is outside the
+   guarantee; shell and MCP writes are unchanged; hosts without a row in the table receive no relief.
 
 ### Side-session notes folder admission (#7431)
 
@@ -249,13 +256,6 @@ also admits a second `claude` host-owned location on **Windows only**. Accepted 
    reading files from `side-session-notes`, removing this layout is a code change. A symlink or
    junction placed elsewhere that points into a notes folder is outside this guarantee (same limit
    as `#6413`).
-5. **Guarantee and limits.** For each admitted target, both the named path and the resolved path
-   are a `.md` file inside one link-free memory folder of the exact host layout, with one hard link
-   on an existing file, and neither path is host configuration (such as `<home>/.claude/settings.json`
-   or `<home>/.claude/skills/SKILL.md`), a credential or a Directive file. Limits: a note write may
-   reach another project's memory folder of the same host; notes are read by agents and are not made
-   harmless; an incoming link placed elsewhere that points into a memory folder is outside the
-   guarantee; shell and MCP writes are unchanged; hosts without a row in the table receive no relief.
 
 **What this gives up, on purpose.** Before #6376 a session with no valid ritual could not use Write
 or Edit on a file in the OS temp directory or an ordinary home folder; now it can. Shell writes to
