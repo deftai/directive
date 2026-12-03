@@ -7,13 +7,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- [release-line] v0.132.6
+- [release-line] v0.132.7
 
 ### Added
 
 ### Changed
 
 ### Fixed
+
+### Removed
+
+## [0.132.7] - 2026-12-03
+
+> first-class Pi host (s1-s4 + ovpr-d-002), TOTP operator delegation, agent-memory grant & Claude memory admission, Windows write-fence Option B, desktop agy helper fences, two-tier feedback:file dedupe, and CI/release hardening
+
+### Added
+
+- Two-tier duplicate detection for `deft feedback:file`: bounded default GitHub REST `/search/issues` advisory candidate search over issue bodies (`complete`/`incomplete`/`error`/`skipped-offline` status, deterministic issue-number tie-breaks, Phase 3 skill prompt `"link #N instead"` choice) plus opt-in `--expansive` full-content compare over paginated repository issues with dedicated high-headroom bounds and truthful open/closed coverage accounting (`#5982`).
+- Added the `agent-memory` human-origin grant template (`deft authz:grant --template agent-memory --target claude --confirm`), read from the main checkout's authz store across all linked worktrees, so direct `.md` writes to Claude memory folders join the outside-every-checkout class while keeping configuration files and safety gates protected (#6413).
+- feat(authz): TOTP-armed operator delegation. `deft delegate enroll` (terminal), then `deft delegate on [<ttl>] <code>` in chat arms a time-boxed record (default 12h, max 72h); while live, harness-attended `scope:record-approved-scope` and the four release grants complete with provenance `delegated-totp`. Each result is accepted only by the scope-provenance fence or `evaluateClosedVerb` and stops admitting when the delegation ends (`delegate off`, TTL, session end, UAT start, kill switch, terminal `authz:revoke`). Strength: parity of forging effort with the terminal mint, wider blast radius (#7420).
+- feat(authz): delegated approved-scope stamps admit locally only, not on CI, because the delegation store is local to the operator machine (#7420).
+- Extended the `agent-memory` grant template (`claude`) to admit Windows side-session notes folders (`<home>\AppData\Roaming\Claude\side-session-notes\<one component>`, any file type, strict no-link walk from `<home>` down through subfolders and target file, never reading `APPDATA`, gated on the notes grant surface marker, carrying `location: "notes"` and grant id on allow) (#7431).
+- Added routing-only Pi (`@earendil-works/pi-coding-agent`) presence marker (`PI_CODING_AGENT` / `DEFT_AGENT_RUNTIME=pi`) in `packages/core/src/swarm/routing.ts`, non-Tier-1 CLI-orchestration capability matrix row, and operator documentation in `content/docs/pi-agent-host.md` (#7769 / #7753).
+- Added groundwork for protecting Pi sessions, based on observed Pi 1.7.0 behavior. This prepares tool checks and session identification; protected Pi support will be enabled in a later update (#7770 / #7753).
+- Added Pi (`@earendil-works/pi-coding-agent` >= 1.7.0) host hook installation, uninstall/repair cleanup, dispatcher self-protection for managed `.pi/` hook files, deposit-gated session identity checks (hookless Pi continues to mint), and read-only `directive doctor` registration reporting (#7772 / #7753).
+
+### Changed
+
+- Recorded operator-approved scope and intent digest for `#5982` (`github.issue.6065206794`) (#5982).
+- Record declared intent-constraint contract for `#5982` (`feedback:file` two-tier dedupe bounds and `/search/issues` malformed payload check).
+- Remint operator-approved scope record for `#5982` to include `docs/RULE-MAP.md` before landing widen PR `#7824`.
+- Documented the `#6138` "host agent memory directory" alignment note in `packages/core/src/hooks/agent-memory.ts` (#6413).
+- Restored item 5 ("Guarantee and limits") under the `#6413` agent-memory subsection of `content/docs/hook-root-admission.md` and settled `#6413`'s `productPullRequest` delivery mark (#6413).
+- Record operator remint (`R412`) for `#7420` widened approved-scope (`release-publish/pipeline.ts`, `release/closed-verb-gate.ts`, and `verify-scope-provenance.test.ts`).
+- Widen `#7420` active xBRIEF file_scope to match R412 operator remint (`#7768`).
+- Recorded declared intent-constraint thresholds for the Vitest idle watchdog (#7479) and delegated scope-stamp 72h window (#7480).
+- Made delegated approved-scope stamps pass the scope-provenance fence on CI without reading the local delegation store or wall clock (validating delegated fields and the 72-hour max window with named refusal causes across merge-base, disk-only, and one-PR mint checks), while keeping all non-fence readers closed and documenting the CI-parity residual and `#6945` signed-level upgrade path (#7480).
+- Activate `#7753` Pi host slices s1-s4 (`#7769`, `#7770`, `#7771`, `#7772`).
+- Activated scope xBRIEFs for `#7755` (`#7354` Windows write-fence Option B follow-up) and `#5982` (`feedback:file` two-tier dedupe).
+- Added explicit `platform: "linux"` POSIX byte-identity seam documentation and unit test in `packages/core/src/policy/write-fence.ts` and `write-fence.test.ts` (#7755).
+- chore(dogfood): pin Directive to 0.132.6.
+- Recorded the operator-approved no-arc decision for keeping the outgoing runtime version allowlisted during pin-bump updates (#7766).
+- Added OVPR `v261202` (`ovpr-d-002` RC) requirements and architecture contract adding `pi` (`@earendil-works/pi-coding-agent` >= 1.7.0) to `AC9.1` via a thin `.pi/extensions/deft-directive.js` spawner -> `node .pi/deft-hook.mjs --host pi --event <E>` while preserving `AC8.8`/`AC9.10` read-only `doctor` (#7771 / #7753).
+- Recorded the operator-approved no-arc decision for fixing desktop Antigravity (`agy`) helper worktree recognition, hyphenated role leaves, and PowerShell `Remove-Item` helper fences (#7793 / #7580).
+
+### Fixed
+
+- `release:publish` and `release:publish --promote-latest` now admit delegated release grants minted under a live TOTP delegation and stop admitting immediately when the delegation ends (#7420).
+- Added a 15-second timeout to the version child-process tests and an unref'd 3-minute idle watchdog in the test-lane progress reporter that logs in-flight test files and the bounded descendant process tree when a run stalls (#7479).
+- Narrow Windows write-fence path membership (`loadStoryWriteFenceFromMergeBase`) and `memoizeGitRunner` to a fence-only no-link verifier (`win32-fence-identity.ts`), refusing junctions/symlinks, dangling links, ambiguous case, and non-`ENOENT` errors fail-closed while preserving matching-spelling junction checkouts (`#7755`).
+- Fixed `task release:pin-pr` so it retains the outgoing `@deftai/directive-runtime` version in `minimumReleaseAgeExclude` while updating `pnpm-lock.yaml` and removes it before `pnpm install --frozen-lockfile`, preventing `<24h` `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` failures when two releases are cut within 24 hours (#7766).
+- Recognized desktop Antigravity (`<home>/.gemini/antigravity/worktrees/`), hyphenated multi-word helper role leaves, desktop single-entry `workspacePaths` parent derivation, and full PowerShell file cmdlets (`Remove-Item`, `Copy-Item`, `Move-Item`, `New-Item`, `Rename-Item`, `Clear-Content`, `Erase`) in Antigravity helper shape, outer, and write-fence checks (#7793 / #7580).
 
 ### Removed
 
@@ -8934,7 +8978,8 @@ If you have custom scripts or references to deft files, update these paths:
 
 
 
-[Unreleased]: https://github.com/deftai/directive/compare/v0.132.6...HEAD
+[Unreleased]: https://github.com/deftai/directive/compare/v0.132.7...HEAD
+[0.132.7]: https://github.com/deftai/directive/compare/v0.132.6...v0.132.7
 [0.132.6]: https://github.com/deftai/directive/compare/v0.132.5...v0.132.6
 [0.132.5]: https://github.com/deftai/directive/compare/v0.132.4...v0.132.5
 [0.132.4]: https://github.com/deftai/directive/compare/v0.132.3...v0.132.4

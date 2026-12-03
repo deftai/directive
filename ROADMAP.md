@@ -15,7 +15,6 @@
 - **#6613** -- P3-U1a: revert release checks that contradict the #5947 decision (U1a: code removal, release finish step, release skill) -- `[running]`
 - **#6740** -- security(kill-switch): honor the kill switch only when a human mints it -- `[running]`
 - **#7127** -- feat(scope): operator-authorized correction of a clause's required axis after activation that keeps its test evidence -- `[running]`
-- **#7420** -- feat(authz): TOTP-armed operator delegation so the orchestrator can run terminal-only steps from a phone-only operator -- `[running]`
 - **#7546** -- [framework-gap] BLOCKER verify:ac clause-walk treats English possessive apostrophes as a single-quoted literal token -- `[running]`
 
 ## Proposed
@@ -50,8 +49,21 @@ _Scopes not yet promoted to pending. Orientation only — not a substitute for `
 
 ## Completed
 
-_Showing 25 of 2186 completed scopes (newest first). Full history: lifecycle `completed/` (or `task report` when available)._
+_Showing 25 of 2199 completed scopes (newest first). Full history: lifecycle `completed/` (or `task report` when available)._
 
+- **#5982** -- [framework-gap] feedback:file dedupe: a cheap default (normalized title match plus a GitHub keyword search over issue bodies) and an opt-in expansive full content compare -- `[completed]`
+- **#7772** -- feat(installer): Pi host slice s4 — .pi/ deposit, GENERATION ownership, fences, and read-only doctor row (#7753) -- `[completed]`
+- **#7755** -- fix(hooks,windows): narrow Option B write-fence check and fail closed on links/unreadable (#7354 follow-up) -- `[completed]`
+- **#6413** -- bug(hooks): writes to an agent memory folder are judged by the launching checkout's session ritual -- `[completed]`
+- **#7420** -- feat(authz): TOTP-armed operator delegation so the orchestrator can run terminal-only steps from a phone-only operator -- `[completed]`
+- **#7431** -- bug(hooks): writes to the host's side-session notes folder are refused by the launching checkout's occupancy lease -- `[completed]`
+- **#7793** -- fix(hooks): recognize desktop agy helper worktrees, hyphenated roles, and PowerShell Remove-Item in helper fences (#7580) -- `[completed]`
+- **#7766** -- fix(release): keep outgoing runtime version in minimumReleaseAgeExclude during release:pin-pr pnpm update -- `[completed]`
+- **#7479** -- bug(ci): merge gate vitest worker hangs near the end of the unit run until the 20-minute step timeout -- `[completed]`
+- **#7480** -- feat(authz): delegated approved-scope stamps carry CI-verifiable evidence so phone widens pass the merge gate -- `[completed]`
+- **#7771** -- docs(ovpr): Pi host slice s3 — ovpr-d-002 RC adding pi to AC9.1 while preserving AC8.8/AC9.10 read-only doctor (#7753) -- `[completed]`
+- **#7770** -- feat(harness): Pi host slice s2 — pi-wire codec, payload identity, and real-host observation verdict (#7753) -- `[completed]`
+- **#7769** -- feat(harness): Pi host slice s1 — routing honesty, non-Tier-1 matrix row, and CLI-only docs (#7753) -- `[completed]`
 - **#7759** -- fix(hooks,agy): enforce read-only-deny before #7734/#7609 native spawn admission -- `[completed]`
 - **#7745** -- feat(hooks,policy): add plan.policy.hookEnforcement (advisory default for consumers, strict opt-in) -- `[completed]`
 - **#7734** -- enhancement(hooks/agy): admit native invoke_subagent multi-agent child spawns without manual window jump-start -- `[completed]`
@@ -64,17 +76,4 @@ _Showing 25 of 2186 completed scopes (newest first). Full history: lifecycle `co
 - **#7354** -- Windows: incomplete #7200 canonicalPathIdentity adoption for 8.3 paths -- `[completed]`
 - **#7355** -- Windows tests: tmpdir 8.3 spelling, tsx spawn, and autocrlf LF mismatch -- `[completed]`
 - **#7700** -- bug(hooks,agy): cached hook entry deadlocks live session (slice s4-text) -- `[completed]`
-- **#7556** -- bug(cache): SOURCE_TTL_SECONDS (168h) mismatches verify:cache-fresh max-age (24h), forcing full --force re-downloads -- `[completed]`
-- **#7555** -- bug(cache): cache fetch-all defaults to --limit 1000 and silently misses older open issues when open count exceeds 1000 -- `[completed]`
-- **#7676** -- docs(release skill): describe the pin-pr fragment name and --issue (#7614 follow-up) -- `[completed]`
-- **#7581** -- scope:complete: transient rate-limit probe failure refuses merged-PR identity scan (25-35 min lifecycle) -- `[completed]`
-- **#7614** -- fix(release): release:pin-pr writes a changelog fragment name the merge gate rejects -- `[completed]`
-- **#7667** -- security(release): validate release-rollback --base-branch with the branch-name grammar (#7659 follow-up) -- `[completed]`
-- **#7659** -- [AppSec] HIGH subprocess-scm-02 -- `[completed]`
-- **#7660** -- [AppSec] MEDIUM hooks-authz-13 -- `[completed]`
-- **#7610** -- s5-delivery: helper branch rename, PR delivery and docs (#7580) -- `[completed]`
-- **#7609** -- s4-admit-claim: spawn admission, admitted stories and helper claim (#7580) -- `[completed]`
-- **#7411** -- feat(hooks,grok-build): admit native process-only seats from a parent-minted seat record (no host schema change) -- `[completed]`
-- **#7608** -- s3-fences: helper write fences and double-run outcome (#7580) -- `[completed]`
-- **#6235** -- feat(authz,hooks): a human-minted, path-limited maintainer write grant for work no story owns -- `[completed]`
 
