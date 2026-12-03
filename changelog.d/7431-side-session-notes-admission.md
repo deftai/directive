@@ -1,2 +1,0 @@
-section: Added
-- Extended the `agent-memory` grant template (`claude`) to admit Windows side-session notes folders (`<home>\AppData\Roaming\Claude\side-session-notes\<one component>`, any file type, strict no-link walk from `<home>` down through subfolders and target file, never reading `APPDATA`, gated on the notes grant surface marker, carrying `location: "notes"` and grant id on allow) (#7431).
