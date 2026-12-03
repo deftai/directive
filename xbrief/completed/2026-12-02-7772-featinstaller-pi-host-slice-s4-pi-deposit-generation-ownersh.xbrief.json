@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #7772",
-    "updated": "2026-12-02T13:07:18Z"
+    "updated": "2026-12-03T02:43:09Z"
   },
   "plan": {
     "title": "feat(installer): Pi host slice s4 — .pi/ deposit, GENERATION ownership, fences, and read-only doctor row (#7753)",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "feat(installer): Pi host slice s4 — .pi/ deposit, GENERATION ownership, fences, and read-only doctor row (#7753)",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/7772",
@@ -17,13 +17,27 @@
     "items": [
       {
         "title": "Only after both the `s2` observation verdict admits Pi and the `s3` OVPR RC docs PR merges, wire `.pi/` extension and `.pi/deft-hook.mjs` outer deposit into `directive install`, `install --repair`, `upgrade`, `uninstall`, and `AC8.6` auto-setup with `.deft/GENERATION.json` ownership, add `.pi/` paths to `MANAGED_HOOK_DEPOSIT_REL_PATHS` and dispatcher self-protection fences, register `pi` in `DECLARED_IDENTITY_HOST_PRESENCE` only when `piDepositAdmitted` is true and the `.pi/` deposit is present (with a regression fixture confirming hookless Pi still mints), and expose a strictly read-only `doctor` registration row reporting trust as `manual-review-required` and interception as `not-directly-verified`.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "b05de07edf4d27a21dff987e0f131d748e54b756",
+          "recorded_at": "2026-12-03T02:43:09Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Gated on both committed `s2` admission and merged `s3` RC, `directive install` / `install --repair` / `upgrade` / `uninstall` / `AC8.6` manage `.pi/` extension + `.pi/deft-hook.mjs` in `.deft/GENERATION.json`, fence `.pi/` in `MANAGED_HOOK_DEPOSIT_REL_PATHS` and dispatcher self-protection, add `pi` to `DECLARED_IDENTITY_HOST_PRESENCE` only when `piDepositAdmitted` and the `.pi/` deposit are present (with a hookless-Pi still-mints fixture), and surface a strictly read-only `doctor` row (`trust=manual-review-required`, `interception=not-directly-verified`); `#7753` does not close on `s1`–`s3` alone.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "b05de07edf4d27a21dff987e0f131d748e54b756",
+          "recorded_at": "2026-12-03T02:43:09Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -174,9 +188,41 @@
         "expected_outputs": [
           "Slice 4 wires .pi/ extension + .pi/deft-hook.mjs deposit into install/repair/upgrade/uninstall/AC8.6 auto-setup, GENERATION.json ownership, dispatcher self-protection fences, gated DECLARED_IDENTITY_HOST_PRESENCE, and read-only doctor row; gated on both s2 admission and merged s3 OVPR RC."
         ]
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "0df56df6bb7fe8d8655ff3fd8d5bfe982a777a7a",
+        "prNumber": 7821,
+        "prBase": "master",
+        "mergeCommit": "b05de07edf4d27a21dff987e0f131d748e54b756",
+        "deliveryBranch": "master",
+        "deliveryCommit": "b05de07edf4d27a21dff987e0f131d748e54b756",
+        "verifiedAt": "2026-12-03T02:43:09Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7775,
+          7815,
+          7825,
+          7826
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-12-03T02:43:09Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-03T02:43:09Z"
       }
     },
     "id": "github.issue.6745355702",
-    "updated": "2026-12-02T13:07:18Z"
+    "updated": "2026-12-03T02:43:09Z"
   }
 }
