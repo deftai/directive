@@ -2,11 +2,11 @@
   "xBRIEFInfo": {
     "version": "0.8",
     "description": "Scope xBRIEF ingested from GitHub issue #5982",
-    "updated": "2026-12-02T12:20:54Z"
+    "updated": "2026-12-03T03:23:25Z"
   },
   "plan": {
     "title": "[framework-gap] feedback:file dedupe: a cheap default (normalized title match plus a GitHub keyword search over issue bodies) and an opt-in expansive full content compare",
-    "status": "running",
+    "status": "completed",
     "narratives": {
       "Description": "[framework-gap] feedback:file dedupe: a cheap default (normalized title match plus a GitHub keyword search over issue bodies) and an opt-in expansive full content compare",
       "Origin": "Ingested from https://github.com/deftai/directive/issues/5982",
@@ -16,43 +16,99 @@
     "items": [
       {
         "title": "Preserve exact normalized-title matching (`normalizeForDedup` / `matchTitleRow`) and existing `--confirm` and `--on-closed` write gates; return non-exact matches strictly as advisory candidates (`DuplicateCandidate[]`) and never promote an advisory candidate to an automatic comment target without explicit repository-scoped issue selection and validated issue identity/state.",
-        "status": "proposed",
-        "id": "clause.1"
+        "status": "completed",
+        "id": "clause.1",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4046c58ce277f639dafbad50057e1eead52fee66",
+          "recorded_at": "2026-12-03T03:23:25Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Add a bounded default GitHub REST `/search/issues` candidate discovery helper in `packages/core/src/scm/gh-rest.ts` and wire it into `packages/core/src/value/feedback-file.ts`: extract distinctive literal terms (file paths, error strings, command names, title tokens) with fixed priority and query-length/operator budgets, bind fixed `repo:<owner>/<name> is:issue` qualifiers, enforce bounded request/result caps, validate returned repository and issue identity, sanitize candidate titles via `sanitizeOneLine` (and fence any displayed excerpt via `fenceFreeTextSection`), score and rank candidates deterministically with issue-number tie-breaks, report typed search status (`complete`, `incomplete`, `error`, `skipped-offline`) plus the searched query in text and JSON output, block writes on online search HTTP/quota errors while disclosing `incomplete_results: true` as `incomplete` without blocking, and keep `DEFT_NO_NETWORK=1` offline and mutation-free.",
-        "status": "proposed",
-        "id": "clause.2"
+        "status": "completed",
+        "id": "clause.2",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4046c58ce277f639dafbad50057e1eead52fee66",
+          "recorded_at": "2026-12-03T03:23:25Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Add an opt-in `--expansive` full-content compare mode (default off) over paginated repository issue lists (not search) with its own dedicated named page/row bound sized above the target repository with headroom (not inheriting `REST_SHARED_ROW_BUDGET` or the 100-page `REST_PAGINATION_MAX_PAGES` loop; PR rows count toward raw cost but not toward `open N, closed N`) and separate enumeration and comparison accounting (`open N, closed N, nothing skipped`), reporting complete only after both lists exhaust and every retained issue is compared, and refusing purportedly exhaustive filing when incomplete, capped, or errored.",
-        "status": "proposed",
-        "id": "clause.3"
+        "status": "completed",
+        "id": "clause.3",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4046c58ce277f639dafbad50057e1eead52fee66",
+          "recorded_at": "2026-12-03T03:23:25Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Update `content/skills/deft-directive-feedback/SKILL.md` so that whenever dry-run returns non-empty advisory candidates, the existing Phase 3 approval prompt displays every candidate (number, state, URL, title, match reason) and offers \"link #N instead\" alongside \"file new\" while preserving exact-duplicate stops; add unit tests in `packages/core/src/value/feedback-file.test.ts` covering differently titled same-gap drafts, common-token false positives, deterministic tie-breaks, hostile query/body syntax, incomplete search/expansive fail-closed paths, and a PR-heavy >10,000-raw-row `--expansive` fixture reaching complete.",
-        "status": "proposed",
-        "id": "clause.4"
+        "status": "completed",
+        "id": "clause.4",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4046c58ce277f639dafbad50057e1eead52fee66",
+          "recorded_at": "2026-12-03T03:23:25Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Default `deft feedback:file` retains exact normalized-title matching (`--confirm` / `--on-closed` unchanged) and adds bounded default REST `/search/issues` candidate discovery over issue bodies using literal extracted terms, fixed `repo:<owner>/<name> is:issue` qualifiers, sanitized display output, deterministic ranking with issue-number tie-break, and advisory-only candidate output (never auto-commenting on non-exact matches).",
-        "status": "proposed",
-        "id": "clause.5"
+        "status": "completed",
+        "id": "clause.5",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4046c58ce277f639dafbad50057e1eead52fee66",
+          "recorded_at": "2026-12-03T03:23:25Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Dry-run text and `--json` outputs list top advisory candidates with issue number, state, URL, title, match reason, searched query, and typed search coverage status (`complete`, `incomplete`, `error`, `skipped-offline`), failing closed before writes on online search HTTP/quota errors (disclosing `incomplete_results: true` as `incomplete`) and keeping `DEFT_NO_NETWORK=1` network-free and mutation-free.",
-        "status": "proposed",
-        "id": "clause.6"
+        "status": "completed",
+        "id": "clause.6",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4046c58ce277f639dafbad50057e1eead52fee66",
+          "recorded_at": "2026-12-03T03:23:25Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "Opt-in `--expansive` mode paginates all accessible open and closed repository issues under its own dedicated named high-headroom page/row bound (not `REST_SHARED_ROW_BUDGET` or `REST_PAGINATION_MAX_PAGES`), performs deterministic local content comparison against every retained issue, reports exact coverage (`open N, closed N, nothing skipped`) only on verified full exhaustion and comparison, fails closed on cap/error/incomplete comparison, and passes a PR-heavy >10,000-raw-row completion fixture.",
-        "status": "proposed",
-        "id": "clause.7"
+        "status": "completed",
+        "id": "clause.7",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4046c58ce277f639dafbad50057e1eead52fee66",
+          "recorded_at": "2026-12-03T03:23:25Z",
+          "recorded_by": "scope:complete"
+        }
       },
       {
         "title": "`content/skills/deft-directive-feedback/SKILL.md` surfaces non-empty advisory candidates in Phase 3's approval prompt with \"link #N instead\" beside \"file new\", documents concurrent best-effort limitations, and unit tests cover exact vs advisory handling, differently titled same-gap matches, common-token false positives, tie-breaks, hostile query/body input, and zero mutations without `--confirm`.",
-        "status": "proposed",
-        "id": "clause.8"
+        "status": "completed",
+        "id": "clause.8",
+        "x-directive/requires": "merge",
+        "x-directive/evidence": {
+          "kind": "merge",
+          "pointer": "4046c58ce277f639dafbad50057e1eead52fee66",
+          "recorded_at": "2026-12-03T03:23:25Z",
+          "recorded_by": "scope:complete"
+        }
       }
     ],
     "tags": [
@@ -455,6 +511,39 @@
         "leanCommentId": 7328312988,
         "harvestDigest": "ee0872f0565d7a71510a96b48ab76f683dc6eb96ba7644a33dcd1c6b17ad50f4",
         "slice": null
+      },
+      "completionProvenance": {
+        "repository": "deftai/directive",
+        "implementationCommit": "1da50f40b7199500ff4132f61e0fe6b5fffe5280",
+        "prNumber": 7822,
+        "prBase": "master",
+        "mergeCommit": "4046c58ce277f639dafbad50057e1eead52fee66",
+        "deliveryBranch": "master",
+        "deliveryCommit": "4046c58ce277f639dafbad50057e1eead52fee66",
+        "verifiedAt": "2026-12-03T03:23:25Z",
+        "verifier": "scope:complete",
+        "disposition": "delivered",
+        "handoffState": "delivered",
+        "deployed": null,
+        "uatVerified": null,
+        "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+        "identityBasis": "merge-time-mark",
+        "partLinePrs": [
+          7767,
+          7816,
+          7824,
+          7827,
+          7829
+        ]
+      },
+      "deliveryDisposition": "delivered",
+      "handoffState": "delivered",
+      "completedAt": "2026-12-03T03:23:25Z",
+      "completedSessionId": "host:agy:v1:ZTRlMmFmYjYtMTNlYy00YThjLWEyMzctZGYyMTBlNGYwYzUw",
+      "capacityBucket": "new-capability",
+      "lifecycleWrite": {
+        "action": "complete",
+        "writtenAt": "2026-12-03T03:23:25Z"
       }
     },
     "acceptance": {
@@ -545,6 +634,6 @@
       "ambiguity_attestation": "none_found"
     },
     "id": "github.issue.6065206794",
-    "updated": "2026-12-02T12:20:54Z"
+    "updated": "2026-12-03T03:23:25Z"
   }
 }
