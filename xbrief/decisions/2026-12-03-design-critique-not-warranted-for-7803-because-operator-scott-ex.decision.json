@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7803-because-operator-scott-ex",
+  "decision": "design-critique: not warranted for #7803, because operator Scott explicitly approved fixing project:write-narratives in 0.132.8 (2026-12-03 09:49 CST) to accept scaffold narrative keys (Architecture, RisksAndUnknowns, Configuration, tech stack) without clobbering omitted keys and fail closed on unrecognized keys instead of silently dropping them.",
+  "governingRule": {
+    "description": "project:write-narratives must persist documented scaffold narrative keys and reject unrecognized keys fail-closed instead of silently dropping them and reporting success.",
+    "path": null,
+    "rfc2119": null
+  },
+  "alternativesConsidered": [
+    {
+      "option": "Only fail closed on unknown keys without supporting Architecture"
+    }
+  ],
+  "whyWinner": "Supporting SKELETON_NARRATIVES extra keys alongside PHASE2_NARRATIVE_KEYS fixes the user workflow directly while preserving backward compatibility for 6-key inputs.",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-12-03T16:30:32Z",
+  "revisitTrigger": "If SKELETON_NARRATIVES changes its canonical narrative keys",
+  "tags": [
+    "vbrief",
+    "cli",
+    "narratives"
+  ],
+  "relatedIssues": [
+    7803
+  ]
+}

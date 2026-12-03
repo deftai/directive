@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7808-because-operator-scott-ex",
+  "decision": "design-critique: not warranted for #7808, because operator Scott explicitly approved admitting same-command git init && git commit targeting an existing non-Directive non-repo plain folder outside payloadRoot in commit-target.ts and dispatcher.ts in 0.132.8 (2026-12-03 09:49 CST), preserving all #6278/#6871 fail-closed invariants.",
+  "governingRule": {
+    "description": "Same-command git init && git commit targeting an existing plain non-Directive folder outside payloadRoot should be treated like a fresh foreign repository (#6871) while keeping missing dirs, non-init commits, and payloadRoot/ancestor targets fail-closed (#6278).",
+    "path": null,
+    "rfc2119": null
+  },
+  "alternativesConsidered": [
+    {
+      "option": "Only update deny copy to name the two-call workaround"
+    }
+  ],
+  "whyWinner": "Admitting verified &&-chained same-target git init on existing non-Directive outside folders eliminates needless friction with tight realpath and flag guards.",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-12-03T16:30:34Z",
+  "revisitTrigger": "If commit-target admission changes its foreign-repository trust boundary",
+  "tags": [
+    "hooks",
+    "git",
+    "security"
+  ],
+  "relatedIssues": [
+    7808
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7801-because-operator-scott-ex",
+  "decision": "design-critique: not warranted for #7801, because operator Scott explicitly approved admitting the three read-only verify:hooks-installed flags (--scope=git|agent|all, --live, --quiet) in the #6886 closed verify-command grammar (packages/core/src/literal-acceptance/safety.ts) while keeping --repair and --project-root refused in 0.132.8 (2026-12-03 09:49 CST).",
+  "governingRule": {
+    "description": "The #6886 closed verify-command grammar must admit read-only verify:hooks-installed flags (--scope=git|agent|all, --live, --quiet) without opening mutating flags (--repair) or out-of-root flags (--project-root) or widening other verbs.",
+    "path": null,
+    "rfc2119": null
+  },
+  "alternativesConsidered": [
+    {
+      "option": "Add a lifecycle verb allowing agents to rewrite verify_commands in active briefs"
+    }
+  ],
+  "whyWinner": "Tightly admitting the three documented read-only flags on verify:hooks-installed unblocks legacy active briefs immediately with zero write-fence relaxation.",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-12-03T16:30:36Z",
+  "revisitTrigger": "If verify:hooks-installed adds new read-only verification flags",
+  "tags": [
+    "acceptance",
+    "hooks"
+  ],
+  "relatedIssues": [
+    7801
+  ]
+}

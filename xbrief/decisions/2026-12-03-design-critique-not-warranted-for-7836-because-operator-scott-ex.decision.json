@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7836-because-operator-scott-ex",
+  "decision": "design-critique: not warranted for #7836, because operator Scott explicitly approved fixing the desktop-agy self+share helper initial session:start claim bug in 0.132.8 (2026-12-03 09:49 CST): scoping applying-host lifecycle admission to helperShape.payloadRoot inside dispatcher.ts and admitting --defer in isAgyHelperSetupCommand (agy-helper-fences.ts), with zero outer-shim changes and no OVPR decision reversed.",
+  "governingRule": {
+    "description": "Recognized agy self+share helpers must be able to run their initial session:start claim against their own worktree root without colliding with the parent checkout lease (#7609 / #7580).",
+    "path": null,
+    "rfc2119": null
+  },
+  "alternativesConsidered": [
+    {
+      "option": "Run a multi-pass design-critique arc for a concrete post-#7793 live proof bug"
+    }
+  ],
+  "whyWinner": "Bounded bug fix directly restoring the already-accepted #7580/#7609 design with zero outer-shim changes and no OVPR decision reversed.",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-12-03T16:30:26Z",
+  "revisitTrigger": "If agy helper worktree lease isolation or outer-shim root forwarding changes",
+  "tags": [
+    "hooks",
+    "agy",
+    "security"
+  ],
+  "relatedIssues": [
+    7836,
+    7580
+  ]
+}

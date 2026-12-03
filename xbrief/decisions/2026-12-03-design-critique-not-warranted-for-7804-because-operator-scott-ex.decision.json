@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7804-because-operator-scott-ex",
+  "decision": "design-critique: not warranted for #7804, because operator Scott explicitly approved updating canonical x-vbrief/ reference doc examples to x-xbrief/ in content/vbrief/vbrief.md and content/conventions/references.md and stripping duplicate baked-in headers from skills-pack-0.1.json in 0.132.8 (2026-12-03 09:49 CST).",
+  "governingRule": {
+    "description": "Canonical xBRIEF 0.8 documentation examples must pass the pre-commit xbrief-migrate drift gate (x-xbrief/), and rendered skills must not duplicate frontmatter or AUTO-GENERATED headers.",
+    "path": null,
+    "rfc2119": null
+  },
+  "alternativesConsidered": [
+    {
+      "option": "Relax xbrief-migrate/drift-gate to accept x-vbrief/ in new briefs"
+    }
+  ],
+  "whyWinner": "Fixing stale docs and duplicate pack-source headers preserves the canonical x-xbrief/ 0.8 contract without weakening the drift gate.",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-12-03T16:30:33Z",
+  "revisitTrigger": "If canonical xBRIEF reference prefix changes from x-xbrief/",
+  "tags": [
+    "docs",
+    "xbrief",
+    "packs"
+  ],
+  "relatedIssues": [
+    7804
+  ]
+}

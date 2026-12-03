@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "deft.decision.v1",
+  "id": "design-critique-not-warranted-for-7835-because-operator-scott-ex",
+  "decision": "design-critique: not warranted for #7835, because operator Scott explicitly approved fixing directive install --repair pre-approval wording in 0.132.8 (2026-12-03 09:49 CST) so it inspects GENERATION.json, readiness, and hook drift instead of printing 'The installed package looks fine. No reinstall is needed. You may still refresh the setup.' when setup wiring is out of date; honors OVPR Rule 5 and AC8.6/AC14.10 with no OVPR decision reversed.",
+  "governingRule": {
+    "description": "Mutating install commands must show an accurate bounded plan before approval (OVPR Rule 5 / AC8.6 / AC14.10) and must not claim setup refresh is optional when GENERATION.json, readiness, or hooks are out of date.",
+    "path": null,
+    "rfc2119": null
+  },
+  "alternativesConsidered": [
+    {
+      "option": "Leave repair plan branching solely on needsPmRestore"
+    }
+  ],
+  "whyWinner": "Accurate pre-approval disclosure prevents operators from cancelling needed wiring repairs after pin-only updates while keeping all OVPR verb boundaries intact.",
+  "confidence": "high",
+  "activeScopeRefs": [],
+  "timestamp": "2026-12-03T16:30:30Z",
+  "revisitTrigger": "If install --repair pre-approval plan stops using plan-present.ts",
+  "tags": [
+    "installer",
+    "cli"
+  ],
+  "relatedIssues": [
+    7835
+  ]
+}
