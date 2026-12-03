@@ -104,7 +104,8 @@
           ".codex/skills/deft-directive-feedback/SKILL.md",
           ".cursor/skills/deft-directive-feedback/SKILL.md",
           ".github/skills/deft-directive-feedback/SKILL.md",
-          "changelog.d/5982-feedback-file-two-tier-dedupe.md"
+          "changelog.d/5982-feedback-file-two-tier-dedupe.md",
+          "docs/RULE-MAP.md"
         ],
         "verify_commands": [
           "pnpm exec vitest run packages/core/src/scm/gh-rest.test.ts packages/core/src/value/feedback-file-dedupe.test.ts packages/core/src/value/feedback-file.test.ts"
