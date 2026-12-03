@@ -859,7 +859,7 @@ describe("v261027 .mjs outers through the launcher fallback (#6615 / AC11.4)", (
     const root = tempProject("mjs-fallback");
     writeFileSync(join(root, "package.json"), `${JSON.stringify({ private: true }, null, 2)}\n`);
     runSetup({ operation: "install", from: "none", root });
-    expect(outersOnDisk(root)).toHaveLength(5);
+    expect(outersOnDisk(root)).toHaveLength(6);
     rmSync(join(root, ".deft", "GENERATION.json"));
     writeFileSync(join(root, ".cursor", "hooks", "consumer-custom.mjs"), "// mine\n");
 
@@ -956,7 +956,7 @@ describe("v261027 .mjs outers through the launcher fallback (#6615 / AC11.4)", (
     rmSync(join(root, ".deft", "GENERATION.json"));
     const report = applyLauncherCleanup(root, discoverUninstallFootprint(root));
     expect(readFileSync(rel, "utf8")).toContain("&& node scripts/check.mjs");
-    expect(outersOnDisk(root)).toHaveLength(5);
+    expect(outersOnDisk(root)).toHaveLength(6);
     expect(report.leftovers).toEqual(expect.arrayContaining([".codex/hooks.json#hooks"]));
   });
 
@@ -967,9 +967,9 @@ describe("v261027 .mjs outers through the launcher fallback (#6615 / AC11.4)", (
     const rel = join(root, ".codex", "hooks.json");
     writeFileSync(rel, `${readFileSync(rel, "utf8")}\n{ broken`);
     const report = applyLauncherCleanup(root, discoverUninstallFootprint(root));
-    expect(outersOnDisk(root)).toHaveLength(5);
+    expect(outersOnDisk(root)).toHaveLength(6);
     expect(report.leftovers).toEqual(expect.arrayContaining([".codex/hooks.json#hooks"]));
-    expect(report.leftovers.filter((l) => l.endsWith(".mjs"))).toHaveLength(5);
+    expect(report.leftovers.filter((l) => l.endsWith(".mjs"))).toHaveLength(6);
   });
 
   describe("agy hook file is entry-owned (#7438)", () => {

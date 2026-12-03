@@ -9,6 +9,7 @@ import {
   type AgyAdmissionVerdict,
   agyActivationAdmitted,
 } from "../hooks/classify/agy-observation.js";
+import { PI_ADMISSION_VERDICT, type PiAdmissionVerdict } from "../hooks/classify/pi-observation.js";
 import type { HookEvent, HookHost } from "../hooks/dispatcher.js";
 import {
   DIRECT_WRITE_HOOK_MATCHER,
@@ -36,6 +37,10 @@ import {
   hostHookOuterSource,
   isHostHookOuterCommand,
   isManagedAgyHookEntry,
+  isManagedPiExtensionSource,
+  isPiDepositAdmitted,
+  PI_EXTENSION_REL_PATH,
+  piExtensionSpawnerSource,
   reconcileLegacyHostHookOuters,
   referencedHostHookOuterNames,
   removeHostHookOuterModules,
@@ -68,6 +73,12 @@ export {
   hostHookOuterSource,
   isHostHookLegacyForwarder,
   isHostHookOuterCommand,
+  isManagedPiExtensionSource,
+  isPiDepositAdmitted,
+  PI_DEPOSIT_WIRING,
+  PI_EXTENSION_MARKER,
+  PI_EXTENSION_REL_PATH,
+  piExtensionSpawnerSource,
 } from "./host-hook-outer.js";
 /** Legacy bare PATH marker — rewritten to PACKAGE_RELATIVE_HOOK_BIN on deposit (AC9.2). */
 export const DEFT_HOOK_COMMAND_MARKER = "deft-hook";
@@ -290,7 +301,12 @@ export const NESTED_TOOL_BEFORE_TIMEOUT_SECONDS = CURSOR_TOOL_BEFORE_TIMEOUT_SEC
  */
 export const NESTED_HOOK_TIMEOUT_SECONDS = 30;
 
-export type AgentHookPath = (typeof AGENT_HOOK_PATHS)[number] | typeof AGY_HOOK_PATH;
+export const PI_HOOK_PATH = PI_EXTENSION_REL_PATH;
+
+export type AgentHookPath =
+  | (typeof AGENT_HOOK_PATHS)[number]
+  | typeof AGY_HOOK_PATH
+  | typeof PI_HOOK_PATH;
 
 /**
  * Matchers write merge and non-grok inspect valid() share so they cannot drift (#4692).
@@ -320,6 +336,7 @@ export const AGENT_HOOK_PATH_BY_HOST: Readonly<Record<HookHost, AgentHookPath>> 
   cursor: AGENT_HOOK_PATHS[2],
   codex: AGENT_HOOK_PATHS[3],
   agy: AGY_HOOK_PATH,
+  pi: PI_HOOK_PATH,
 };
 
 export type AgentHookRegistrationStatus = "healthy" | "disabled" | "missing" | "drifted";
@@ -801,20 +818,29 @@ function writeJsonIfChanged(
  * #4716: this is the no-swap recovery for missing/drifted registrations. It does
  * not call `runRefreshDeposit` and does not swap `.deft/core`.
  */
+export const PI_ACTIVATION_HALT_DETAIL =
+  "Pi (.pi/) hook deposit is halted: committed Pi observation verdict does not admit deposit " +
+  "(piDepositAdmitted is false). Pi stays documented as CLI-orchestration-only (#7753 / #7772).";
+
 export function writeAgentHookDeposit(
   projectRoot: string,
   io: InitDepositIo = { printf: () => undefined },
   hostHooksPolicy: HostHooksPolicy = loadHostHooksPolicyFromProject(projectRoot),
   travelSeams: HookRuntimeTravelSeams = {},
   agyGate: AgyActivationGate = COMMITTED_AGY_GATE,
+  piVerdict: PiAdmissionVerdict | null | undefined = PI_ADMISSION_VERDICT,
 ): AgentHookDepositResult {
   const changedPaths: AgentHookPath[] = [];
   const strippedPaths: AgentHookPath[] = [];
   const outerSource = hostHookOuterSource();
   // agy deposits only when policy allows it AND the one activation gate admits it (#7347).
   const agyAdmitted = agyDepositAdmitted(outerSource, agyGate);
+  // Pi deposits only when policy allows it AND the s2 admission gate admits it (#7772).
+  const piAdmitted = isPiDepositAdmitted(piVerdict);
   const depositEnabled = (host: HookHost): boolean =>
-    isHostHookDepositEnabled(host, hostHooksPolicy) && (host !== "agy" || agyAdmitted);
+    isHostHookDepositEnabled(host, hostHooksPolicy) &&
+    (host !== "agy" || agyAdmitted) &&
+    (host !== "pi" || piAdmitted);
   const binFor = (host: HookHost): string => hostHookEntryPrefix(host);
   const definitions: Array<{
     host: HookHost;
@@ -904,18 +930,58 @@ export function writeAgentHookDeposit(
     }
   }
 
+  // Pi (.pi/extensions/deft-directive.js, OVPR v261202 / #7772): raw ESM spawner (not JSON).
+  {
+    const piExtAbs = join(projectRoot, PI_HOOK_PATH);
+    assertDepositContained(projectRoot, piExtAbs);
+    const expectedPiExt = piExtensionSpawnerSource();
+    if (depositEnabled("pi")) {
+      const priorPi = existsSync(piExtAbs) ? readFileSync(piExtAbs, "utf8") : null;
+      if (priorPi === null || isManagedPiExtensionSource(priorPi)) {
+        if (
+          priorPi === null ||
+          priorPi.replace(/\r\n/g, "\n") !== expectedPiExt.replace(/\r\n/g, "\n")
+        ) {
+          containedWrite({
+            root: resolve(projectRoot),
+            target: piExtAbs,
+            data: expectedPiExt,
+            mode: "replace",
+            mutation: { kind: "wrote", path: PI_HOOK_PATH },
+          });
+          if (!changedPaths.includes(PI_HOOK_PATH)) changedPaths.push(PI_HOOK_PATH);
+        }
+      }
+    } else if (existsSync(piExtAbs)) {
+      const priorPi = readFileSync(piExtAbs, "utf8");
+      if (isManagedPiExtensionSource(priorPi)) {
+        if (
+          containedRemove({
+            root: projectRoot,
+            target: piExtAbs,
+            mutation: { path: PI_HOOK_PATH },
+          }).removed
+        ) {
+          if (!strippedPaths.includes(PI_HOOK_PATH)) strippedPaths.push(PI_HOOK_PATH);
+        }
+      }
+    }
+  }
+
   // #5994 / #7697 / AC9.1: deposit stable `<dir>/deft-hook.mjs` atomically, reconcile
   // legacy `deft-hook-<sha8>.mjs` forwarders, and remove legacy Grok `.sh`.
-  for (const host of ["claude", "grok", "cursor", "codex", "agy"] as const) {
+  for (const host of ["claude", "grok", "cursor", "codex", "agy", "pi"] as const) {
     const rel = hostHookOuterRelPath(host);
     const abs = join(projectRoot, rel);
     assertDepositContained(projectRoot, abs);
     const hostPath = AGENT_HOOK_PATH_BY_HOST[host];
     const regAbs = hostPath ? join(projectRoot, hostPath) : null;
     const keep =
-      regAbs !== null && existsSync(regAbs)
-        ? referencedHostHookOuterNames(readConfig(regAbs))
-        : new Set<string>();
+      host === "pi"
+        ? new Set<string>()
+        : regAbs !== null && existsSync(regAbs)
+          ? referencedHostHookOuterNames(readConfig(regAbs))
+          : new Set<string>();
     if (depositEnabled(host)) {
       const previous = existsSync(abs) ? readFileSync(abs, "utf8") : null;
       if (
@@ -979,6 +1045,9 @@ export function writeAgentHookDeposit(
   }
   if (isHostHookDepositEnabled("agy", hostHooksPolicy) && !agyAdmitted) {
     io.printf(`${AGY_ACTIVATION_HALT_DETAIL}\n`);
+  }
+  if (isHostHookDepositEnabled("pi", hostHooksPolicy) && !piAdmitted) {
+    io.printf(`${PI_ACTIVATION_HALT_DETAIL}\n`);
   }
   if (changedPaths.length === 0 && strippedPaths.length === 0 && adaptersRemoved === 0) {
     io.printf("Directive agent hooks already current.\n");
@@ -1044,6 +1113,7 @@ function hasSessionStartRegistration(
   bin: string,
 ): boolean {
   if (host === "agy") return hasAgyRegistration(config);
+  if (host === "pi") return false;
   return host === "cursor"
     ? hasCursorSessionStart(config, bin)
     : hasNestedSessionStart(config, host, bin);
@@ -1197,6 +1267,14 @@ export function depositedPreToolUseMatchers(
 ): readonly string[] | null {
   const path = join(resolve(projectRoot), AGENT_HOOK_PATH_BY_HOST[host]);
   if (!existsSync(path)) return null;
+  if (host === "pi") {
+    try {
+      const source = readFileSync(path, "utf8");
+      return isManagedPiExtensionSource(source) ? ["*"] : null;
+    } catch {
+      return null;
+    }
+  }
   let config: Record<string, unknown>;
   try {
     config = readConfig(path);
@@ -1238,6 +1316,17 @@ export function inspectSessionStartNotice(
     if (!existsSync(absolute)) {
       return { host, registered: false };
     }
+    if (host === "pi") {
+      try {
+        const source = readFileSync(absolute, "utf8");
+        return {
+          host,
+          registered: isManagedPiExtensionSource(source) && source.includes("session_start"),
+        };
+      } catch {
+        return { host, registered: false };
+      }
+    }
     const config = readConfig(absolute);
     return {
       host,
@@ -1251,8 +1340,10 @@ export function inspectAgentHookDeposit(
   projectRoot: string,
   hostHooksPolicy: HostHooksPolicy = loadHostHooksPolicyFromProject(projectRoot),
   agyGate: AgyActivationGate = COMMITTED_AGY_GATE,
+  piVerdict: PiAdmissionVerdict | null | undefined = PI_ADMISSION_VERDICT,
 ): AgentHookInspection[] {
   const agyAdmitted = agyDepositAdmitted(undefined, agyGate);
+  const piAdmitted = isPiDepositAdmitted(piVerdict);
   const binFor = (host: HookHost): string => hostHookEntryPrefix(host);
   const definitions: Array<{
     host: HookHost;
@@ -1300,6 +1391,13 @@ export function inspectAgentHookDeposit(
       sessionEndSupport: "unsupported",
       valid: (config) => hasAgyRegistration(config),
     },
+    {
+      host: "pi",
+      path: PI_HOOK_PATH,
+      compactSupport: "unsupported",
+      sessionEndSupport: "unsupported",
+      valid: () => false,
+    },
   ];
 
   return definitions.map((definition) => {
@@ -1318,6 +1416,86 @@ export function inspectAgentHookDeposit(
         sessionEndRegistered: null,
         detail: AGY_ACTIVATION_HALT_DETAIL,
       };
+    }
+    if (definition.host === "pi") {
+      if (!isHostHookDepositEnabled("pi", hostHooksPolicy)) {
+        return {
+          host: "pi",
+          path: definition.path,
+          status: "disabled",
+          compactSupport: "unsupported",
+          sessionEndSupport: "unsupported",
+          sessionEndRegistered: null,
+          detail:
+            "plan.policy.hostHooks.pi is false — Directive hook deposit is skipped for Pi (trust=manual-review-required, interception=not-directly-verified).",
+        };
+      }
+      if (!piAdmitted) {
+        return {
+          host: "pi",
+          path: definition.path,
+          status: "disabled",
+          compactSupport: "unsupported",
+          sessionEndSupport: "unsupported",
+          sessionEndRegistered: null,
+          detail: `${PI_ACTIVATION_HALT_DETAIL} (trust=manual-review-required, interception=not-directly-verified)`,
+        };
+      }
+      const outerAbs = join(projectRoot, hostHookOuterRelPath("pi"));
+      if (!existsSync(absolute) || !existsSync(outerAbs)) {
+        return {
+          host: "pi",
+          path: definition.path,
+          status: "missing",
+          compactSupport: "unsupported",
+          sessionEndSupport: "unsupported",
+          sessionEndRegistered: null,
+          detail:
+            `${definition.path} or ${hostHookOuterRelPath("pi")} is missing ` +
+            "(trust=manual-review-required, interception=not-directly-verified). " +
+            "Recovery: run `directive install --repair`.",
+        };
+      }
+      try {
+        const extText = readFileSync(absolute, "utf8");
+        const expectedExt = piExtensionSpawnerSource();
+        const matches = extText.replace(/\r\n/g, "\n") === expectedExt.replace(/\r\n/g, "\n");
+        if (matches) {
+          return {
+            host: "pi",
+            path: definition.path,
+            status: "healthy",
+            compactSupport: "unsupported",
+            sessionEndSupport: "unsupported",
+            sessionEndRegistered: null,
+            detail:
+              "Thin Pi extension spawner and .pi/deft-hook.mjs outer are current " +
+              "(trust=manual-review-required, interception=not-directly-verified).",
+          };
+        }
+        return {
+          host: "pi",
+          path: definition.path,
+          status: "drifted",
+          compactSupport: "unsupported",
+          sessionEndSupport: "unsupported",
+          sessionEndRegistered: null,
+          detail:
+            "Pi extension spawner .pi/extensions/deft-directive.js has drifted " +
+            "(trust=manual-review-required, interception=not-directly-verified). " +
+            "Recovery: run `directive install --repair`.",
+        };
+      } catch (cause) {
+        return {
+          host: "pi",
+          path: definition.path,
+          status: "drifted",
+          compactSupport: "unsupported",
+          sessionEndSupport: "unsupported",
+          sessionEndRegistered: null,
+          detail: `Could not read ${definition.path}: ${String(cause)} (trust=manual-review-required, interception=not-directly-verified).`,
+        };
+      }
     }
     const compactNote =
       definition.compactSupport === "unsupported"

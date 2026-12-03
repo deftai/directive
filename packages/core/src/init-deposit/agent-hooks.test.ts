@@ -21,6 +21,13 @@ import {
   type AgyAdmissionVerdict,
   agyActivationAdmitted,
 } from "../hooks/classify/agy-observation.js";
+import { PI_ADMISSION_VERDICT } from "../hooks/classify/pi-observation.js";
+import {
+  decideHook,
+  isLifecycleOrInstallerRelPath,
+  isPiManagedHookSelfProtectRelPath,
+  renderHostDecision,
+} from "../hooks/dispatcher.js";
 import {
   DIRECT_WRITE_TOOL_NAMES,
   GROK_MUTATION_TOOL_CATALOG,
@@ -255,7 +262,11 @@ describe("writeAgentHookDeposit", () => {
     const result = writeAgentHookDeposit(root, { printf: (text) => lines.push(text) });
 
     expect(result.changed).toBe(true);
-    expect(result.changedPaths).toEqual([...AGENT_HOOK_PATHS, ".agents/hooks.json"]);
+    expect(result.changedPaths).toEqual([
+      ...AGENT_HOOK_PATHS,
+      ".agents/hooks.json",
+      ".pi/extensions/deft-directive.js",
+    ]);
     expect(entryTexts(join(root, ".claude/settings.json"))).toContain(
       expectedOuterCmd("claude", "tool.before"),
     );
@@ -1039,6 +1050,7 @@ describe("inspectAgentHookDeposit", () => {
       "missing",
       "missing",
       "missing",
+      "missing",
     ]);
 
     writeAgentHookDeposit(root);
@@ -1782,5 +1794,88 @@ describe("agy deposit, activation gate and doctor (#7347)", () => {
     });
     writeProjectDefinition(root, { agy: false });
     expect(checkAgyActivation(root).data).toEqual({ applicable: false });
+  });
+});
+
+describe("Pi host slice s4-deposit-doctor (#7772 / #7753)", () => {
+  it("deposits .pi/extensions/deft-directive.js + .pi/deft-hook.mjs when admitted and halts/strips when unadmitted", () => {
+    const root = project();
+    const res = writeAgentHookDeposit(root, { printf: () => undefined });
+    expect(res.changedPaths).toContain(".pi/extensions/deft-directive.js");
+    expect(existsSync(join(root, ".pi", "extensions", "deft-directive.js"))).toBe(true);
+    expect(existsSync(join(root, ".pi", "deft-hook.mjs"))).toBe(true);
+
+    const healthy = inspectAgentHookDeposit(root).find((e) => e.host === "pi");
+    expect(healthy?.status).toBe("healthy");
+    expect(healthy?.detail).toContain("trust=manual-review-required");
+    expect(healthy?.detail).toContain("interception=not-directly-verified");
+
+    const failVerdict = {
+      ...PI_ADMISSION_VERDICT,
+      overall: "fail" as const,
+      properties: {
+        ...PI_ADMISSION_VERDICT.properties,
+        nonWeakenableDenial: {
+          ...PI_ADMISSION_VERDICT.properties.nonWeakenableDenial,
+          status: "fail" as const,
+        },
+      },
+    };
+    const halted = writeAgentHookDeposit(
+      root,
+      { printf: () => undefined },
+      undefined,
+      {},
+      undefined,
+      failVerdict,
+    );
+    expect(halted.changed).toBe(true);
+    expect(existsSync(join(root, ".pi", "extensions", "deft-directive.js"))).toBe(false);
+    expect(existsSync(join(root, ".pi", "deft-hook.mjs"))).toBe(false);
+    const disabled = inspectAgentHookDeposit(root, undefined, undefined, failVerdict).find(
+      (e) => e.host === "pi",
+    );
+    expect(disabled?.status).toBe("disabled");
+    expect(disabled?.detail).toContain("trust=manual-review-required");
+  });
+
+  it("preserves foreign user extensions at .pi/extensions/ and fences managed .pi/ paths in dispatcher", () => {
+    const root = project();
+    mkdirSync(join(root, ".pi", "extensions"), { recursive: true });
+    const userExt = join(root, ".pi", "extensions", "user-custom.js");
+    writeFileSync(userExt, "export default function custom() {}\n", "utf8");
+    writeAgentHookDeposit(root, { printf: () => undefined });
+    writeAgentHookDeposit(
+      root,
+      { printf: () => undefined },
+      { ...DEFAULT_HOST_HOOKS_POLICY, pi: false },
+    );
+    expect(existsSync(join(root, ".pi", "extensions", "deft-directive.js"))).toBe(false);
+    expect(existsSync(join(root, ".pi", "deft-hook.mjs"))).toBe(false);
+    expect(existsSync(userExt)).toBe(true);
+
+    expect(isLifecycleOrInstallerRelPath(".pi/extensions/deft-directive.js")).toBe(true);
+    expect(isLifecycleOrInstallerRelPath(".pi/deft-hook.mjs")).toBe(true);
+    expect(isPiManagedHookSelfProtectRelPath(".pi/extensions/deft-directive.js")).toBe(true);
+    expect(isPiManagedHookSelfProtectRelPath(".pi/deft-hook.mjs")).toBe(true);
+    expect(isPiManagedHookSelfProtectRelPath(".pi/extensions/user-custom.js")).toBe(false);
+
+    const denyExt = decideHook({
+      host: "pi",
+      event: "tool.before",
+      projectRoot: root,
+      payload: {
+        hookEventName: "tool_call",
+        session_id: "pi-1",
+        cwd: root,
+        toolName: "write",
+        input: { path: join(root, ".pi", "extensions", "deft-directive.js"), content: "hack" },
+      },
+    });
+    expect(denyExt.verdict).toBe("deny");
+    expect(denyExt.code).toBe("pi-hook-self-protect-denied");
+    const rendered = JSON.parse(renderHostDecision("pi", denyExt)) as Record<string, unknown>;
+    expect(rendered.decision).toBe("deny");
+    expect(rendered.block).toBe(true);
   });
 });

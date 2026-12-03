@@ -390,6 +390,8 @@ export interface OccupancyInvocation {
 
 export interface ApplyOccupancyInput {
   readonly sessionId?: string;
+  /** Checkout root inspected for conditional host deposits such as `.pi/` (#7772). */
+  readonly projectRoot?: string;
   /** Invoked verb and argv, used only to print the full re-run command (#6647). */
   readonly invocation?: OccupancyInvocation;
   readonly env?: NodeJS.ProcessEnv;
@@ -1487,7 +1489,7 @@ export function formatOccupancyRemediation(
         `${formatOccupancyMintedDeclaredHostStealRemediation(record, hostPresenter, projectRoot)}`
       );
     }
-    const hosts = detectDeclaredIdentityHosts(env ?? process.env);
+    const hosts = detectDeclaredIdentityHosts(env ?? process.env, { projectRoot });
     const suggested = uniquePrintCompanion(hosts, env ?? process.env);
     const named =
       suggested === null
@@ -1878,7 +1880,7 @@ export function resolveOccupancySessionClaim(
     };
   }
   const env = input.env ?? process.env;
-  const hosts = detectDeclaredIdentityHosts(env);
+  const hosts = detectDeclaredIdentityHosts(env, { projectRoot: input.projectRoot });
   if (hosts.length > 0) {
     const suggested = uniquePrintCompanion(hosts, env);
     const message = formatOccupancyMintRefusal({
@@ -2105,7 +2107,10 @@ export function evaluateOccupancyCeremonyEligibility(
   // #5544: same lease-root view as claim / release / Write-gate.
   projectRoot = resolveOccupancyLeaseRoot(projectRoot);
   const now = input.now ?? new Date();
-  const claim = resolveOccupancySessionClaim(input);
+  const claim = resolveOccupancySessionClaim({
+    ...input,
+    projectRoot: input.projectRoot ?? projectRoot,
+  });
   if (claim.status === "refuse-mint") {
     return {
       admitCeremony: false,
@@ -2228,7 +2233,10 @@ export function applyWorktreeOccupancy(
   projectRoot = resolveOccupancyLeaseRoot(projectRoot);
   const now = input.now ?? new Date();
   const path = occupancyPath(projectRoot);
-  const claim = resolveOccupancySessionClaim(input);
+  const claim = resolveOccupancySessionClaim({
+    ...input,
+    projectRoot: input.projectRoot ?? projectRoot,
+  });
   if (claim.status === "refuse-mint") return occupancyMintRefusalDecision(projectRoot, claim);
   // #4624: last-resort mint may still persist when no declared host is visible.
   // A process that will not present the later hook owner must not take this
@@ -2441,7 +2449,10 @@ export function stealOccupancy(
   projectRoot = resolveOccupancyLeaseRoot(projectRoot);
   const now = input.now ?? new Date();
   const path = occupancyPath(projectRoot);
-  const claim = resolveOccupancySessionClaim(input);
+  const claim = resolveOccupancySessionClaim({
+    ...input,
+    projectRoot: input.projectRoot ?? projectRoot,
+  });
   if (claim.status === "refuse-mint") return occupancyMintRefusalDecision(projectRoot, claim);
   const incoming = claim.sessionId;
   if (occupancyStealUsesMintedWriter(input, claim)) {

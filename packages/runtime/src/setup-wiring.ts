@@ -34,7 +34,11 @@ import {
   hostHookOuterSource,
   isGrokWrapperCommand,
   isHostHookOuterCommand,
+  isManagedPiExtensionSource,
+  isPiDepositAdmitted,
   mergeAgyConfig,
+  PI_HOOK_PATH,
+  piExtensionSpawnerSource,
 } from "@deftai/directive-core/dist/init-deposit/agent-hooks.js";
 import {
   hostHookRegistrationRelPath,
@@ -1164,6 +1168,7 @@ export function ensureHostHooks(
     removed,
     warnings,
   );
+  ensurePiHostHook(projectRoot, hostHooksPolicy, outerSource, created, modified, removed, warnings);
   const wrapperRel = GROK_PRETOOLUSE_WRAPPER_REL_PATH;
   if (existsSync(join(projectRoot, wrapperRel))) {
     try {
@@ -1273,6 +1278,63 @@ function ensureAgyHostHook(
   const keep = referencedHostHookOuterNames(keptConfig);
   try {
     const strippedOuters = removeHostHookOuterModules(projectRoot, "agy", keep);
+    removed.push(...strippedOuters);
+  } catch {
+    /* best-effort strip */
+  }
+}
+
+/**
+ * Pi host hook wiring (OVPR v261202 / `ovpr-d-002` RC / #7772):
+ * Deposits thin `.pi/extensions/deft-directive.js` spawner + `.pi/deft-hook.mjs`
+ * outer when `plan.policy.hostHooks.pi` is enabled AND `isPiDepositAdmitted()` is true;
+ * strips Directive's spawner (never touching unrelated user extensions) and outer otherwise.
+ */
+function ensurePiHostHook(
+  projectRoot: string,
+  hostHooksPolicy: HostHooksPolicy,
+  outerSource: string,
+  created: string[],
+  modified: string[],
+  removed: string[],
+  warnings: string[],
+): void {
+  const enabled = isHostHookDepositEnabled("pi", hostHooksPolicy) && isPiDepositAdmitted();
+  const abs = join(projectRoot, PI_HOOK_PATH);
+  const prior = readText(abs);
+  const outerRel = hostHookOuterRelPath("pi");
+  if (enabled) {
+    const nextExt = piExtensionSpawnerSource();
+    if (prior !== null && !isManagedPiExtensionSource(prior)) {
+      warnings.push(
+        `Skipped the Pi extension spawner: ${PI_HOOK_PATH} is not Directive-managed and was left unchanged.`,
+      );
+    } else if (prior === null || !contentsEqualIgnoringEol(prior, nextExt)) {
+      writeContained(projectRoot, PI_HOOK_PATH, nextExt);
+      if (prior === null) created.push(PI_HOOK_PATH);
+      else modified.push(PI_HOOK_PATH);
+    }
+    const priorOuter = readText(join(projectRoot, outerRel));
+    if (priorOuter === null || !contentsEqualIgnoringEol(priorOuter, outerSource)) {
+      writeHostHookOuterAtomic(projectRoot, outerRel, outerSource);
+      if (priorOuter === null) created.push(outerRel);
+      else modified.push(outerRel);
+    }
+    const legacy = reconcileLegacyHostHookOuters(projectRoot, "pi", new Set<string>());
+    modified.push(...legacy.forwarded);
+    removed.push(...legacy.removed);
+    return;
+  }
+  if (prior !== null && isManagedPiExtensionSource(prior)) {
+    try {
+      containedRemove({ root: projectRoot, target: PI_HOOK_PATH });
+      removed.push(PI_HOOK_PATH);
+    } catch {
+      /* best-effort strip */
+    }
+  }
+  try {
+    const strippedOuters = removeHostHookOuterModules(projectRoot, "pi", new Set<string>());
     removed.push(...strippedOuters);
   } catch {
     /* best-effort strip */

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -553,5 +553,55 @@ describe("uninspectable lifecycle identity rewrite (#4431)", () => {
         tool_input: { command: "grep deft session:start file" },
       }),
     ).toBeNull();
+  });
+});
+
+describe("Pi gated DECLARED_IDENTITY_HOST_PRESENCE (#7772 / #7753)", () => {
+  it("hookless Pi still mints when .pi/ deposit is absent and never reads PI_SESSION_ID as host-env", () => {
+    const root = mkdtempSync(join(tmpdir(), "occ-pi-hookless-"));
+    try {
+      expect(HOST_ENV_IDENTITY_VARIABLES).toEqual(["GROK_SESSION_ID"]);
+      const env = { PI_CODING_AGENT: "1", PI_SESSION_ID: "pi-session-42" };
+      expect(detectDeclaredIdentityHosts(env)).toEqual([]);
+      expect(detectDeclaredIdentityHosts(env, { projectRoot: root })).toEqual([]);
+      const claim = resolveOccupancySessionClaim({
+        projectRoot: root,
+        env,
+        newSessionId: () => "hookless-pi-minted-uuid",
+      });
+      expect(claim.status).toBe("ok");
+      if (claim.status !== "ok") return;
+      expect(claim.provenance).toBe("minted");
+      expect(claim.sessionId).toBe("hookless-pi-minted-uuid");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("admitted + deposited Pi registers in DECLARED_IDENTITY_HOST_PRESENCE and refuses mint with print companion", () => {
+    const root = mkdtempSync(join(tmpdir(), "occ-pi-deposited-"));
+    try {
+      mkdirSync(join(root, ".pi", "extensions"), { recursive: true });
+      writeFileSync(join(root, ".pi", "extensions", "deft-directive.js"), "// spawner\n", "utf8");
+      writeFileSync(join(root, ".pi", "deft-hook.mjs"), "// outer\n", "utf8");
+      const env = { PI_CODING_AGENT: "1", PI_SESSION_ID: "pi-session-99" };
+      expect(detectDeclaredIdentityHosts(env, { projectRoot: root })).toEqual(["pi"]);
+      expect(
+        detectDeclaredIdentityHosts(env, { projectRoot: root, piDepositAdmitted: false }),
+      ).toEqual([]);
+      const expectedOwner = canonicalHostSessionId("pi", "pi-session-99");
+      expect(printCompanionHostOwner("pi", env)).toBe(expectedOwner);
+      const claim = resolveOccupancySessionClaim({
+        projectRoot: root,
+        env,
+        newSessionId: () => "must-not-mint",
+      });
+      expect(claim.status).toBe("refuse-mint");
+      if (claim.status !== "refuse-mint") return;
+      expect(claim.hosts).toEqual(["pi"]);
+      expect(claim.suggestedSessionId).toBe(expectedOwner);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

@@ -29,6 +29,7 @@ import {
   checkLegacyLayout,
   checkManifestAgreement,
   checkManifestVersionReportable,
+  checkPiHookRegistration,
   checkPrePrSecretTracked,
   checkQuickStartResolves,
   checkSkillPathsResolve,
@@ -1930,6 +1931,30 @@ describe("checkPrePrSecretTracked (#6271)", () => {
     try {
       execFileSync("git", ["init", "-q"], { cwd: root });
       expect(checkPrePrSecretTracked(root).status).toBe("pass");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("checkPiHookRegistration (#7772 / OVPR AC8.8 / AC9.10 read-only)", () => {
+  it("is strictly read-only and reports trust=manual-review-required and interception=not-directly-verified", () => {
+    const root = mkdtempSync(join(tmpdir(), "doctor-7772-pi-"));
+    try {
+      const before = readdirSync(root);
+      const missing = checkPiHookRegistration(root);
+      expect(readdirSync(root)).toEqual(before);
+      expect(missing.name).toBe("pi-hook-registration");
+      expect(missing.status).toBe("fail");
+      expect(isDoctorAdvisoryFail(missing.name, missing.data)).toBe(true);
+      expect(missing.data).toMatchObject({
+        trust: "manual-review-required",
+        interception: "not-directly-verified",
+        deposited: false,
+      });
+      expect(missing.detail).toContain("trust=manual-review-required");
+      expect(missing.detail).toContain("interception=not-directly-verified");
+      expect(missing.detail).toContain("directive install --repair");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
