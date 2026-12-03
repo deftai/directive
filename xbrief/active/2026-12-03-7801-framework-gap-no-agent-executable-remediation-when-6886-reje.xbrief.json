@@ -1,0 +1,197 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7801",
+    "updated": "2026-12-03T16:54:11Z"
+  },
+  "plan": {
+    "title": "[framework-gap] No agent-executable remediation when #6886 rejects a stated verify command in an active brief",
+    "status": "running",
+    "narratives": {
+      "Description": "Consumer active story briefs written before 0.132.6 can declare `deft verify:hooks-installed --scope=agent` in verify_commands, which the #6886 closed verify-command grammar currently rejects with no agent-executable remediation. This fix admits the read-only --scope=git|agent|all, --live, and --quiet flags strictly for verify:hooks-installed while keeping --repair and --project-root fail-closed.",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7801",
+      "Overview": "## Summary\n\nNo agent-executable remediation when #6886 rejects a stated verify command in an active brief\n\n## Context\n\nConsumer active story brief (created under 0.127.0) lists plan.metadata.swarm.verify_commands ['directive doctor', 'deft verify:hooks-installed --scope=agent']. After upgrading to 0.132.6 on the story branch, verify:ac runs under the closed command grammar (#6886).\n\n## Expected behavior\n\nEither the closed grammar admits an agent-hook readiness probe (verify:hooks-installed --scope=agent, or an equivalent flag), or a lifecycle verb lets an agent remove or replace a rejected verify command in the active brief.\n\n## Actual behavior / gap\n\nverify:ac refuses 'deft verify:hooks-installed --scope=agent' ('--scope' is not in the closed grammar), so task deft:check fails in both modes. The runtime says the fix is a brief edit that no printed command can make. The story write fence then denies the agent's Edit of the active brief (extra-path-not-admitted: the brief is outside its own file_scope). The operator had to edit the brief by hand.\n\n## Session notes\n\nBriefs written before 0.132.6 that state flagged verify commands become unremediable by agents after the upgrade.\n\n---\n_Filed via `deft feedback:file` from a directive consumer project (Refs #1709 value-feedback gap escalation)._\n\n",
+      "UserStory": "As an agent running verify:ac on a legacy active brief after upgrading, I want the #6886 closed verify-command grammar to admit read-only verify:hooks-installed flags (--scope=git|agent|all, --live, --quiet) so stated agent-hook probes work without hand-editing the brief.",
+      "ImplementationPlan": "In packages/core/src/literal-acceptance/safety.ts, add closed HOOKS_INSTALLED_SCOPES (git|agent|all) and VERIFY_HOOKS_INSTALLED_FLAGS (--scope, --live, --quiet) scoped strictly to the verify:hooks-installed subcommand while keeping --repair and --project-root refused. Add positive and negative tests in packages/core/src/literal-acceptance/closed-argument-grammar.test.ts.",
+      "Acceptance": "Closed argument grammar admits read-only verify:hooks-installed --scope=git|agent|all --live --quiet while rejecting --repair, --project-root, invalid scope values, and other wrapper verbs using those flags."
+    },
+    "items": [
+      {
+        "id": "clause.1",
+        "title": "Admit read-only verify:hooks-installed flags (--scope=git|agent|all, --live, --quiet) in packages/core/src/literal-acceptance/safety.ts while keeping --repair and --project-root refused.",
+        "status": "proposed"
+      },
+      {
+        "id": "clause.2",
+        "title": "Add unit tests in packages/core/src/literal-acceptance/closed-argument-grammar.test.ts covering admitted and refused verify:hooks-installed forms.",
+        "status": "proposed"
+      }
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7801",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7801: [framework-gap] No agent-executable remediation when #6886 rejects a stated verify command in an active brief"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/1709",
+        "type": "x-xbrief/refs",
+        "title": "Issue #1709"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "ac refuses 'deft verify:hooks-installed --scope=agent' ('--scope' is not in the closed grammar), so task deft:check fails in both modes. The runtime says the fix is a brief edit that no printed command can make. The story write fence then denies the agent's Edit of the active brief (extra-path-not-admitted: the brief is outside its own file_scope). The operator had to edit the brief by hand",
+          "reason": "shell metacharacter \"(\" is not allowed in literal AC commands",
+          "sourceSpan": "labeled@L17"
+        }
+      ],
+      "kind": "story",
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "literal-ac-grammar-7801",
+        "size": "S",
+        "model_tier": "standard",
+        "file_scope": [
+          "packages/core/src/literal-acceptance/safety.ts",
+          "packages/core/src/literal-acceptance/closed-argument-grammar.test.ts",
+          "changelog.d/7801-verify-hooks-installed-closed-grammar.md"
+        ],
+        "verify_commands": [
+          "pnpm exec vitest run packages/core/src/literal-acceptance/closed-argument-grammar.test.ts"
+        ],
+        "expected_outputs": [
+          "Closed verify-command grammar admits read-only verify:hooks-installed flags with unit tests"
+        ]
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [
+          "packages/core/src/literal-acceptance/safety.ts",
+          "packages/core/src/literal-acceptance/closed-argument-grammar.test.ts",
+          "changelog.d/7801-verify-hooks-installed-closed-grammar.md"
+        ],
+        "module_boundary": "packages/core/src/literal-acceptance",
+        "cohesion_exemption": "packages/core/src/literal-acceptance/safety.ts holds the single closed argument grammar evaluator (#6886); this slice adds a narrow read-only flag table for verify:hooks-installed without splitting the grammar module."
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6753491758,
+        "origin": "deftai/directive#7801",
+        "id": "github.issue.6753491758"
+      }
+    },
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (10), in order (#6333)",
+      "sentences": [
+        "No agent-executable remediation when #6886 rejects a stated verify command in an active brief",
+        "Consumer active story brief (created under 0.127.0) lists plan.metadata.swarm.verify_commands ['directive doctor', 'deft verify:hooks-installed --scope=agent'].",
+        "After upgrading to 0.132.6 on the story branch, verify:ac runs under the closed command grammar (#6886).",
+        "Either the closed grammar admits an agent-hook readiness probe (verify:hooks-installed --scope=agent, or an equivalent flag), or a lifecycle verb lets an agent remove or replace a rejected verify command in the active brief.",
+        "verify:ac refuses 'deft verify:hooks-installed --scope=agent' ('--scope' is not in the closed grammar), so task deft:check fails in both modes.",
+        "The runtime says the fix is a brief edit that no printed command can make.",
+        "The story write fence then denies the agent's Edit of the active brief (extra-path-not-admitted: the brief is outside its own file_scope).",
+        "The operator had to edit the brief by hand.",
+        "Briefs written before 0.132.6 that state flagged verify commands become unremediable by agents after the upgrade.",
+        "--- _Filed via `deft feedback:file` from a directive consumer project (Refs #1709 value-feedback gap escalation)._"
+      ],
+      "admitted_source_sentences": [
+        "No agent-executable remediation when #6886 rejects a stated verify command in an active brief",
+        "Consumer active story brief (created under 0.127.0) lists plan.metadata.swarm.verify_commands ['directive doctor', 'deft verify:hooks-installed --scope=agent'].",
+        "After upgrading to 0.132.6 on the story branch, verify:ac runs under the closed command grammar (#6886).",
+        "Either the closed grammar admits an agent-hook readiness probe (verify:hooks-installed --scope=agent, or an equivalent flag), or a lifecycle verb lets an agent remove or replace a rejected verify command in the active brief.",
+        "verify:ac refuses 'deft verify:hooks-installed --scope=agent' ('--scope' is not in the closed grammar), so task deft:check fails in both modes.",
+        "The runtime says the fix is a brief edit that no printed command can make.",
+        "The story write fence then denies the agent's Edit of the active brief (extra-path-not-admitted: the brief is outside its own file_scope).",
+        "The operator had to edit the brief by hand.",
+        "Briefs written before 0.132.6 that state flagged verify commands become unremediable by agents after the upgrade.",
+        "--- _Filed via `deft feedback:file` from a directive consumer project (Refs #1709 value-feedback gap escalation)._"
+      ],
+      "admitted_source_digest": "f4f3ab8fc447a0b96d1543818ed469d3741659627aaafc1f95f80111bb92e6c5",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "No agent-executable remediation when #6886 rejects a stated verify command in an active brief",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "Consumer active story brief (created under 0.127.0) lists plan.metadata.swarm.verify_commands ['directive doctor', 'deft verify:hooks-installed --scope=agent'].",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "After upgrading to 0.132.6 on the story branch, verify:ac runs under the closed command grammar (#6886).",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "Either the closed grammar admits an agent-hook readiness probe (verify:hooks-installed --scope=agent, or an equivalent flag), or a lifecycle verb lets an agent remove or replace a rejected verify command in the active brief.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "verify:ac refuses 'deft verify:hooks-installed --scope=agent' ('--scope' is not in the closed grammar), so task deft:check fails in both modes.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 6,
+          "text": "The runtime says the fix is a brief edit that no printed command can make.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 7,
+          "text": "The story write fence then denies the agent's Edit of the active brief (extra-path-not-admitted: the brief is outside its own file_scope).",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 8,
+          "text": "The operator had to edit the brief by hand.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 9,
+          "text": "Briefs written before 0.132.6 that state flagged verify commands become unremediable by agents after the upgrade.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 10,
+          "text": "--- _Filed via `deft feedback:file` from a directive consumer project (Refs #1709 value-feedback gap escalation)._",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found",
+      "quality_notice": "plan.items is empty after body harvest (checkbox list, Acceptance Criteria heading, or whole-line Requirements: colon-label). Add structured list items on the issue body before promote/activate; bare prose stays under #4374. Example harvestable shape: a `## Acceptance Criteria` heading with a list item such as `- [ ] ship the fix` (fenced command blocks alone are not harvested)."
+    },
+    "id": "github.issue.6753491758",
+    "updated": "2026-12-03T16:54:11Z"
+  }
+}

@@ -1,0 +1,205 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7804",
+    "updated": "2026-12-03T16:57:17Z"
+  },
+  "plan": {
+    "title": "[framework-gap] vbrief docs use x-vbrief/ reference types that the commit check rejects",
+    "status": "running",
+    "narratives": {
+      "Description": "Directive documentation in vbrief.md and references.md still demonstrates legacy x-vbrief/ reference types that pre-commit drift gates reject, and two rendered skills duplicate their AUTO-GENERATED header blocks. This fix updates canonical docs to x-xbrief/, removes embedded headers from skills-pack-0.1.json, re-renders affected skills and RULE-MAP.md, and adds regression tests.",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7804",
+      "Overview": "## Summary\n\nFollowing the vbrief docs produces briefs that the pre-commit corpus check refuses. The docs still use `x-vbrief/` reference types:\n- `vbrief/vbrief.md`, lines 106, 114, 164 and 172\n- `conventions/references.md`, lines 2, 16 and 22\n\n`xbrief-migrate/drift-gate.js` (lines 41 and 289) rejects them: \"bare legacy reference token `x-vbrief/` in a canonical corpus artifact (canonical: `x-xbrief/`)\".\n\n## Environment\n\nDirective 0.132.4 and 0.132.6.\n\n## Steps\n\n1. Copy the `x-vbrief/plan` or `x-vbrief/github-issue` reference examples from those docs into a brief.\n2. Commit.\n\n## Expected\n\nThe docs use the canonical `x-xbrief/` types.\n\n## Actual\n\nThe commit check refuses the brief.\n\n## Suggested fix\n\nUpdate the docs to `x-xbrief/`, or have the check name the replacement and the doc to fix.\n\n## Also (rendered docs)\n\nThe rendered skills repeat their AUTO-GENERATED header block:\n- `skills/deft-directive-setup/SKILL.md`: lines 10 and 16\n- `skills/deft-directive-review-cycle/SKILL.md`: lines 9 and 23\n\n",
+      "UserStory": "As a consumer following Directive's vbrief/references docs and reading rendered skills, I want canonical x-xbrief/ reference examples that pass pre-commit checks and rendered skills without duplicated frontmatter or AUTO-GENERATED headers.",
+      "ImplementationPlan": "Update content/vbrief/vbrief.md and content/conventions/references.md so canonical xBRIEF 0.8 prose and JSON examples use x-xbrief/ (marking x-vbrief/ legacy v0.6 read/migration-only), strip baked-in frontmatter/AUTO-GENERATED blocks from deft-directive-setup and deft-directive-review-cycle in content/packs/skills/skills-pack-0.1.json, re-render with task packs:render -- --pack skills, regenerate docs/RULE-MAP.md, and add regression tests in pack-render.test.ts and vbrief_schema.test.ts.",
+      "Acceptance": "Canonical examples in vbrief.md and references.md use x-xbrief/, rendered setup and review-cycle skills have single non-duplicated headers, docs/RULE-MAP.md is in sync, and regression tests pass."
+    },
+    "items": [
+      {
+        "id": "clause.1",
+        "title": "Update canonical x-vbrief/ reference types to x-xbrief/ in content/vbrief/vbrief.md and content/conventions/references.md.",
+        "status": "proposed"
+      },
+      {
+        "id": "clause.2",
+        "title": "Remove duplicated baked-in headers in content/packs/skills/skills-pack-0.1.json, re-render setup and review-cycle SKILL.md, update docs/RULE-MAP.md, and add regression tests.",
+        "status": "proposed"
+      }
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7804",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7804: [framework-gap] vbrief docs use x-vbrief/ reference types that the commit check rejects"
+      }
+    ],
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (11), in order (#6333)",
+      "sentences": [
+        "Following the vbrief docs produces briefs that the pre-commit corpus check refuses.",
+        "The docs still use `x-vbrief/` reference types: - `vbrief/vbrief.md`, lines 106, 114, 164 and 172 - `conventions/references.md`, lines 2, 16 and 22 `xbrief-migrate/drift-gate.js` (lines 41 and 289) rejects them: \"bare legacy reference token `x-vbrief/` in a canonical corpus artifact (canonical: `x-xbrief/`)\".",
+        "Directive 0.132.4 and 0.132.6.",
+        "Copy the `x-vbrief/plan` or `x-vbrief/github-issue` reference examples from those docs into a brief.",
+        "Commit.",
+        "The docs use the canonical `x-xbrief/` types.",
+        "The commit check refuses the brief.",
+        "Update the docs to `x-xbrief/`, or have the check name the replacement and the doc to fix.",
+        "The rendered skills repeat their AUTO-GENERATED header block:",
+        "`skills/deft-directive-setup/SKILL.md`: lines 10 and 16",
+        "`skills/deft-directive-review-cycle/SKILL.md`: lines 9 and 23"
+      ],
+      "admitted_source_sentences": [
+        "Following the vbrief docs produces briefs that the pre-commit corpus check refuses.",
+        "The docs still use `x-vbrief/` reference types: - `vbrief/vbrief.md`, lines 106, 114, 164 and 172 - `conventions/references.md`, lines 2, 16 and 22 `xbrief-migrate/drift-gate.js` (lines 41 and 289) rejects them: \"bare legacy reference token `x-vbrief/` in a canonical corpus artifact (canonical: `x-xbrief/`)\".",
+        "Directive 0.132.4 and 0.132.6.",
+        "Copy the `x-vbrief/plan` or `x-vbrief/github-issue` reference examples from those docs into a brief.",
+        "Commit.",
+        "The docs use the canonical `x-xbrief/` types.",
+        "The commit check refuses the brief.",
+        "Update the docs to `x-xbrief/`, or have the check name the replacement and the doc to fix.",
+        "The rendered skills repeat their AUTO-GENERATED header block:",
+        "`skills/deft-directive-setup/SKILL.md`: lines 10 and 16",
+        "`skills/deft-directive-review-cycle/SKILL.md`: lines 9 and 23"
+      ],
+      "admitted_source_digest": "0eb1cbf9542bea2fd22029c789ed77a41e22a14b6bbe27fa022ce3dc67f5704d",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Following the vbrief docs produces briefs that the pre-commit corpus check refuses.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "The docs still use `x-vbrief/` reference types: - `vbrief/vbrief.md`, lines 106, 114, 164 and 172 - `conventions/references.md`, lines 2, 16 and 22 `xbrief-migrate/drift-gate.js` (lines 41 and 289) rejects them: \"bare legacy reference token `x-vbrief/` in a canonical corpus artifact (canonical: `x-xbrief/`)\".",
+          "artifact_path": "content/vbrief/vbrief.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "Directive 0.132.4 and 0.132.6.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "Copy the `x-vbrief/plan` or `x-vbrief/github-issue` reference examples from those docs into a brief.",
+          "artifact_path": "content/vbrief/vbrief.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "Commit.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 6,
+          "text": "The docs use the canonical `x-xbrief/` types.",
+          "artifact_path": "content/vbrief/vbrief.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 7,
+          "text": "The commit check refuses the brief.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 8,
+          "text": "Update the docs to `x-xbrief/`, or have the check name the replacement and the doc to fix.",
+          "artifact_path": "content/conventions/references.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 9,
+          "text": "The rendered skills repeat their AUTO-GENERATED header block:",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 10,
+          "text": "`skills/deft-directive-setup/SKILL.md`: lines 10 and 16",
+          "artifact_path": "content/skills/deft-directive-setup/SKILL.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 11,
+          "text": "`skills/deft-directive-review-cycle/SKILL.md`: lines 9 and 23",
+          "artifact_path": "content/skills/deft-directive-review-cycle/SKILL.md",
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found",
+      "quality_notice": "plan.items is empty after body harvest (checkbox list, Acceptance Criteria heading, or whole-line Requirements: colon-label). Add structured list items on the issue body before promote/activate; bare prose stays under #4374. Example harvestable shape: a `## Acceptance Criteria` heading with a list item such as `- [ ] ship the fix` (fenced command blocks alone are not harvested)."
+    },
+    "metadata": {
+      "kind": "story",
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "docs-vbrief-packs-7804",
+        "size": "S",
+        "model_tier": "standard",
+        "file_scope": [
+          "content/vbrief/vbrief.md",
+          "content/conventions/references.md",
+          "content/packs/skills/skills-pack-0.1.json",
+          "content/skills/deft-directive-setup/SKILL.md",
+          "content/skills/deft-directive-review-cycle/SKILL.md",
+          "docs/RULE-MAP.md",
+          "packages/core/src/packs/pack-render.test.ts",
+          "packages/core/src/content-contracts/standards/vbrief_schema.test.ts",
+          "changelog.d/7804-vbrief-docs-and-skill-headers.md"
+        ],
+        "verify_commands": [
+          "pnpm exec vitest run packages/core/src/packs/pack-render.test.ts packages/core/src/content-contracts/standards/vbrief_schema.test.ts packages/core/src/render/rule-map.test.ts"
+        ],
+        "expected_outputs": [
+          "Canonical x-xbrief/ docs, deduplicated rendered skill headers, updated docs/RULE-MAP.md, and regression tests"
+        ]
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [
+          "content/vbrief/vbrief.md",
+          "content/conventions/references.md",
+          "content/packs/skills/skills-pack-0.1.json",
+          "content/skills/deft-directive-setup/SKILL.md",
+          "content/skills/deft-directive-review-cycle/SKILL.md",
+          "docs/RULE-MAP.md",
+          "packages/core/src/packs/pack-render.test.ts",
+          "packages/core/src/content-contracts/standards/vbrief_schema.test.ts",
+          "changelog.d/7804-vbrief-docs-and-skill-headers.md"
+        ],
+        "module_boundary": "content",
+        "cohesion_exemption": "content/skills/deft-directive-setup/SKILL.md and content/skills/deft-directive-review-cycle/SKILL.md are generated pack outputs owned by skills-pack-0.1.json; this slice only removes duplicated baked-in headers and re-renders."
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6754900474,
+        "origin": "deftai/directive#7804",
+        "id": "github.issue.6754900474"
+      }
+    },
+    "id": "github.issue.6754900474",
+    "updated": "2026-12-03T16:57:17Z"
+  }
+}

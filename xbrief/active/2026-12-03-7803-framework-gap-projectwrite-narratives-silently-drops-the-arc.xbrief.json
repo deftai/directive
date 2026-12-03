@@ -1,0 +1,214 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7803",
+    "updated": "2026-12-03T16:57:09Z"
+  },
+  "plan": {
+    "title": "[framework-gap] project:write-narratives silently drops the Architecture key",
+    "status": "running",
+    "narratives": {
+      "Description": "Running deft project:write-narratives --merge-existing with an Architecture key currently reports success while silently dropping Architecture and other scaffold narrative keys from PROJECT-DEFINITION.xbrief.json. This fix persists supported scaffold extra narrative keys (Architecture, RisksAndUnknowns, Configuration, tech stack) when supplied without clobbering omitted keys and fails closed with exit 2 on unrecognized keys.",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7803",
+      "Overview": "## Summary\n\n`deft project:write-narratives --narratives-file f.json --merge-existing` with an `Architecture` key reports success but leaves `plan.narratives.Architecture` empty. AGENTS.md forbids hand-editing PROJECT-DEFINITION, so there's no other route, and SPECIFICATION.md goes stale.\n\n## Environment\n\nDirective 0.132.6, Windows 11.\n\n## Steps\n\n1. Run a fresh install.\n2. Run `deft project:write-narratives --narratives-file f.json --merge-existing`, where f.json is `{\"TechStack\":\"x\",\"Architecture\":\"arch text\",\"Overview\":\"o\"}`.\n\n## Expected\n\nArchitecture is stored, or the unknown key is refused with an error.\n\n## Actual\n\n- The change list shows Overview and TechStack, plus \"keep\" lines for four other keys.\n- Architecture isn't listed and stays `\"\"`.\n- The command reports \"stored (updated)\".\n\n## Suggested fix\n\nAccept Architecture and the other scaffold narratives (RisksAndUnknowns, Configuration), or refuse keys the writer doesn't handle.\n\n## Related\n\n#6840 (`tech stack` / `TechStack` duplicate keys).\n\n",
+      "UserStory": "As a consumer running deft project:write-narratives --merge-existing, I want scaffold narrative keys like Architecture, RisksAndUnknowns, Configuration, and 'tech stack' to be persisted cleanly and unknown keys to fail closed rather than being silently dropped.",
+      "ImplementationPlan": "In packages/core/src/vbrief-build/phase2-narratives.ts and packages/core/src/render/phase2-narratives-cli.ts, support SKELETON_NARRATIVES extra keys (Architecture, RisksAndUnknowns, Configuration, tech stack) when explicitly supplied without clobbering omitted keys, and fail closed with exit 2 on unrecognized or non-string keys. Add unit tests in phase2-narratives.test.ts and phase2-narratives-cli.test.ts.",
+      "Acceptance": "project:write-narratives persists Architecture and other scaffold narrative keys when provided, leaves omitted keys untouched, and refuses unknown keys fail-closed with exit 2."
+    },
+    "items": [
+      {
+        "id": "clause.1",
+        "title": "Support scaffold extra narrative keys (Architecture, RisksAndUnknowns, Configuration, tech stack) and fail closed on unrecognized keys in phase2-narratives.ts and phase2-narratives-cli.ts.",
+        "status": "proposed"
+      },
+      {
+        "id": "clause.2",
+        "title": "Add unit tests in phase2-narratives.test.ts and phase2-narratives-cli.test.ts covering --merge-existing scaffold keys, omitted-key preservation, and unknown-key refusal.",
+        "status": "proposed"
+      }
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7803",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7803: [framework-gap] project:write-narratives silently drops the Architecture key"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/6840",
+        "type": "x-xbrief/refs",
+        "title": "Issue #6840"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "deft project:write-narratives --narratives-file f.json --merge-existing",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L14"
+        },
+        {
+          "command": "{\"TechStack\":\"x\",\"Architecture\":\"arch text\",\"Overview\":\"o\"}",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L14"
+        }
+      ],
+      "kind": "story",
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": true,
+        "conflict_group": "project-write-narratives-7803",
+        "size": "S",
+        "model_tier": "standard",
+        "file_scope": [
+          "packages/core/src/vbrief-build/phase2-narratives.ts",
+          "packages/core/src/vbrief-build/phase2-narratives.test.ts",
+          "packages/core/src/render/phase2-narratives-cli.ts",
+          "packages/core/src/render/phase2-narratives-cli.test.ts",
+          "changelog.d/7803-project-write-narratives-scaffold-keys.md"
+        ],
+        "verify_commands": [
+          "pnpm exec vitest run packages/core/src/vbrief-build/phase2-narratives.test.ts packages/core/src/render/phase2-narratives-cli.test.ts"
+        ],
+        "expected_outputs": [
+          "project:write-narratives persists Architecture and scaffold keys and rejects unrecognized keys with unit tests"
+        ]
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [
+          "packages/core/src/vbrief-build/phase2-narratives.ts",
+          "packages/core/src/vbrief-build/phase2-narratives.test.ts",
+          "packages/core/src/render/phase2-narratives-cli.ts",
+          "packages/core/src/render/phase2-narratives-cli.test.ts",
+          "changelog.d/7803-project-write-narratives-scaffold-keys.md"
+        ],
+        "module_boundary": "packages/core/src/vbrief-build"
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6754899944,
+        "origin": "deftai/directive#7803",
+        "id": "github.issue.6754899944"
+      }
+    },
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (11), in order (#6333)",
+      "sentences": [
+        "`deft project:write-narratives --narratives-file f.json --merge-existing` with an `Architecture` key reports success but leaves `plan.narratives.Architecture` empty.",
+        "AGENTS.md forbids hand-editing PROJECT-DEFINITION, so there's no other route, and SPECIFICATION.md goes stale.",
+        "Directive 0.132.6, Windows 11.",
+        "Run a fresh install.",
+        "Run `deft project:write-narratives --narratives-file f.json --merge-existing`, where f.json is `{\"TechStack\":\"x\",\"Architecture\":\"arch text\",\"Overview\":\"o\"}`.",
+        "Architecture is stored, or the unknown key is refused with an error.",
+        "The change list shows Overview and TechStack, plus \"keep\" lines for four other keys.",
+        "Architecture isn't listed and stays `\"\"`.",
+        "The command reports \"stored (updated)\".",
+        "Accept Architecture and the other scaffold narratives (RisksAndUnknowns, Configuration), or refuse keys the writer doesn't handle.",
+        "#6840 (`tech stack` / `TechStack` duplicate keys)."
+      ],
+      "admitted_source_sentences": [
+        "`deft project:write-narratives --narratives-file f.json --merge-existing` with an `Architecture` key reports success but leaves `plan.narratives.Architecture` empty.",
+        "AGENTS.md forbids hand-editing PROJECT-DEFINITION, so there's no other route, and SPECIFICATION.md goes stale.",
+        "Directive 0.132.6, Windows 11.",
+        "Run a fresh install.",
+        "Run `deft project:write-narratives --narratives-file f.json --merge-existing`, where f.json is `{\"TechStack\":\"x\",\"Architecture\":\"arch text\",\"Overview\":\"o\"}`.",
+        "Architecture is stored, or the unknown key is refused with an error.",
+        "The change list shows Overview and TechStack, plus \"keep\" lines for four other keys.",
+        "Architecture isn't listed and stays `\"\"`.",
+        "The command reports \"stored (updated)\".",
+        "Accept Architecture and the other scaffold narratives (RisksAndUnknowns, Configuration), or refuse keys the writer doesn't handle.",
+        "#6840 (`tech stack` / `TechStack` duplicate keys)."
+      ],
+      "admitted_source_digest": "27052fedc2881be727ebb1105af3384922d08813c84cad89a8d4f7eab9ac0446",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "`deft project:write-narratives --narratives-file f.json --merge-existing` with an `Architecture` key reports success but leaves `plan.narratives.Architecture` empty.",
+          "artifact_path": "packages/core/src/render/phase2-narratives-cli.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "AGENTS.md forbids hand-editing PROJECT-DEFINITION, so there's no other route, and SPECIFICATION.md goes stale.",
+          "artifact_path": "packages/core/src/render/phase2-narratives-cli.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "Directive 0.132.6, Windows 11.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "Run a fresh install.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "Run `deft project:write-narratives --narratives-file f.json --merge-existing`, where f.json is `{\"TechStack\":\"x\",\"Architecture\":\"arch text\",\"Overview\":\"o\"}`.",
+          "artifact_path": "packages/core/src/render/phase2-narratives-cli.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 6,
+          "text": "Architecture is stored, or the unknown key is refused with an error.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 7,
+          "text": "The change list shows Overview and TechStack, plus \"keep\" lines for four other keys.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 8,
+          "text": "Architecture isn't listed and stays `\"\"`.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 9,
+          "text": "The command reports \"stored (updated)\".",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 10,
+          "text": "Accept Architecture and the other scaffold narratives (RisksAndUnknowns, Configuration), or refuse keys the writer doesn't handle.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 11,
+          "text": "#6840 (`tech stack` / `TechStack` duplicate keys).",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found",
+      "quality_notice": "plan.items is empty after body harvest (checkbox list, Acceptance Criteria heading, or whole-line Requirements: colon-label). Add structured list items on the issue body before promote/activate; bare prose stays under #4374. Example harvestable shape: a `## Acceptance Criteria` heading with a list item such as `- [ ] ship the fix` (fenced command blocks alone are not harvested)."
+    },
+    "id": "github.issue.6754899944",
+    "updated": "2026-12-03T16:57:09Z"
+  }
+}

@@ -1,0 +1,255 @@
+{
+  "xBRIEFInfo": {
+    "version": "0.8",
+    "description": "Scope xBRIEF ingested from GitHub issue #7808",
+    "updated": "2026-12-03T16:57:25Z"
+  },
+  "plan": {
+    "title": "bug(hooks): #6278 commit-target check refuses git init + commit in a plain folder outside the checkout",
+    "status": "running",
+    "narratives": {
+      "Description": "Chaining cd <abs-folder> && git init && git commit in a fresh non-Directive folder outside the project is currently refused by the #6278 commit-target check because the directory is not yet a git repository when the hook runs. This fix detects safe &&-chained same-target git init before commit and admits disjoint non-Directive existing plain folders while keeping all fail-closed boundaries intact.",
+      "Origin": "Ingested from https://github.com/deftai/directive/issues/7808",
+      "Overview": "## Summary\n\nRunning `git init` and then `git commit` in a new folder outside the project, in one Bash call, is refused by the #6278 commit-target check. The folder isn't a repository yet when the hook decides. `admitCommitTargetRoot` has \"no non-repository fallback\" for this case. #6871 fixed foreign repositories that already exist; this case remains.\n\n## Environment\n\n- Directive 0.132.4 live hook; same logic in 0.132.6 source (`hooks/dispatcher.js`, about lines 4425–4485)\n- Windows 11, Claude Code, Git Bash tool\n\n## Steps\n\n1. Create a plain folder outside the project (separate call).\n2. Run `cd <abs folder> && git init -q && git commit --allow-empty -qm init`.\n\n## Expected\n\nThe commit is allowed and judged as a fresh foreign repository, as #6871 does for existing ones. Or the refusal names how to do it.\n\n## Actual\n\n`Directive denied Bash: the commit target <path> is not a checkout of the hook payload root's repository (candidate=<none>) (#6278). payloadRoot=<project>`\n\nThe working form is two calls:\n1. `git init` on its own.\n2. `git -C <abs path> commit ...`\n\n## Suggested fix\n\n- When the same command runs `git init` on an existing directory, treat that directory as a new foreign repository.\n- Or name the two-call workaround in the deny.\n\n## Related\n\n#6871, #7393.\n\n",
+      "UserStory": "As a developer running cd <abs-folder> && git init && git commit in a new plain folder outside the Directive project, I want the #6278 commit-target check to admit that fresh foreign repository cleanly while preserving all fail-closed boundaries.",
+      "ImplementationPlan": "In packages/core/src/hooks/commit-target.ts, record initializedBeforeCommit when an &&-chained git init without --git-dir/--work-tree/--bare/--separate-git-dir or GIT_* env prefixes initializes the exact same absolute target path before git commit. In packages/core/src/hooks/dispatcher.ts, admit such commands only when the existing non-repo directory has no gitCommonDir, passes commitTargetMayBeDirectiveProject === false, and realpath is disjoint from payloadRoot (neither equal, inside, nor ancestor). Add tests in commit-target.test.ts and dispatcher-active-scope.test.ts.",
+      "Acceptance": "Same-command &&-chained git init && git commit in an existing non-Directive plain folder outside payloadRoot is admitted while missing dirs, non-init commits, Directive-marker dirs, and payloadRoot/ancestor targets remain fail-closed."
+    },
+    "items": [
+      {
+        "id": "clause.1",
+        "title": "Detect safe &&-chained same-target git init before commit in packages/core/src/hooks/commit-target.ts and admit existing non-Directive disjoint plain folders in packages/core/src/hooks/dispatcher.ts.",
+        "status": "proposed"
+      },
+      {
+        "id": "clause.2",
+        "title": "Add positive and fail-closed negative tests in packages/core/src/hooks/commit-target.test.ts and packages/core/src/hooks/dispatcher-active-scope.test.ts.",
+        "status": "proposed"
+      }
+    ],
+    "references": [
+      {
+        "uri": "https://github.com/deftai/directive/issues/7808",
+        "type": "x-xbrief/github-issue",
+        "title": "Issue #7808: bug(hooks): #6278 commit-target check refuses git init + commit in a plain folder outside the checkout"
+      },
+      {
+        "uri": "https://github.com/deftai/directive/issues/6871",
+        "type": "x-xbrief/refs",
+        "title": "Issue #6871"
+      }
+    ],
+    "metadata": {
+      "literal_acceptance_commands": [],
+      "literal_acceptance_rejected": [
+        {
+          "command": "cd <abs folder> && git init -q && git commit --allow-empty -qm init",
+          "reason": "inline backtick in prose is a mention, not a stated acceptance command (#3721)",
+          "sourceSpan": "inline@L15"
+        }
+      ],
+      "kind": "story",
+      "swarm": {
+        "readiness": "ready",
+        "parallel_safe": false,
+        "conflict_group": "hooks-dispatcher",
+        "size": "S",
+        "model_tier": "standard",
+        "file_scope": [
+          "packages/core/src/hooks/commit-target.ts",
+          "packages/core/src/hooks/commit-target.test.ts",
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/hooks/dispatcher-active-scope.test.ts",
+          "changelog.d/7808-commit-target-git-init-plain-folder.md"
+        ],
+        "verify_commands": [
+          "pnpm exec vitest run packages/core/src/hooks/commit-target.test.ts packages/core/src/hooks/dispatcher-active-scope.test.ts"
+        ],
+        "expected_outputs": [
+          "Same-command git init && git commit in existing non-Directive outside plain folder admitted with fail-closed tests"
+        ]
+      },
+      "intended_placement": {
+        "schema": "deft.scope.intended_placement.v1",
+        "files": [
+          "packages/core/src/hooks/commit-target.ts",
+          "packages/core/src/hooks/commit-target.test.ts",
+          "packages/core/src/hooks/dispatcher.ts",
+          "packages/core/src/hooks/dispatcher-active-scope.test.ts",
+          "changelog.d/7808-commit-target-git-init-plain-folder.md"
+        ],
+        "module_boundary": "packages/core/src/hooks",
+        "cohesion_exemption": "packages/core/src/hooks/commit-target.ts and packages/core/src/hooks/dispatcher.ts own the cohesive #6278 commit-target parser and admission check; this slice makes a targeted surgical fix without refactoring the hook dispatcher."
+      },
+      "x-directive/plan-id": {
+        "version": 1,
+        "source": "github-rest-id",
+        "github_issue_id": 6754902037,
+        "origin": "deftai/directive#7808",
+        "id": "github.issue.6754902037"
+      }
+    },
+    "acceptance": {
+      "commands": [],
+      "none_stated": true,
+      "source_rung": "derived",
+      "derived_reason": "one clause per sentence-list entry (16), in order (#6333)",
+      "sentences": [
+        "Running `git init` and then `git commit` in a new folder outside the project, in one Bash call, is refused by the #6278 commit-target check.",
+        "The folder isn't a repository yet when the hook decides.",
+        "`admitCommitTargetRoot` has \"no non-repository fallback\" for this case.",
+        "#6871 fixed foreign repositories that already exist; this case remains.",
+        "Directive 0.132.4 live hook; same logic in 0.132.6 source (`hooks/dispatcher.js`, about lines 4425–4485)",
+        "Windows 11, Claude Code, Git Bash tool",
+        "Create a plain folder outside the project (separate call).",
+        "Run `cd <abs folder> && git init -q && git commit --allow-empty -qm init`.",
+        "The commit is allowed and judged as a fresh foreign repository, as #6871 does for existing ones.",
+        "Or the refusal names how to do it.",
+        "`Directive denied Bash: the commit target <path> is not a checkout of the hook payload root's repository (candidate=<none>) (#6278).",
+        "payloadRoot=<project>` The working form is two calls: 1.",
+        "`git init` on its own.",
+        "`git -C <abs path> commit ...`",
+        "When the same command runs `git init` on an existing directory, treat that directory as a new foreign repository.",
+        "Or name the two-call workaround in the deny."
+      ],
+      "admitted_source_sentences": [
+        "Running `git init` and then `git commit` in a new folder outside the project, in one Bash call, is refused by the #6278 commit-target check.",
+        "The folder isn't a repository yet when the hook decides.",
+        "`admitCommitTargetRoot` has \"no non-repository fallback\" for this case.",
+        "#6871 fixed foreign repositories that already exist; this case remains.",
+        "Directive 0.132.4 live hook; same logic in 0.132.6 source (`hooks/dispatcher.js`, about lines 4425–4485)",
+        "Windows 11, Claude Code, Git Bash tool",
+        "Create a plain folder outside the project (separate call).",
+        "Run `cd <abs folder> && git init -q && git commit --allow-empty -qm init`.",
+        "The commit is allowed and judged as a fresh foreign repository, as #6871 does for existing ones.",
+        "Or the refusal names how to do it.",
+        "`Directive denied Bash: the commit target <path> is not a checkout of the hook payload root's repository (candidate=<none>) (#6278).",
+        "payloadRoot=<project>` The working form is two calls: 1.",
+        "`git init` on its own.",
+        "`git -C <abs path> commit ...`",
+        "When the same command runs `git init` on an existing directory, treat that directory as a new foreign repository.",
+        "Or name the two-call workaround in the deny."
+      ],
+      "admitted_source_digest": "7499bb00a5675760fe9ac74c5e9af6582806877314b329f58f93bf6f0f6352ad",
+      "admitted_source_extractor": 2,
+      "clauses": [
+        {
+          "id": 1,
+          "text": "Running `git init` and then `git commit` in a new folder outside the project, in one Bash call, is refused by the #6278 commit-target check.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 2,
+          "text": "The folder isn't a repository yet when the hook decides.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 3,
+          "text": "`admitCommitTargetRoot` has \"no non-repository fallback\" for this case.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 4,
+          "text": "#6871 fixed foreign repositories that already exist; this case remains.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 5,
+          "text": "Directive 0.132.4 live hook; same logic in 0.132.6 source (`hooks/dispatcher.js`, about lines 4425–4485)",
+          "artifact_path": "packages/core/src/hooks/dispatcher.ts",
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 6,
+          "text": "Windows 11, Claude Code, Git Bash tool",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 7,
+          "text": "Create a plain folder outside the project (separate call).",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 8,
+          "text": "Run `cd <abs folder> && git init -q && git commit --allow-empty -qm init`.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 9,
+          "text": "The commit is allowed and judged as a fresh foreign repository, as #6871 does for existing ones.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 10,
+          "text": "Or the refusal names how to do it.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 11,
+          "text": "`Directive denied Bash: the commit target <path> is not a checkout of the hook payload root's repository (candidate=<none>) (#6278).",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 12,
+          "text": "payloadRoot=<project>` The working form is two calls: 1.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 13,
+          "text": "`git init` on its own.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 14,
+          "text": "`git -C <abs path> commit ...`",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 15,
+          "text": "When the same command runs `git init` on an existing directory, treat that directory as a new foreign repository.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        },
+        {
+          "id": 16,
+          "text": "Or name the two-call workaround in the deny.",
+          "artifact_path": null,
+          "ambiguous": false,
+          "provenance": "statement"
+        }
+      ],
+      "ambiguity_attestation": "none_found",
+      "quality_notice": "plan.items is empty after body harvest (checkbox list, Acceptance Criteria heading, or whole-line Requirements: colon-label). Add structured list items on the issue body before promote/activate; bare prose stays under #4374. Example harvestable shape: a `## Acceptance Criteria` heading with a list item such as `- [ ] ship the fix` (fenced command blocks alone are not harvested)."
+    },
+    "id": "github.issue.6754902037",
+    "updated": "2026-12-03T16:57:25Z"
+  }
+}
