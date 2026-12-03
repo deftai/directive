@@ -146,7 +146,14 @@ function fixtureProject(): { root: string; head: string } {
       plan: {
         policy: {
           hookEnforcement: "strict",
-          hostHooks: { claude: false, grok: false, cursor: false, codex: false, agy: false, pi: false },
+          hostHooks: {
+            claude: false,
+            grok: false,
+            cursor: false,
+            codex: false,
+            agy: false,
+            pi: false,
+          },
         },
       },
     })}\n`,
