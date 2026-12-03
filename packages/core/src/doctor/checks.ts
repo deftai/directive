@@ -12,8 +12,16 @@ import {
   collectAgyHookOrderFindings,
   formatAgyHookOrderDenial,
 } from "../hooks/classify/agy-hook-order.js";
-import { AGY_ACTIVATION_HALT_DETAIL, agyDepositAdmitted } from "../init-deposit/agent-hooks.js";
+import {
+  AGY_ACTIVATION_HALT_DETAIL,
+  agyDepositAdmitted,
+  isPiDepositAdmitted,
+  PI_ACTIVATION_HALT_DETAIL,
+  PI_HOOK_PATH,
+  piExtensionSpawnerSource,
+} from "../init-deposit/agent-hooks.js";
 import { CANONICAL_GITIGNORE_BASELINE } from "../init-deposit/gitignore.js";
+import { hostHookOuterRelPath } from "../init-deposit/host-hook-outer.js";
 import { bareVersionMarkerTargets } from "../init-deposit/hygiene.js";
 import {
   detectDualLayout,
@@ -2267,6 +2275,89 @@ export function checkAgyActivation(projectRoot: string): CheckResult {
 }
 
 /**
+ * #7772 Pi hook registration row (OVPR AC8.8 / AC9.10 strictly read-only, zero writes).
+ * Reports trust as `manual-review-required` and interception as `not-directly-verified`.
+ */
+export function checkPiHookRegistration(projectRoot: string, seams: CheckSeams = {}): CheckResult {
+  const name = "pi-hook-registration";
+  const trust = "manual-review-required" as const;
+  const interception = "not-directly-verified" as const;
+  if (!isHostHookDepositEnabled("pi", loadHostHooksPolicyFromProject(projectRoot))) {
+    return {
+      name,
+      status: "pass",
+      detail:
+        "plan.policy.hostHooks.pi is false; Pi hook registration not applicable " +
+        `(trust=${trust}, interception=${interception}).`,
+      data: { applicable: false, trust, interception, admitted: isPiDepositAdmitted() },
+    };
+  }
+  if (!isPiDepositAdmitted()) {
+    return {
+      name,
+      status: "fail",
+      detail: `${PI_ACTIVATION_HALT_DETAIL} (trust=${trust}, interception=${interception})`,
+      data: { applicable: true, admitted: false, trust, interception },
+    };
+  }
+  const extRel = PI_HOOK_PATH;
+  const outerRel = hostHookOuterRelPath("pi");
+  const extText = readText(join(projectRoot, extRel), seams);
+  const outerText = readText(join(projectRoot, outerRel), seams);
+  if (extText === null || outerText === null) {
+    return {
+      name,
+      status: "fail",
+      detail:
+        `Pi hook deposit missing (${extText === null ? extRel : outerRel}); ` +
+        `trust=${trust}, interception=${interception}. Recovery: run \`directive install --repair\`.`,
+      data: {
+        advisory: true,
+        applicable: true,
+        admitted: true,
+        deposited: false,
+        trust,
+        interception,
+      },
+    };
+  }
+  const expected = piExtensionSpawnerSource().replace(/\r\n/g, "\n");
+  if (extText.replace(/\r\n/g, "\n") !== expected) {
+    return {
+      name,
+      status: "fail",
+      detail:
+        `Pi extension spawner ${extRel} has drifted; ` +
+        `trust=${trust}, interception=${interception}. Recovery: run \`directive install --repair\`.`,
+      data: {
+        advisory: true,
+        applicable: true,
+        admitted: true,
+        deposited: true,
+        drifted: true,
+        trust,
+        interception,
+      },
+    };
+  }
+  return {
+    name,
+    status: "pass",
+    detail:
+      `Pi hook deposit (${extRel} + ${outerRel}) is current; ` +
+      `trust=${trust}, interception=${interception}.`,
+    data: {
+      applicable: true,
+      admitted: true,
+      deposited: true,
+      drifted: false,
+      trust,
+      interception,
+    },
+  };
+}
+
+/**
  * #7378 agy hook ordering, read-only. When `.agents/hooks.json` carries Directive's
  * entry, report every foreign `PreToolUse` hook that runs at or after it (the same
  * predicate the per-call outer path uses). Doctor never edits the file.
@@ -2454,6 +2545,7 @@ export function runChecksImpl(
     checks.push(checkWslOwnershipGuard(projectRoot));
     checks.push(checkAgyActivation(projectRoot));
     checks.push(checkAgyHookOrder(projectRoot, seams));
+    checks.push(checkPiHookRegistration(projectRoot, seams));
     checks.push(checkDanglingNodeModulesLinks(projectRoot, seams));
     return {
       projectRoot,
@@ -2484,6 +2576,7 @@ export function runChecksImpl(
   checks.push(checkWslOwnershipGuard(projectRoot));
   checks.push(checkAgyActivation(projectRoot));
   checks.push(checkAgyHookOrder(projectRoot, seams));
+  checks.push(checkPiHookRegistration(projectRoot, seams));
   checks.push(checkDanglingNodeModulesLinks(projectRoot, seams));
   return {
     projectRoot,

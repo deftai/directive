@@ -870,4 +870,20 @@ describe("skill pointer inventory (#5838 / #6165)", { timeout: 30_000 }, () => {
       expect(gen.ownership.find((a) => a.path === rel)?.kind).toBe("whole-file");
     }
   });
+
+  it("deposits .pi/extensions/deft-directive.js and .pi/deft-hook.mjs with GENERATION.json ownership (#7772)", () => {
+    const root = tempRoot();
+    const res = runSetup({ operation: "install", from: "none", root });
+    expect(res.created).toContain(".pi/extensions/deft-directive.js");
+    expect(res.created).toContain(".pi/deft-hook.mjs");
+    const gen = JSON.parse(readFileSync(join(root, ".deft", "GENERATION.json"), "utf8")) as {
+      ownership: Array<{ path: string; kind: string; fingerprint: string }>;
+    };
+    const extOwned = gen.ownership.find((a) => a.path === ".pi/extensions/deft-directive.js");
+    const outerOwned = gen.ownership.find((a) => a.path === ".pi/deft-hook.mjs");
+    expect(extOwned?.kind).toBe("whole-file");
+    expect(extOwned?.fingerprint).toMatch(/^[a-f0-9]{64}$/);
+    expect(outerOwned?.kind).toBe("whole-file");
+    expect(outerOwned?.fingerprint).toMatch(/^[a-f0-9]{64}$/);
+  });
 });

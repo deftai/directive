@@ -311,11 +311,11 @@ describe("runUninstall (AC11.5 / AC11.7)", () => {
     expect(emptyHostDirs).toEqual([]);
   });
 
-  it("removes v261027 .mjs hook registrations and the .mjs files on all five hosts (AC11.4 / #7438)", () => {
+  it("removes v261027 .mjs hook registrations and the .mjs files on all six hosts (AC11.4 / #7438 / #7772)", () => {
     const root = tempRoot();
     runSetup({ operation: "install", from: "none", root });
     const outers = mjsOuters(root);
-    expect(outers.length).toBe(5);
+    expect(outers.length).toBe(6);
     for (const rel of HOST_HOOK_CONFIG_RELS) {
       expect(readFileSync(join(root, rel), "utf8")).toMatch(/deft-hook(?:-[a-f0-9]{8})?\.mjs/);
     }
@@ -381,7 +381,7 @@ describe("runUninstall (AC11.5 / AC11.7)", () => {
     const result = runUninstall({ root });
     expect(readFileSync(rel, "utf8")).toContain("&& node scripts/check.mjs");
     // Still registered by the user's entry: the .mjs files stay and are reported.
-    expect(mjsOuters(root)).toHaveLength(5);
+    expect(mjsOuters(root)).toHaveLength(6);
     expect(result.remaining).toEqual(expect.arrayContaining([".codex/hooks.json#hooks"]));
   });
 
@@ -392,9 +392,9 @@ describe("runUninstall (AC11.5 / AC11.7)", () => {
     const rel = join(root, ".codex", "hooks.json");
     writeFileSync(rel, `${readFileSync(rel, "utf8")}\n{ broken`);
     const result = runUninstall({ root });
-    expect(mjsOuters(root)).toHaveLength(5);
+    expect(mjsOuters(root)).toHaveLength(6);
     expect(result.remaining).toEqual(expect.arrayContaining([".codex/hooks.json#hooks"]));
-    expect(result.remaining.filter((r) => r.endsWith(".mjs"))).toHaveLength(5);
+    expect(result.remaining.filter((r) => r.endsWith(".mjs"))).toHaveLength(6);
   });
 });
 

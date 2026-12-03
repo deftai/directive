@@ -2299,6 +2299,11 @@ describe("direct-write hook policy", () => {
         });
         continue;
       }
+      if (host === "pi") {
+        // Pi non-tool events emit empty stdout (#7772).
+        expect(renderHostDecision(host, decision)).toBe("");
+        continue;
+      }
       const injected = sessionStartInjectionField(host, renderHostDecision(host, decision));
       expect(injected).toBe(decision.message);
     }
@@ -2335,6 +2340,9 @@ describe("direct-write hook policy", () => {
       } else if (host === "agy") {
         // Empty stdout is an agy fail-open path, so the allow is explicit (#7346).
         expect(JSON.parse(rendered)).toEqual({ decision: "allow" });
+      } else if (host === "pi") {
+        // Empty stdout is a Pi fail-closed path, so the allow is explicit (#7772).
+        expect(JSON.parse(rendered)).toEqual({ decision: "allow", block: false });
       } else {
         expect(rendered).toBe("");
       }

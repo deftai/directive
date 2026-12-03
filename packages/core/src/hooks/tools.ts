@@ -1,5 +1,6 @@
 import { firstString, record, toolInputRecord } from "./classify/payload.js";
 import type { ClassifyHookHost } from "./classify/types.js";
+import type { HookHost } from "./hook-hosts.js";
 
 /** Host spellings that install-time matchers and runtime classification share. */
 export const DIRECT_WRITE_TOOL_NAMES = [
@@ -347,7 +348,7 @@ export interface HostToolSurfaceAudit {
  * coverage check, which fails closed when a host is absent from this table —
  * so a newly supported host cannot silently ship with no coverage claim.
  */
-export const HOST_TOOL_SURFACE_AUDIT: Readonly<Record<ClassifyHookHost, HostToolSurfaceAudit>> = {
+export const HOST_TOOL_SURFACE_AUDIT: Readonly<Record<HookHost, HostToolSurfaceAudit>> = {
   grok: {
     mutation: {
       directWrite: ["write", "search_replace"],
@@ -447,6 +448,27 @@ export const HOST_TOOL_SURFACE_AUDIT: Readonly<Record<ClassifyHookHost, HostTool
     source:
       "Observed directly on Antigravity agy 1.5.16 (2026-11-25) with a recording PreToolUse " +
       "hook; payloads and the admission verdict live in classify/agy-observation.ts (#7345 / #7332).",
+  },
+  pi: {
+    mutation: {
+      directWrite: ["write", "edit"],
+      shell: ["bash"],
+      spawn: [],
+      kill: [],
+    },
+    nonMutation: {
+      read: "read",
+      grep: "read",
+      find: "read",
+      ls: "read",
+    },
+    unobservedReason:
+      "Pi (@earendil-works/pi-coding-agent >= 1.7.0) ships four built-in tools (read, bash, edit, " +
+      "write) plus read-only grep/find/ls and no built-in spawn or kill tool; custom extension tools " +
+      "are intercepted by the wildcard `.pi/extensions/deft-directive.js` tool_call handler (#7753 / #7772).",
+    source:
+      "Observed directly against @earendil-works/pi-coding-agent 1.7.x hook wire contract; " +
+      "payload normalization and admission verdict live in classify/pi-wire.ts and pi-observation.ts (#7753 / #7770).",
   },
 };
 
