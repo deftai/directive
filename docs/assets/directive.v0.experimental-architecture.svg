@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 580" width="1000" height="580" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="dBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#EFF6FF"/>
+    </linearGradient>
+    <linearGradient id="dHeader" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB"/>
+    </marker>
+    <marker id="arrDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+    </marker>
+  </defs>
+
+  <rect width="1000" height="580" rx="14" fill="url(#dBg)" stroke="#CBD5E1" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <rect x="0" y="0" width="1000" height="68" rx="14" fill="url(#dHeader)"/>
+  <rect x="0" y="50" width="1000" height="18" fill="url(#dHeader)"/>
+  <text x="30" y="31" font-size="20" font-weight="700" fill="#FFFFFF">directive.v0.experimental — Full-Lifecycle AI Engineering Practice Architecture</text>
+  <text x="30" y="52" font-size="12" fill="#BFDBFE">v0.132.7 · 134 Core Modules · 27 Skills · 17 Contracts · 17 Strategies · 1,751 Test Suites · 2,199 Completed Work Units</text>
+
+  <!-- LAYER 1: AI Coding Hosts -->
+  <rect x="26" y="84" width="948" height="68" rx="9" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+  <text x="42" y="106" font-size="11" font-weight="700" fill="#64748B">LAYER 1 · AI CODING HOSTS (WIRING + HOST HOOKS + SLASH COMMANDS + 27 LAZY-LOADED SKILLS)</text>
+
+  <rect x="42" y="114" width="212" height="28" rx="6" fill="#EFF6FF" stroke="#93C5FD"/>
+  <text x="148" y="132" font-size="12" font-weight="700" fill="#1E40AF" text-anchor="middle">Claude Code</text>
+
+  <rect x="274" y="114" width="212" height="28" rx="6" fill="#EFF6FF" stroke="#93C5FD"/>
+  <text x="380" y="132" font-size="12" font-weight="700" fill="#1E40AF" text-anchor="middle">Cursor</text>
+
+  <rect x="506" y="114" width="212" height="28" rx="6" fill="#EFF6FF" stroke="#93C5FD"/>
+  <text x="612" y="132" font-size="12" font-weight="700" fill="#1E40AF" text-anchor="middle">Codex</text>
+
+  <rect x="738" y="114" width="218" height="28" rx="6" fill="#EFF6FF" stroke="#93C5FD"/>
+  <text x="847" y="132" font-size="12" font-weight="700" fill="#1E40AF" text-anchor="middle">Grok Build</text>
+
+  <!-- Arrow Down -->
+  <line x1="500" y1="152" x2="500" y2="170" stroke="#2563EB" stroke-width="2" marker-end="url(#arrBlue)"/>
+
+  <!-- LAYER 2: OVPR Launcher -->
+  <rect x="26" y="172" width="948" height="48" rx="9" fill="#EEF2FF" stroke="#6366F1" stroke-width="1.5"/>
+  <text x="42" y="193" font-size="12" font-weight="700" fill="#312E81">LAYER 2 · OVPR TWO-PACKAGE LAUNCHER</text>
+  <text x="42" y="210" font-size="11" fill="#4338CA">Global CLI (@deftai/directive) resolves per-repository pinned runtime (@deftai/directive-runtime) + Taskfile deterministic command surface</text>
+
+  <!-- Arrow Down -->
+  <line x1="500" y1="220" x2="500" y2="238" stroke="#2563EB" stroke-width="2" marker-end="url(#arrBlue)"/>
+
+  <!-- LAYER 3: 5 Core Pillars -->
+  <rect x="26" y="240" width="948" height="174" rx="9" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.5"/>
+  <text x="42" y="262" font-size="11" font-weight="700" fill="#475569">LAYER 3 · TYPESCRIPT PRACTICE ENGINE (5 PACKAGES · 134 CORE MODULES · 3,271 TS FILES)</text>
+
+  <!-- Pillar 1 -->
+  <rect x="42" y="274" width="174" height="126" rx="7" fill="#F8FAFC" stroke="#3B82F6" stroke-width="1.3"/>
+  <rect x="42" y="274" width="174" height="24" rx="7" fill="#1D4ED8"/>
+  <rect x="42" y="290" width="174" height="8" fill="#1D4ED8"/>
+  <text x="129" y="290" font-size="11" font-weight="700" fill="#FFFFFF" text-anchor="middle">Intake &amp; Design</text>
+  <text x="52" y="316" font-size="10.5" fill="#1E293B">• Interview &amp; Triage</text>
+  <text x="52" y="334" font-size="10.5" fill="#1E293B">• Design-Critique (Arc)</text>
+  <text x="52" y="352" font-size="10.5" fill="#1E293B">• Decompose &amp; Slice</text>
+  <text x="52" y="370" font-size="10.5" fill="#1E293B">• Issue Eval &amp; Signal</text>
+  <text x="52" y="388" font-size="10.5" fill="#1E293B">• 17 Strategies</text>
+
+  <!-- Pillar 2 -->
+  <rect x="228" y="274" width="174" height="126" rx="7" fill="#F8FAFC" stroke="#7C3AED" stroke-width="1.3"/>
+  <rect x="228" y="274" width="174" height="24" rx="7" fill="#6D28D9"/>
+  <rect x="228" y="290" width="174" height="8" fill="#6D28D9"/>
+  <text x="315" y="290" font-size="11" font-weight="700" fill="#FFFFFF" text-anchor="middle">Structured Memory</text>
+  <text x="238" y="316" font-size="10.5" fill="#1E293B">• xBRIEF / vBRIEF JSON</text>
+  <text x="238" y="334" font-size="10.5" fill="#1E293B">• Decision Records</text>
+  <text x="238" y="352" font-size="10.5" fill="#1E293B">• Auto-rendered PRD,</text>
+  <text x="238" y="366" font-size="10.5" fill="#1E293B">  SPEC &amp; ROADMAP</text>
+  <text x="238" y="388" font-size="10.5" fill="#1E293B">• Local Issue Cache</text>
+
+  <!-- Pillar 3 -->
+  <rect x="414" y="274" width="174" height="126" rx="7" fill="#F8FAFC" stroke="#DC2626" stroke-width="1.3"/>
+  <rect x="414" y="274" width="174" height="24" rx="7" fill="#B91C1C"/>
+  <rect x="414" y="290" width="174" height="8" fill="#B91C1C"/>
+  <text x="501" y="290" font-size="11" font-weight="700" fill="#FFFFFF" text-anchor="middle">Security &amp; Guardrails</text>
+  <text x="424" y="316" font-size="10.5" fill="#1E293B">• Path-Write-Fence</text>
+  <text x="424" y="334" font-size="10.5" fill="#1E293B">• Human-Origin Authz</text>
+  <text x="424" y="352" font-size="10.5" fill="#1E293B">• Closed-Verb Authz</text>
+  <text x="424" y="370" font-size="10.5" fill="#1E293B">• Intent Ceiling &amp; Traps</text>
+  <text x="424" y="388" font-size="10.5" fill="#1E293B">• Human Kill-Switch</text>
+
+  <!-- Pillar 4 -->
+  <rect x="600" y="274" width="174" height="126" rx="7" fill="#F8FAFC" stroke="#059669" stroke-width="1.3"/>
+  <rect x="600" y="274" width="174" height="24" rx="7" fill="#047857"/>
+  <rect x="600" y="290" width="174" height="8" fill="#047857"/>
+  <text x="687" y="290" font-size="11" font-weight="700" fill="#FFFFFF" text-anchor="middle">Execution &amp; Swarm</text>
+  <text x="610" y="316" font-size="10.5" fill="#1E293B">• Isolated Worktrees</text>
+  <text x="610" y="334" font-size="10.5" fill="#1E293B">• Swarm Orchestration</text>
+  <text x="610" y="352" font-size="10.5" fill="#1E293B">• WIP Caps &amp; Dual-Stop</text>
+  <text x="610" y="370" font-size="10.5" fill="#1E293B">• verify-ac Clause Walk</text>
+  <text x="610" y="388" font-size="10.5" fill="#1E293B">• Coverage &amp; Test Gates</text>
+
+  <!-- Pillar 5 -->
+  <rect x="786" y="274" width="172" height="126" rx="7" fill="#F8FAFC" stroke="#D97706" stroke-width="1.3"/>
+  <rect x="786" y="274" width="172" height="24" rx="7" fill="#B45309"/>
+  <rect x="786" y="290" width="172" height="8" fill="#B45309"/>
+  <text x="872" y="290" font-size="11" font-weight="700" fill="#FFFFFF" text-anchor="middle">Delivery &amp; Release</text>
+  <text x="796" y="316" font-size="10.5" fill="#1E293B">• Pre-PR Controller</text>
+  <text x="796" y="334" font-size="10.5" fill="#1E293B">• Review Cycle Monitor</text>
+  <text x="796" y="352" font-size="10.5" fill="#1E293B">• Merge Queue Ready</text>
+  <text x="796" y="370" font-size="10.5" fill="#1E293B">• Release Bump/Publish</text>
+  <text x="796" y="388" font-size="10.5" fill="#1E293B">• Verified Rollback</text>
+
+  <!-- Arrow Down -->
+  <line x1="500" y1="414" x2="500" y2="432" stroke="#334155" stroke-width="2" marker-end="url(#arrDark)"/>
+
+  <!-- LAYER 4: Repo & GitHub Surface -->
+  <rect x="26" y="434" width="948" height="46" rx="8" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.3"/>
+  <text x="42" y="454" font-size="11.5" font-weight="700" fill="#0F172A">LAYER 4 · REPOSITORY &amp; GITHUB CONTROL PLANE</text>
+  <text x="42" y="470" font-size="10.5" fill="#475569">Git Commits &amp; Worktrees · GitHub Issues, PRs &amp; Merge Queues · Vitest &amp; Biome Lanes · Doctor &amp; Preflight Diagnostics</text>
+
+  <!-- LAYER 5: Spin-Outs Banner -->
+  <rect x="26" y="494" width="948" height="68" rx="9" fill="#0F172A"/>
+  <text x="42" y="516" font-size="11" font-weight="700" fill="#93C5FD">PROVEN R&amp;D FOUNDATION — MODULAR NEXT-GENERATION SPIN-OUTS</text>
+
+  <rect x="42" y="524" width="168" height="26" rx="5" fill="#1E293B" stroke="#3B82F6"/>
+  <text x="126" y="541" font-size="11" font-weight="600" fill="#E2E8F0" text-anchor="middle">deftai/design-arc</text>
+
+  <rect x="224" y="524" width="168" height="26" rx="5" fill="#1E293B" stroke="#8B5CF6"/>
+  <text x="308" y="541" font-size="11" font-weight="600" fill="#E2E8F0" text-anchor="middle">deftai/duran</text>
+
+  <rect x="406" y="524" width="168" height="26" rx="5" fill="#1E293B" stroke="#10B981"/>
+  <text x="490" y="541" font-size="11" font-weight="600" fill="#E2E8F0" text-anchor="middle">deftai/directive2</text>
+
+  <rect x="588" y="524" width="168" height="26" rx="5" fill="#1E293B" stroke="#F59E0B"/>
+  <text x="672" y="541" font-size="11" font-weight="600" fill="#E2E8F0" text-anchor="middle">deftai/accretive</text>
+
+  <rect x="770" y="524" width="186" height="26" rx="5" fill="#1E293B" stroke="#EC4899"/>
+  <text x="863" y="541" font-size="11" font-weight="600" fill="#E2E8F0" text-anchor="middle">deftai/bode</text>
+</svg>
