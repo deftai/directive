@@ -37,12 +37,16 @@ env:
   # tag was force-moved (supply-chain compromise signal).
   GHX_INSTALL_SH_SHA256: 08c768feb6d2bc485079898f7e76c2b07576cbb1188a356acf99dac0fc55d1cb
   GHX_INSTALL_PS1_SHA256: 5f67eab68970ecc55bb0fc1b8399ba6f3ce4b2aadeee39255d628e96d187a5ed
-  # #2672 / #3168 / #3340: Blacksmith capacity-stall budget before GH-hosted failover.
+  # #2672 / #3168 / #3340 / #7851: Primary capacity-stall budget before failover.
+  # Primaries run on $0 GitHub-hosted ubuntu-latest (#7851); the failover graph
+  # stays intact during hiatus for CI contract-test parity (retirement deferred).
   # Unclaimed = no runner_name (started_at or reusable-workflow caller in_progress
   # is not a claim). Arm when a required primary is still unclaimed past budget
   # OR cancelled/skipped with no runner. Claimed runners are NOT failed over (#2652).
   CI_CAPACITY_STALL_SECONDS: "1200"
   CI_CAPACITY_POLL_SECONDS: "30"
+  CI_TS_PRIMARY_NEEDLE: "typescript (gh-hosted primary)"
+  CI_MERGE_PRIMARY_NEEDLE: "merge gate (gh-hosted primary)"
 
 jobs:
   # -------------------------------------------------------------------------
@@ -51,8 +55,8 @@ jobs:
   # | Role        | Workflow job id      | Display / check name                    | Required? |
   # |-------------|----------------------|-----------------------------------------|-----------|
   # | Predicate   | changes              | Changes (artifact-only predicate)       | no        |
-  # | Primary TS  | ts-primary           | TypeScript (Blacksmith primary)         | no        |
-  # | Primary MG  | merge-gate-primary   | Merge gate (Blacksmith primary)         | no        |
+  # | Primary TS  | ts-primary           | TypeScript (GH-hosted primary)          | no        |
+  # | Primary MG  | merge-gate-primary   | Merge gate (GH-hosted primary)          | no        |
   # | Watchdog    | capacity-watchdog    | Capacity watchdog                       | no        |
   # | Arm decision| capacity-arm         | Capacity arm (failover decision)        | no        |
   # | Failover TS | ts-failover          | TypeScript (GH-hosted failover)         | no        |
@@ -80,7 +84,7 @@ jobs:
   # -------------------------------------------------------------------------
 
   # -------------------------------------------------------------------------
-  # Blacksmith primary lanes (#2672). Names are NOT the branch-protection
+  # GH-hosted primary lanes (#2672 / #7851). Names are NOT the branch-protection
   # required checks — those live only on the aggregators below.
   # No concurrency group on these caller jobs (invalidates workflow_call graphs).
   # -------------------------------------------------------------------------
@@ -217,20 +221,20 @@ jobs:
           node "$TRUST/ci-queue-reuse-lookup.mjs" || echo "queue_passed=false" >> "$GITHUB_OUTPUT"
 
   ts-primary:
-    name: TypeScript (Blacksmith primary)
+    name: TypeScript (GH-hosted primary)
     needs: [changes]
     if: always() && needs.changes.outputs.queue_passed != 'true'
     uses: ./.github/workflows/ci-lane.yml
     with:
       suite: ts
-      runner: blacksmith-4vcpu-ubuntu-2404
+      runner: ubuntu-latest
 
   merge-gate-primary:
-    name: Merge gate (Blacksmith primary)
+    name: Merge gate (GH-hosted primary)
     needs: [changes]
     # #7014: `!cancelled()` (not `always()`) so an ordinary run cancel stops this job.
     if: ${{ !cancelled() && needs.changes.outputs.artifact_only != 'true' && needs.changes.outputs.queue_passed != 'true' }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     # #7014: backstop above the step timeout (setup steps run before it).
     # The aggregator budget in the `merge-gate` job is this value plus a margin.
     timeout-minutes: 30
@@ -291,7 +295,7 @@ jobs:
 
   # -------------------------------------------------------------------------
   # Capacity watchdog: GH-hosted, independent of primary job cancellation
-  # (no needs: on primaries; cancel API targets only Blacksmith primary names).
+  # (no needs: on primaries; cancel API targets only primary lane names).
   # ~20m budget for queued/missing; immediate arm on cancelled_unclaimed (#3168).
   # Never skip while TS or merge-gate is unclaimed (#3340).
   # Never failover a job with runner_name (#2652).
@@ -310,27 +314,50 @@ jobs:
       merge_failover: ${{ steps.poll.outputs.merge_failover }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Poll Blacksmith primary queue state
+      - name: Poll GH-hosted primary queue state
         id: poll
         env:
           GH_TOKEN: ${{ github.token }}
           STALL_BUDGET_SECONDS: ${{ env.CI_CAPACITY_STALL_SECONDS }}
           POLL_SECONDS: ${{ env.CI_CAPACITY_POLL_SECONDS }}
+          TS_PRIMARY_NEEDLE: ${{ env.CI_TS_PRIMARY_NEEDLE }}
+          MERGE_PRIMARY_NEEDLE: ${{ env.CI_MERGE_PRIMARY_NEEDLE }}
           RUN_ID: ${{ github.run_id }}
           REPO: ${{ github.repository }}
           ARTIFACT_ONLY: ${{ needs.changes.outputs.artifact_only }}
         run: |
           set -euo pipefail
+          fetch_jobs_json() {
+            local attempt=1
+            local max_attempts=3
+            local backoff=2
+            local out=""
+            while [[ "$attempt" -le "$max_attempts" ]]; do
+              if out="$(timeout 60 gh api "repos/${REPO}/actions/runs/${RUN_ID}/jobs?per_page=100")" && [[ -n "$out" ]]; then
+                printf '%s\n' "$out"
+                return 0
+              fi
+              if [[ "$attempt" -lt "$max_attempts" ]]; then
+                echo "gh api jobs read failed (attempt ${attempt}/${max_attempts}); retrying in ${backoff}s" >&2
+                sleep "$backoff"
+                backoff=$((backoff * 2))
+              fi
+              attempt=$((attempt + 1))
+            done
+            echo "::error::gh api jobs read failed after ${max_attempts} attempts" >&2
+            return 1
+          }
+
           ts_failover=false
           merge_failover=false
           echo "Stall budget=${STALL_BUDGET_SECONDS}s poll=${POLL_SECONDS}s run=${RUN_ID} artifact_only=${ARTIFACT_ONLY}"
 
           while true; do
-            jobs_json="$(gh api "repos/${REPO}/actions/runs/${RUN_ID}/jobs?per_page=100")"
-            ts_state="$(node .github/scripts/classify-ci-job-state.mjs "typescript (blacksmith primary)" "$jobs_json")"
+            jobs_json="$(fetch_jobs_json)"
+            ts_state="$(node .github/scripts/classify-ci-job-state.mjs "$TS_PRIMARY_NEEDLE" "$jobs_json")"
             merge_state="done"
             if [[ "$ARTIFACT_ONLY" != "true" ]]; then
-              merge_state="$(node .github/scripts/classify-ci-job-state.mjs "merge gate (blacksmith primary)" "$jobs_json")"
+              merge_state="$(node .github/scripts/classify-ci-job-state.mjs "$MERGE_PRIMARY_NEEDLE" "$jobs_json")"
             fi
             echo "state ts=${ts_state} merge=${merge_state} elapsed=${SECONDS}s artifact_only=${ARTIFACT_ONLY}"
 
@@ -373,12 +400,12 @@ jobs:
           done
 
           if [[ "$ts_failover" == "true" || "$merge_failover" == "true" ]]; then
-            jobs_json="$(gh api "repos/${REPO}/actions/runs/${RUN_ID}/jobs?per_page=100")"
+            jobs_json="$(fetch_jobs_json)"
             if [[ "$ts_failover" == "true" ]]; then
-              node .github/scripts/cancel-queued-ci-primary.mjs "typescript (blacksmith primary)" "$jobs_json"
+              node .github/scripts/cancel-queued-ci-primary.mjs "$TS_PRIMARY_NEEDLE" "$jobs_json"
             fi
             if [[ "$merge_failover" == "true" ]]; then
-              node .github/scripts/cancel-queued-ci-primary.mjs "merge gate (blacksmith primary)" "$jobs_json"
+              node .github/scripts/cancel-queued-ci-primary.mjs "$MERGE_PRIMARY_NEEDLE" "$jobs_json"
             fi
           fi
 
@@ -407,6 +434,8 @@ jobs:
         id: decide
         env:
           GH_TOKEN: ${{ github.token }}
+          TS_PRIMARY_NEEDLE: ${{ env.CI_TS_PRIMARY_NEEDLE }}
+          MERGE_PRIMARY_NEEDLE: ${{ env.CI_MERGE_PRIMARY_NEEDLE }}
           RUN_ID: ${{ github.run_id }}
           REPO: ${{ github.repository }}
           WATCHDOG_RESULT: ${{ needs.capacity-watchdog.result }}
@@ -415,6 +444,27 @@ jobs:
           ARTIFACT_ONLY: ${{ needs.changes.outputs.artifact_only }}
         run: |
           set -euo pipefail
+          fetch_jobs_json() {
+            local attempt=1
+            local max_attempts=3
+            local backoff=2
+            local out=""
+            while [[ "$attempt" -le "$max_attempts" ]]; do
+              if out="$(timeout 60 gh api "repos/${REPO}/actions/runs/${RUN_ID}/jobs?per_page=100")" && [[ -n "$out" ]]; then
+                printf '%s\n' "$out"
+                return 0
+              fi
+              if [[ "$attempt" -lt "$max_attempts" ]]; then
+                echo "gh api jobs read failed (attempt ${attempt}/${max_attempts}); retrying in ${backoff}s" >&2
+                sleep "$backoff"
+                backoff=$((backoff * 2))
+              fi
+              attempt=$((attempt + 1))
+            done
+            echo "::error::gh api jobs read failed after ${max_attempts} attempts" >&2
+            return 1
+          }
+
           ts_failover=false
           merge_failover=false
 
@@ -426,13 +476,13 @@ jobs:
             echo "::warning title=capacity-arm (#3168)::capacity-watchdog result=${WATCHDOG_RESULT}; re-classifying primaries for failover recovery"
           fi
 
-          # #3340: re-evaluate every required Blacksmith job. Do not skip while
+          # #3340: re-evaluate every required primary job. Do not skip while
           # TS or merge-gate is still unclaimed (same-run rerun included).
-          jobs_json="$(gh api "repos/${REPO}/actions/runs/${RUN_ID}/jobs?per_page=100")"
-          ts_state="$(node .github/scripts/classify-ci-job-state.mjs "typescript (blacksmith primary)" "$jobs_json")"
+          jobs_json="$(fetch_jobs_json)"
+          ts_state="$(node .github/scripts/classify-ci-job-state.mjs "$TS_PRIMARY_NEEDLE" "$jobs_json")"
           merge_state="done"
           if [[ "$ARTIFACT_ONLY" != "true" ]]; then
-            merge_state="$(node .github/scripts/classify-ci-job-state.mjs "merge gate (blacksmith primary)" "$jobs_json")"
+            merge_state="$(node .github/scripts/classify-ci-job-state.mjs "$MERGE_PRIMARY_NEEDLE" "$jobs_json")"
           fi
           echo "re-eval state ts=${ts_state} merge=${merge_state} artifact_only=${ARTIFACT_ONLY}"
 
@@ -444,10 +494,10 @@ jobs:
           fi
 
           if [[ "$ts_failover" == "true" ]]; then
-            node .github/scripts/cancel-queued-ci-primary.mjs "typescript (blacksmith primary)" "$jobs_json"
+            node .github/scripts/cancel-queued-ci-primary.mjs "$TS_PRIMARY_NEEDLE" "$jobs_json"
           fi
           if [[ "$ARTIFACT_ONLY" != "true" && "$merge_failover" == "true" ]]; then
-            node .github/scripts/cancel-queued-ci-primary.mjs "merge gate (blacksmith primary)" "$jobs_json"
+            node .github/scripts/cancel-queued-ci-primary.mjs "$MERGE_PRIMARY_NEEDLE" "$jobs_json"
           fi
 
           # Normalize empty → false (use if/then so set -e does not abort on false [[ ]])
@@ -470,8 +520,8 @@ jobs:
           fi
 
   # -------------------------------------------------------------------------
-  # GH-hosted failover lanes. capacity-arm cancels still-queued Blacksmith
-  # primaries via the Jobs API before these start (#2672 / #3168). Avoid
+  # GH-hosted failover lanes. capacity-arm cancels still-queued primaries
+  # via the Jobs API before these start (#2672 / #3168). Avoid
   # concurrency on reusable-workflow caller jobs — it can invalidate the whole
   # workflow graph (0-job failure) when combined with workflow_call.
   # always() + explicit arm flag so a cancelled watchdog cannot leave the
@@ -551,7 +601,7 @@ jobs:
   # Authoritative aggregators — ONLY these jobs use the branch-protection
   # required check names. Primary/failover lane names must never collide.
   # When capacity-arm sets WANT_FAILOVER and GH-hosted failover succeeds, the
-  # aggregator is green even if the Blacksmith primary was cancelled (#3168/#3340).
+  # aggregator is green even if the primary was cancelled (#3168/#3340).
   # -------------------------------------------------------------------------
   ts:
     name: TypeScript (build + lint)
@@ -570,7 +620,7 @@ jobs:
           QUEUE_RUN_ATTEMPT: ${{ needs.changes.outputs.queue_run_attempt }}
           WANT_FAILOVER: ${{ needs.capacity-arm.outputs.ts_failover }}
           FAILOVER_RESULT: ${{ needs.ts-failover.result }}
-          PRIMARY_NEEDLE: "typescript (blacksmith primary)"
+          PRIMARY_NEEDLE: ${{ env.CI_TS_PRIMARY_NEEDLE }}
           SUITE_LABEL: TypeScript
         run: node .github/scripts/resolve-ci-authoritative-lane.mjs
 
@@ -598,7 +648,7 @@ jobs:
           QUEUE_RUN_ATTEMPT: ${{ needs.changes.outputs.queue_run_attempt }}
           WANT_FAILOVER: ${{ needs.capacity-arm.outputs.merge_failover }}
           FAILOVER_RESULT: ${{ needs.merge-gate-failover.result }}
-          PRIMARY_NEEDLE: "merge gate (blacksmith primary)"
+          PRIMARY_NEEDLE: ${{ env.CI_MERGE_PRIMARY_NEEDLE }}
           SUITE_LABEL: Merge-gate
         run: node .github/scripts/resolve-ci-authoritative-lane.mjs
 
